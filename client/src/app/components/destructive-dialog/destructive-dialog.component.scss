@@ -1,0 +1,95 @@
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap');
+
+.dialog-backdrop {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  z-index: 1000;
+}
+
+.dialog-box {
+  background: var(--light-blue, #cde3ff);
+  color: var(--black);
+  border: 3px solid var(--black);
+  box-shadow: 9px 9px 0 var(--white);
+  min-width: 350px; 
+  max-width: 500px;
+  min-height: 200px; 
+  padding: 24px;
+  text-align: center;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dialog-box p {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 20px;
+}
+
+.dialog-actions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.dialog-actions button {
+  flex: 1;
+  //font-family: 'Pixelify Sans', sans-serif;
+  font-size: 16px;
+  padding: 8px 14px;
+  border: 3px solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dialog-actions button:first-child {
+  background: var(--white);
+}
+
+.dialog-actions button:first-child:hover {
+  translate: 1.5px 1.5px;
+  box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.dialog-actions button:first-child:active {
+  translate: 3px 3px;
+  box-shadow: 0 0 0 var(--black);
+}
+
+.dialog-actions button:last-child {
+  background: var(--mid-blue);
+}
+
+.dialog-actions button:last-child:not(:disabled):hover {
+  translate: 1.5px 1.5px;
+  box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.dialog-actions button:last-child:not(:disabled):active {
+  translate: 3px 3px;
+  box-shadow: 0 0 0 var(--black);
+}
+
+.dialog-box p { 
+  white-space: pre-line; 
+}
+.dialog-actions button:last-child:disabled,
+.dialog-actions button:last-child[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+  translate: 0;
+  box-shadow: 3px 3px 0 var(--black);
+  background: var(--button-green);
+}

@@ -1,0 +1,39 @@
+<app-alert [message]="alertMessage" [type]="alertType"></app-alert>
+<app-page-header
+  [title]="'MODIFIER UNE CARTE'"
+  [returnPath]="'/admin'"
+  [warnMessage]="'Êtes-vous sûr de vouloir retourner en arrière ? Toutes les modifications seront perdues.'">
+</app-page-header>
+<div class="box-container" cdkDropListGroup>
+    <div class="box tool-box" > 
+      <div class="tile-palette">
+        <app-tile-palette></app-tile-palette>
+      </div>    
+      <div class="object-palette">
+        <app-object-palette></app-object-palette> 
+      </div>    
+      <div class="game-settings">
+        <app-game-settings (saveClicked)="saveBoard()"></app-game-settings>
+      </div>
+    </div>
+    <div class="box map">
+      <app-board #board class="board-container"></app-board> 
+    </div>
+  </div>
+
+@if(isSavingMap) {
+  <div class="spinner-overlay">
+    <mat-spinner></mat-spinner>
+  </div>
+}
+
+@if (dialogOpen) {
+  <app-destructive-dialog
+    class="validation-dialog"
+    [message]="dialogMessage"
+    [confirmDisabled]="false"
+    [showCancelButton]="false"
+    (okClicked)="closeDialog()"
+    (cancelClicked)="closeDialog()">
+  </app-destructive-dialog>
+}

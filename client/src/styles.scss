@@ -1,0 +1,128 @@
+
+// Custom Theming for Angular Material
+// For more information: https://material.angular.io/guide/theming
+
+@use 'sass:map';
+@use '@angular/material' as mat;
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+// Plus imports for other components in your app.
+// Include the common styles for Angular Material. We include this here so that you only
+// have to load a single css file for Angular Material in your app.
+// Be sure that you only ever include this mixin once!
+@include mat.elevation-classes();
+@include mat.app-background();
+
+@mixin theme($theme) {
+    // Get the color config from the theme.
+    $color-config: mat.m2-get-color-config($theme);
+
+    // Get the primary color palette from the color-config.
+    $primary-palette: map.get($color-config, 'primary');
+
+    mat-card-title {
+        // Read the 500 hue from the primary color palette.
+        color: mat.m2-get-color-from-palette($primary-palette, 500);
+    }
+}
+
+
+/* You can add global styles to this file, and also import other style files */
+
+$my-app-primary: mat.m2-define-palette(mat.$m2-indigo-palette);
+$my-app-accent: mat.m2-define-palette(mat.$m2-pink-palette, A200, A100, A400);
+$my-app-warn: mat.m2-define-palette(mat.$m2-red-palette);
+
+$my-app-theme: mat.m2-define-light-theme((
+  color: (
+    primary: $my-app-primary,
+    accent: $my-app-accent,
+    warn: $my-app-warn,
+  ),
+));
+
+@include mat.all-component-themes($my-app-theme);
+
+:root{
+    --white: rgb(255, 255, 255);
+    --black: rgb(0, 0, 0);
+
+    --dark-blue: rgb(58, 12, 163);
+    --mid-blue: rgb(67, 97, 238);
+    --neon-blue: rgb(67, 238, 178);
+    
+    --light-gray: rgb(173, 173, 173);
+    --light-blue: rgb(190, 197, 255);
+
+    --header-color: rgba(58, 12, 163, 0.5);
+    --warning-pink: rgb(247, 37, 133);
+    --purple: rgb(114, 9, 183);
+
+    --font-pixel: 'Press Start 2P', cursive;
+    --font-text: 'Space Mono', monospace;
+}
+
+mat-icon {
+  vertical-align: middle !important;
+}
+
+html,
+body {
+    min-height: 100%;
+    margin: 0;
+    font-family: 'Space Mono', monospace;
+    color: var(--white);
+    
+    background: 
+        linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+        url('assets/background-images/space-background.gif') no-repeat center center;
+    background-size: cover;
+    background-attachment: fixed;
+    overflow-x: hidden;  
+    overflow-y: auto;
+}
+
+.box-container {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 1%;
+    width: 100%;
+    height: calc(100vh - 70px);
+    padding: 0.5%;
+    box-sizing: border-box;
+}
+
+.box {
+    flex: 1 1 auto;
+    flex-grow: 1;  
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    
+    height: 100%;
+    background: rgba(20, 20, 40, 0.6);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(99, 100, 99, 0.4);
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+
+.button{
+  font-family: var(--font-text);
+  font-size: 16px;
+  color: var(--white);
+  width: 250px;
+  height: 50px;
+  padding: 5px 10px;
+  border: 3px solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
+  font-weight: 750;
+  background: var(--purple);
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.button:hover {
+  translate: 1.5px 1.5px;
+  box-shadow: 1.5px 1.5px 0 var(--black);
+}

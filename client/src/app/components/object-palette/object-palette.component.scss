@@ -1,0 +1,47 @@
+.object-item-container {
+    display: flex;  
+    flex-wrap: wrap;        
+    gap: 3px;             
+    justify-content: space-around;
+    align-items: center;
+}
+
+.drag-preview {
+  width: 100%;
+  height: 100%;
+  opacity: 0.9;
+  transform: scale(1.1);
+  pointer-events: none;
+}
+
+::ng-deep .cdk-drag-preview {
+  margin-left: -30px !important;
+  margin-top: -30px !important;
+  cursor: grabbing !important;
+}
+
+app-object-item.empty {
+  opacity: 0.8;           
+  pointer-events: none;   
+  filter: grayscale(80%);
+}
+
+.deactivate {
+    pointer-events: none;
+    opacity: 0.5;          
+    filter: grayscale(100%); 
+    cursor: not-allowed;
+}
+
+.object-item-container app-object-item {
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+#object-palette-list .cdk-drag-placeholder {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}

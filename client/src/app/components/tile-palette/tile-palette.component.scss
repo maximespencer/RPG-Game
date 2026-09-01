@@ -1,0 +1,19 @@
+.tile-tool-container {
+    display: flex;  
+    flex-wrap: wrap;        
+    gap: 10px;             
+    justify-content:space-between;
+    align-items: center;
+}
+
+.tile-tool {
+    width: 60px !important;
+    height: 60px !important;
+}
+
+.tile-tool.desactived {
+    opacity: 0.4;
+    cursor: not-allowed;
+    filter: grayscale(100%);
+    pointer-events: none;
+}

@@ -1,0 +1,22 @@
+<div class="board-container">
+    <mat-grid-list 
+    id="board-grid"
+    class="board" 
+    [cols]="boardSize" 
+    [rowHeight]="'1:1'"
+    [gutterSize]="'0px'"
+    >
+        @for (tile of board.tiles; track trackTileId(tile)) {
+            <mat-grid-tile
+                [id]="'tile-' + tile.position.x + '-' + tile.position.y"
+            >
+                <app-game-tile 
+                class="tile-in-board"
+                [tile]="tile"
+                [ngClass]="{'tile-accessible' : isTileAccessible(tile)}"
+                >
+                </app-game-tile>
+            </mat-grid-tile>
+        }
+    </mat-grid-list>
+</div>

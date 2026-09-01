@@ -1,0 +1,17 @@
+<div class="tile-info-container">
+    @if(tile.player) {
+        <div class="player-info">
+            <strong class="info-text">{{ tile.player.character.characterName }}</strong>
+            <img
+                [src]="getAvatarUrl(tile)"
+                width="80"
+                height="80"
+                class="player-image-info"
+            />
+        </div>
+    }
+        <div class="tile-info">
+            <strong class="info-text">{{ getTileDescription(tile) }}</strong>
+        </div>
+   
+</div>

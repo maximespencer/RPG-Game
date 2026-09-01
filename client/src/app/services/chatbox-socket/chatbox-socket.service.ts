@@ -1,0 +1,100 @@
+import { Injectable } from '@angular/core';
+import { SocketClientService } from '@app/services/client-socket/socket-client.service';
+import { COMBAT_DATA_LENGTH } from '@common/constants/consts';
+import { JournalMessage } from '@common/constants/journal-log-message.consts';
+import { LogType } from '@common/enums/journal-log-type.enum';
+import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
+import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
+import { JournalLog } from '@common/interfaces/journal-log.interface';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+
+@Injectable({
+    providedIn: 'root',
+})
+export class ChatboxSocketService {
+    constructor(private readonly socketClientService: SocketClientService) {}
+
+    sendMessage(roomId: string, message: ChatMessage): void {
+        this.socketClientService.send(ChatEvents.SendMessage, { roomId, message });
+    }
+
+    onMessage(): Observable<ChatMessage> {
+        return this.socketClientService.onObservable<ChatMessage>(ChatEvents.ReceiveMessage);
+    }
+
+    onLog(): Observable<JournalLog> {
+        return this.socketClientService.onObservable<{
+            mentionedPlayers: string[];
+            type: LogType;
+            globalType: LogType;
+            data?: string[];
+            combatReport?: CombatRoundReport;
+        }>(ChatEvents.SendLog).pipe(
+            map(({ mentionedPlayers, type, globalType, data, combatReport }) => {
+                return {
+                    visibleTo: type === LogType.CombatResult ? mentionedPlayers : ['all'],
+                    mentionedPlayers,
+                    content: this.formatLog(mentionedPlayers, type, globalType, data, combatReport),
+                    messageType: globalType,
+                    time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+                } as JournalLog;
+            })
+        );
+    }
+
+    private formatLog(mentionedPlayers: string[], type: LogType, globalType: LogType, data?: string[], combatReport?: CombatRoundReport): string {
+        let message = JournalMessage[type];
+        const hasPlayers = mentionedPlayers?.length > 0;
+        const isGameOrActionLog =
+            globalType === LogType.GameLog || globalType === LogType.ActionLog;
+
+        if (hasPlayers && isGameOrActionLog) {
+            if (type === LogType.FlagTransfered) {
+                message = message.replace('{playerOne}', mentionedPlayers[0]);
+                message = message.replace('{playerTwo}', mentionedPlayers[1]);
+            }
+            else {
+                message = message.replace('{player}', mentionedPlayers[0]);
+                if (data && data.length) {
+                    if (type === LogType.Teleportation) {
+                        message = message.replace('{from}', data[0]).replace('{to}', data[1]);
+                    }
+                    if (type === LogType.GameEnd) {
+                        message = message.replace('{players}', data[0]);
+                    }
+                }
+            }
+
+        }
+        const isCombatLog = globalType === LogType.CombatLog;
+        if (mentionedPlayers?.length === 2 && isCombatLog) {
+            message = message.replace('{playerOne}', mentionedPlayers[0]).replace('{playerTwo}', mentionedPlayers[1]);
+
+            if (type === LogType.CombatResult) {
+                message = this.refactorCombatResultLog(mentionedPlayers, message, data, combatReport);
+            }
+
+        }
+        return message;
+    }
+
+    private refactorCombatResultLog(mentionedPlayers: string[], message: string, data?: string[], combatReport?: CombatRoundReport): string {
+        if (combatReport && data && data?.length >= COMBAT_DATA_LENGTH) {
+            message = message.replace('{playerOne}', mentionedPlayers[0])
+                .replace('{playerTwo}', mentionedPlayers[1])
+                .replace('{p1RollAtk}', combatReport.attackerAttackRoll.toString())
+                .replace('{p2RollDef}', combatReport.defenderDefenseRoll.toString())
+                .replace('{result1}', combatReport.damageToDefender.toString())
+                .replace('{p2RollAtk}', combatReport.defenderAttackRoll.toString())
+                .replace('{p1RollDef}', combatReport.attackerDefenseRoll.toString())
+                .replace('{result2}', combatReport.damageToAttacker.toString())
+                .replace('{p1BonusAtk}', data[0].toString())
+                .replace('{p2BonusDef}', data[3].toString())
+                .replace('{p2BonusAtk}', data[1].toString())
+                .replace('{p1BonusDef}', data[2].toString());
+        }
+        return message;
+    }
+}

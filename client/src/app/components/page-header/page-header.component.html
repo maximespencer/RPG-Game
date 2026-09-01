@@ -1,0 +1,21 @@
+<div class="page-header">
+  @if (buttonMessage !== '') {
+  <button 
+  class="return-button" 
+  (click)="onReturn()"
+  >
+    <mat-icon>arrow_back_ios</mat-icon>
+    {{buttonMessage || 'Retour'}}
+  </button>
+}
+  <span class="page-title">{{ title }}</span>
+  <span class="right-side-content">{{ rightSideContent }}</span>
+</div>
+
+@if (showDialog) {
+  <app-destructive-dialog
+    [message]="this.warnMessage"
+    (okClicked)="handleDialogOk()"
+    (cancelClicked)="handleDialogCancel()">
+  </app-destructive-dialog>
+}

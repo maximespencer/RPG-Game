@@ -1,0 +1,77 @@
+@if (kickingMessage) {
+  <app-alert-modal
+    [message]="kickingMessage"
+    [type]="alertType.Error"
+    (action)="returnToHome()">
+  </app-alert-modal>
+}
+
+<app-page-header
+  [title]="'PAGE D’ATTENTE'"
+  [returnPath]="'/home'"
+  [returnFn]="quit.bind(this)"
+  [warnMessage]="'Es-tu sûr de vouloir quitter la vue d’attente ?'">
+</app-page-header>
+
+<div class="box-container">
+  <div class="box box-left">
+
+    <div class="player-list">
+      @for (player of players; track player.character.characterName) {
+        <app-player-card
+          [player]="player"
+          [isAdminView]="player.isOrganizer === false && isCurrentOrganizer"
+          (removePlayer)="removePlayer($event)"
+          [isMe]="isMyPlayer(player)">
+        </app-player-card>
+      }
+      @for(slot of nEmptySlots; track $index) {
+        <div class="empty-player-card">
+          <div class="empty-card-content">
+        </div>
+    </div>
+      }
+    </div>
+
+    <div class="start-game">
+      @if (isCurrentOrganizer) {
+        <div class="start-actions">
+          <button 
+            class="start-button" 
+            (click)="startGame()" 
+            [disabled]="disableStartButton()"
+          >
+            Démarrer la partie <mat-icon>play_arrow</mat-icon>
+          </button>
+
+          <button 
+            class="add-virtual-button" 
+            (click)="openVirtualPlayerForm()"
+          >
+            Ajouter joueur virtuel <mat-icon>smart_toy</mat-icon>
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="box-right">
+    <div class="box-top">
+      <img class="spaceship-img" src="assets/background-images/spaceship.gif" alt="Logo Projet" />
+    </div>
+    
+    <app-chatbox class="chatbox"
+      [roomId]="getGameRoomId()"
+      [isJournalActive]="false"
+      [playerName]="myPlayerName"
+    ></app-chatbox>
+  </div>
+</div>
+
+@if (isVirtualFormOpen) {
+  <div class="popup-backdrop" (click)="closeVirtualPlayerForm()">
+    <div class="popup-container" (click)="$event.stopPropagation()">
+      <app-virtual-player-form (addVirtualPlayerEvent)="handleAddVirtualPlayer($event)"></app-virtual-player-form>
+    </div>
+  </div>
+}

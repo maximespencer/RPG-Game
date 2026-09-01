@@ -1,0 +1,12 @@
+import { Character } from '../character.interface';
+
+// Serializes player stats to be supported in socket communication
+export interface SerializedPlayerStats {
+    player: Partial<Character>;
+    playerId: string;
+    nCombats: number;
+    nVictories: number;
+    nTotalLostHP: number;
+    nTotalTakenHP: number;
+    visitedTiles: string[];
+}

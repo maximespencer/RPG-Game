@@ -1,0 +1,68 @@
+@if (isResultPopupVisible) {
+  <div class="result-overlay">
+    <div class="result-popup">
+      <h2>{{ combatResultMessage }}</h2>
+      <button class="close-btn" (click)="closeResultPopup()">x</button>
+    </div>
+  </div>
+}
+
+@if (isPopupVisible) {
+  <div class="overlay">
+    <div class="popup">
+      <app-combat-timer label="Temps combat"></app-combat-timer>
+
+      <h2>{{ player1.character.characterName }} challenge {{ player2.character.characterName }}</h2>
+
+      <div class="players">
+        <div class="player">
+          <img [src]="player1.character.avatarSelected?.avatar" [alt]="player1.character.characterName" />
+          <div class="health-bar">
+            <div class="health-bar-fill" [style.width.%]="(player1HP / player1MaxHP) * 100"></div>
+            <span class="health-text">{{ player1HP }}/{{ player1MaxHP }}</span>
+          </div>
+        </div>
+
+        <img class="logo" src="assets/images/swords.png" alt="fight" />
+
+        <div class="player">
+          <img [src]="player2.character.avatarSelected?.avatar" [alt]="player2.character.characterName" />
+          <div class="health-bar">
+            <div class="health-bar-fill" [style.width.%]="(player2HP / player2MaxHP) * 100"></div>
+            <span class="health-text">{{ player2HP }}/{{ player2MaxHP }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <p>Choisissez votre posture :</p>
+        <div class="actions-buttons">
+          <button
+            class="button"
+            [class.selected]="selectedAction === 'atk'"
+            (click)="selectAction('atk')"
+            [disabled]="actionsDisabled || (choiceSubmitted && selectedAction !== 'atk')">
+            Offensive
+          </button>
+
+          <button
+            class="button"
+            [class.selected]="selectedAction === 'def'"
+            (click)="selectAction('def')"
+            [disabled]="actionsDisabled || (choiceSubmitted && selectedAction !== 'def')">
+            Défensive
+          </button>
+        </div>
+      </div>
+
+      <div class="combat-log" #combatLogContainer>
+        @for (entry of combatLog; track $index) {
+          <p>{{ entry }}</p>
+        }
+        @empty {
+          <p>En attente du début du combat</p>
+        }
+      </div>
+    </div>
+  </div>
+}

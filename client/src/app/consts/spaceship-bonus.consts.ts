@@ -1,0 +1,1 @@
+export const SPACESHIP_BONUS = 4;

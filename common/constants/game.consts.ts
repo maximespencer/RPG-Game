@@ -1,0 +1,4 @@
+export const RANDOM_TIE_BREAK_PROBABILITY = 0.5;
+
+export const ATTRIBUTES_DEFAULT_VALUE = 4;
+export const ATTRIBUTES_BONUS_VALUE = 6;

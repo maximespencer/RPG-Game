@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+
+.maps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 350px)); 
+    justify-content: center;
+    gap: 25px;
+    padding: 20px;
+    position: relative;
+    z-index: 20;
+}
+
+.add-new-map {
+    font-family: 'Space Mono', monospace;
+    width: 350px;
+    height: 400px;
+    display: flex;
+    justify-content: center;
+    align-items: center;     
+    border: 3px dashed var(--black);   
+    border-radius: 3%;
+    box-shadow: 9px 9px 0 var(--white);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--light-blue);
+}
+
+.add-new-map:hover {
+    translate: -4px -4px;
+
+    background: 
+        url("https://i.pinimg.com/originals/b0/4d/3a/b04d3a0946bbe86a2722ce7fc2f4f472.gif") repeat,
+        var(--light-blue);
+    background-size: auto;
+    background-blend-mode: overlay;
+}
+
+.add-new-map .plus {
+    font-size: 60px;
+    font-weight: 900;
+    color: var(--black);
+}
+
+app-map:hover {
+    cursor: pointer;
+}

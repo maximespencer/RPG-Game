@@ -1,0 +1,31 @@
+<div class="virtual-player-form">
+  <h2>AJOUT D'UN JOUEUR VIRTUEL</h2>
+  <p>Veuillez choisir un profil :</p>
+
+  <div class="profile-buttons">
+    <button
+      class="profile-button"
+      [class.selected]="selectedProfile === profileType.Aggressive"
+      (click)="chooseProfile(profileType.Aggressive)"
+    >
+      Agressif
+    </button>
+
+    <button
+      class="profile-button"
+      [class.selected]="selectedProfile === profileType.Defensive"
+      (click)="chooseProfile(profileType.Defensive)"
+    >
+      Défensif
+    </button>
+  </div>
+
+  <div class="save-container">
+    <button 
+      class="save-button"
+      [disabled]="!selectedProfile"
+      (click)="addVirtualPlayer()">
+      Sauvegarder
+    </button>
+  </div>
+</div>

@@ -1,0 +1,29 @@
+<div class="board-container">
+    <mat-grid-list 
+    id="board-grid"
+    class="board" 
+    [cols]="size" 
+    [rowHeight]="'1:1'"
+    [gutterSize]="'0px'"
+    >
+        @for (tile of board.tiles; track trackTileId(tile)) {
+            <mat-grid-tile
+                cdkDropList
+                [id]="'tile-' + tile.position.x + '-' + tile.position.y"
+                [cdkDropListConnectedTo]="['object-palette-list']"
+                (cdkDropListDropped)="onObjectDrop($event, tile)"
+                (mousedown)="onTileMouseDown($event, tile)"
+                (mouseenter)="onBoardMouseEnter(tile)"
+                >
+                <app-tile 
+                class="tile-in-board"
+                [tile]="tile"
+                [hideItem] = "hideItem(tile)"
+                (dragStart)="onDragStart(tile)"
+                (dragEnd)="onDragEnd()"
+                >
+                </app-tile>
+            </mat-grid-tile>
+        }
+    </mat-grid-list>
+</div>

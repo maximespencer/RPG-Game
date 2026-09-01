@@ -1,0 +1,3 @@
+export const NORMAL_HEAL_AMOUNT = 2;
+export const DOUBLE_OR_NOTHING_PROBABILITY = 0.5;
+export const DOUBLE_MULTIPLIER = 2;

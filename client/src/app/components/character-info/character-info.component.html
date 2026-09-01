@@ -1,0 +1,39 @@
+<div class="top-info">
+  <div class="avatar-and-bars">
+    <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
+
+    <div class="bars-wrapper">
+      <p class="name">{{ player.character.characterName }}</p>
+
+        <div class="stats-bar">
+          <div class="health-bar-fill" [style.width.%]="( playerHp / playerMaxHP) * 100"></div>
+          <span class="bar-text"><mat-icon>favorite</mat-icon> {{ playerHp }}/{{ playerMaxHP }}</span>
+        </div>
+        <div class="stats-bar">
+        <div class="movement-base-fill"
+          [style.width.%]="(nMoves / playerMaxMovement) * 100">
+        </div>
+
+        <div class="movement-bonus-fill"
+          [style.width.%]="(nBonusMovesRemaining / playerMaxMovement) * 100">
+        </div>
+
+        <span class="bar-text">
+        <mat-icon>bolt</mat-icon>
+          {{ nMoves + nBonusMovesRemaining }}/{{ playerMaxMovement }}
+        </span>
+        </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="stats-table">
+  <p class="stat"><mat-icon>sports_mma</mat-icon>&nbsp;{{ attackValue }} + {{ attackDice }}</p>
+  <p class="stat"><mat-icon>shield</mat-icon>&nbsp;{{ defenseValue }} + {{ defenseDice }}</p>
+</div>
+
+<div class="combat-stats">
+  <span>🏆 Victoires : {{ playerWins }}</span>
+  <span>⚡ Actions restantes : {{ nActions }}</span>
+</div>

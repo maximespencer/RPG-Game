@@ -1,0 +1,42 @@
+<div 
+  class="tile"
+  [style.backgroundImage]="'url(' + getTileImage() + ')'"
+  [ngClass]="{ 'active-tile': isActive }"
+>
+  @if (tile.item) {
+    <div
+      cdkDrag
+      [cdkDragData]="tile"
+      [cdkDragPreviewContainer]="'global'"
+      (cdkDragStarted)="dragStart.emit(tile)"
+      (cdkDragEnded)="dragEnd.emit()"
+    >
+      @if (!hideItem) {
+        <img 
+          class="tile-item"
+          [src]="getItemImage()"
+          cdkDragHandle
+          [matTooltip]="getItemDescription()"
+          matTooltipPosition="below"
+        />
+      }
+
+      <ng-template cdkDragPreview>
+        <img 
+          class="drag-preview"
+          [src]="getDragItemImage()"
+        />
+      </ng-template>
+
+      <div *cdkDragPlaceholder class="item-placeholder"></div>
+    </div>
+  }
+  @if (tile.type ===  tileType.Teleportation) {
+    @let idx = getTeleportationIndex();
+    @if (idx) {
+      <div class="teleportation-badge">
+        {{ idx }}
+      </div>
+    }
+  }
+</div>

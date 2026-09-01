@@ -1,0 +1,11 @@
+<div class="dialog-backdrop" (click)="onCancel()">
+  <div class="dialog-box" (click)="$event.stopPropagation()">
+    <p>{{ message }}</p>
+    <div class="dialog-actions">
+      @if (showCancelButton) {
+      <button (click)="onCancel()">Annuler</button>
+      }
+      <button (click)="onOk()" [disabled]="confirmDisabled">Confirmer</button>
+    </div>
+  </div>
+</div>

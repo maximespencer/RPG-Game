@@ -1,0 +1,32 @@
+<app-toolbox-title>Titre et description</app-toolbox-title>
+<form>
+  <label for="game-name">Entrez le nom de votre univers :</label>
+  <input 
+    #nameInput
+    type="text" 
+    id="game-name" 
+    name="game-name" 
+    maxlength="35" 
+    matTooltip="Le titre de votre univers est limité à 50 caractères !" 
+    matTooltipPosition="right"
+    [value]="name"
+    (input)="onNameInput(nameInput.value)"
+    ><br>
+
+  <label for="game-description">Description de votre univers :</label>
+  <textarea  
+    #descriptionInput
+    id="game-description" 
+    name="game-description" 
+    maxlength="100"
+    matTooltip="Le description de votre univers est limité à 100 caractères !" 
+    matTooltipPosition="right"
+    [value]="description"
+    (input)="onDescriptionInput(descriptionInput.value)"
+    ></textarea>
+
+  <div class="form-actions">
+    <button class="reset-button" type="button" (click)="onReset()">Réinitialiser</button>
+    <button class="save-button" type="button" (click)="onSave()">Enregistrer</button>
+  </div>
+</form>

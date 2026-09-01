@@ -1,0 +1,105 @@
+.popup-backdrop {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    z-index: 1000;
+}
+
+.popup-container {
+    font-family: var(--font-text);
+    background: var(--light-blue, #cde3ff);
+    color: var(--black);
+    border: 3px solid var(--black);
+    box-shadow: 9px 9px 0 var(--white); 
+    padding: 24px;
+    text-align: center;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+
+    overflow: hidden !important; 
+    margin: 1.5%;
+    padding-bottom: 5%;
+}
+
+h2 {
+    font-family: var(--font-pixel);
+    color: var(--black);
+    text-align: center;
+}
+
+.board-size-container,
+.game-type-container {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 2rem;
+    width: 100%;
+}
+
+.board-size,
+.game-type {
+    font-family: var(--font-text);
+    font-size: 16px;
+    color: var(--black);
+    padding: 5px 10px;
+    border: 3px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    font-weight: 750;
+    background: var(--white);
+    transition: all 0.3s ease;
+    cursor: pointer;
+
+     &:hover {
+        translate: 1.5px 1.5px;
+        box-shadow: 1.5px 1.5px 0 var(--black);
+        background: var(--white);
+    }
+
+    &.selected {
+        translate: 1.5px 1.5px;
+        box-shadow: 1.5px 1.5px 0 var(--black);
+        background-color: var(--mid-blue);
+
+    }
+}
+
+.choice-confirmation {
+    margin-top: 7%;
+}
+
+.active-button {
+    font-family: var(--font-text);
+    font-size: 16px;
+    color: var(--black);
+    padding: 5px 10px;
+    border: 3px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    font-weight: 750;
+    background: var(--white);
+    transition: all 0.3s ease;
+    cursor: pointer;
+
+    &:hover {
+        translate: 1.5px 1.5px;
+        box-shadow: 1.5px 1.5px 0 var(--black);
+        background: var(--white);
+    }
+
+}
+
+.inactive-button {
+    cursor: not-allowed;
+    opacity: 0.5;
+    pointer-events: none;
+    color: gray
+}
+
+::ng-deep .multiline-tooltip {
+  white-space: pre-line;
+}

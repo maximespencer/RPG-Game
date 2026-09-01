@@ -1,0 +1,30 @@
+import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { ProfileType } from '@common/enums/profile-type.enum';
+import { Player } from '@common/interfaces/player.interface';
+import { VirtualPlayer } from '@common/interfaces/virtual-player.interface';
+
+@Component({
+  selector: 'app-player-card',
+  imports: [MatIconModule, CommonModule],
+  templateUrl: './player-card.component.html',
+  styleUrls: ['./player-card.component.scss'],
+})
+export class PlayerCardComponent {
+  @Input() player!: Player | VirtualPlayer;
+  @Input() isAdminView: boolean = false;
+  @Input() rightSideContent: string = '';
+  @Input() isMe: boolean = false;
+  @Output() removePlayer = new EventEmitter<string>();
+
+  protected botType = ProfileType;
+
+  protected isVirtualPlayer(cardPlayer: Player | VirtualPlayer): cardPlayer is VirtualPlayer {
+    return cardPlayer.isVirtual === true;
+  }
+
+  onRemoveClick() {
+    this.removePlayer.emit(this.player.playerId);
+  }
+}

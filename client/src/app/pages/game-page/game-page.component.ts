@@ -1,0 +1,323 @@
+import { CommonModule, NgClass } from '@angular/common';
+import { Component, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Router } from '@angular/router';
+import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
+import { CharacterInfoComponent } from '@app/components/character-info/character-info.component';
+import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
+import { CombatComponent } from '@app/components/combat/combat.component';
+import { GameBoardComponent } from '@app/components/game-board/game-board.component';
+import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
+import { PlayerCardComponent } from '@app/components/player-card/player-card.component';
+import { TimerComponent } from '@app/components/timer/timer.component';
+import { ASCII } from '@app/consts/consts';
+import { AlertType } from '@app/enums/alert/alert-type.enum';
+import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
+import { TurnPhase } from '@app/enums/turn-phases.enum';
+import { CombatService } from '@app/services/combat/combat.service';
+import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
+import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { GameType } from '@common/enums/game-type.enum';
+import { SanctuaryMode } from '@common/enums/sanctuary-mode';
+import { Team } from '@common/enums/team.enum';
+import { Player } from '@common/interfaces/player.interface';
+import { TeamInfo } from '@common/interfaces/team-info.interface';
+import { Subscription } from 'rxjs';
+
+@Component({
+  selector: 'app-game-page',
+  imports: [
+    MatIconModule,
+    PageHeaderComponent,
+    ChatBoxComponent,
+    PlayerCardComponent,
+    CharacterInfoComponent,
+    GameBoardComponent,
+    TimerComponent,
+    NgClass,
+    CombatComponent,
+    CommonModule,
+    AlertModalComponent,
+    MatProgressSpinnerModule
+  ],
+  templateUrl: './game-page.component.html',
+  styleUrl: './game-page.component.scss'
+})
+export class GamePageComponent implements OnInit, OnDestroy {
+  protected gameType = GameType;
+  protected alertType = AlertType;
+  protected sanctuaryMode = SanctuaryMode;
+
+  protected gameOverWinner: string | null = null;
+  protected message: string | null = null;
+  protected gameOverMessage: string | null = null;
+
+  private subscriptions: Subscription = new Subscription();
+  protected players: Player[] | null = [];
+  protected teams: TeamInfo[] = [];
+  protected currentGameMode: GameType | null = null;
+
+  protected team = Team;
+
+  protected debugMode: boolean = false;
+
+  protected isSpectatingCombat: boolean = false;
+  protected combatPlayers: { attacker: string | null; defender: string | null } | null = null;
+  private readonly combatService = inject(CombatService);
+  private readonly router = inject(Router);
+  private readonly gameCoordinator = inject(GameCoordinatorService);
+  private readonly flagTransfer = inject(FlagTransferService);
+
+  async ngOnInit(): Promise<void> {
+    history.pushState(null, '', window.location.href);
+
+    this.gameCoordinator.initEventListeners();
+    this.setupCombatListeners();
+    this.setupSubscriptions();
+    this.flagTransfer.initListeners(this.subscriptions);
+    this.players = this.gameCoordinator.players;
+    this.teams = this.gameCoordinator.teams;
+    this.currentGameMode = this.gameCoordinator.gameMode;
+  }
+
+  ngOnDestroy() {
+    this.subscriptions.unsubscribe();
+    this.gameCoordinator.cleanupGame();
+    this.combatService.reset();
+  }
+
+  @HostListener('window:beforeunload')
+  handleUnload(): void {
+    this.abandonGame();
+  }
+  protected get isSanctuaryAction() { return this.gameCoordinator.isSanctuaryAction; }
+  protected get pendingTransfer() { return this.flagTransfer.pendingTransfer; }
+  protected get flagTransferRequestMessage() { return this.flagTransfer.flagTransferRequestMessage; }
+  protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
+  protected get isWaiting() { return this.gameCoordinator.isWaiting; }
+
+  protected getTeamColor(player: Player): Team | null {
+    return this.flagTransfer.getTeamColor(this.teams, player);
+  }
+
+  protected handleFlagTransferAction(action: string) {
+    if (action === 'accept') this.acceptFlagRequest();
+    else if (action === 'reject') this.refuseFlagRequest();
+  }
+
+  protected handleSanctuaryAction(mode: string): void {
+    this.gameCoordinator.handleSanctuaryAction(mode);
+    this.gameCoordinator.clearSanctuaryAction();
+  }
+
+  protected endTurn() {
+    this.gameCoordinator.stopTurn();
+  }
+
+  protected onGameOver(event: { winner: string }) {
+    const myName = this.getPlayerName(this.gameCoordinator.myPlayer);
+    const winnerName = event.winner;
+
+    if (myName === winnerName) {
+      this.gameOverMessage = 'Tu as gagné la partie ! Félicitations !';
+    } else {
+      this.gameOverMessage = `Fin de la partie ! ${winnerName} a remporté la victoire.`;
+    }
+
+    this.gameOverWinner = winnerName;
+  }
+
+  protected clearRefuseMessage() {
+    this.flagTransfer.clearRefuseMessage();
+  }
+
+  protected goToStats(): void {
+    this.gameOverMessage = null;
+    this.router.navigate([`/stats/${this.gameCoordinator.roomId}`]);
+  }
+
+  protected goToHome() {
+    sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+    sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
+    this.message = null;
+    this.router.navigate([`/`]);
+  }
+
+  protected abandonGame(): void {
+    this.gameCoordinator.abandonGame();
+  }
+
+  @HostListener('window:popstate', ['$event'])
+  handleBrowserBack(event: PopStateEvent) {
+    event.preventDefault();
+    this.abandonGame();
+    this.router.navigate(['/']);
+  }
+
+  protected createCustomMessage(): string {
+
+    const {
+      nextPlayer,
+      myPlayer,
+      currPlayer,
+      isDebugMode,
+      turnPhase,
+      isMyTurn
+    } = this.gameCoordinator;
+
+    const myName = this.getPlayerName(myPlayer);
+    const nextName = this.getPlayerName(nextPlayer);
+    const currName = this.getPlayerName(currPlayer);
+    const isNextMe = nextName === myName;
+
+    if (this.gameOverWinner) {
+      return this.gameOverWinner === myName
+        ? 'Tu as remporté la partie !'
+        : `${this.gameOverWinner} a remporté la partie !`;
+    }
+
+    const debugPrefix = isDebugMode ? 'DÉBOGAGE ' : '';
+
+    if (this.isSpectatingCombat && this.combatPlayers) {
+      return `${debugPrefix}Combat en cours...:`;
+    }
+
+    switch (turnPhase) {
+      case TurnPhase.Transition:
+        return `${debugPrefix}${isNextMe ? 'Tu es le prochain !' : `Prochain joueur : ${nextName}`}`;
+
+      case TurnPhase.Turn:
+        return `${debugPrefix}${isMyTurn ? "C'est ton tour !" : `Tour de : ${currName}`}`;
+
+      default:
+        return `${debugPrefix}Jeu en cours...`;
+    }
+  }
+
+  protected toggleActionMode(): void {
+    if (this.gameCoordinator.isActionMode) {
+      this.gameCoordinator.disableActionMode();
+    }
+    else {
+      this.gameCoordinator.activateActionMode();
+    }
+  }
+
+  // ==== HELPERS FOR HTML TEMPLATE ==== //
+
+  protected isCurrentPlayer(player: Player): boolean {
+    return player.playerId === this.gameCoordinator.currPlayer?.playerId;
+  }
+
+  protected isMyPlayer(player: Player): boolean {
+    return player.playerId === this.gameCoordinator.myPlayer.playerId;
+  }
+
+  protected isMyTurn(): boolean {
+    return this.gameCoordinator.isMyTurn;
+  }
+
+  protected get myPlayer(): Player {
+    return this.gameCoordinator.myPlayer;
+  }
+
+  protected isActionAllowed(): boolean {
+    return this.gameCoordinator.nActionsRemaining > 0;
+  }
+
+  protected getPlayerWins(player: Player): number {
+    return player.nWins;
+  }
+
+  protected getTeamClass(index: number): string {
+    const classes = ['team-a', 'team-b'];
+    return classes[index] || 'team-default';
+  }
+
+  protected getTeamLetter(index: number): string {
+    return String.fromCharCode(ASCII + index);
+  }
+
+  protected getBoardSize(): string {
+    const size = this.gameCoordinator.boardSize;
+    return `${size}X${size}`;
+  }
+
+  protected isActionMode(): boolean {
+    return this.gameCoordinator.isActionMode;
+  }
+
+  protected getGameRoomId(): string | null {
+    return this.gameCoordinator.roomId;
+  }
+
+  protected refuseFlagRequest() {
+    this.flagTransfer.refuse();
+  }
+
+  protected acceptFlagRequest() {
+    this.flagTransfer.accept();
+  }
+
+  // ==== SUBSCRIPTIONS ==== //
+
+  private setupSubscriptions(): void {
+    this.subscriptions.add(
+      this.gameCoordinator.gameAbandoned$.subscribe(() => {
+        sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+        this.router.navigate(['/']);
+      })
+    );
+
+    this.subscriptions.add(
+      this.gameCoordinator.gameTerminated$.subscribe((message) => {
+        sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+        sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
+        this.message = message;
+      })
+    );
+
+    this.subscriptions.add(
+      this.gameCoordinator.ctfGameOver$.subscribe((message) => {
+        this.gameOverMessage = message;
+      })
+    );
+
+    this.subscriptions.add(
+      this.gameCoordinator.players$.subscribe(players => {
+        this.players = players;
+      })
+    );
+
+    this.subscriptions.add(
+      this.gameCoordinator.teams$.subscribe(teams => {
+        this.teams = teams;
+      })
+    );
+
+  }
+
+  private setupCombatListeners(): void {
+    this.subscriptions.add(
+      this.combatService.combatState$.subscribe((combat) => {
+        if (!combat) {
+          this.isSpectatingCombat = false;
+          this.combatPlayers = null;
+          return;
+        }
+
+        const myName = this.getPlayerName(this.gameCoordinator.myPlayer);
+        const attacker = this.getPlayerName(combat.attacker.player);
+        const defender = this.getPlayerName(combat.defender.player);
+
+        this.combatPlayers = { attacker, defender };
+        this.isSpectatingCombat = (myName !== attacker && myName !== defender);
+      })
+    );
+  }
+
+  private getPlayerName(player?: Player | null): string {
+    return player?.character.characterName ?? '';
+  }
+}

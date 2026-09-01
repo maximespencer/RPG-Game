@@ -1,0 +1,15 @@
+<app-alert [message]="alertMessage" [type]="alertType"></app-alert>
+<app-page-header
+  [title]="'SELECTIONNER UNE CARTE'"
+  [returnPath]="'/home'">
+</app-page-header>
+<div class="maps">
+    <div class="add-new-map" (click)="onCreateNew()">
+        <span class="plus" >+</span>
+    </div>
+    @for (map of maps; track map._id) {
+        <app-map [map]="map" (delete)="onDeleteMap(map._id)" (toggle)="onToggleVisibility(map._id)"></app-map>
+    }
+</div>
+
+<router-outlet></router-outlet>

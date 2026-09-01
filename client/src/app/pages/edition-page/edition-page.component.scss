@@ -1,0 +1,52 @@
+.tool-box {
+  flex-basis: 25%;
+  gap: 6px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  padding: 10px;
+}
+
+.map {
+  flex-basis: 70%;
+  border-radius: 8px;
+  padding: 0;
+  margin: 0;
+  justify-content: center;
+  align-items: center;
+}
+
+.board-container {
+    width: 98vh;
+    height: 98vh;
+    margin: 0;
+    padding-top: 1.5%;
+    transform: none;
+}
+
+:host ::ng-deep app-destructive-dialog.validation-dialog {
+
+    .dialog-box {
+    background: #fff3cd !important;
+    border: 3px solid #856404 !important;
+    box-shadow: 9px 9px 0 rgba(0, 0, 0, 0.2) !important;
+  }
+  
+  .dialog-box p {
+    color: #856404 !important;
+  }
+  
+  .dialog-actions button:last-child {
+    background: #ffc107 !important;
+    color: #000 !important;
+  }
+}
+
+.spinner-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 3000;
+  background-color: transparent;
+}

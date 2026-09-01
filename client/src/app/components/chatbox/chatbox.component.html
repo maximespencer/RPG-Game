@@ -1,0 +1,65 @@
+<div class="chatbox">
+  <div class="chatbox-tabs">
+    <button
+      class="tab"
+      [class.active]="activeTab === chatboxTabs.Chat"
+      (click)="switchTab(chatboxTabs.Chat)"
+    >
+      Chat
+    </button>
+    <button
+      class="tab"
+      [class.active]="activeTab === chatboxTabs.Journal"
+      [disabled]="!isJournalActive"
+      (click)="switchTab(chatboxTabs.Journal)"
+    >
+      Journal
+    </button>
+  </div>
+
+  @if (activeTab === chatboxTabs.Chat) {
+    <div class="tab-content chat">
+      <div class="messages" #messagesContainer>
+        @for (message of messages; track message.time) {
+          <div class="message" [ngClass]="{ user: message.sender === playerName }">
+            <div class="message-header">
+              <span>{{ message.sender }}</span>
+              <span>[{{ message.time }}]</span>:
+            </div>
+            <span class="content">{{ message.content }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="input-area">
+        <input
+          type="text"
+          [(ngModel)]="newMessage"
+          maxlength="200"
+          placeholder="Enter a message..."
+          (keyup.enter)="sendMessage();"
+          (keyup)="stopGameShortcuts($event)"
+        />
+      </div>
+    </div>
+  }
+
+  @if (activeTab === chatboxTabs.Journal && isJournalActive) {
+    <div class="tab-content console">
+      <div class="console-output" #logsContainer>
+        @for (journalLog of visibleLogs; track journalLog.time) {
+          <div class="log">
+            <span>> [{{ journalLog.time }}] </span>
+            <span [ngClass]="journalLog.messageType">{{ journalLog.content }}</span>
+          </div>
+        }
+      </div>
+      <div class="filter-area">
+        <label>
+          <input type="checkbox" [(ngModel)]="filterByMentionOnly" />
+          Afficher les entrées qui me mentionnent seulement
+        </label>
+      </div>
+    </div>
+  }
+</div>

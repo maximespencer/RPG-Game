@@ -1,0 +1,62 @@
+.timer-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  padding: 3px 10px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  border: 2px solid #fff;
+  min-width: 120px;
+}
+
+.timer-display {
+  text-align: center;
+  width: 100%;
+}
+
+.timer-label {
+  font-size: 20px;
+  font-weight: 600;
+  color: white;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+  display: block;
+}
+
+.timer-progress {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+.timer-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+  border-radius: 2px;
+  transition: width 1s linear;
+}
+
+:host-context(.combat-timer) {
+  .timer-container {
+    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+    border-color: #ff9ff3;
+  }
+
+  .timer-progress-bar {
+    background: linear-gradient(90deg, #ff9ff3 0%, #f368e0 100%);
+  }
+}
+
+:host-context(.global-timer) {
+  .timer-container {
+    background: linear-gradient(135deg, #00b894 0%, #00a085 100%);
+    border-color: #55efc4;
+  }
+
+  .timer-progress-bar {
+    background: linear-gradient(90deg, #55efc4 0%, #00b894 100%);
+  }
+}

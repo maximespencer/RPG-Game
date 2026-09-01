@@ -1,0 +1,11 @@
+<h2 class="avatar-title">Choisissez votre avatar</h2>
+<div class="gallery">
+  @for (avatar of avatars; track avatar.avatar) {
+    <div class="avatar-item" [class.is-selected]="canAvatarBeSelected(avatar)"  [class.taken]="avatar.isTaken">
+      
+      <img [src]="avatar.avatar" alt="avatar" (click)="!avatar.isTaken && selectAvatar(avatar)" />
+    </div>
+  } @empty {
+    <p>Aucun avatar disponible.</p>
+  }
+</div>

@@ -1,0 +1,51 @@
+import { Component, inject, Input } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
+import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
+
+@Component({
+  selector: 'app-page-header',
+  imports: [DestructiveDialogComponent, MatIconModule],
+  templateUrl: './page-header.component.html',
+  styleUrls: ['./page-header.component.scss'],
+})
+export class PageHeaderComponent {
+  private router = inject(Router);
+
+  @Input() title: string = '';
+  @Input() returnPath: string = '/';
+  @Input() returnFn?: () => void;
+  @Input() warnMessage: string = '';
+  @Input() buttonMessage?: string = 'Retour';
+  @Input() rightSideContent: string = '';
+
+  showDialog = false;
+
+  onReturn(): void {
+    if (this.warnMessage) {
+      this.showDialog = true;
+    } else {
+      this.executeReturn();
+    }
+  }
+
+  handleDialogOk(): void {
+    this.showDialog = false;
+    sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+    this.executeReturn();
+  }
+
+  handleDialogCancel(): void {
+    this.showDialog = false;
+  }
+
+  private executeReturn(): void {
+    if (this.returnFn) {
+      this.returnFn();
+    }
+    this.router.navigate([this.returnPath]);
+  }
+}
+
+

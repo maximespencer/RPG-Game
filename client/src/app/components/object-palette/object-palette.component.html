@@ -1,0 +1,38 @@
+<app-toolbox-title>Objets</app-toolbox-title> 
+<div 
+  id="object-palette-list"
+  class="object-item-container"  
+  cdkDropList 
+  [cdkDropListData]="objectItemList" 
+  cdkDropListSortingDisabled 
+  cdkDropListAnchor
+  (cdkDropListDropped)="onDrop($event)"
+> 
+  @for (objectItem of objectItemList; track objectItem.type) { 
+    <app-object-item 
+      [objectItem]="objectItem"
+      cdkDrag 
+      [cdkDragData]="objectItem" 
+      [cdkDragPreviewContainer]="'global'" 
+      [matTooltip]="getObjectDescription(objectItem.type)" 
+      matTooltipPosition="below"
+
+      [class.empty]="objectCounter.get(objectItem.type) === 0"
+
+      [matBadge]="objectCounter.get(objectItem.type)"
+      matBadgeColor="primary"
+      matBadgeSize="medium"
+      matBadgePosition="above after"
+      [matBadgeHidden]="!objectCounter.get(objectItem.type)"
+      matBadgeOverlap="true" 
+    >
+      <app-object-item
+        *cdkDragPreview
+        [objectItem]="objectItem"
+        class="drag-preview"
+      ></app-object-item>
+    </app-object-item>
+  } @empty { 
+    <p>Aucun objet disponible</p> 
+  } 
+</div>

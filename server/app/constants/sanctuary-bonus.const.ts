@@ -1,0 +1,4 @@
+export const SANCTUARY_BONUS_NORMAL = 1;
+export const SANCTUARY_BONUS_DOUBLE = 2;
+export const SANCTUARY_BONUS_NOTHING = 0;
+

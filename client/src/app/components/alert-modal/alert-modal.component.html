@@ -1,0 +1,22 @@
+@if (message) {
+  <div class="modal-overlay">
+    <div class="modal-content" [ngClass]="type">
+      <p>{{ message }}</p>
+
+      @if (!autoClose) {
+        <div class="modal-buttons">
+          @for (button of buttons; track button; let i = $index) {
+            <button
+              (click)="handleButtonClick(button.action)"
+              [ngClass]="button.action"
+
+            >
+              {{ button.label }}
+            </button>
+          }
+        </div>
+
+      }
+    </div>
+  </div>
+}

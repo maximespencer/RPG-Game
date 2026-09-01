@@ -1,0 +1,41 @@
+<div
+  class="tile"
+  #tileDiv
+  
+  [style.backgroundImage]="'url(' + this.tileService.getTileImage(this.tile) + ')'" 
+  (click)="onTileLeftClick()"
+  (contextmenu)="onTileRightClick($event, tileDiv)"
+>
+    @if (hasItem(tile)) {
+        <div class="items-container">
+            @for (item of tile.items;track item) {
+                    <img
+                        class="tile-item"
+                        [src]="getItemImage(item)"
+                        [class.disabled]="isActiveSanctuary"
+                        [style.pointerEvents]="isActiveSanctuary ? 'none' : 'auto'"
+                        [ngClass]="{
+                        'starting-point-highlight': shouldHighlightStartingPoint(item)
+                      }"
+                />
+            
+            }
+        </div>
+    }
+
+    @if (tile.player) {
+        <div>
+            <img
+                class="tile-player"
+                [src]="getAvatarImage(tile)"
+                alt="player avatar"
+            />
+        </div>
+    }
+
+    @if (tile.type === tileType.Teleportation) {
+        <div class="teleport-badge">
+          {{ getTeleportationBadge() }}
+        </div>
+      }
+</div>

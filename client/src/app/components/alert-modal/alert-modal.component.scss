@@ -1,0 +1,139 @@
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  font-family: 'Pixelify Sans', sans-serif;
+  background: #ffd6d6;
+  color: var(--black);
+  border: 3px solid var(--black);
+  box-shadow: 9px 9px 0 var(--black);
+  min-width: 300px;
+  max-width: 500px;
+  padding: 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 12px;
+  animation: popupIn 0.25s ease-out;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.modal-content.error {
+  background: #ffd6d6;
+  box-shadow: 9px 9px 0 #ffb3b3;
+  color: #7a0000;
+}
+
+.modal-content.success {
+  background: #d6ffd6;
+  box-shadow: 9px 9px 0 #b3ffb3;
+  color: #007a00;
+}
+
+.modal-content.warning {
+  background: #fff1c2;
+  box-shadow: 9px 9px 0 #ffe08a;
+  color: #a36a00;
+}
+
+.modal-content.info {
+  background: #d9eaff;
+  box-shadow: 9px 9px 0 #a4c7ff;
+  color: #003366;
+}
+
+.modal-content p {
+  font-size: 1.2rem;
+  font-weight: 800;
+  margin-bottom: 1.5rem;
+  line-height: 1.4;
+}
+
+.modal-content .modal-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.modal-content button {
+  font-family: 'Pixelify Sans', sans-serif;
+  font-size: 16px;
+  padding: 8px 14px;
+  border: 3px solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-radius: 6px;
+  min-width: 110px;
+}
+
+.modal-content.error button {
+  background: #ff4d4d;
+  color: white;
+}
+.modal-content.error button:hover {
+  background: #ff1a1a;
+  translate: 1.5px 1.5px;
+  box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.modal-content.success button {
+  background: #4dff4d;
+  color: black;
+}
+.modal-content.success button:hover {
+  background: #1aff1a;
+}
+
+.modal-content.warning button {
+  background: #ffd966;
+  color: #5a3f00;
+}
+.modal-content.warning button:hover {
+  background: #ffcc33;
+  translate: 1.5px 1.5px;
+  box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.modal-content.info button.reject {
+  background: #ec4bb4;
+  color: black;
+}
+
+.modal-content.info button.reject:hover {
+  background: #ff5abc;
+}
+
+.modal-content.info button.accept {
+  background: #40ffc9;
+  color: black;
+}
+
+.modal-content.info button.accept:hover {
+  background: #0aebab;
+}
+
+@keyframes popupIn {
+  from {
+    opacity: 0;
+    transform: translateY(-15px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+
