@@ -6,6 +6,12 @@ Le code contient 2 projets séparés :
 -   client : le site Web fait avec le cadriciel(_framework_) **Angular**.
 -   serveur : le serveur dynamique bâti avec la librairie **Express** ou **NestJs** ([selon votre choix](#choix-du-serveur)).
 
+## Répertoire `common/`
+
+Le répertoire `common/` regroupe les interfaces, les énumérations et les constantes TypeScript partagées entre le client lourd Angular et le serveur. Malgré son nom, « common » désigne uniquement le code commun à ces deux applications et n'implique pas le client léger.
+
+Le client léger, développé en Dart, n'accède pas directement au contenu de `common/` et ne dépend pas de ce répertoire. Lorsque des structures de données équivalentes sont nécessaires, elles sont définies séparément en Dart dans le projet du client léger, conformément aux contrats d'échange exposés par le serveur.
+
 # Documentation supplémentaire
 
 ## Guide de contribution
