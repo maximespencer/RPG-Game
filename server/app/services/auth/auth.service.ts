@@ -37,4 +37,17 @@ export class AuthService {
 
         return user.id;
     }
+
+    // Called server-side when the client's socket disconnects without having explicitly signed
+    // out (crash, network loss, killed process) - release_session() only resets the caller's own
+    // auth.uid(), so there is no session/JWT to invoke it with here. The service_role key bypasses
+    // RLS instead, which is safe precisely because this only ever runs from trusted server code.
+    async releaseSessionForUser(userId: string): Promise<void> {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online/session_id are the Supabase column names
+        const { error } = await this.supabaseAdmin.from('profiles').update({ is_online: false, session_id: null }).eq('id', userId);
+
+        if (error) {
+            throw new InternalServerErrorException('Impossible de libérer la session');
+        }
+    }
 }
