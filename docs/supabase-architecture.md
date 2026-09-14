@@ -1,0 +1,117 @@
+# Architecture Supabase
+
+Portée de ce document : comment Supabase est utilisé dans ce projet, pourquoi la séparation est faite ainsi, et les lacunes connues à la date de la dernière révision.
+
+## Ce à quoi Supabase sert — et ne sert pas
+
+Supabase gère **uniquement l'identité** : l'inscription, la connexion, l'application de la règle « déjà connecté ailleurs » via la session, et le profil du compte (pseudonyme, avatar, statut en ligne). Il possède exactement une table (`public.profiles`) en plus de la table intégrée `auth.users` de Supabase.
+
+Tout le reste — cartes, parties, salles, combat, tours, déplacement, clavardage, statistiques — est dans **MongoDB**, accédé via le serveur NestJS (`server/app/app.module.ts`, `MongooseModule`). Supabase et la couche de données du jeu sont délibérément séparés ; il n'y a aucun référencement croisé entre eux au-delà de `profiles.id` qui correspond à un `auth.users.id` de Supabase.
+
+## Le modèle à deux acteurs
+
+```
+                    ┌─────────────────────────┐
+                    │   heavy_client (Angular) │
+                    └───────────┬─────────────┘
+                                │
+              ┌─────────────────┴──────────────────┐
+              │                                     │
+   clé anon + JWT de l'utilisateur          HTTP + JWT de l'utilisateur
+   (SupabaseService)                       (finalizeAccountDeletion)
+              │                                     │
+              ▼                                     ▼
+   ┌────────────────────┐               ┌───────────────────────┐
+   │  Supabase (Postgres  │               │   Serveur NestJS       │
+   │  + Auth + PostgREST) │               │  (server/app/services/ │
+   │                      │               │   auth/auth.service)   │
+   │  RLS + RPC           │◄──────────────┤  clé service_role       │
+   │  SECURITY DEFINER    │  API admin    │  (jamais dans le client)│
+   └────────────────────┘               └───────────────────────┘
+```
+
+La plupart des opérations d'authentification/profil vont **directement du navigateur vers Supabase** en utilisant la clé publique `anon` — aucune implication de NestJS, aucune entrée de journal côté serveur pour ces appels. La seule exception est la suppression définitive de compte, qui nécessite la clé `service_role` (contourne RLS, peut appeler `auth.admin.deleteUser`) et doit donc résider côté serveur.
+
+Cette séparation est intentionnelle et correspond au modèle même de Supabase : la clé `anon` est un identifiant public, non secret, du projet, et non une information d'authentification à protéger. Ce qui applique réellement le contrôle d'accès, c'est la **Row Level Security (RLS)** dans Postgres, ainsi qu'une poignée de fonctions `SECURITY DEFINER` à portée restreinte pour les rares cas nécessitant une élévation contrôlée au-delà de la portée par ligne de RLS. `service_role` est la seule information d'authentification qui ne doit jamais atteindre le client, et c'est le cas — elle n'existe que dans `server/.env` (`SUPABASE_SERVICE_ROLE_KEY`) et dans `AuthService`.
+
+## Côté client : `SupabaseService`
+
+`heavy_client/src/app/services/supabase/supabase.service.ts` est le point de contact unique avec Supabase depuis l'application. Il crée paresseusement un `SupabaseClient` à partir de `environment.supabaseUrl` / `environment.supabaseAnonKey` (`heavy_client/src/environments/environment.ts` pour le développement, `environment.prod.ts` pour la production — **les deux sont actuellement vides**, ils doivent être remplis pour chaque environnement avant que ce build puisse communiquer avec Supabase).
+
+| Méthode | Ce qu'elle fait | Communique avec |
+|---|---|---|
+| `signUpWithProfile(email, password, username, avatar)` | Crée la ligne `auth.users`, puis insère la ligne `profiles` correspondante ; annule l'utilisateur d'authentification si l'insertion du profil échoue (voir ci-dessous) | `auth.signUp` + insertion dans `profiles` |
+| `signInWithPassword(identifier, password)` | Résout un pseudonyme en courriel si nécessaire, connecte l'utilisateur, puis réclame le créneau de session unique | RPC `resolve_login_email`, `auth.signInWithPassword`, RPC `claim_session` |
+| `signOut()` | Libère le créneau de session, puis déconnecte l'utilisateur | RPC `release_session`, `auth.signOut` |
+| `getProfile(userId)` / `updateProfile(userId, changes)` | Lit/met à jour le profil de l'appelant (pseudonyme, avatar) | Lecture/mise à jour de `profiles` |
+| `checkUsernameAvailable` / `checkEmailAvailable` | Retour en direct sur la disponibilité pendant l'inscription | RPC (voir « Compromis sur l'énumération » ci-dessous) |
+| `updatePassword(newPassword)` | Change le mot de passe de l'utilisateur connecté | `auth.updateUser` |
+| `softDeleteOwnProfile()` | Anonymise le profil (`username = '[supprimé]'`, `is_deleted = true`) — ne touche **pas** à `auth.users` | RPC `soft_delete_own_profile` |
+| `finalizeAccountDeletion(accessToken)` | Appelle le serveur NestJS pour supprimer définitivement la ligne `auth.users` | `DELETE {serverUrl}/api/auth/delete-account` |
+
+## Couche base de données : `public.profiles`
+
+Définie dans `server/supabase/migrations/0001_account_management.sql` (appliquée manuellement via l'éditeur SQL — il n'existe pas encore d'historique de migrations suivi par CLI pour ce projet, `list_migrations` retourne un résultat vide).
+
+```sql
+create table public.profiles (
+    id uuid primary key references auth.users (id) on delete cascade,
+    username text not null,
+    avatar text not null,
+    is_online boolean not null default false,
+    session_id uuid,
+    is_deleted boolean not null default false,
+    created_at timestamptz not null default now()
+);
+```
+
+Politiques RLS :
+
+- **Select** : tout utilisateur `authenticated` peut lire tous les profils (`using (true)`) — c'est voulu, puisque les joueurs doivent voir le pseudonyme, l'avatar et le statut en ligne des autres dans un contexte multijoueur.
+- **Insert** : `to authenticated with check (auth.uid() = id)` — un utilisateur ne peut créer que la ligne de profil correspondant à son propre id d'authentification.
+- **Update** : `to authenticated using (auth.uid() = id) with check (auth.uid() = id)` — un utilisateur ne peut mettre à jour que sa propre ligne. (Possède correctement à la fois `USING` et `WITH CHECK` — une paire souvent oubliée ; voir Lacunes connues pour la mise en garde au niveau des colonnes que cela ne couvre pas.)
+
+### Pourquoi des RPC plutôt que des requêtes simples, pour certaines choses
+
+Cinq fonctions Postgres `SECURITY DEFINER` existent spécifiquement parce que RLS seul ne peut pas exprimer ce dont elles ont besoin :
+
+- `check_username_available` / `check_email_available` — doivent vérifier l'existence (`profiles.username`, `auth.users.email`) sans jamais exposer les lignes sous-jacentes à `anon`/`authenticated`. `auth.users` en particulier n'est sélectionnable par aucun de ces deux rôles ; la fonction n'expose qu'un booléen.
+- `resolve_login_email` — transforme un pseudonyme en courriel pour que la connexion accepte l'un ou l'autre, encore une fois sans exposer directement la jointure `profiles`↔`auth.users`.
+- `claim_session` / `release_session` — implémentent le rejet de connexion si déjà connecté ailleurs, ce qui nécessite une lecture puis une écriture conditionnelle sur sa propre ligne (verrou `for update` inclus) — non exprimable comme politique de visibilité de ligne.
+- `soft_delete_own_profile` — anonymise la ligne en une seule étape atomique (réinitialisation du pseudonyme + indicateur `is_deleted`), indépendamment de la forme du paramètre `changes` fourni par le client que `updateProfile` accepte.
+
+## Flux d'authentification
+
+**Inscription :** `signUpWithProfile()` appelle `auth.signUp()`, qui crée `auth.users` et — **seulement si la confirmation par courriel est désactivée sur le projet** (Dashboard → Authentication → Providers → Email) — retourne immédiatement une session active. L'étape suivante insère dans `profiles`, ce qui nécessite cette session (`auth.uid() = id` dans la politique INSERT). Si l'insertion échoue après que l'utilisateur d'authentification a déjà été créé, `signUpWithProfile()` appelle désormais `rollbackOrphanedSignUp()`, qui réutilise `finalizeAccountDeletion()` (le même point de terminaison qu'utilise le flux de suppression de compte d'un utilisateur) avec le jeton d'accès qui vient d'être émis, supprimant la ligne `auth.users` orpheline avant de relancer l'erreur d'origine. Cela ne fonctionne que lorsqu'une session a réellement été retournée — avec la confirmation encore activée, il n'y a pas encore de jeton, et l'annulation ne fait rien (documenté dans le code comme une limitation connue).
+
+**Connexion :** `resolve_login_email` → `auth.signInWithPassword` → `claim_session`. Si `claim_session` lève une exception (`ACCOUNT_ALREADY_ONLINE`, c.-à-d. que `is_online` était déjà `true`), le client se déconnecte immédiatement et affiche « déjà connecté ailleurs » — le compte n'est jamais laissé dans un état connecté côté client mais rejeté par l'application.
+
+**Déconnexion :** `release_session` (efface `is_online`/`session_id`) puis `auth.signOut()`.
+
+**La suppression de compte** est à deux niveaux, par conception :
+- `softDeleteOwnProfile()` (client, RPC protégée par RLS) — anonymise le profil immédiatement, laisse le compte d'authentification lui-même intact.
+- `finalizeAccountDeletion()` (client) → NestJS `DELETE /api/auth/delete-account` → `AuthService.deleteAccount()` (serveur, `service_role`) — supprime définitivement la ligne `auth.users` pour que le courriel redevienne réutilisable. Cette étape nécessite `service_role` et c'est la raison pour laquelle un serveur NestJS existe dans le chemin d'authentification, plutôt que de tout laisser faire au client.
+
+## Durcissement appliqué (2026-09-14)
+
+Deux correctifs issus de la révision ci-dessous ont été appliqués directement au projet en production et consignés dans `server/supabase/migrations/0002_tighten_profile_and_rpc_grants.sql` :
+
+1. **Restriction au niveau des colonnes sur le UPDATE de `profiles`.** RLS régit les lignes, pas les colonnes — la politique `USING`/`WITH CHECK (auth.uid() = id)` seule permettait à un utilisateur de mettre à jour *n'importe quelle* colonne de sa propre ligne via un appel PostgREST direct, y compris `is_online`, `session_id` et `is_deleted`, même si celles-ci sont censées être gérées exclusivement par `claim_session`/`release_session`/`soft_delete_own_profile`. Corrigé avec une permission au niveau des colonnes en plus de RLS :
+   ```sql
+   revoke update on public.profiles from authenticated;
+   grant update (username, avatar) on public.profiles to authenticated;
+   ```
+   Vérifié via `information_schema.column_privileges` : `authenticated` a désormais UPDATE sur exactement `username` et `avatar`.
+
+2. **Fonctions `SECURITY DEFINER` exécutables par `anon` alors qu'elles ne le devraient pas.** L'hypothèse de départ — « Postgres accorde `EXECUTE` à `PUBLIC` par défaut, et le `grant ... to authenticated` de la migration n'a jamais révoqué cela » — s'est avérée à moitié vraie. `revoke execute ... from public` a été appliqué en premier et n'a fait **aucune différence** ; l'interrogation directe de `information_schema.routine_privileges` a montré que `anon` détenait sa propre permission **explicite** d'EXECUTE sur `claim_session`/`release_session`/`soft_delete_own_profile`, distincte de `PUBLIC`. C'est un comportement par défaut propre à Supabase (pas du Postgres standard) : les projets hébergés de Supabase accordent automatiquement EXECUTE sur chaque nouvelle fonction du schéma `public` à la fois à `anon` et à `authenticated`, indépendamment de ce que la migration elle-même a explicitement accordé. Le correctif réel devait cibler le rôle directement :
+   ```sql
+   revoke execute on function public.claim_session(), public.release_session(), public.soft_delete_own_profile() from anon;
+   ```
+   Une nouvelle exécution de `get_advisors` (sécurité) l'a confirmé : le résultat `anon_security_definer_function_executable` est passé de 6 fonctions à exactement les 3 censées rester accessibles par `anon` (`check_email_available`, `check_username_available`, `resolve_login_email`). `authenticated` apparaît toujours sur les 6 dans le rapport de l'advisor — c'est attendu et correct, puisque les six sont destinées soit à un usage avant connexion (`anon`), soit à un usage une fois connecté (`authenticated`) ; l'advisor ne déduit pas l'intention, il ne fait que rapporter l'accessibilité par rôle.
+   **Leçon à retenir pour la prochaine fois :** ne pas présumer *quelle* permission est responsable d'un droit non désiré sur un projet Supabase — `PUBLIC` est le comportement par défaut du Postgres standard, mais Supabase superpose ses propres permissions par défaut à `anon`/`authenticated`. Interroger `information_schema.routine_privileges` (ou `column_privileges` pour les tables) pour voir le véritable bénéficiaire avant d'écrire le `REVOKE`, puis vérifier avec `get_advisors` après coup.
+
+## Lacunes connues restantes
+
+3. **Avertissement de performance RLS sur les politiques insert/update de `profiles` :** `auth.uid() = id` se réévalue à chaque ligne au lieu d'une seule fois par requête. Sans conséquence à l'échelle actuelle (0 ligne) ; à corriger en l'encapsulant en `(select auth.uid()) = id` avant que cela ne devienne significatif à grande échelle. Pas encore appliqué.
+4. **L'énumération de courriels/pseudonymes est un compromis connu et accepté**, pas un oubli : `check_email_available`/`check_username_available` existent spécifiquement pour donner un retour en direct sur la disponibilité pendant l'inscription, ce qui signifie forcément que n'importe qui peut vérifier si un courriel/pseudonyme est déjà enregistré. Acceptable pour ce projet ; si cela doit un jour être corrigé, c'est un levier de limitation de débit/captcha du tableau de bord Supabase, pas un changement de schéma.
+5. **Les changements de schéma ne sont pas suivis par CLI.** `list_migrations` sur le projet en production retourne un résultat vide ; les fichiers SQL sous `server/supabase/migrations/` sont exécutés à la main selon les commentaires d'en-tête (`0001` et maintenant `0002`). Cela convient pour une petite équipe, mais les fichiers du dépôt et la base de données en production peuvent silencieusement diverger l'un de l'autre, sans outil de comparaison pour le détecter. Envisager d'adopter `supabase db pull`/des migrations suivies par CLI si le schéma commence à changer plus fréquemment.
