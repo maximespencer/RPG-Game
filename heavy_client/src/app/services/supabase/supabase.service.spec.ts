@@ -74,7 +74,25 @@ describe('SupabaseService', () => {
       expect(id).toBe('user-1');
       expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password123' });
       // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
-      expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1, is_online: true });
+      expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1, is_online: false });
+    });
+
+    it('should sign back out when signUp() implicitly created a session, so the account starts logged out', async () => {
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
+      mockClient.from.and.returnValue({ insert: jasmine.createSpy('insert').and.resolveTo({ error: null }) });
+
+      await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1);
+
+      expect(authSpy.signOut).toHaveBeenCalled();
+    });
+
+    it('should not attempt to sign out when signUp() did not return a session', async () => {
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: null }, error: null });
+      mockClient.from.and.returnValue({ insert: jasmine.createSpy('insert').and.resolveTo({ error: null }) });
+
+      await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1);
+
+      expect(authSpy.signOut).not.toHaveBeenCalled();
     });
 
     it('should map an "already registered" error to EmailTaken without touching profiles', async () => {
