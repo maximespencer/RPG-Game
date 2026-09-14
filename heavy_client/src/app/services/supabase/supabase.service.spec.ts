@@ -2,6 +2,7 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { environment } from 'src/environments/environment';
 import { SupabaseService } from './supabase.service';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- field name comes from Supabase's Session type
@@ -48,6 +49,18 @@ describe('SupabaseService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  it('should map a misconfigured Supabase URL to ServiceUnavailable instead of the SDK internal message', async () => {
+    service['supabaseClient'] = undefined;
+    const originalUrl = environment.supabaseUrl;
+    environment.supabaseUrl = '';
+
+    try {
+      await expectAsync(service.getSession()).toBeRejectedWithError(AuthMessages.ServiceUnavailable);
+    } finally {
+      environment.supabaseUrl = originalUrl;
+    }
   });
 
   describe('signUpWithProfile', () => {

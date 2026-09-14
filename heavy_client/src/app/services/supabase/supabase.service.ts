@@ -163,7 +163,11 @@ export class SupabaseService {
   // Lazy, like SocketClientService.ensureSocketConnected(): avoids crashing at startup while supabaseUrl/supabaseAnonKey are still unset in environment.ts.
   private get client(): SupabaseClient {
     if (!this.supabaseClient) {
-      this.supabaseClient = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+      try {
+        this.supabaseClient = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+      } catch {
+        throw new Error(AuthMessages.ServiceUnavailable);
+      }
     }
     return this.supabaseClient;
   }
