@@ -18,5 +18,5 @@ export enum AuthMessages {
   DeleteGenericError = 'Impossible de supprimer le compte. Veuillez réessayer.',
   ProfileUpdateSuccess = 'Profil mis à jour avec succès !',
   ProfileUpdateError = 'Impossible de mettre à jour le profil.',
-  ServiceUnavailable = 'Le serveur est temporairement indisponible (503). Veuillez réessayer plus tard.',
+  ServiceUnavailable = 'Le service d\'authentification est temporairement indisponible. Veuillez réessayer plus tard.',
 }
