@@ -20,6 +20,7 @@ describe('GeneralChatSessionService', () => {
   let socketClientSpy: jasmine.SpyObj<SocketClientService>;
 
   const user: UserProfile = { id: 'user-1', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true };
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- access_token is the Supabase Session field name
   const session = { access_token: 'token-abc' } as Session;
 
   beforeEach(() => {

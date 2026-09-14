@@ -57,7 +57,7 @@ describe('SocketClientService', () => {
 
     service.send('first');
     service.send('second');
-    service.on('third', () => {});
+    service.on('third', jasmine.createSpy('mockCallback'));
 
     expect(service.connect).toHaveBeenCalledTimes(1);
   });
