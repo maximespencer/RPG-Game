@@ -12,6 +12,20 @@ export class AuthService {
 
     // Requires the service_role key to permanently delete the auth.users row and free the email; must never run client-side.
     async deleteAccount(accessToken: string): Promise<void> {
+        const user = await this.verifyAccessToken(accessToken);
+
+        const { error: deleteError } = await this.supabaseAdmin.auth.admin.deleteUser(user);
+
+        if (deleteError) {
+            throw new InternalServerErrorException('Impossible de supprimer le compte');
+        }
+    }
+
+    async verifyAccessToken(accessToken: string): Promise<string> {
+        if (!accessToken) {
+            throw new UnauthorizedException('Jeton de session manquant');
+        }
+
         const {
             data: { user },
             error: getUserError,
@@ -21,10 +35,6 @@ export class AuthService {
             throw new UnauthorizedException('Jeton de session invalide');
         }
 
-        const { error: deleteError } = await this.supabaseAdmin.auth.admin.deleteUser(user.id);
-
-        if (deleteError) {
-            throw new InternalServerErrorException('Impossible de supprimer le compte');
-        }
+        return user.id;
     }
 }
