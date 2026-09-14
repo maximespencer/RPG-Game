@@ -5,7 +5,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { CharacterInfoComponent } from '@app/components/character-info/character-info.component';
-import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
 import { CombatComponent } from '@app/components/combat/combat.component';
 import { GameBoardComponent } from '@app/components/game-board/game-board.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
@@ -30,7 +29,6 @@ import { Subscription } from 'rxjs';
   imports: [
     MatIconModule,
     PageHeaderComponent,
-    ChatBoxComponent,
     PlayerCardComponent,
     CharacterInfoComponent,
     GameBoardComponent,
@@ -246,10 +244,6 @@ export class GamePageComponent implements OnInit, OnDestroy {
 
   protected isActionMode(): boolean {
     return this.gameCoordinator.isActionMode;
-  }
-
-  protected getGameRoomId(): string | null {
-    return this.gameCoordinator.roomId;
   }
 
   protected refuseFlagRequest() {
