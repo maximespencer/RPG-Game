@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 
 const getUser = jest.fn();
 const deleteUser = jest.fn();
+const update = jest.fn();
 const updateEq = jest.fn();
 
 jest.mock('@supabase/supabase-js', () => ({
@@ -14,7 +15,7 @@ jest.mock('@supabase/supabase-js', () => ({
             admin: { deleteUser },
         },
         from: jest.fn(() => ({
-            update: jest.fn(() => ({ eq: updateEq })),
+            update,
         })),
     })),
 }));
@@ -25,7 +26,9 @@ describe('AuthService', () => {
     beforeEach(async () => {
         getUser.mockReset();
         deleteUser.mockReset();
+        update.mockReset();
         updateEq.mockReset();
+        update.mockReturnValue({ eq: updateEq });
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
@@ -89,11 +92,13 @@ describe('AuthService', () => {
     });
 
     describe('releaseSessionForUser', () => {
-        it('should reset is_online and session_id for the given user', async () => {
+        it('should reset is_online for the given user', async () => {
             updateEq.mockResolvedValue({ error: null });
 
             await service.releaseSessionForUser('user-1');
 
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
+            expect(update).toHaveBeenCalledWith({ is_online: false });
             expect(updateEq).toHaveBeenCalledWith('id', 'user-1');
         });
 

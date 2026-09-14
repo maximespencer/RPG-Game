@@ -142,8 +142,8 @@ export class SupabaseService {
 
   private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {
     // is_online starts false and is only ever set by claim_session(), during an actual login. Setting it
-    // true here left every freshly created account "already online" with no claimed session_id, so the
-    // very next real login was rejected as ACCOUNT_ALREADY_ONLINE.
+    // true here left every freshly created account "already online" with no session actually claimed,
+    // so the very next real login was rejected as ACCOUNT_ALREADY_ONLINE.
     // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name (see migration 0001)
     const { error } = await this.client.from('profiles').insert({ id, username, avatar, is_online: false });
     if (error) {

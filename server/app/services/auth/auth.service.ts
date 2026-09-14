@@ -43,8 +43,8 @@ export class AuthService {
     // auth.uid(), so there is no session/JWT to invoke it with here. The service_role key bypasses
     // RLS instead, which is safe precisely because this only ever runs from trusted server code.
     async releaseSessionForUser(userId: string): Promise<void> {
-        // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online/session_id are the Supabase column names
-        const { error } = await this.supabaseAdmin.from('profiles').update({ is_online: false, session_id: null }).eq('id', userId);
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
+        const { error } = await this.supabaseAdmin.from('profiles').update({ is_online: false }).eq('id', userId);
 
         if (error) {
             throw new InternalServerErrorException('Impossible de libérer la session');
