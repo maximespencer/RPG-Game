@@ -66,6 +66,10 @@
   margin-top: 10px;
 }
 
+.modal-content .modal-buttons.align-right {
+  justify-content: flex-end;
+}
+
 .modal-content button {
   font-family: 'Pixelify Sans', sans-serif;
   font-size: 16px;
