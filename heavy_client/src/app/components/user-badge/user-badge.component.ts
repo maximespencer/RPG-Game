@@ -1,0 +1,31 @@
+import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+
+@Component({
+  selector: 'app-user-badge',
+  imports: [CommonModule, MatIconModule],
+  templateUrl: './user-badge.component.html',
+  styleUrl: './user-badge.component.scss',
+})
+export class UserBadgeComponent {
+  private readonly authStateService = inject(AuthStateService);
+  private readonly supabaseService = inject(SupabaseService);
+  private readonly router = inject(Router);
+
+  readonly currentUser$ = this.authStateService.currentUser$;
+
+  goToAccount(): void {
+    this.router.navigate(['/account']);
+  }
+
+  async logout(): Promise<void> {
+    await this.supabaseService.signOut();
+    this.authStateService.setCurrentUser(null);
+    this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
+  }
+}
