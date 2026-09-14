@@ -4,6 +4,9 @@ import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { SupabaseService } from './supabase.service';
 
+// eslint-disable-next-line @typescript-eslint/naming-convention -- field name comes from Supabase's Session type
+const mockSessionWithToken = { access_token: 'token-1' };
+
 describe('SupabaseService', () => {
   let service: SupabaseService;
   let httpMock: HttpTestingController;
@@ -49,7 +52,7 @@ describe('SupabaseService', () => {
 
   describe('signUpWithProfile', () => {
     it('should create the profile and return the new user id on success', async () => {
-      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: { access_token: 'token-1' } }, error: null });
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
       const insertSpy = jasmine.createSpy('insert').and.resolveTo({ error: null });
       mockClient.from.and.returnValue({ insert: insertSpy });
 
@@ -79,7 +82,7 @@ describe('SupabaseService', () => {
     });
 
     it('should roll back the orphaned auth user when profile creation fails and a session exists', fakeAsync(() => {
-      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: { access_token: 'token-1' } }, error: null });
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
       mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
 
       let rejection: Error | undefined;
@@ -105,7 +108,7 @@ describe('SupabaseService', () => {
     });
 
     it('should still surface the original profile-creation error even if the rollback request itself fails', fakeAsync(() => {
-      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: { access_token: 'token-1' } }, error: null });
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
       mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
 
       let rejection: Error | undefined;

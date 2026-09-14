@@ -167,7 +167,6 @@ export class GameStateFacadeService {
     this.boardState.updateBoard(newBoard);
 
 
-
     if (!this.turnState.isMyTurn) {
       this.updatesGame(newBoard, newPosition);
       return;
