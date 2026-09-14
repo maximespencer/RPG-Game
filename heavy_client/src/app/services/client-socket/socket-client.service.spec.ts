@@ -10,6 +10,10 @@ describe('SocketClientService', () => {
     mockSocket = jasmine.createSpyObj<Socket>('Socket', ['on', 'off', 'emit', 'disconnect'], {
       connected: false,
     });
+    // `active` is a readonly getter on the real Socket type, so createSpyObj's base
+    // properties (which would define it the same way) can't be reassigned later.
+    // Redefine it here as a plain writable property so tests can toggle it freely.
+    Object.defineProperty(mockSocket, 'active', { value: false, writable: true, configurable: true });
 
     TestBed.configureTestingModule({
       providers: [SocketClientService],
@@ -20,6 +24,7 @@ describe('SocketClientService', () => {
     spyOn(service, 'connect').and.callFake(() => {
       service['socket'] = mockSocket;
       mockSocket.connected = true;
+      (mockSocket as unknown as { active: boolean }).active = true;
     });
   });
 
@@ -27,20 +32,44 @@ describe('SocketClientService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should report the socket is alive if connected', () => {
-    service['socket'] = { connected: true } as Partial<Socket> as Socket;
+  it('should report the socket is alive while it is active, even before the handshake finishes', () => {
+    service['socket'] = { active: true, connected: false } as Partial<Socket> as Socket;
     expect(service.isSocketAlive()).toBeTrue();
   });
 
-  it('should report the socket is dead if not connected', () => {
-    service['socket'] = { connected: false } as Partial<Socket> as Socket;
+  it('should report the socket is dead once it is no longer active (e.g. after an explicit disconnect)', () => {
+    service['socket'] = { active: false, connected: false } as Partial<Socket> as Socket;
     expect(service.isSocketAlive()).toBeFalse();
+  });
+
+  it('should report the socket is dead when none has ever been created', () => {
+    expect(service.isSocketAlive()).toBeFalse();
+  });
+
+  it('should not open a second connection when a method is called again before the first connection finishes handshaking', () => {
+    (service.connect as jasmine.Spy).and.callFake(() => {
+      service['socket'] = mockSocket;
+      (mockSocket as { active: boolean }).active = true;
+      // mockSocket.connected stays false here: a real socket.io connection is
+      // "active" (subscribed to its manager) synchronously, well before the
+      // network handshake actually completes.
+    });
+
+    service.send('first');
+    service.send('second');
+    service.on('third', () => {});
+
+    expect(service.connect).toHaveBeenCalledTimes(1);
   });
 
   it('should call disconnect() on the socket', () => {
     service['socket'] = mockSocket;
     service.disconnect();
     expect(mockSocket.disconnect).toHaveBeenCalled();
+  });
+
+  it('should not throw when disconnect() is called before the socket has ever connected', () => {
+    expect(() => service.disconnect()).not.toThrow();
   });
 
   it('should call connect if socket is not alive when using on()', () => {
@@ -67,12 +96,29 @@ describe('SocketClientService', () => {
     expect(service.connect).toHaveBeenCalled();
   });
 
-  it('should call socket.off when unsubscribed from onObservable', () => {
+  it('should call socket.off with only the handler it registered when unsubscribed from onObservable', () => {
     service['socket'] = mockSocket;
     const mockObservable = service.onObservable('mockEvent');
     const mockSubscription = mockObservable.subscribe();
     mockSubscription.unsubscribe();
-    expect(mockSocket.off).toHaveBeenCalledWith('mockEvent');
+
+    const registeredHandler = (mockSocket.on as jasmine.Spy).calls.mostRecent().args[1];
+    expect(mockSocket.off).toHaveBeenCalledWith('mockEvent', registeredHandler);
+  });
+
+  it('should not remove another listener for the same event when one subscription unsubscribes', () => {
+    service['socket'] = mockSocket;
+    const firstObservable = service.onObservable('sharedEvent');
+    const secondObservable = service.onObservable('sharedEvent');
+    const firstSubscription = firstObservable.subscribe();
+    secondObservable.subscribe();
+
+    firstSubscription.unsubscribe();
+
+    const firstHandler = (mockSocket.on as jasmine.Spy).calls.all()[0].args[1];
+    const secondHandler = (mockSocket.on as jasmine.Spy).calls.all()[1].args[1];
+    expect(mockSocket.off).toHaveBeenCalledWith('sharedEvent', firstHandler);
+    expect(mockSocket.off).not.toHaveBeenCalledWith('sharedEvent', secondHandler);
   });
 
   it('should call connect if socket is not alive when using send()', () => {
