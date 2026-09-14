@@ -1,0 +1,69 @@
+import { Component } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
+import { AlertType } from '@app/enums/alert/alert-type.enum';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+
+@Component({
+  selector: 'app-login-page',
+  imports: [FormsModule, AlertModalComponent, MatIconModule],
+  templateUrl: './login-page.component.html',
+  styleUrl: './login-page.component.scss',
+})
+export class LoginPageComponent {
+  protected readonly alertType = AlertType;
+
+  identifier = '';
+  password = '';
+  isLoading = false;
+  errorMessage: string | null = null;
+  showPassword = false;
+
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly authStateService: AuthStateService,
+    private readonly router: Router,
+  ) {}
+
+  get isSubmitDisabled(): boolean {
+    return this.isLoading || !this.identifier || !this.password;
+  }
+
+  async submit(): Promise<void> {
+    if (this.isSubmitDisabled) return;
+
+    this.isLoading = true;
+    this.errorMessage = null;
+
+    try {
+      await this.supabaseService.signInWithPassword(this.identifier, this.password);
+
+      const session = await this.supabaseService.getSession();
+      if (session) {
+        const profile = await this.supabaseService.getProfile(session.user.id);
+        this.authStateService.setCurrentUser(profile);
+      }
+
+      this.router.navigate(['/home']);
+    } catch (err) {
+      this.errorMessage = (err as Error).message;
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  goToSignup(): void {
+    this.router.navigate(['/signup']);
+  }
+
+  togglePasswordVisibility(): void {
+    this.showPassword = !this.showPassword;
+  }
+
+  goBack(): void {
+    this.router.navigate(['/welcome']);
+  }
+}

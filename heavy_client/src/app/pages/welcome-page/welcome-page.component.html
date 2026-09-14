@@ -1,0 +1,24 @@
+@if (toastMessage) {
+  <app-alert-modal
+    [message]="toastMessage"
+    [type]="alertType.Success"
+    [autoClose]="true"
+    (action)="toastMessage = null">
+  </app-alert-modal>
+}
+
+<div class="container justified">
+  <h1 class="header-item">{{ title }}</h1>
+  <img src="assets\background-images\spaceship.gif" alt="Logo Projet" />
+
+  <section id="button-section" class="justified">
+    <div class="centered">
+      <button class="large-button" (click)="goToLogin()">Se connecter</button>
+      <button class="large-button" (click)="goToSignup()">Créer un compte</button>
+    </div>
+  </section>
+
+  <footer class="footer-item">
+    <h4 class="team-name">Équipe 404</h4>
+  </footer>
+</div>

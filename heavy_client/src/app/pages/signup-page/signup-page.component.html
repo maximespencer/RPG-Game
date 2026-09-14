@@ -1,0 +1,203 @@
+@if (errorMessage) {
+  <app-alert-modal
+    [message]="errorMessage"
+    [type]="alertType.Error"
+    [buttons]="[{ label: 'OK', action: 'close' }]"
+    (action)="errorMessage = null">
+  </app-alert-modal>
+}
+
+<button type="button" class="back-button return-button" (click)="goBack()">
+  <mat-icon>arrow_back_ios</mat-icon>
+  Retour
+</button>
+
+<div class="form-container">
+  <h1 class="form-title">Créer un compte</h1>
+
+  <div class="form-fields">
+    <div class="input-section">
+      <div class="field-label">
+        Courriel
+        @if (!email) {
+          <span class="required-flag">* obligatoire</span>
+        }
+      </div>
+      <div class="input-wrapper">
+        <input
+          type="email"
+          placeholder="nom@domaine.com"
+          autocomplete="email"
+          [(ngModel)]="email"
+          (ngModelChange)="onEmailInput()"
+          (blur)="onEmailBlur()"
+          (keydown.enter)="submit()" />
+        @if (emailAvailable) {
+          <svg class="valid-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span class="sr-only" aria-live="polite">Courriel disponible</span>
+        } @else if (email && emailError) {
+          <span class="error-tooltip" tabindex="0">
+            <svg class="invalid-x" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            <span class="tooltip-text" role="alert">{{ emailError }}</span>
+          </span>
+        }
+      </div>
+    </div>
+
+    <div class="input-section">
+      <div class="field-label">
+        Pseudonyme
+        @if (!username) {
+          <span class="required-flag">* obligatoire</span>
+        }
+      </div>
+      <div class="input-wrapper">
+        <input
+          type="text"
+          placeholder="3 à 15 caractères"
+          maxlength="15"
+          autocomplete="username"
+          [(ngModel)]="username"
+          (ngModelChange)="onUsernameInput()"
+          (blur)="onUsernameBlur()"
+          (keydown.enter)="submit()" />
+        @if (usernameAvailable) {
+          <svg class="valid-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span class="sr-only" aria-live="polite">Pseudonyme disponible</span>
+        } @else if (username && usernameError) {
+          <span class="error-tooltip" tabindex="0">
+            <svg class="invalid-x" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            <span class="tooltip-text" role="alert">{{ usernameError }}</span>
+          </span>
+        }
+      </div>
+    </div>
+
+    <div class="input-section">
+      <div class="field-label">
+        Mot de passe
+        @if (!password) {
+          <span class="required-flag">* obligatoire</span>
+        }
+      </div>
+      <div class="input-wrapper password-wrapper">
+        <input
+          [type]="showPassword ? 'text' : 'password'"
+          placeholder="Mot de passe"
+          autocomplete="new-password"
+          [(ngModel)]="password"
+          (ngModelChange)="validateConfirmPassword()"
+          (keydown.enter)="submit()" />
+        @if (isPasswordFieldValid) {
+          <svg class="valid-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span class="sr-only" aria-live="polite">Mot de passe valide</span>
+        } @else if (isPasswordFieldInvalid) {
+          <span class="error-tooltip" tabindex="0">
+            <svg class="invalid-x" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            <span class="tooltip-text" role="alert">Le mot de passe ne respecte pas les critères ci-dessous</span>
+          </span>
+        }
+        <button
+          type="button"
+          class="toggle-visibility"
+          (click)="togglePasswordVisibility()"
+          [attr.aria-label]="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'">
+          @if (showPassword) {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path
+                d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          } @else {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          }
+        </button>
+      </div>
+      <app-password-checklist [password]="password"></app-password-checklist>
+    </div>
+
+    <div class="input-section">
+      <div class="field-label">
+        Confirmer le mot de passe
+        @if (!confirmPassword) {
+          <span class="required-flag">* obligatoire</span>
+        }
+      </div>
+      <div class="input-wrapper password-wrapper">
+        <input
+          [type]="showConfirmPassword ? 'text' : 'password'"
+          placeholder="Confirmer le mot de passe"
+          autocomplete="new-password"
+          [(ngModel)]="confirmPassword"
+          (ngModelChange)="validateConfirmPassword()"
+          (keydown.enter)="submit()" />
+        @if (confirmPassword && !confirmPasswordError) {
+          <svg class="valid-check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          <span class="sr-only" aria-live="polite">Les mots de passe correspondent</span>
+        } @else if (confirmPassword && confirmPasswordError) {
+          <span class="error-tooltip" tabindex="0">
+            <svg class="invalid-x" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+            <span class="tooltip-text" role="alert">{{ confirmPasswordError }}</span>
+          </span>
+        }
+        <button
+          type="button"
+          class="toggle-visibility"
+          (click)="toggleConfirmPasswordVisibility()"
+          [attr.aria-label]="showConfirmPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'">
+          @if (showConfirmPassword) {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path
+                d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          } @else {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <app-profile-picture-selector [avatars]="avatars" [selectedAvatar]="selectedAvatar" [required]="true" (avatarSelected)="selectAvatar($event)"></app-profile-picture-selector>
+
+  <div class="form-button">
+    <button class="submit-button" [disabled]="!isFormValid" (click)="submit()">
+      @if (isSubmitting) {
+        Création en cours...
+      } @else {
+        Créer mon compte
+      }
+    </button>
+  </div>
+
+  <p class="switch-link">
+    Déjà un compte ? <a (click)="goToLogin()">Se connecter</a>
+  </p>
+</div>
