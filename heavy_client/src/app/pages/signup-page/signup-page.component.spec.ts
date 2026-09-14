@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
-import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { SignupPageComponent } from './signup-page.component';
@@ -11,19 +10,16 @@ describe('SignupPageComponent', () => {
   let fixture: ComponentFixture<SignupPageComponent>;
   let routerSpy: jasmine.SpyObj<Router>;
   let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
-  let authStateSpy: jasmine.SpyObj<AuthStateService>;
 
   beforeEach(async () => {
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['checkEmailAvailable', 'checkUsernameAvailable', 'signUpWithProfile']);
-    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser']);
 
     await TestBed.configureTestingModule({
       imports: [SignupPageComponent],
       providers: [
         { provide: Router, useValue: routerSpy },
         { provide: SupabaseService, useValue: supabaseServiceSpy },
-        { provide: AuthStateService, useValue: authStateSpy },
       ],
     }).compileComponents();
 
@@ -89,7 +85,7 @@ describe('SignupPageComponent', () => {
     expect(supabaseServiceSpy.checkEmailAvailable).not.toHaveBeenCalled();
   });
 
-  it('should sign up, create the profile, set the current user and navigate home on submit', async () => {
+  it('should sign up and navigate to the login page on submit', async () => {
     component.email = 'a@b.com';
     component.username = 'newPlayer';
     component.password = 'Password123!';
@@ -105,8 +101,7 @@ describe('SignupPageComponent', () => {
     await component.submit();
 
     expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'newPlayer', AvatarEnum.Avatar2);
-    expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar2, isOnline: true });
-    expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/login']);
   });
 
   it('should surface the signup error and re-enable submission on failure', async () => {

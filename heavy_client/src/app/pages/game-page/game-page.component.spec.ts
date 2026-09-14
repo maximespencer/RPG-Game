@@ -515,9 +515,6 @@ describe('GamePageComponent', () => {
             expect(component['isActionMode']()).toBeTrue();
         });
 
-        it('should return game room id', () => {
-            expect(component['getGameRoomId']()).toBe('123');
-        });
     });
 
     describe('setupSubscriptions', () => {

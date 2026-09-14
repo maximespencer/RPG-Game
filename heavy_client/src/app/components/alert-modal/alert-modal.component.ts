@@ -16,6 +16,8 @@ export class AlertModalComponent implements OnChanges {
     { label: 'OK', action: 'close' }
   ];
 
+  @Input() buttonsAlign: 'center' | 'right' = 'center';
+
   @Input() autoClose = false;
   @Input() autoCloseDelay = 2500;
 

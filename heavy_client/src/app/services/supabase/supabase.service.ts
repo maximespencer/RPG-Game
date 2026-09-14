@@ -43,6 +43,13 @@ export class SupabaseService {
       throw profileError;
     }
 
+    // signUp() auto-authenticates the client when email confirmation is disabled. Signing back out
+    // here keeps account creation from silently granting a session: the user must still log in
+    // through signInWithPassword()/claim_session() to be considered "online".
+    if (data.session) {
+      await this.client.auth.signOut();
+    }
+
     return data.user.id;
   }
 
@@ -132,8 +139,11 @@ export class SupabaseService {
   }
 
   private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {
+    // is_online starts false and is only ever set by claim_session(), during an actual login. Setting it
+    // true here left every freshly created account "already online" with no claimed session_id, so the
+    // very next real login was rejected as ACCOUNT_ALREADY_ONLINE.
     // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name (see migration 0001)
-    const { error } = await this.client.from('profiles').insert({ id, username, avatar, is_online: true });
+    const { error } = await this.client.from('profiles').insert({ id, username, avatar, is_online: false });
     if (error) {
       throw new Error(AuthMessages.SignupGenericError);
     }

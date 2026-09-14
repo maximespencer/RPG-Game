@@ -62,4 +62,24 @@ describe('AuthService', () => {
 
         await expect(service.deleteAccount('valid-token')).rejects.toThrow(InternalServerErrorException);
     });
+
+    describe('verifyAccessToken', () => {
+        it('should return the user id for a valid access token', async () => {
+            getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+            await expect(service.verifyAccessToken('valid-token')).resolves.toBe('user-1');
+            expect(getUser).toHaveBeenCalledWith('valid-token');
+        });
+
+        it('should throw UnauthorizedException when the token cannot be resolved to a user', async () => {
+            getUser.mockResolvedValue({ data: { user: null }, error: { message: 'invalid' } });
+
+            await expect(service.verifyAccessToken('bad-token')).rejects.toThrow(UnauthorizedException);
+        });
+
+        it('should throw UnauthorizedException when no token is provided', async () => {
+            await expect(service.verifyAccessToken('')).rejects.toThrow(UnauthorizedException);
+            expect(getUser).not.toHaveBeenCalled();
+        });
+    });
 });

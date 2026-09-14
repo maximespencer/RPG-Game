@@ -8,13 +8,11 @@ import { ProfilePictureSelectorComponent } from '@app/components/profile-picture
 import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from '@app/consts/auth-consts';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
-import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
-import { UserProfile } from '@common/interfaces/user-profile.interface';
 
 const VALIDATION_DEBOUNCE_MS = 400;
 
@@ -52,7 +50,6 @@ export class SignupPageComponent implements OnDestroy {
 
   constructor(
     private readonly supabaseService: SupabaseService,
-    private readonly authStateService: AuthStateService,
     private readonly router: Router,
   ) {}
 
@@ -166,12 +163,9 @@ export class SignupPageComponent implements OnDestroy {
     this.errorMessage = null;
 
     try {
-      const userId = await this.supabaseService.signUpWithProfile(this.email, this.password, this.username, this.selectedAvatar.avatar);
+      await this.supabaseService.signUpWithProfile(this.email, this.password, this.username, this.selectedAvatar.avatar);
 
-      const profile: UserProfile = { id: userId, username: this.username, avatar: this.selectedAvatar.avatar, isOnline: true };
-      this.authStateService.setCurrentUser(profile);
-
-      this.router.navigate(['/home']);
+      this.router.navigate(['/login']);
     } catch (err) {
       this.errorMessage = (err as Error).message;
       this.isSubmitting = false;
