@@ -4,12 +4,14 @@ import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { MapErrorResponses } from '@app/enums/map-error-reponses.enum';
 import { AdminService } from '@app/services/admin/admin.service';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { EditorPopupService } from '@app/services/editor-popup/editor-popup.service';
 import { MapSocketService } from '@app/services/map-sockets/map-socket.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { TIMEOUT_DURATION } from '@common/constants/consts';
 import { Map } from '@common/interfaces/map.interface';
 import { mockMaps } from '@common/mocks/map-mocks';
-import { of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AdminPageComponent } from './admin-page.component';
 import SpyObj = jasmine.SpyObj;
 const routes: Routes = [];
@@ -41,7 +43,9 @@ describe('AdminPageComponent', () => {
         provideRouter(routes),
         { provide: AdminService, useValue: mockAdminServiceSpy },
         { provide: EditorPopupService, useValue: mockEditorPopupSpy },
-        { provide: MapSocketService, useValue: mockSocketService }
+        { provide: MapSocketService, useValue: mockSocketService },
+        { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+        { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
       ],
     }).compileComponents();
 
