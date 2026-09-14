@@ -2,6 +2,9 @@
 /out
 /node_modules
 
+# Environment variables (contains secrets)
+.env
+
 # Logs
 logs
 *.log

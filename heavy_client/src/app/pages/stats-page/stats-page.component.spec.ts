@@ -4,13 +4,15 @@ import { MatTableDataSource } from '@angular/material/table';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { PlayerStatsColumns } from '@app/enums/stats/player-stats-columns.consts';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { StatsService } from '@app/services/stats/stats.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameStats } from '@common/interfaces/game-stats.interface';
 import { PlayerStats } from '@common/interfaces/player-stats.interface';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { StatsPageComponent } from './stats-page.component';
 
@@ -72,6 +74,8 @@ describe('StatsPageComponent', () => {
         { provide: StatsService, useValue: mockStatsService },
         { provide: Router, useValue: routerSpy },
         { provide: ActivatedRoute, useValue: routeStub },
+        { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+        { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
       ],
     }).compileComponents();
 

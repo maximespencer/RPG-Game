@@ -9,7 +9,12 @@
   </button>
 }
   <span class="page-title">{{ title }}</span>
-  <span class="right-side-content">{{ rightSideContent }}</span>
+  <span class="right-side-content">
+    {{ rightSideContent }}
+    @if (showUserBadge) {
+      <app-user-badge></app-user-badge>
+    }
+  </span>
 </div>
 
 @if (showDialog) {

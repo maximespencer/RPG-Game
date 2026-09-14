@@ -40,13 +40,53 @@ describe('ChatboxSocketService', () => {
     });
 
     describe('onMessage', () => {
-        it('should listen for ReceiveMessage event', (done) => {
+        it('should listen for ReceiveMessage events scoped to the given room', (done) => {
             const mockMsg: ChatMessage = { sender: 'Player', content: 'hello', time: '11:11' };
-            socketClientSpy.onObservable.and.returnValue(of(mockMsg));
+            socketClientSpy.onObservable.and.returnValue(of({ roomId: 'room1', message: mockMsg }));
 
-            service.onMessage().subscribe((result) => {
+            service.onMessage('room1').subscribe((result) => {
                 expect(result).toEqual(mockMsg);
                 expect(socketClientSpy.onObservable).toHaveBeenCalledWith(ChatEvents.ReceiveMessage);
+                done();
+            });
+        });
+
+        it('should ignore ReceiveMessage events for a different room', () => {
+            const mockMsg: ChatMessage = { sender: 'Player', content: 'hello', time: '11:11' };
+            socketClientSpy.onObservable.and.returnValue(of({ roomId: 'other-room', message: mockMsg }));
+
+            const emitted: ChatMessage[] = [];
+            service.onMessage('room1').subscribe((result) => emitted.push(result));
+
+            expect(emitted).toEqual([]);
+        });
+    });
+
+    describe('joinGeneralChannel', () => {
+        it('should send a JoinGeneralChannel event with the access token', () => {
+            service.joinGeneralChannel('token-123');
+
+            expect(socketClientSpy.send).toHaveBeenCalledWith(ChatEvents.JoinGeneralChannel, { accessToken: 'token-123' });
+        });
+    });
+
+    describe('onGeneralChannelJoined', () => {
+        it('should listen for GeneralChannelJoined event', (done) => {
+            socketClientSpy.onObservable.and.returnValue(of(undefined));
+
+            service.onGeneralChannelJoined().subscribe(() => {
+                expect(socketClientSpy.onObservable).toHaveBeenCalledWith(ChatEvents.GeneralChannelJoined);
+                done();
+            });
+        });
+    });
+
+    describe('onGeneralChannelJoinRejected', () => {
+        it('should listen for GeneralChannelJoinRejected event', (done) => {
+            socketClientSpy.onObservable.and.returnValue(of(undefined));
+
+            service.onGeneralChannelJoinRejected().subscribe(() => {
+                expect(socketClientSpy.onObservable).toHaveBeenCalledWith(ChatEvents.GeneralChannelJoinRejected);
                 done();
             });
         });

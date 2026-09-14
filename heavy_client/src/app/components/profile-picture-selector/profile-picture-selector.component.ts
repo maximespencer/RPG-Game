@@ -1,0 +1,82 @@
+import {
+  Component,
+  EmbeddedViewRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnDestroy,
+  Output,
+  Renderer2,
+  TemplateRef,
+  ViewChild,
+  ViewContainerRef,
+} from '@angular/core';
+import { Avatar } from '@common/interfaces/avatar.interface';
+
+/**
+ * Lets a user pick their account profile picture (shown in signup and account settings).
+ * Not to be confused with `AvatarSelectorComponent`, which picks a game character's avatar.
+ */
+@Component({
+  selector: 'app-profile-picture-selector',
+  imports: [],
+  templateUrl: './profile-picture-selector.component.html',
+  styleUrls: ['./profile-picture-selector.component.scss']
+})
+export class ProfilePictureSelectorComponent implements OnDestroy {
+
+  @Output() avatarSelected: EventEmitter<Avatar> = new EventEmitter<Avatar>();
+  @Input() selectedAvatar?: Avatar | null;
+  @Input() avatars: Avatar[] = [];
+  @Input() required = false;
+
+  @ViewChild('pickerTemplate') private pickerTemplate!: TemplateRef<unknown>;
+
+  isPickerOpen = false;
+  private pickerView?: EmbeddedViewRef<unknown>;
+
+  constructor(
+    private readonly viewContainerRef: ViewContainerRef,
+    private readonly renderer: Renderer2,
+  ) {}
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.isPickerOpen) this.closePicker();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyPickerView();
+  }
+
+  openPicker(): void {
+    if (this.pickerView) return;
+
+    this.isPickerOpen = true;
+    this.pickerView = this.viewContainerRef.createEmbeddedView(this.pickerTemplate);
+    this.pickerView.rootNodes.forEach((node) => this.renderer.appendChild(document.body, node));
+    this.pickerView.detectChanges();
+  }
+
+  closePicker(): void {
+    this.isPickerOpen = false;
+    this.destroyPickerView();
+  }
+
+  selectAvatar(avatar: Avatar): void {
+    this.avatarSelected.emit(avatar);
+    this.closePicker();
+  }
+
+  protected canBeSelected(avatar: Avatar): boolean {
+    const isTaken = this.selectedAvatar?.isTaken;
+    return (!isTaken && avatar.avatar === this.selectedAvatar?.avatar);
+  }
+
+  private destroyPickerView(): void {
+    if (!this.pickerView) return;
+    this.pickerView.destroy();
+    this.pickerView = undefined;
+  }
+
+}

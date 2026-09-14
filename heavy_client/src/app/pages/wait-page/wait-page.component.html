@@ -10,7 +10,8 @@
   [title]="'PAGE D’ATTENTE'"
   [returnPath]="'/home'"
   [returnFn]="quit.bind(this)"
-  [warnMessage]="'Es-tu sûr de vouloir quitter la vue d’attente ?'">
+  [warnMessage]="'Es-tu sûr de vouloir quitter la vue d’attente ?'"
+  [showUserBadge]="true">
 </app-page-header>
 
 <div class="box-container">
@@ -59,12 +60,6 @@
     <div class="box-top">
       <img class="spaceship-img" src="assets/background-images/spaceship.gif" alt="Logo Projet" />
     </div>
-    
-    <app-chatbox class="chatbox"
-      [roomId]="getGameRoomId()"
-      [isJournalActive]="false"
-      [playerName]="myPlayerName"
-    ></app-chatbox>
   </div>
 </div>
 

@@ -2,11 +2,12 @@ import { Component, inject, Input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
+import { UserBadgeComponent } from '@app/components/user-badge/user-badge.component';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 
 @Component({
   selector: 'app-page-header',
-  imports: [DestructiveDialogComponent, MatIconModule],
+  imports: [DestructiveDialogComponent, MatIconModule, UserBadgeComponent],
   templateUrl: './page-header.component.html',
   styleUrls: ['./page-header.component.scss'],
 })
@@ -19,6 +20,7 @@ export class PageHeaderComponent {
   @Input() warnMessage: string = '';
   @Input() buttonMessage?: string = 'Retour';
   @Input() rightSideContent: string = '';
+  @Input() showUserBadge: boolean = false;
 
   showDialog = false;
 

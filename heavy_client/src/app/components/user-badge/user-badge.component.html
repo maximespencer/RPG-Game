@@ -1,0 +1,11 @@
+@if (currentUser$ | async; as user) {
+  <div class="user-badge">
+    <button class="user-identity" (click)="goToAccount()">
+      <img [src]="user.avatar" alt="Avatar" class="user-avatar" />
+      <span class="user-name">{{ user.username }}</span>
+    </button>
+    <button class="logout-button" (click)="logout()" title="Se déconnecter">
+      <mat-icon>logout</mat-icon>
+    </button>
+  </div>
+}

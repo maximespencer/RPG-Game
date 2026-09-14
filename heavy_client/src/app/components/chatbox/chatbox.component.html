@@ -1,21 +1,23 @@
 <div class="chatbox">
-  <div class="chatbox-tabs">
-    <button
-      class="tab"
-      [class.active]="activeTab === chatboxTabs.Chat"
-      (click)="switchTab(chatboxTabs.Chat)"
-    >
-      Chat
-    </button>
-    <button
-      class="tab"
-      [class.active]="activeTab === chatboxTabs.Journal"
-      [disabled]="!isJournalActive"
-      (click)="switchTab(chatboxTabs.Journal)"
-    >
-      Journal
-    </button>
-  </div>
+  @if (showJournal) {
+    <div class="chatbox-tabs">
+      <button
+        class="tab"
+        [class.active]="activeTab === chatboxTabs.Chat"
+        (click)="switchTab(chatboxTabs.Chat)"
+      >
+        Chat
+      </button>
+      <button
+        class="tab"
+        [class.active]="activeTab === chatboxTabs.Journal"
+        [disabled]="!isJournalActive"
+        (click)="switchTab(chatboxTabs.Journal)"
+      >
+        Journal
+      </button>
+    </div>
+  }
 
   @if (activeTab === chatboxTabs.Chat) {
     <div class="tab-content chat">
@@ -35,11 +37,20 @@
         <input
           type="text"
           [(ngModel)]="newMessage"
+          [disabled]="disabled"
           maxlength="200"
           placeholder="Enter a message..."
           (keyup.enter)="sendMessage();"
           (keyup)="stopGameShortcuts($event)"
         />
+        <button
+          type="button"
+          class="send-button"
+          [disabled]="disabled"
+          (click)="sendMessage()"
+        >
+          Envoyer
+        </button>
       </div>
     </div>
   }

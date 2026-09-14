@@ -20,6 +20,8 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
   @Input() roomId!: string | null;
   @Input() playerName: string = sessionStorage.getItem('playerName') || 'Anonymous';
   @Input() isJournalActive: boolean = false;
+  @Input() disabled: boolean = false;
+  @Input() showJournal: boolean = true;
   @ViewChild('messagesContainer') messagesContainer!: ElementRef<HTMLDivElement>;
   @ViewChild('logsContainer') logsContainer!: ElementRef<HTMLDivElement>;
 
@@ -34,6 +36,7 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
   protected filterByMentionOnly = false;
   private msgSub?: Subscription;
   private logSub?: Subscription;
+  private static readonly invisibleContentPattern = /^[\s​-‍﻿ ]*$/;
 
   constructor(
     private readonly chatSocketService: ChatboxSocketService,
@@ -55,7 +58,7 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
       this.chatStateService.loadLogs(key);
       this.logs = [...this.chatStateService.getLogs(key)];
 
-      this.msgSub = this.chatSocketService.onMessage().subscribe((message: ChatMessage) => {
+      this.msgSub = this.chatSocketService.onMessage(key).subscribe((message: ChatMessage) => {
         this.messages.push(message);
         this.chatStateService.addMessage(key, message);
         this.shouldScroll = true;
@@ -106,7 +109,7 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
   }
 
   protected sendMessage(): void {
-    if (!this.newMessage.trim() || !this.roomId) return;
+    if (this.disabled || ChatBoxComponent.invisibleContentPattern.test(this.newMessage) || !this.roomId) return;
     if (this.newMessage.length > MAX_MESSAGE_LENGTH) {
       alert('Message trop long (max 200 caractères).');
       return;

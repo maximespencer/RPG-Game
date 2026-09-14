@@ -2,6 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { BehaviorSubject } from 'rxjs';
 import { PageHeaderComponent } from './page-header.component';
 
 describe('PageHeaderComponent', () => {
@@ -14,7 +17,11 @@ describe('PageHeaderComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [PageHeaderComponent, DestructiveDialogComponent],
-      providers: [{ provide: Router, useValue: routerSpy }]
+      providers: [
+        { provide: Router, useValue: routerSpy },
+        { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+        { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(PageHeaderComponent);
@@ -91,6 +98,17 @@ describe('PageHeaderComponent', () => {
 
     expect(mockReturnFn).toHaveBeenCalled();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+  });
+
+  it('should not render the user badge by default', () => {
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('app-user-badge'))).toBeNull();
+  });
+
+  it('should render the user badge when showUserBadge is true', () => {
+    component.showUserBadge = true;
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('app-user-badge'))).toBeTruthy();
   });
 
 });

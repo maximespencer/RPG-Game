@@ -1,29 +1,20 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, Input, NO_ERRORS_SCHEMA } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
-
-@Component({
-    selector: 'app-chatbox',
-    template: '<div></div>',
-    standalone: true
-})
-class MockChatBoxComponent {
-    @Input() roomId: string | null = null;
-    @Input() myPlayerName: string = '';
-}
 
 describe('WaitPageComponent', () => {
     let component: WaitPageComponent;
@@ -76,14 +67,11 @@ describe('WaitPageComponent', () => {
                     },
 
                 },
+                { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+                { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
             ],
             schemas: [CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA]
-        })
-            .overrideComponent(WaitPageComponent, {
-                remove: { imports: [ChatBoxComponent] },
-                add: { imports: [MockChatBoxComponent] },
-            })
-            .compileComponents();
+        }).compileComponents();
 
         fixture = TestBed.createComponent(WaitPageComponent);
         component = fixture.componentInstance;

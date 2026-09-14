@@ -1,0 +1,81 @@
+.container {
+    min-height: 100vh;
+    height: auto;
+}
+
+.justified {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.centered {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.team-name {
+    margin-top: 0.25em;
+    margin-bottom: 0.25em;
+    color: var(--white);
+}
+
+.header-item {
+    justify-content: center;
+    text-align: center;
+    font-family: 'Press Start 2P', monospace !important;
+    font-weight: 500px;
+    font-size: 5rem;
+    color: var(--white);
+    text-align: center;
+    letter-spacing: 0.1em;
+    text-shadow:
+        0 0 5px var(--mid-blue),
+        0 0 10px var(--mid-blue),
+        0 0 20px var(--mid-blue),
+        0 0 40px var(--mid-blue);
+    margin: 0.5em 0;
+}
+
+.footer-item {
+    text-align: center;
+}
+
+.large-button {
+    width: 220px;
+    height: 90px;
+    background: url('../../../assets/button-images/large-button-1.png') no-repeat center center;
+    background-size: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: var(--light-blue);
+
+    border: 2px solid var(--mid-blue);
+    border-radius: 8px;
+    margin: 0.5em;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    box-shadow:
+        0 0 5px var(--mid-blue),
+        0 0 10px var(--mid-blue),
+        0 0 20px var(--mid-blue);
+    transition: all 0.3s ease;
+}
+
+.large-button:hover {
+    box-shadow:
+        0 0 10px var(--mid-blue),
+        0 0 20px var(--mid-blue),
+        0 0 40px var(--mid-blue),
+        0 0 80px var(--mid-blue);
+    transform: scale(1.05);
+}

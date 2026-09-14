@@ -3,9 +3,11 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { BoardComponent } from '@app/components/board/board.component';
 import { ViolationCode } from '@app/enums/violation-code.enum';
 import { AlertService } from '@app/services/alert/alert.service';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { CaptureService } from '@app/services/capture/capture.service';
 import { EditorService } from '@app/services/editor-service/editor.service';
 import { EditorValidationService } from '@app/services/editor-validation/editor-validation.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
 import { TileType } from '@common/enums/tile-type.enum';
@@ -99,6 +101,8 @@ describe('EditionPageComponent', () => {
                 { provide: CaptureService, useValue: captureServiceSpy },
                 { provide: AlertService, useValue: alertServiceSpy },
                 { provide: EditorValidationService, useValue: editorValidationServiceSpy },
+                { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+                { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
             ],
             schemas: [NO_ERRORS_SCHEMA]
         })

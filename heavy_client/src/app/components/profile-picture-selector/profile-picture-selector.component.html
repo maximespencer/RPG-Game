@@ -1,0 +1,41 @@
+<div class="profile-picture-field">
+  <div class="profile-picture-field-label">
+    Avatar
+    @if (required && !selectedAvatar) {
+      <span class="required-flag">* obligatoire</span>
+    }
+  </div>
+
+  <button
+    type="button"
+    class="profile-picture-trigger"
+    (click)="openPicker()"
+    [attr.aria-label]="selectedAvatar ? 'Changer d\'avatar' : 'Choisir un avatar'">
+    @if (selectedAvatar) {
+      <img [src]="selectedAvatar.avatar" alt="" class="profile-picture-preview" />
+    } @else {
+      <span class="profile-picture-placeholder" aria-hidden="true">?</span>
+    }
+    <span class="profile-picture-trigger-text">{{ selectedAvatar ? "Changer d'avatar" : 'Choisir un avatar' }}</span>
+  </button>
+</div>
+
+<ng-template #pickerTemplate>
+  <div class="profile-picture-modal-overlay" (click)="closePicker()">
+    <div class="profile-picture-modal" role="dialog" aria-modal="true" aria-label="Choisissez votre avatar" (click)="$event.stopPropagation()">
+      <h2 class="profile-picture-title">Choisissez votre avatar</h2>
+
+      <div class="gallery">
+        @for (avatar of avatars; track avatar.avatar) {
+          <div class="picture-item" [class.is-selected]="canBeSelected(avatar)" [class.taken]="avatar.isTaken">
+            <img [src]="avatar.avatar" alt="avatar" (click)="!avatar.isTaken && selectAvatar(avatar)" />
+          </div>
+        } @empty {
+          <p>Aucun avatar disponible.</p>
+        }
+      </div>
+
+      <button type="button" class="profile-picture-modal-close" (click)="closePicker()">Fermer</button>
+    </div>
+  </div>
+</ng-template>

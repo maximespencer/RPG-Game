@@ -142,6 +142,68 @@ describe('ChatBoxComponent', () => {
       expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
     });
 
+    it('should not send a message made only of newlines and tabs', () => {
+      component['newMessage'] = '\n\t\n';
+      (component as any).sendMessage();
+      expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('should not send a message made only of invisible unicode characters', () => {
+      component['newMessage'] = '​​﻿ ';
+      (component as any).sendMessage();
+      expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('should send messages containing UTF-8 and special characters', () => {
+      spyOn(Date.prototype, 'toLocaleTimeString').and.returnValue('10:00:00');
+      component['newMessage'] = 'Héllo 世界 🎉 <script>';
+
+      (component as any).sendMessage();
+
+      expect(socketServiceSpy.sendMessage).toHaveBeenCalledWith('room-one', {
+        sender: component['playerName'],
+        content: 'Héllo 世界 🎉 <script>',
+        time: '10:00:00',
+      });
+    });
+
+    it('should ignore a second rapid send once the input has already been cleared', () => {
+      spyOn(Date.prototype, 'toLocaleTimeString').and.returnValue('10:00:00');
+
+      (component as any).sendMessage();
+      (component as any).sendMessage();
+
+      expect(socketServiceSpy.sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not send when the chatbox is disabled', () => {
+      component['disabled'] = true;
+      (component as any).sendMessage();
+      expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('should call sendMessage when the send button is clicked', () => {
+      spyOn(Date.prototype, 'toLocaleTimeString').and.returnValue('10:00:00');
+      fixture.detectChanges();
+
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector('.send-button');
+      button.click();
+
+      expect(socketServiceSpy.sendMessage).toHaveBeenCalledWith('room-one', {
+        sender: component['playerName'],
+        content: 'Message 1',
+        time: '10:00:00',
+      });
+    });
+
+    it('should disable the send button when disabled is true', () => {
+      component['disabled'] = true;
+      fixture.detectChanges();
+
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector('.send-button');
+      expect(button.disabled).toBeTrue();
+    });
+
     it('should not send if no roomId', () => {
       component['roomId'] = null;
       (component as any).sendMessage();
@@ -333,6 +395,22 @@ describe('ChatBoxComponent', () => {
     it('should return fallback key when roomId is null', () => {
       component['roomId'] = null;
       expect((component as any).getStorageKey()).toEqual('unknown-room');
+    });
+  });
+
+  describe('showJournal', () => {
+    it('should show the tab bar with Chat and Journal by default', () => {
+      fixture.detectChanges();
+      const tabs = fixture.nativeElement.querySelectorAll('.chatbox-tabs .tab');
+      expect(tabs.length).toBe(2);
+    });
+
+    it('should hide the tab bar entirely when showJournal is false', () => {
+      component['showJournal'] = false;
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.chatbox-tabs')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.tab-content.chat')).not.toBeNull();
     });
   });
 

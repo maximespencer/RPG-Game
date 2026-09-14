@@ -1,0 +1,18 @@
+<div class="dialog-backdrop" (click)="onCancel()">
+  <div class="dialog-box" (click)="$event.stopPropagation()">
+    <h2>Supprimer votre compte</h2>
+    <p>
+      Cette action est <strong>irréversible</strong>. Vous perdrez l'accès à vos données, serez retiré de vos
+      listes d'amis, et votre pseudonyme sera remplacé par « [supprimé] » dans l'historique conservé.
+    </p>
+    <p class="confirm-instructions">
+      Pour confirmer, tapez <strong>{{ confirmationKeyword }}</strong> ci-dessous :
+    </p>
+    <input type="text" class="confirm-input" [(ngModel)]="typedValue" [attr.placeholder]="confirmationKeyword" />
+
+    <div class="dialog-actions">
+      <button (click)="onCancel()">Annuler</button>
+      <button (click)="onConfirm()" [disabled]="isConfirmDisabled">Supprimer définitivement</button>
+    </div>
+  </div>
+</div>

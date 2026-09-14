@@ -1,0 +1,121 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AvatarEnum } from '@common/enums/avatar.enum';
+import { Avatar } from '@common/interfaces/avatar.interface';
+import { ProfilePictureSelectorComponent } from './profile-picture-selector.component';
+
+describe('ProfilePictureSelectorComponent', () => {
+  let component: ProfilePictureSelectorComponent;
+  let fixture: ComponentFixture<ProfilePictureSelectorComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProfilePictureSelectorComponent]
+    })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(ProfilePictureSelectorComponent);
+    component = fixture.componentInstance;
+    component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }, { avatar: AvatarEnum.Avatar2, isTaken: false },
+    { avatar: AvatarEnum.Avatar3, isTaken: false }];
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    // The picker is portaled to document.body, so it must be torn down manually between tests.
+    component.closePicker();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should open the picker when the trigger is clicked', () => {
+    expect(component.isPickerOpen).toBeFalse();
+    const compiled = fixture.debugElement.nativeElement;
+    compiled.querySelector('.profile-picture-trigger').click();
+    fixture.detectChanges();
+    expect(component.isPickerOpen).toBeTrue();
+  });
+
+  it('should render all picture options once the picker is open', () => {
+    component.openPicker();
+    fixture.detectChanges();
+    const images = document.body.querySelectorAll('.gallery img');
+    expect(images.length).toBe(component.avatars.length);
+  });
+
+  it('should emit avatarSelected and close the picker when a picture is clicked', () => {
+    spyOn(component.avatarSelected, 'emit');
+    component.openPicker();
+    fixture.detectChanges();
+    const images = document.body.querySelectorAll('.gallery img') as NodeListOf<HTMLElement>;
+    images[0].click();
+    fixture.detectChanges();
+    expect(component.avatarSelected.emit).toHaveBeenCalledWith(component.avatars[0]);
+    expect(component.isPickerOpen).toBeFalse();
+  });
+
+  it('should close the picker on escape', () => {
+    component.openPicker();
+    expect(component.isPickerOpen).toBeTrue();
+    component.onEscape();
+    expect(component.isPickerOpen).toBeFalse();
+  });
+
+  it('should close the picker when the overlay backdrop is clicked', () => {
+    component.openPicker();
+    fixture.detectChanges();
+    (document.body.querySelector('.profile-picture-modal-overlay') as HTMLElement).click();
+    expect(component.isPickerOpen).toBeFalse();
+  });
+
+  it('should not reopen an already-open picker', () => {
+    component.openPicker();
+    fixture.detectChanges();
+    const firstOverlayCount = document.body.querySelectorAll('.profile-picture-modal-overlay').length;
+    component.openPicker();
+    fixture.detectChanges();
+    expect(document.body.querySelectorAll('.profile-picture-modal-overlay').length).toBe(firstOverlayCount);
+  });
+
+  it('should display a message when no pictures are available', () => {
+    const emptyFixture = TestBed.createComponent(ProfilePictureSelectorComponent);
+    const emptyComponent = emptyFixture.componentInstance;
+    emptyComponent.avatars = [];
+    emptyFixture.detectChanges();
+    emptyComponent.openPicker();
+    emptyFixture.detectChanges();
+
+    const paragraph = document.body.querySelector('.profile-picture-modal p');
+    expect(paragraph?.textContent).toContain('Aucun avatar disponible.');
+    emptyComponent.closePicker();
+  });
+
+  it('should call avatarSelected.emit when selectAvatar is called directly', () => {
+    spyOn(component.avatarSelected, 'emit');
+    const avatar = component.avatars[0];
+    component.selectAvatar(avatar);
+    expect(component.avatarSelected.emit).toHaveBeenCalledWith(avatar);
+  });
+
+  it('should still emit avatarSelected even if the picture is not in the list', () => {
+    spyOn(component.avatarSelected, 'emit');
+    const fakeAvatar = 'not-in-enum' as unknown as Avatar;
+    component.selectAvatar(fakeAvatar);
+    expect(component.avatarSelected.emit).toHaveBeenCalledWith(fakeAvatar);
+  });
+
+  it('should check if a picture can not be selected', () => {
+    component.avatars[0].isTaken = true;
+    const avatar1 = component.avatars[0];
+    component.selectedAvatar = component.avatars[0];
+
+    const canBeSelected1 = component['canBeSelected'](avatar1);
+    expect(canBeSelected1).toBeFalse();
+
+    const avatar2 = component.avatars[1];
+    component.selectedAvatar = component.avatars[1];
+    const canBeSelected2 = component['canBeSelected'](avatar2);
+    expect(canBeSelected2).toBeTrue();
+  });
+});
