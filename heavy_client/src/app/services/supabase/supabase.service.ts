@@ -1,0 +1,170 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { AvatarEnum } from '@common/enums/avatar.enum';
+import { UserProfile } from '@common/interfaces/user-profile.interface';
+import { AuthChangeEvent, createClient, Session, SupabaseClient } from '@supabase/supabase-js';
+import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
+import { environment } from 'src/environments/environment';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class SupabaseService {
+  private supabaseClient?: SupabaseClient;
+
+  constructor(private readonly http: HttpClient) {}
+
+  onAuthStateChange(): Observable<{ event: AuthChangeEvent; session: Session | null }> {
+    return new Observable((observer) => {
+      const { data } = this.client.auth.onAuthStateChange((event, session) => {
+        observer.next({ event, session });
+      });
+
+      return () => data.subscription.unsubscribe();
+    });
+  }
+
+  async getSession(): Promise<Session | null> {
+    const { data } = await this.client.auth.getSession();
+    return data.session;
+  }
+
+  async signUpWithProfile(email: string, password: string, username: string, avatar: AvatarEnum): Promise<string> {
+    const { data, error } = await this.client.auth.signUp({ email, password });
+    if (error || !data.user) {
+      throw new Error(this.mapSignUpError(error?.message));
+    }
+
+    try {
+      await this.createProfile(data.user.id, username, avatar);
+    } catch (profileError) {
+      await this.rollbackOrphanedSignUp(data.session?.access_token);
+      throw profileError;
+    }
+
+    return data.user.id;
+  }
+
+  async signInWithPassword(identifier: string, password: string): Promise<void> {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- p_identifier is the Postgres RPC's parameter name
+    const { data: resolvedEmail, error: resolveError } = await this.client.rpc('resolve_login_email', { p_identifier: identifier });
+    if (resolveError) {
+      throw new Error(AuthMessages.InvalidCredentials);
+    }
+
+    const { error } = await this.client.auth.signInWithPassword({ email: resolvedEmail ?? identifier, password });
+    if (error) {
+      throw new Error(AuthMessages.InvalidCredentials);
+    }
+
+    try {
+      await this.claimSession();
+    } catch (claimError) {
+      await this.signOut();
+      throw claimError;
+    }
+  }
+
+  async signOut(): Promise<void> {
+    await this.releaseSession();
+    await this.client.auth.signOut();
+  }
+
+  async getProfile(userId: string): Promise<UserProfile | null> {
+    const { data, error } = await this.client.from('profiles').select('id, username, avatar, is_online').eq('id', userId).single();
+    if (error || !data) return null;
+
+    return { id: data.id, username: data.username, avatar: data.avatar, isOnline: data.is_online };
+  }
+
+  async updateProfile(userId: string, changes: { username?: string; avatar?: AvatarEnum }): Promise<void> {
+    const { error } = await this.client.from('profiles').update(changes).eq('id', userId);
+    if (error) {
+      throw new Error(AuthMessages.ProfileUpdateError);
+    }
+  }
+
+  async updatePassword(newPassword: string): Promise<void> {
+    const { error } = await this.client.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw new Error(AuthMessages.ProfileUpdateError);
+    }
+  }
+
+  async checkUsernameAvailable(username: string): Promise<boolean> {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- p_username is the Postgres RPC's parameter name
+    const { data, error } = await this.client.rpc('check_username_available', { p_username: username });
+    return !error && data === true;
+  }
+
+  async checkEmailAvailable(email: string): Promise<boolean> {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- p_email is the Postgres RPC's parameter name
+    const { data, error } = await this.client.rpc('check_email_available', { p_email: email });
+    return !error && data === true;
+  }
+
+  async softDeleteOwnProfile(): Promise<void> {
+    const { error } = await this.client.rpc('soft_delete_own_profile');
+    if (error) {
+      throw new Error(AuthMessages.DeleteGenericError);
+    }
+  }
+
+  finalizeAccountDeletion(accessToken: string): Observable<void> {
+    return this.http
+      .delete<void>(`${environment.serverUrl}/api/auth/delete-account`, {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- standard HTTP header name
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      .pipe(catchError(() => throwError(() => new Error(AuthMessages.DeleteGenericError))));
+  }
+
+  private async claimSession(): Promise<void> {
+    const { error } = await this.client.rpc('claim_session');
+    if (error) {
+      throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+    }
+  }
+
+  private async releaseSession(): Promise<void> {
+    await this.client.rpc('release_session');
+  }
+
+  private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name (see migration 0001)
+    const { error } = await this.client.from('profiles').insert({ id, username, avatar, is_online: true });
+    if (error) {
+      throw new Error(AuthMessages.SignupGenericError);
+    }
+  }
+
+  // auth.signUp() already created the auth.users row by the time createProfile() can fail; without this,
+  // that email is stuck reading as taken (see check_email_available) with no profile to match it.
+  // Only possible when signUp() returned a session, i.e. email confirmation is disabled on the project -
+  // otherwise there's no access token yet to authorize the cleanup and the row must be removed manually.
+  private async rollbackOrphanedSignUp(accessToken?: string): Promise<void> {
+    if (!accessToken) return;
+
+    try {
+      await firstValueFrom(this.finalizeAccountDeletion(accessToken));
+    } catch {
+      // Best-effort: the profile-creation error is what the user needs to see, not a cleanup failure.
+    }
+  }
+
+  private mapSignUpError(message?: string): string {
+    if (message?.toLowerCase().includes('already registered')) {
+      return AuthMessages.EmailTaken;
+    }
+    return AuthMessages.SignupGenericError;
+  }
+
+  // Lazy, like SocketClientService.ensureSocketConnected(): avoids crashing at startup while supabaseUrl/supabaseAnonKey are still unset in environment.ts.
+  private get client(): SupabaseClient {
+    if (!this.supabaseClient) {
+      this.supabaseClient = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+    }
+    return this.supabaseClient;
+  }
+}
