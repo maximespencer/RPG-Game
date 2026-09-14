@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 
 const getUser = jest.fn();
 const deleteUser = jest.fn();
+const updateEq = jest.fn();
 
 jest.mock('@supabase/supabase-js', () => ({
     createClient: jest.fn(() => ({
@@ -12,6 +13,9 @@ jest.mock('@supabase/supabase-js', () => ({
             getUser,
             admin: { deleteUser },
         },
+        from: jest.fn(() => ({
+            update: jest.fn(() => ({ eq: updateEq })),
+        })),
     })),
 }));
 
@@ -21,6 +25,7 @@ describe('AuthService', () => {
     beforeEach(async () => {
         getUser.mockReset();
         deleteUser.mockReset();
+        updateEq.mockReset();
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
@@ -80,6 +85,22 @@ describe('AuthService', () => {
         it('should throw UnauthorizedException when no token is provided', async () => {
             await expect(service.verifyAccessToken('')).rejects.toThrow(UnauthorizedException);
             expect(getUser).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('releaseSessionForUser', () => {
+        it('should reset is_online and session_id for the given user', async () => {
+            updateEq.mockResolvedValue({ error: null });
+
+            await service.releaseSessionForUser('user-1');
+
+            expect(updateEq).toHaveBeenCalledWith('id', 'user-1');
+        });
+
+        it('should throw InternalServerErrorException when the update fails', async () => {
+            updateEq.mockResolvedValue({ error: { message: 'boom' } });
+
+            await expect(service.releaseSessionForUser('user-1')).rejects.toThrow(InternalServerErrorException);
         });
     });
 });

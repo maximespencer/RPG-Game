@@ -74,8 +74,10 @@ export class SupabaseService {
   }
 
   async signOut(): Promise<void> {
-    await this.releaseSession();
-    await this.client.auth.signOut();
+    // Independent requests (RPC vs. auth endpoint) run concurrently instead of sequentially -
+    // roughly halves the latency, which matters most when this runs during app close, where every
+    // extra millisecond is a visible delay before the window is allowed to shut.
+    await Promise.all([this.releaseSession(), this.client.auth.signOut()]);
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {
