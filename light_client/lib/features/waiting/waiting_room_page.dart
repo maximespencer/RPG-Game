@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_game_service.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
@@ -101,150 +102,18 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   }
 
   Future<bool> _confirmExit() async {
-    const message = 'Es-tu sûr de vouloir quitter la vue d’attente ?';
-    return await showDialog<bool>(
-          context: context,
-          barrierDismissible: true,
-          builder: (context) => Dialog(
-            backgroundColor: Colors.transparent,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: 350,
-                maxWidth: 550,
-                minHeight: 250,
-              ),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppTheme.lightBlue,
-                  border: Border.all(color: Colors.black, width: 3),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.white, offset: Offset(9, 9)),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      message,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.pixelifySans(
-                        color: Colors.black,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 34),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _dialogButton(
-                            context,
-                            'Annuler',
-                            false,
-                            Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _dialogButton(
-                            context,
-                            'Confirmer',
-                            true,
-                            AppTheme.midBlue,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ) ??
-        false;
+    return showPixelConfirmation(
+      context,
+      message: 'Es-tu sûr de vouloir quitter la vue d’attente ?',
+    );
   }
 
   Future<void> _showForcedDeparture(String message) async {
     if (_showingForcedDeparture) return;
     _showingForcedDeparture = true;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 300, maxWidth: 500),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFD6D6),
-              border: Border.all(color: Colors.black, width: 3),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: const [
-                BoxShadow(color: Color(0xFFFFB3B3), offset: Offset(9, 9)),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.pixelifySans(
-                    color: const Color(0xFF7A0000),
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: const Color(0xFFFF4D4D),
-                    side: const BorderSide(color: Colors.black, width: 3),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    minimumSize: const Size(110, 44),
-                    textStyle: GoogleFonts.pixelifySans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  child: const Text('OK'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    await showPixelError(context, message: message);
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
-
-  Widget _dialogButton(
-    BuildContext context,
-    String label,
-    bool result,
-    Color color,
-  ) => OutlinedButton(
-    onPressed: () => Navigator.of(context).pop(result),
-    style: OutlinedButton.styleFrom(
-      foregroundColor: Colors.black,
-      backgroundColor: color,
-      side: const BorderSide(color: Colors.black, width: 3),
-      shape: const RoundedRectangleBorder(),
-      minimumSize: const Size.fromHeight(44),
-      textStyle: GoogleFonts.pixelifySans(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-    child: Text(label),
-  );
 
   Widget _playersPanel() => Column(
     children: [

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../shared/network/app_socket.dart';
+import '../../shared/network/socket_events.dart';
 import 'waiting_player.dart';
 
 class WaitingRoomService {
@@ -46,21 +47,22 @@ class WaitingRoomService {
         _messages.add(message?.toString() ?? 'Erreur du serveur.');
       };
       _socket
-        ..on('playersUpdated', _playersHandler)
-        ..on('kickedPlayer', _kickedHandler)
-        ..on('organizerLeft', _organizerLeftHandler)
-        ..on('gameInaccessible', _errorHandler)
-        ..on('error', _errorHandler);
+        ..on(SocketEvents.playersUpdated, _playersHandler)
+        ..on(SocketEvents.kickedPlayer, _kickedHandler)
+        ..on(SocketEvents.organizerLeft, _organizerLeftHandler)
+        ..on(SocketEvents.gameInaccessible, _errorHandler)
+        ..on(SocketEvents.error, _errorHandler);
       _listening = true;
     }
-    _socket.emit('getPlayers', roomId);
+    _socket.emit(SocketEvents.getPlayers, roomId);
   }
 
-  void quit(String roomId) => _socket.emit('playerQuit', {'roomId': roomId});
+  void quit(String roomId) =>
+      _socket.emit(SocketEvents.playerQuit, {'roomId': roomId});
 
   void kickPlayer(String roomId, String playerId) {
     if (playerId.isEmpty) return;
-    _socket.emit('kickPlayer', {
+    _socket.emit(SocketEvents.kickPlayer, {
       'roomId': roomId,
       'targetPlayerId': playerId,
     });
@@ -69,11 +71,11 @@ class WaitingRoomService {
   void dispose() {
     if (_listening) {
       _socket
-        ..off('playersUpdated', _playersHandler)
-        ..off('kickedPlayer', _kickedHandler)
-        ..off('organizerLeft', _organizerLeftHandler)
-        ..off('gameInaccessible', _errorHandler)
-        ..off('error', _errorHandler);
+        ..off(SocketEvents.playersUpdated, _playersHandler)
+        ..off(SocketEvents.kickedPlayer, _kickedHandler)
+        ..off(SocketEvents.organizerLeft, _organizerLeftHandler)
+        ..off(SocketEvents.gameInaccessible, _errorHandler)
+        ..off(SocketEvents.error, _errorHandler);
     }
     _players.close();
     _messages.close();

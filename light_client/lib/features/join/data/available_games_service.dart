@@ -1,15 +1,12 @@
 import 'dart:async';
 
 import '../../../shared/network/app_socket.dart';
+import '../../../shared/network/socket_events.dart';
 import 'available_game.dart';
 
 class AvailableGamesService {
   AvailableGamesService({AppSocket? appSocket})
     : _appSocket = appSocket ?? AppSocket.instance;
-
-  static const _getGames = 'getUnlockedGames';
-  static const _initialGames = 'UnlockedGamesList';
-  static const _updatedGames = 'UnlockedGamesUpdated';
 
   final AppSocket _appSocket;
   final _controller = StreamController<List<AvailableGame>>.broadcast();
@@ -18,12 +15,12 @@ class AvailableGamesService {
 
   Future<void> connect() async {
     _appSocket
-      ..on(_initialGames, _handleGames)
-      ..on(_updatedGames, _handleGames);
+      ..on(SocketEvents.unlockedGamesList, _handleGames)
+      ..on(SocketEvents.unlockedGamesUpdated, _handleGames);
     try {
       await _appSocket.connect();
       if (_controller.isClosed) return;
-      _appSocket.emit(_getGames);
+      _appSocket.emit(SocketEvents.getUnlockedGames);
     } catch (error, stackTrace) {
       if (!_controller.isClosed) _controller.addError(error, stackTrace);
     }
@@ -42,8 +39,8 @@ class AvailableGamesService {
 
   Future<void> dispose() async {
     _appSocket
-      ..off(_initialGames, _handleGames)
-      ..off(_updatedGames, _handleGames)
+      ..off(SocketEvents.unlockedGamesList, _handleGames)
+      ..off(SocketEvents.unlockedGamesUpdated, _handleGames)
       ..disconnect();
     await _controller.close();
   }

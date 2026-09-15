@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../shared/config/server_config.dart';
 import '../../shared/network/app_socket.dart';
+import '../../shared/network/socket_events.dart';
 import 'character_draft.dart';
 
 class GameSession {
@@ -51,10 +52,10 @@ class CharacterGameService {
       _availableAvatars.add(available);
     };
     _appSocket
-      ..on('AvailableAvatarsList', _avatarsHandler!)
-      ..on('AvailableAvatarsUpdated', _avatarsHandler!)
-      ..emit('joinRoom', roomId)
-      ..emit('getAvailableAvatars', roomId);
+      ..on(SocketEvents.availableAvatarsList, _avatarsHandler!)
+      ..on(SocketEvents.availableAvatarsUpdated, _avatarsHandler!)
+      ..emit(SocketEvents.joinRoom, roomId)
+      ..emit(SocketEvents.getAvailableAvatars, roomId);
   }
 
   Future<GameSession> save({
@@ -68,7 +69,10 @@ class CharacterGameService {
     final player = _playerJson(draft, playerId, isOrganizer: roomId == null);
 
     if (roomId != null) {
-      _appSocket.emit('joinGame', {'roomId': roomId, 'player': player});
+      _appSocket.emit(SocketEvents.joinGame, {
+        'roomId': roomId,
+        'player': player,
+      });
       return GameSession(
         roomId: roomId,
         maxPlayers: maxPlayers ?? 0,
@@ -115,16 +119,19 @@ class CharacterGameService {
     }
 
     _appSocket
-      ..on('newGameCreated', onCreated)
-      ..on('error', onError)
-      ..emit('createGame', {'selectedMap': selectedMap, 'player': player});
+      ..on(SocketEvents.newGameCreated, onCreated)
+      ..on(SocketEvents.error, onError)
+      ..emit(SocketEvents.createGame, {
+        'selectedMap': selectedMap,
+        'player': player,
+      });
 
     try {
       return await completer.future.timeout(const Duration(seconds: 10));
     } finally {
       _appSocket
-        ..off('newGameCreated', onCreated)
-        ..off('error', onError);
+        ..off(SocketEvents.newGameCreated, onCreated)
+        ..off(SocketEvents.error, onError);
     }
   }
 
@@ -161,8 +168,8 @@ class CharacterGameService {
     final handler = _avatarsHandler;
     if (handler != null) {
       _appSocket
-        ..off('AvailableAvatarsList', handler)
-        ..off('AvailableAvatarsUpdated', handler);
+        ..off(SocketEvents.availableAvatarsList, handler)
+        ..off(SocketEvents.availableAvatarsUpdated, handler);
     }
     _availableAvatars.close();
     _client.close();

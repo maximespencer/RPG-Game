@@ -51,8 +51,7 @@ class _CreationPageState extends State<CreationPage> {
         _loading = false;
         _alertMessage = maps.isEmpty ? 'Aucune carte disponible.' : null;
       });
-    } catch (error, stackTrace) {
-      debugPrint('Chargement des cartes : $error\n$stackTrace');
+    } catch (_) {
       if (mounted) {
         setState(() {
           _loading = false;
