@@ -1,0 +1,58 @@
+class AvailableGame {
+  const AvailableGame({
+    required this.roomId,
+    required this.mapId,
+    required this.organizer,
+    required this.boardSize,
+    required this.playerCount,
+    required this.maxPlayers,
+    required this.avatarImages,
+    required this.mode,
+  });
+
+  factory AvailableGame.fromJson(Map<String, dynamic> json) {
+    final players = (json['players'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+    final organizer = players.isEmpty
+        ? ''
+        : ((players.first['character']
+                      as Map<String, dynamic>?)?['characterName']
+                  as String? ??
+              '');
+    final avatars = players
+        .map(
+          (player) =>
+              ((player['character'] as Map<String, dynamic>?)?['avatarSelected']
+                      as Map<String, dynamic>?)?['avatar']
+                  as String?,
+        )
+        .whereType<String>()
+        .map(_localAvatarPath)
+        .toList();
+
+    return AvailableGame(
+      roomId: json['roomId'] as String,
+      mapId: json['mapId'] as String? ?? '',
+      organizer: organizer,
+      boardSize: int.parse(json['boardSize'].toString()),
+      playerCount: players.length,
+      maxPlayers: int.parse(json['maxPlayers'].toString()),
+      avatarImages: avatars,
+      mode: json['gameMode'] as String? ?? '',
+    );
+  }
+
+  final String roomId;
+  final String mapId;
+  final String organizer;
+  final int boardSize;
+  final int playerCount;
+  final int maxPlayers;
+  final List<String> avatarImages;
+  final String mode;
+
+  static String _localAvatarPath(String serverPath) {
+    final fileName = serverPath.replaceAll('\\', '/').split('/').last;
+    return 'assets/avatars/$fileName';
+  }
+}
