@@ -3,7 +3,6 @@ import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
-import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { PlayerCardComponent } from '@app/components/player-card/player-card.component';
 import { VirtualPlayerFormComponent } from '@app/components/virtual-player-form/virtual-player-form.component';
@@ -20,7 +19,7 @@ import { Subject, takeUntil } from 'rxjs';
 
 @Component({
   selector: 'app-wait-page',
-  imports: [PageHeaderComponent, PlayerCardComponent, ChatBoxComponent, MatIconModule, AlertModalComponent, CommonModule, VirtualPlayerFormComponent],
+  imports: [PageHeaderComponent, PlayerCardComponent, MatIconModule, AlertModalComponent, CommonModule, VirtualPlayerFormComponent],
   templateUrl: './wait-page.component.html',
   styleUrls: ['./wait-page.component.scss']
 })
@@ -31,7 +30,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
   protected isCurrentOrganizer = false;
   protected kickingMessage: string | null = null;
   protected alertType = AlertType;
-  protected myPlayerName: string = 'ANONYMOUS';
 
   protected isVirtualFormOpen = false;
 
@@ -125,7 +123,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
   private handlePlayersUpdate(players: Player[]): void {
     this.players = players;
     const playerName = sessionStorage.getItem(SessionStorageKeys.PlayerName);
-    this.myPlayerName = playerName ? playerName : 'ANONYMOUS';
     this.isCurrentOrganizer = !!players[0] && players[0].character.characterName === playerName;
   }
 
@@ -140,10 +137,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
 
   protected isMyPlayer(player: Player): boolean {
     return player.playerId === this.gameCoordinator.myPlayer.playerId;
-  }
-
-  protected getGameRoomId(): string | null {
-    return this.roomId;
   }
 
   protected handleAddVirtualPlayer(profile: ProfileType) {

@@ -1,0 +1,97 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { AvatarEnum } from '@common/enums/avatar.enum';
+import { UserProfile } from '@common/interfaces/user-profile.interface';
+import { Session } from '@supabase/supabase-js';
+import { LoginPageComponent } from './login-page.component';
+
+describe('LoginPageComponent', () => {
+  let component: LoginPageComponent;
+  let fixture: ComponentFixture<LoginPageComponent>;
+  let routerSpy: jasmine.SpyObj<Router>;
+  let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
+  let authStateSpy: jasmine.SpyObj<AuthStateService>;
+
+  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
+  const mockSession = { user: { id: 'user-1' } } as unknown as Session;
+
+  beforeEach(async () => {
+    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signInWithPassword', 'getSession', 'getProfile']);
+    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser']);
+
+    await TestBed.configureTestingModule({
+      imports: [LoginPageComponent],
+      providers: [
+        { provide: Router, useValue: routerSpy },
+        { provide: SupabaseService, useValue: supabaseServiceSpy },
+        { provide: AuthStateService, useValue: authStateSpy },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(LoginPageComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should disable submit until both fields are filled', () => {
+    expect(component.isSubmitDisabled).toBeTrue();
+    component.identifier = 'someone';
+    expect(component.isSubmitDisabled).toBeTrue();
+    component.password = 'password123';
+    expect(component.isSubmitDisabled).toBeFalse();
+  });
+
+  it('should sign in, load the profile and navigate home on success', async () => {
+    component.identifier = 'someone';
+    component.password = 'password123';
+    supabaseServiceSpy.signInWithPassword.and.resolveTo();
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    supabaseServiceSpy.getProfile.and.resolveTo(mockProfile);
+
+    await component.submit();
+
+    expect(supabaseServiceSpy.signInWithPassword).toHaveBeenCalledWith('someone', 'password123');
+    expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(mockProfile);
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
+    expect(component.isLoading).toBeFalse();
+  });
+
+  it('should show the generic invalid-credentials message on failure', async () => {
+    component.identifier = 'someone';
+    component.password = 'wrong';
+    supabaseServiceSpy.signInWithPassword.and.rejectWith(new Error(AuthMessages.InvalidCredentials));
+
+    await component.submit();
+
+    expect(component.errorMessage).toBe(AuthMessages.InvalidCredentials);
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+    expect(component.isLoading).toBeFalse();
+  });
+
+  it('should show the already-connected-elsewhere message when the session is already claimed', async () => {
+    component.identifier = 'someone';
+    component.password = 'password123';
+    supabaseServiceSpy.signInWithPassword.and.rejectWith(new Error(AuthMessages.AlreadyConnectedElsewhere));
+
+    await component.submit();
+
+    expect(component.errorMessage).toBe(AuthMessages.AlreadyConnectedElsewhere);
+  });
+
+  it('should not submit twice while a request is already in flight', async () => {
+    component.identifier = 'someone';
+    component.password = 'password123';
+    component.isLoading = true;
+
+    await component.submit();
+
+    expect(supabaseServiceSpy.signInWithPassword).not.toHaveBeenCalled();
+  });
+});

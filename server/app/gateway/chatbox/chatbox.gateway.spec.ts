@@ -1,11 +1,14 @@
+import { AuthService } from '@app/services/auth/auth.service';
+import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
-import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Server, Socket } from 'socket.io';
-import { ChatboxGateway } from './chatbox.gateway';
+import { ChatboxGateway, DISCONNECT_GRACE_PERIOD_MS } from './chatbox.gateway';
 
 describe('ChatboxGateway', () => {
     let gateway: ChatboxGateway;
+    let authService: { verifyAccessToken: jest.Mock; releaseSessionForUser: jest.Mock };
 
     const mockServerTo = { emit: jest.fn() };
     const mockServer: Partial<Server> = {
@@ -15,12 +18,19 @@ describe('ChatboxGateway', () => {
     const mockClient: Partial<Socket> = {
         id: 'socket123',
         join: jest.fn(),
+        emit: jest.fn(),
         to: jest.fn().mockReturnValue(mockServerTo),
+        rooms: new Set<string>(),
+        data: {},
     };
 
     beforeEach(async () => {
+        authService = { verifyAccessToken: jest.fn(), releaseSessionForUser: jest.fn().mockResolvedValue(undefined) };
+        (mockClient.rooms as Set<string>).clear();
+        mockClient.data = {};
+
         const module: TestingModule = await Test.createTestingModule({
-            providers: [ChatboxGateway],
+            providers: [ChatboxGateway, { provide: AuthService, useValue: authService }],
         }).compile();
 
         gateway = module.get<ChatboxGateway>(ChatboxGateway);
@@ -34,31 +44,166 @@ describe('ChatboxGateway', () => {
     });
 
     describe('handleMessage', () => {
-        it('should emit ReceiveMessage to the correct room', () => {
+        it('should emit ReceiveMessage with the roomId and message to the correct room when the sender is a member', () => {
             const roomId = 'room1';
-            const message: ChatMessage = {
-                content: 'hello',
-                sender: 'p1',
-                time: new Date().toISOString(),
-            };
+            const message = { content: 'hello', sender: 'p1', time: new Date().toISOString() };
+            const broadcast: ChatBroadcast = { roomId, message };
+            (mockClient.rooms as Set<string>).add(roomId);
 
-            gateway.handleMessage(mockClient as Socket, { roomId, message });
+            gateway.handleMessage(mockClient as Socket, broadcast);
 
             expect(mockServer.to).toHaveBeenCalledWith(roomId);
-            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, message);
+            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
         });
 
         it('should emit to multiple calls if needed', () => {
             const roomId = 'room2';
-            const message1: ChatMessage = { content: 'msg1', sender: 'p1', time: 't1' };
-            const message2: ChatMessage = { content: 'msg2', sender: 'p2', time: 't2' };
+            (mockClient.rooms as Set<string>).add(roomId);
+            const broadcast1: ChatBroadcast = { roomId, message: { content: 'msg1', sender: 'p1', time: 't1' } };
+            const broadcast2: ChatBroadcast = { roomId, message: { content: 'msg2', sender: 'p2', time: 't2' } };
 
-            gateway.handleMessage(mockClient as Socket, { roomId, message: message1 });
-            gateway.handleMessage(mockClient as Socket, { roomId, message: message2 });
+            gateway.handleMessage(mockClient as Socket, broadcast1);
+            gateway.handleMessage(mockClient as Socket, broadcast2);
 
             expect(mockServer.to).toHaveBeenCalledTimes(2);
-            expect(mockServerTo.emit).toHaveBeenNthCalledWith(1, ChatEvents.ReceiveMessage, message1);
-            expect(mockServerTo.emit).toHaveBeenNthCalledWith(2, ChatEvents.ReceiveMessage, message2);
+            expect(mockServerTo.emit).toHaveBeenNthCalledWith(1, ChatEvents.ReceiveMessage, broadcast1);
+            expect(mockServerTo.emit).toHaveBeenNthCalledWith(2, ChatEvents.ReceiveMessage, broadcast2);
+        });
+
+        it('should not relay a message when the sender is not a member of the target room', () => {
+            const roomId = 'general';
+            const broadcast: ChatBroadcast = { roomId, message: { content: 'spoofed', sender: 'FakeAdmin', time: 't1' } };
+
+            gateway.handleMessage(mockClient as Socket, broadcast);
+
+            expect(mockServer.to).not.toHaveBeenCalled();
+            expect(mockServerTo.emit).not.toHaveBeenCalled();
+        });
+
+        it('should not relay an empty or whitespace-only message', () => {
+            const roomId = 'room1';
+            (mockClient.rooms as Set<string>).add(roomId);
+            const broadcast: ChatBroadcast = { roomId, message: { content: '   ', sender: 'p1', time: 't1' } };
+
+            gateway.handleMessage(mockClient as Socket, broadcast);
+
+            expect(mockServerTo.emit).not.toHaveBeenCalled();
+        });
+
+        it('should not relay a message longer than the maximum allowed length', () => {
+            const roomId = 'room1';
+            (mockClient.rooms as Set<string>).add(roomId);
+            const broadcast: ChatBroadcast = {
+                roomId,
+                message: { content: 'x'.repeat(MAX_MESSAGE_LENGTH + 1), sender: 'p1', time: 't1' },
+            };
+
+            gateway.handleMessage(mockClient as Socket, broadcast);
+
+            expect(mockServerTo.emit).not.toHaveBeenCalled();
+        });
+
+        it('should relay a message exactly at the maximum allowed length', () => {
+            const roomId = 'room1';
+            (mockClient.rooms as Set<string>).add(roomId);
+            const broadcast: ChatBroadcast = {
+                roomId,
+                message: { content: 'x'.repeat(MAX_MESSAGE_LENGTH), sender: 'p1', time: 't1' },
+            };
+
+            gateway.handleMessage(mockClient as Socket, broadcast);
+
+            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+        });
+    });
+
+    describe('handleJoinGeneral', () => {
+        it('should join the general channel and confirm when the token is valid', async () => {
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
+
+            expect(authService.verifyAccessToken).toHaveBeenCalledWith('valid-token');
+            expect(mockClient.join).toHaveBeenCalledWith(GENERAL_CHANNEL_ID);
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.GeneralChannelJoined);
+        });
+
+        it('should reject and not join when the token is invalid', async () => {
+            authService.verifyAccessToken.mockRejectedValue(new Error('invalid'));
+
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'bad-token' });
+
+            expect(mockClient.join).not.toHaveBeenCalled();
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.GeneralChannelJoinRejected);
+        });
+
+        it('should reject when no token is provided', async () => {
+            authService.verifyAccessToken.mockRejectedValue(new Error('missing token'));
+
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: '' });
+
+            expect(authService.verifyAccessToken).toHaveBeenCalledWith('');
+            expect(mockClient.join).not.toHaveBeenCalled();
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.GeneralChannelJoinRejected);
+        });
+    });
+
+    describe('handleDisconnect', () => {
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        it('should do nothing for a socket that never joined the general channel', () => {
+            gateway.handleDisconnect(mockClient as Socket);
+
+            jest.advanceTimersByTime(DISCONNECT_GRACE_PERIOD_MS);
+
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+        });
+
+        it('should release the session after the grace period once the user\'s last socket disconnects', async () => {
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
+
+            gateway.handleDisconnect(mockClient as Socket);
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(DISCONNECT_GRACE_PERIOD_MS - 1);
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(1);
+            expect(authService.releaseSessionForUser).toHaveBeenCalledWith('user-1');
+        });
+
+        it('should cancel the pending release when the same user reconnects within the grace period', async () => {
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
+
+            gateway.handleDisconnect(mockClient as Socket);
+
+            const reconnectedClient: Partial<Socket> = { ...mockClient, id: 'socket456', data: {} };
+            await gateway.handleJoinGeneral(reconnectedClient as Socket, { accessToken: 'valid-token' });
+
+            jest.advanceTimersByTime(DISCONNECT_GRACE_PERIOD_MS);
+
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+        });
+
+        it('should not release when one of several sockets for the same user disconnects', async () => {
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
+
+            const secondClient: Partial<Socket> = { ...mockClient, id: 'socket456', data: {} };
+            await gateway.handleJoinGeneral(secondClient as Socket, { accessToken: 'valid-token' });
+
+            gateway.handleDisconnect(mockClient as Socket);
+            jest.advanceTimersByTime(DISCONNECT_GRACE_PERIOD_MS);
+
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
         });
     });
 });

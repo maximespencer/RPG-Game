@@ -1,0 +1,209 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { AccountTab } from '@app/enums/account/account-tab.enum';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { AvatarEnum } from '@common/enums/avatar.enum';
+import { UserProfile } from '@common/interfaces/user-profile.interface';
+import { Session } from '@supabase/supabase-js';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { AccountPageComponent } from './account-page.component';
+
+describe('AccountPageComponent', () => {
+  let component: AccountPageComponent;
+  let fixture: ComponentFixture<AccountPageComponent>;
+  let routerSpy: jasmine.SpyObj<Router>;
+  let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
+  let authStateSpy: jasmine.SpyObj<AuthStateService>;
+  let currentUser$: BehaviorSubject<UserProfile | null>;
+
+  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- field name comes from Supabase's Session type
+  const mockSession = { user: { id: 'user-1' }, access_token: 'token-123' } as unknown as Session;
+
+  beforeEach(async () => {
+    currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
+    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', [
+      'checkUsernameAvailable',
+      'updateProfile',
+      'updatePassword',
+      'signOut',
+      'getSession',
+      'softDeleteOwnProfile',
+      'finalizeAccountDeletion',
+    ]);
+    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser'], { currentUser$ });
+
+    await TestBed.configureTestingModule({
+      imports: [AccountPageComponent],
+      providers: [
+        { provide: Router, useValue: routerSpy },
+        { provide: SupabaseService, useValue: supabaseServiceSpy },
+        { provide: AuthStateService, useValue: authStateSpy },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AccountPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create and pre-fill the form from the current user', () => {
+    expect(component).toBeTruthy();
+    expect(component.editUsername).toBe('Player');
+    expect(component.editAvatar?.avatar).toBe(AvatarEnum.Avatar1);
+  });
+
+  describe('tabs', () => {
+    it('should default to the profile tab', () => {
+      expect(component.activeTab).toBe(AccountTab.Profile);
+    });
+
+    it('should switch the active tab when selectTab is called', () => {
+      component.selectTab(AccountTab.Security);
+      expect(component.activeTab).toBe(AccountTab.Security);
+
+      component.selectTab(AccountTab.Account);
+      expect(component.activeTab).toBe(AccountTab.Account);
+    });
+  });
+
+  describe('username editing', () => {
+    it('should disable save when the username is unchanged', () => {
+      expect(component.isUsernameSaveDisabled).toBeTrue();
+    });
+
+    it('should keep save disabled and show UsernameTaken when the new name is unavailable', async () => {
+      component.editUsername = 'TakenName';
+      supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(false);
+
+      await component.onUsernameBlur();
+
+      expect(component.usernameError).toBe(AuthMessages.UsernameTaken);
+      expect(component.isUsernameSaveDisabled).toBeTrue();
+    });
+
+    it('should save the new username and update auth state', async () => {
+      component.editUsername = 'NewName';
+      supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
+      await component.onUsernameBlur();
+
+      supabaseServiceSpy.updateProfile.and.resolveTo();
+      await component.saveUsername();
+
+      expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledWith('user-1', { username: 'NewName' });
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, username: 'NewName' });
+      expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+    });
+  });
+
+  describe('password editing', () => {
+    it('should mark the new password field invalid when it does not meet all requirements', () => {
+      component.newPassword = 'short';
+      expect(component.isNewPasswordFieldValid).toBeFalse();
+      expect(component.isNewPasswordFieldInvalid).toBeTrue();
+    });
+
+    it('should mark the new password field valid once it meets all requirements', () => {
+      component.newPassword = 'Valid123!';
+      expect(component.isNewPasswordFieldValid).toBeTrue();
+      expect(component.isNewPasswordFieldInvalid).toBeFalse();
+    });
+
+    it('should show PasswordMismatch when the confirmation does not match the new password', () => {
+      component.newPassword = 'Valid123!';
+      component.confirmPassword = 'Different123!';
+      component.validateConfirmPassword();
+      expect(component.confirmPasswordError).toBe(AuthMessages.PasswordMismatch);
+    });
+
+    it('should clear the mismatch error once the confirmation matches the new password', () => {
+      component.newPassword = 'Valid123!';
+      component.confirmPassword = 'Valid123!';
+      component.validateConfirmPassword();
+      expect(component.confirmPasswordError).toBeNull();
+    });
+
+    it('should disable save until the new password is valid and confirmed', () => {
+      expect(component.isPasswordSaveDisabled).toBeTrue();
+
+      component.newPassword = 'short';
+      component.confirmPassword = 'short';
+      expect(component.isPasswordSaveDisabled).toBeTrue();
+
+      component.newPassword = 'Valid123!';
+      component.confirmPassword = '';
+      expect(component.isPasswordSaveDisabled).toBeTrue();
+
+      component.confirmPassword = 'Valid123!';
+      expect(component.isPasswordSaveDisabled).toBeFalse();
+    });
+
+    it('should update the password and clear both fields on success', async () => {
+      component.newPassword = 'Valid123!';
+      component.confirmPassword = 'Valid123!';
+      supabaseServiceSpy.updatePassword.and.resolveTo();
+
+      await component.savePassword();
+
+      expect(supabaseServiceSpy.updatePassword).toHaveBeenCalledWith('Valid123!');
+      expect(component.newPassword).toBe('');
+      expect(component.confirmPassword).toBe('');
+      expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+    });
+  });
+
+  describe('logout', () => {
+    it('should sign out, clear the current user and navigate to /welcome with a toast', async () => {
+      supabaseServiceSpy.signOut.and.resolveTo();
+
+      await component.logout();
+
+      expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: { toast: AuthMessages.LoggedOut } }));
+    });
+  });
+
+  describe('account deletion', () => {
+    it('should soft-delete, finalize on the server, sign out and redirect on confirm', async () => {
+      supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+      supabaseServiceSpy.softDeleteOwnProfile.and.resolveTo();
+      supabaseServiceSpy.finalizeAccountDeletion.and.returnValue(of(undefined));
+      supabaseServiceSpy.signOut.and.resolveTo();
+
+      component.openDeleteDialog();
+      expect(component.showDeleteDialog).toBeTrue();
+
+      await component.confirmDelete();
+
+      expect(component.showDeleteDialog).toBeFalse();
+      expect(supabaseServiceSpy.softDeleteOwnProfile).toHaveBeenCalled();
+      expect(supabaseServiceSpy.finalizeAccountDeletion).toHaveBeenCalledWith('token-123');
+      expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: { toast: AuthMessages.AccountDeleted } }));
+    });
+
+    it('should surface an error and stop the deleting state if the server finalize step fails', async () => {
+      supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+      supabaseServiceSpy.softDeleteOwnProfile.and.resolveTo();
+      supabaseServiceSpy.finalizeAccountDeletion.and.returnValue(throwError(() => new Error(AuthMessages.DeleteGenericError)));
+
+      await component.confirmDelete();
+
+      expect(component.errorMessage).toBe(AuthMessages.DeleteGenericError);
+      expect(component.isDeleting).toBeFalse();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should close the dialog without deleting on cancel', () => {
+      component.openDeleteDialog();
+      component.cancelDelete();
+      expect(component.showDeleteDialog).toBeFalse();
+      expect(supabaseServiceSpy.softDeleteOwnProfile).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -10,7 +10,12 @@ export class SocketClientService {
   socket!: Socket;
 
   isSocketAlive(): boolean {
-    return this.socket && this.socket.connected;
+    // `active` (not `connected`) is what we want here: it becomes true synchronously
+    // as soon as a socket is created (well before its handshake completes) and only
+    // goes false after an explicit disconnect(). Using `connected` instead left a gap
+    // during which every in-flight caller thought no socket existed yet and opened
+    // its own new connection, leaving several orphaned sockets and dropped listeners.
+    return !!this.socket?.active;
   }
 
   connect(): void {
@@ -18,7 +23,7 @@ export class SocketClientService {
   }
 
   disconnect(): void {
-    this.socket.disconnect();
+    this.socket?.disconnect();
   }
 
   on<T>(event: string, action: (data: T) => void): void {
@@ -29,12 +34,13 @@ export class SocketClientService {
   onObservable<T>(event: string): Observable<T> {
     this.ensureSocketConnected();
     return new Observable<T>((observer) => {
-      this.socket.on(event, (data: T) => {
+      const handler = (data: T) => {
         observer.next(data);
-      });
+      };
+      this.socket.on(event, handler);
 
       return () => {
-        this.socket.off(event);
+        this.socket.off(event, handler);
       };
     });
   }

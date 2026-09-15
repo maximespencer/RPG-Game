@@ -77,8 +77,31 @@ body {
         url('assets/background-images/space-background.gif') no-repeat center center;
     background-size: cover;
     background-attachment: fixed;
-    overflow-x: hidden;  
+    overflow-x: hidden;
     overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html,
+    body {
+        background:
+            linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+            radial-gradient(ellipse at center, rgba(58, 12, 163, 0.45), rgba(0, 0, 0, 0.95));
+        background-size: cover;
+        background-attachment: fixed;
+    }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .box-container {

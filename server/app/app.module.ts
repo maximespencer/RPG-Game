@@ -1,4 +1,5 @@
 import { ActionModule } from '@app/modules/action/action.module';
+import { AuthModule } from '@app/modules/auth/auth.module';
 import { ChatboxModule } from '@app/modules/chatbox/chatbox.module';
 import { CombatModule } from '@app/modules/combat/combat.module';
 import { GameModule } from '@app/modules/game/game.module';
@@ -27,6 +28,7 @@ import { StatsModule } from './modules/stats/stats.module';
             }),
         }),
         EventEmitterModule.forRoot(),
+        AuthModule,
         MapModule,
         GameModule,
         TurnModule,
