@@ -19,6 +19,7 @@
     <input
       type="text"
       placeholder="Pseudonyme ou courriel"
+      maxlength="254"
       autocomplete="username"
       [(ngModel)]="identifier"
       (keydown.enter)="submit()" />
@@ -29,6 +30,7 @@
       <input
         [type]="showPassword ? 'text' : 'password'"
         placeholder="Mot de passe"
+        maxlength="72"
         autocomplete="current-password"
         [(ngModel)]="password"
         (keydown.enter)="submit()" />

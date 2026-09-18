@@ -87,6 +87,7 @@
           <input
             [type]="showPassword ? 'text' : 'password'"
             placeholder="Nouveau mot de passe"
+            maxlength="72"
             autocomplete="new-password"
             [(ngModel)]="newPassword"
             (ngModelChange)="validateConfirmPassword()" />
@@ -131,6 +132,7 @@
           <input
             [type]="showConfirmPassword ? 'text' : 'password'"
             placeholder="Confirmer le nouveau mot de passe"
+            maxlength="72"
             autocomplete="new-password"
             [(ngModel)]="confirmPassword"
             (ngModelChange)="validateConfirmPassword()" />
