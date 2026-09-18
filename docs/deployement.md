@@ -11,6 +11,7 @@ Les commandes suivantes doivent être lancées depuis le dossier
 | Commande | Utilisation | URL du serveur |
 | --- | --- | --- |
 | `npm start` | Application Angular dans le navigateur en développement | `http://localhost:3000` |
+| `npm run start:prod` | Application Angular dans le navigateur avec le serveur de production | `http://ec2-54-87-25-166.compute-1.amazonaws.com:3000` |
 | `npm run start:electron` | Application Electron en développement | `http://localhost:3000` |
 | `npm run build -- --configuration=development` | Compilation Angular de développement | `http://localhost:3000` |
 | `npm run build` | Compilation Angular de production | `http://ec2-54-87-25-166.compute-1.amazonaws.com:3000` |

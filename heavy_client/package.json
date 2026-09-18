@@ -4,6 +4,7 @@
   "main": "main.js",
   "scripts": {
     "start": "ng serve --open",
+    "start:prod": "ng serve --open --configuration=production",
     "build": "ng build",
     "deploy": "ng build",
     "format": "prettier --config ../.prettierrc.yaml --ignore-path ../.prettierignore --write \"src/**/*\"",
