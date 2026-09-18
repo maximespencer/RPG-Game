@@ -7,6 +7,7 @@ import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_game_service.dart';
+import '../chat/chat_panel.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
 
@@ -234,10 +235,11 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       Expanded(
         flex: 4,
         child: _glassPanel(
-          Center(
-            child: Text(
-              'CLAVARDAGE',
-              style: GoogleFonts.pressStart2p(color: Colors.white, fontSize: 13),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: ChatPanel(
+              roomId: widget.session.roomId,
+              playerName: widget.session.playerName,
             ),
           ),
         ),

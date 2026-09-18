@@ -1,0 +1,180 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../shared/theme/app_theme.dart';
+import 'chat_message.dart';
+import 'chat_service.dart';
+
+class ChatPanel extends StatefulWidget {
+  const ChatPanel({required this.roomId, required this.playerName, super.key});
+
+  final String roomId;
+  final String playerName;
+
+  @override
+  State<ChatPanel> createState() => ChatPanelState();
+}
+
+class ChatPanelState extends State<ChatPanel> {
+  final _service = ChatService();
+  final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+  final _scrollController = ScrollController();
+  final _messages = <ChatMessage>[];
+  StreamSubscription<ChatMessage>? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = _service.messages.listen((message) {
+      if (!mounted) return;
+      setState(() => _messages.add(message));
+      _scrollToBottom();
+    });
+    _service.start(widget.roomId);
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _service.dispose();
+    _controller.dispose();
+    _focusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  /// Sends the current draft, then re-focuses the input regardless of
+  /// whether the send happened via the button or the Enter key.
+  void sendDraft() {
+    final content = _controller.text;
+    if (content.trim().isEmpty) return;
+    _service.send(widget.roomId, widget.playerName, content);
+    _controller.clear();
+    _focusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(
+            'CLAVARDAGE',
+            style: GoogleFonts.pressStart2p(color: Colors.white, fontSize: 13),
+          ),
+        ),
+        const Divider(color: Colors.white24, height: 1),
+        Expanded(child: _messagesList()),
+        _composer(),
+      ],
+    );
+  }
+
+  Widget _messagesList() {
+    if (_messages.isEmpty) {
+      return Center(
+        child: Text(
+          'Aucun message',
+          style: GoogleFonts.spaceMono(color: Colors.white54, fontSize: 12),
+        ),
+      );
+    }
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      itemCount: _messages.length,
+      itemBuilder: (context, index) => _messageBubble(_messages[index]),
+    );
+  }
+
+  Widget _messageBubble(ChatMessage message) {
+    final isMe = message.sender == widget.playerName;
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        constraints: const BoxConstraints(maxWidth: 230),
+        decoration: BoxDecoration(
+          color: isMe ? AppTheme.darkBlue : AppTheme.midBlue,
+          border: Border.all(color: Colors.black, width: 2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    message.sender,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.spaceMono(
+                      color: Colors.white70,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  message.time,
+                  style: GoogleFonts.spaceMono(color: Colors.white54, fontSize: 9),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              message.content,
+              style: GoogleFonts.spaceMono(color: Colors.white, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _composer() => Padding(
+    padding: const EdgeInsets.all(8),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _controller,
+            focusNode: _focusNode,
+            maxLength: maxMessageLength,
+            style: GoogleFonts.spaceMono(color: Colors.white, fontSize: 12),
+            decoration: const InputDecoration(
+              isDense: true,
+              counterText: '',
+              hintText: 'Écrire un message...',
+            ),
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => sendDraft(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          onPressed: sendDraft,
+          icon: const Icon(Icons.send, color: Colors.white),
+        ),
+      ],
+    ),
+  );
+}

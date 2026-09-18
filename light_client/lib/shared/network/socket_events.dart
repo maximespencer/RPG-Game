@@ -18,4 +18,6 @@ abstract final class SocketEvents {
   static const getAvailableAvatars = 'getAvailableAvatars';
   static const availableAvatarsList = 'AvailableAvatarsList';
   static const availableAvatarsUpdated = 'AvailableAvatarsUpdated';
+  static const sendMessage = 'sendMessage';
+  static const receiveMessage = 'receiveMessage';
 }
