@@ -7,7 +7,7 @@ import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_game_service.dart';
-import '../chat/chat_panel.dart';
+import '../chat/active_room.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
 
@@ -30,6 +30,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   @override
   void initState() {
     super.initState();
+    ActiveRoom.instance.current.value = ActiveRoomInfo(
+      roomId: widget.session.roomId,
+      playerName: widget.session.playerName,
+    );
     _subscriptions.add(
       _service.players.listen((players) {
         if (mounted) setState(() => _players = players);
@@ -62,6 +66,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       subscription.cancel();
     }
     _service.dispose();
+    ActiveRoom.instance.current.value = null;
     super.dispose();
   }
 
@@ -220,31 +225,11 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     ),
   );
 
-  Widget _sidePanel() => Column(
-    children: [
-      Expanded(
-        flex: 2,
-        child: _glassPanel(
-          Image.asset(
-            'assets/background-images/spaceship.gif',
-            fit: BoxFit.contain,
-          ),
-        ),
-      ),
-      const SizedBox(height: 10),
-      Expanded(
-        flex: 4,
-        child: _glassPanel(
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: ChatPanel(
-              roomId: widget.session.roomId,
-              playerName: widget.session.playerName,
-            ),
-          ),
-        ),
-      ),
-    ],
+  Widget _sidePanel() => _glassPanel(
+    Image.asset(
+      'assets/background-images/spaceship.gif',
+      fit: BoxFit.contain,
+    ),
   );
 
   Widget _glassPanel(Widget child) => Container(

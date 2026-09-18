@@ -71,14 +71,6 @@ class ChatPanelState extends State<ChatPanel> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(
-            'CLAVARDAGE',
-            style: GoogleFonts.pressStart2p(color: Colors.white, fontSize: 13),
-          ),
-        ),
-        const Divider(color: Colors.white24, height: 1),
         Expanded(child: _messagesList()),
         _composer(),
       ],
