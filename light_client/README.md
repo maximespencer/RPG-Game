@@ -34,10 +34,16 @@ flutter pub get
 flutter run
 ```
 
-L'adresse utilisée par défaut dépend de la plateforme :
+En développement, l'adresse utilisée par défaut dépend de la plateforme :
 
 - émulateur Android : `http://10.0.2.2:3000`;
 - autres plateformes : `http://localhost:3000`.
+
+Une compilation de production (`--release`) utilise automatiquement :
+
+```text
+http://ec2-54-87-25-166.compute-1.amazonaws.com:3000
+```
 
 Pour utiliser une tablette physique, fournir l'adresse IP du poste qui lance
 le serveur :
@@ -48,6 +54,8 @@ flutter run --dart-define=SERVER_URL=http://ADRESSE_DU_PC:3000
 
 La tablette et le poste doivent être accessibles sur le même réseau. Le
 pare-feu doit également autoriser les connexions vers le port `3000`.
+`SERVER_URL` peut aussi remplacer l'adresse par défaut lors de n'importe quelle
+compilation, y compris une compilation `--release`.
 
 ## Parcours disponibles
 
@@ -110,6 +118,7 @@ Le bouton `Démarrer la partie` est volontairement désactivé dans cette versio
 flutter analyze
 flutter test
 flutter build apk --debug
+flutter build apk --release
 ```
 
 ## Limites actuelles

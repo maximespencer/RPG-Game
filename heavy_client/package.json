@@ -12,7 +12,7 @@
     "lint": "eslint --config eslint.config.mjs \"src/**/*.ts\"",
     "lint:fix": "eslint --config eslint.config.mjs \"src/**/*.ts\" --fix",
     "start:electron": "ng build --configuration=development --base-href ./ && electron .",
-    "build:electron": "ng build --base-href ./ && electron-packager . heavy-client --platform=win32 --arch=x64 --asar --no-prune --overwrite --out=./build --ignore=/node_modules/ --ignore=/.angular --ignore=/.nx --ignore=/src/ --ignore=/e2e/ --ignore=/coverage/ --ignore=/build/ --ignore=/.git --ignore=/.vscode --ignore=/karma.conf --ignore=/eslint.config --ignore=/tsconfig --ignore=/angular.json --ignore=/.browserslistrc --ignore=/.editorconfig --ignore=/agent-electron --ignore=.md$"
+    "build:electron": "ng build --configuration=production --base-href ./ && electron-packager . heavy-client --platform=win32 --arch=x64 --asar --no-prune --overwrite --out=./build --ignore=/node_modules/ --ignore=/.angular --ignore=/.nx --ignore=/src/ --ignore=/e2e/ --ignore=/coverage/ --ignore=/build/ --ignore=/.git --ignore=/.vscode --ignore=/karma.conf --ignore=/eslint.config --ignore=/tsconfig --ignore=/angular.json --ignore=/.browserslistrc --ignore=/.editorconfig --ignore=/agent-electron --ignore=.md$"
   },
   "private": true,
   "dependencies": {
