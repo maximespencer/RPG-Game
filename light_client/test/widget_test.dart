@@ -1,32 +1,381 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
+import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/fake_auth_service.dart';
+
 void main() {
-  testWidgets('displays the Invasion home screen', (WidgetTester tester) async {
-    await tester.pumpWidget(const InvasionApp());
+  late FakeAuthService service;
+  late AuthState auth;
+  setUp(() {
+    service = FakeAuthService();
+    auth = AuthState(service: service);
+    addTearDown(service.events.close);
+    addTearDown(auth.dispose);
+  });
 
+  Future<void> start(WidgetTester tester, {bool connected = false}) async {
+    if (connected) {
+      await auth.login(identifier: 'testName', password: 'password');
+    }
+    await tester.pumpWidget(InvasionApp(authState: auth));
+  }
+
+  testWidgets('signed-out startup exposes login and no game actions', (
+    tester,
+  ) async {
+    await start(tester);
     expect(find.text('INVASION'), findsOneWidget);
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+    expect(find.text('Créer une partie'), findsNothing);
+    expect(find.text('Joindre une partie'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+  });
+
+  testWidgets('login form waits for a validated profile before exposing home', (
+    tester,
+  ) async {
+    final pending = Completer<UserProfile>();
+    service.onLogin = () => pending.future;
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('welcome-login-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('login-identifier')),
+      'testName',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login-password')),
+      ' password ',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('login-button')));
+    await tester.pump();
+    expect(find.text('Connexion en cours…'), findsOneWidget);
+    expect(find.text('Créer une partie'), findsNothing);
+    expect(
+      tester
+          .widget<ElevatedButton>(find.byKey(const ValueKey('login-button')))
+          .onPressed,
+      isNull,
+    );
+    expect(service.lastIdentifier, 'testName');
+    expect(service.lastPassword, ' password ');
+    pending.complete(testProfile);
+    await tester.pump();
+    await tester.pump();
     expect(find.text('Créer une partie'), findsOneWidget);
-    expect(find.text('Joindre une partie'), findsOneWidget);
-  });
-
-  testWidgets('navigates to the create page', (WidgetTester tester) async {
-    await tester.pumpWidget(const InvasionApp());
-
-    await tester.tap(find.byKey(const ValueKey('create-game-button')));
+    expect(find.text('testName'), findsOneWidget);
+    expect(find.byKey(const ValueKey('login-password')), findsNothing);
+    await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('CREER UNE PARTIE'), findsOneWidget);
+    expect(find.text('Créer une partie'), findsOneWidget);
   });
 
-  testWidgets('navigates to each home action', (WidgetTester tester) async {
-    await tester.pumpWidget(const InvasionApp());
-
-    await tester.tap(find.byKey(const ValueKey('join-game-button')));
+  testWidgets('failed login stays public and shows a useful error', (
+    tester,
+  ) async {
+    service.onLogin = () async =>
+        throw const AuthServiceException(AuthErrorCode.invalidCredentials);
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('welcome-login-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('login-identifier')),
+      'testName',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login-password')),
+      'password',
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('JOINDRE UNE PARTIE'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('login-button')));
+    await tester.pump();
+    expect(
+      find.text('Pseudonyme, courriel ou mot de passe incorrect.'),
+      findsOneWidget,
+    );
+    expect(find.text('Créer une partie'), findsNothing);
   });
+
+  testWidgets('logout button removes home even if remote cleanup fails', (
+    tester,
+  ) async {
+    service.onLogout = () async =>
+        throw const AuthServiceException(AuthErrorCode.networkError);
+    await start(tester, connected: true);
+    await tester.tap(find.byKey(const ValueKey('logout-button')));
+    await tester.pump();
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+    expect(find.text('Créer une partie'), findsNothing);
+    expect(find.textContaining('Impossible de joindre'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Créer une partie'), findsNothing);
+  });
+
+  testWidgets(
+    'logout removes pushed pages AND dialogs; back cannot restore them',
+    (tester) async {
+      await start(tester, connected: true);
+      final homeContext = tester.element(
+        find.byKey(const ValueKey('logout-button')),
+      );
+      final oldNavigator = Navigator.of(homeContext);
+      unawaited(
+        oldNavigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Protected nested page')),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.text('Protected nested page')),
+          builder: (_) => const AlertDialog(content: Text('Protected dialog')),
+        ),
+      );
+      await tester.pump();
+      final pending = Completer<void>();
+      service.onLogout = () => pending.future;
+      final operation = auth.logout();
+      await tester.pump();
+      expect(
+        find.text('Protected nested page', skipOffstage: false),
+        findsNothing,
+      );
+      expect(find.text('Protected dialog', skipOffstage: false), findsNothing);
+      expect(find.text('Déconnexion en cours…'), findsOneWidget);
+      expect(oldNavigator.mounted, isFalse);
+      pending.complete();
+      await operation;
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('SE CONNECTER'), findsOneWidget);
+      expect(find.text('Créer une partie'), findsNothing);
+      await auth.login(identifier: 'secondTestName', password: 'password');
+      await tester.pump();
+      expect(
+        find.text('Protected nested page', skipOffstage: false),
+        findsNothing,
+      );
+      expect(find.text('Créer une partie'), findsOneWidget);
+    },
+  );
+
+  testWidgets('logout and a second login replace the account name and avatar', (
+    tester,
+  ) async {
+    const secondProfile = UserProfile(
+      id: 'second-test-user-id',
+      username: 'secondTestName',
+      avatar: 'assets/images/avatar12.webp',
+      isOnline: true,
+    );
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('welcome-login-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('login-identifier')),
+      testProfile.username,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login-password')),
+      'firstPassword',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('login-button')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(testProfile.username), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/avatars/avatar1.webp')),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.exit_to_app), findsOneWidget);
+
+    final cleanup = Completer<void>();
+    service.onLogout = () => cleanup.future;
+    await tester.tap(find.byKey(const ValueKey('logout-button')));
+    await tester.pump();
+    expect(auth.user, isNull);
+    expect(find.text(testProfile.username, skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('account-avatar')), findsNothing);
+    cleanup.complete();
+    await tester.pump();
+    expect(service.logoutCalls, 1);
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('logout-button')), findsNothing);
+
+    final login = Completer<UserProfile>();
+    service.onLogin = () => login.future;
+    await tester.tap(find.byKey(const ValueKey('welcome-login-button')));
+    await tester.pumpAndSettle();
+    // A new login form must not retain the previous account's credentials.
+    for (final field in ['login-identifier', 'login-password']) {
+      expect(
+        tester.widget<TextField>(find.byKey(ValueKey(field))).controller!.text,
+        isEmpty,
+      );
+    }
+    await tester.enterText(
+      find.byKey(const ValueKey('login-identifier')),
+      secondProfile.username,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('login-password')),
+      'anotherPassword',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('login-button')));
+    await tester.pump();
+    expect(auth.user, isNull);
+    expect(find.byKey(const ValueKey('account-avatar')), findsNothing);
+    login.complete(secondProfile);
+    await tester.pump();
+    await tester.pump();
+    expect(auth.user?.id, secondProfile.id);
+    expect(find.text(secondProfile.username), findsOneWidget);
+    expect(find.text(testProfile.username, skipOffstage: false), findsNothing);
+    expect(
+      find.image(
+        const AssetImage('assets/avatars/avatar1.webp'),
+        skipOffstage: false,
+      ),
+      findsNothing,
+    );
+    expect(
+      find.image(const AssetImage('assets/avatars/avatar12.webp')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('create-game-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('join-game-button')), findsOneWidget);
+  });
+
+  testWidgets('an unknown profile avatar keeps home and logout usable', (
+    tester,
+  ) async {
+    service.onLogin = () async => const UserProfile(
+      id: 'test-unknown-avatar',
+      username: 'testName',
+      avatar: 'unknown.webp',
+      isOnline: true,
+    );
+    await start(tester, connected: true);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('account-avatar')),
+        matching: find.byIcon(Icons.person),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('logout-button')));
+    await tester.pump();
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+  });
+
+  testWidgets(
+    'backgrounding logs out once but a transient focus loss does not',
+    (tester) async {
+      await start(tester, connected: true);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(auth.isAuthenticated, isTrue);
+      expect(service.logoutCalls, 0);
+      final pending = Completer<void>();
+      service.onLogout = () => pending.future;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(auth.user, isNull);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+      expect(service.logoutCalls, 1);
+      pending.complete();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('SE CONNECTER'), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-avatar')), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('create-game-button')), findsNothing);
+    },
+  );
+
+  testWidgets('closing during login never publishes the late profile', (
+    tester,
+  ) async {
+    await start(tester);
+    final pending = Completer<UserProfile>();
+    service.onLogin = () => pending.future;
+    final login = auth.login(identifier: 'testName', password: 'password');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+    await tester.pump();
+    pending.complete(testProfile);
+    expect(await login, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(auth.user, isNull);
+    expect(service.logoutCalls, 1);
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+  });
+
+  testWidgets('SDK session loss resets protected navigation', (tester) async {
+    await start(tester, connected: true);
+    service.events.add(null);
+    await tester.pump();
+    expect(find.text('SE CONNECTER'), findsOneWidget);
+    expect(find.text('Créer une partie'), findsNothing);
+  });
+
+  testWidgets('rapid logout/login still discards the previous stack', (
+    tester,
+  ) async {
+    await start(tester, connected: true);
+    final navigator = Navigator.of(
+      tester.element(find.byKey(const ValueKey('logout-button'))),
+    );
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Old account page')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await auth.logout();
+    await auth.login(identifier: 'testName', password: 'password');
+    await tester.pump();
+    expect(find.text('Old account page', skipOffstage: false), findsNothing);
+    expect(find.text('Créer une partie'), findsOneWidget);
+  });
+
+  for (final action in {
+    'create-game-button': 'CREER UNE PARTIE',
+    'join-game-button': 'JOINDRE UNE PARTIE',
+  }.entries) {
+    testWidgets('authenticated user can navigate to ${action.key}', (
+      tester,
+    ) async {
+      await start(tester, connected: true);
+      await tester.ensureVisible(find.byKey(ValueKey(action.key)));
+      await tester.tap(find.byKey(ValueKey(action.key)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(action.value), findsOneWidget);
+    });
+  }
 }

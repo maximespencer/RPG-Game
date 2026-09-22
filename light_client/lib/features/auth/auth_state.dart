@@ -1,0 +1,184 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'auth_service.dart';
+import 'auth_service_exception.dart';
+import 'user_profile.dart';
+import 'registration_result.dart';
+
+enum AuthStatus { unauthenticated, authenticating, authenticated }
+
+/// Application access depends on a completed login, not just a Supabase token.
+class AuthState extends ChangeNotifier {
+  AuthState({required this._service}) {
+    _subscription = _service.signedOut.listen(
+      (_) {
+        if (_disposed || !isAuthenticated) return;
+        _revokeAccess();
+        notifyListeners();
+      },
+      // A transient refresh transport error is not a signed-out event.
+      onError: (Object _) {},
+    );
+    _interruptions = _service.interruptions.listen((_) {
+      if (_disposed || !isAuthenticated) return;
+      unawaited(logout(interrupted: true));
+    });
+  }
+
+  final AuthService _service;
+  late final StreamSubscription<void> _subscription;
+  late final StreamSubscription<void> _interruptions;
+  AuthStatus _status = AuthStatus.unauthenticated;
+  UserProfile? _user;
+  AuthServiceException? _error;
+  Future<UserProfile>? _pendingLogin;
+  bool _isSigningOut = false;
+  bool _isRegistering = false;
+  bool _disposed = false;
+  int _attempt = 0;
+  int _sessionRevision = 0;
+
+  AuthStatus get status => _status;
+  UserProfile? get user => _user;
+  String? get accessToken => isAuthenticated ? _service.accessToken : null;
+  AuthServiceException? get error => _error;
+  bool get isAuthenticated => _status == AuthStatus.authenticated;
+  bool get isSigningOut => _isSigningOut;
+  bool get isRegistering => _isRegistering;
+  bool get isBusy =>
+      _status == AuthStatus.authenticating || _isSigningOut || _isRegistering;
+
+  /// Replaces the entire navigation stack at every access boundary, including
+  /// a logout/login pair completed before the next Flutter frame.
+  int get sessionRevision => _sessionRevision;
+
+  /// A fresh public form should not inherit errors from a previous attempt.
+  void clearError() {
+    if (_disposed || isBusy || _error == null) return;
+    _error = null;
+    notifyListeners();
+  }
+
+  Future<bool> checkEmailAvailable(String email) =>
+      _service.checkEmailAvailable(email);
+  Future<bool> checkUsernameAvailable(String username) =>
+      _service.checkUsernameAvailable(username);
+
+  Future<RegistrationResult?> register({
+    required String email,
+    required String username,
+    required String password,
+    required String passwordConfirmation,
+    required String avatar,
+  }) async {
+    if (_disposed || isBusy || isAuthenticated) return null;
+    _isRegistering = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final result = await _service.register(
+        email: email,
+        username: username,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+        avatar: avatar,
+      );
+      return _disposed ? null : result;
+    } catch (error) {
+      if (!_disposed) _error = _asAuthError(error);
+      return null;
+    } finally {
+      _isRegistering = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> login({
+    required String identifier,
+    required String password,
+  }) async {
+    if (_disposed || isBusy || isAuthenticated) return false;
+    final attempt = ++_attempt;
+    _error = null;
+    _status = AuthStatus.authenticating;
+    final pending = _service.login(identifier: identifier, password: password);
+    _pendingLogin = pending;
+    notifyListeners();
+    try {
+      final profile = await pending;
+      if (_disposed || attempt != _attempt) return false;
+      _user = profile;
+      _status = AuthStatus.authenticated;
+      _sessionRevision++;
+      notifyListeners();
+      return true;
+    } catch (error) {
+      if (_disposed || attempt != _attempt) return false;
+      _error = _asAuthError(error);
+      _user = null;
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
+    } finally {
+      if (identical(_pendingLogin, pending)) _pendingLogin = null;
+    }
+  }
+
+  Future<void> logout({bool interrupted = false}) async {
+    if (_disposed || _isSigningOut || _isRegistering) return;
+    _isSigningOut = true;
+    _error = interrupted
+        ? const AuthServiceException(AuthErrorCode.sessionInterrupted)
+        : null;
+    final pending = _pendingLogin;
+    _revokeAccess();
+    notifyListeners();
+    try {
+      // Do not overlap AuthService operations. A late successful login must be
+      // cleaned up, never published back to the application after logout.
+      if (pending != null) {
+        try {
+          await pending;
+        } catch (_) {
+          // AuthService already cleaned the failed login; still attempt logout.
+        }
+      }
+      await _service.logout();
+    } catch (error) {
+      if (!_disposed) {
+        _error = interrupted
+            ? AuthServiceException(
+                AuthErrorCode.sessionInterrupted,
+                cleanupCode: _asAuthError(error).code,
+              )
+            : _asAuthError(error);
+      }
+    } finally {
+      _isSigningOut = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _revokeAccess() {
+    _attempt++;
+    _sessionRevision++;
+    _user = null;
+    _status = AuthStatus.unauthenticated;
+  }
+
+  AuthServiceException _asAuthError(Object error) =>
+      error is AuthServiceException
+      ? error
+      : const AuthServiceException(AuthErrorCode.serverError);
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _attempt++;
+    _subscription.cancel();
+    _interruptions.cancel();
+    super.dispose();
+  }
+}

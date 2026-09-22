@@ -16,11 +16,14 @@ class AppSocket {
     serverUrl,
     io.OptionBuilder()
         .setTransports(['websocket', 'polling'])
+        .enableForceNew()
+        .disableMultiplex()
         .disableAutoConnect()
         .build(),
   );
 
   String? get id => socket.id;
+  bool get connected => _socket?.connected ?? false;
 
   Future<void> connect() {
     if (socket.connected) return Future.value();
@@ -45,7 +48,7 @@ class AppSocket {
   void on(String event, void Function(dynamic) handler) =>
       socket.on(event, handler);
   void off(String event, [void Function(dynamic)? handler]) =>
-      socket.off(event, handler);
+      _socket?.off(event, handler);
 
   void disconnect() {
     final connection = _connection;

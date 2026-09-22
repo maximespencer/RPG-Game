@@ -43,6 +43,8 @@ describe('ChatboxGateway', () => {
         expect(gateway).toBeDefined();
     });
 
+    afterEach(() => gateway.onModuleDestroy());
+
     describe('handleMessage', () => {
         it('should emit ReceiveMessage with the roomId and message to the correct room when the sender is a member', () => {
             const roomId = 'room1';
@@ -118,6 +120,23 @@ describe('ChatboxGateway', () => {
     });
 
     describe('handleJoinGeneral', () => {
+        it('does not register a socket disconnected during token verification', async () => {
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+            const closed = { ...mockClient, connected: false, data: {} } as Socket;
+            await gateway.handleJoinGeneral(closed, { accessToken: 'valid-token' });
+            expect(closed.join).not.toHaveBeenCalled();
+            expect(closed.data.userId).toBeUndefined();
+        });
+
+        it('rejects switching accounts on an already registered socket', async () => {
+            mockClient.data.userId = 'user-1';
+            authService.verifyAccessToken.mockResolvedValue('user-2');
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'another-token' });
+            expect(mockClient.join).not.toHaveBeenCalled();
+            expect(mockClient.data.userId).toBe('user-1');
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.GeneralChannelJoinRejected);
+        });
+
         it('should join the general channel and confirm when the token is valid', async () => {
             authService.verifyAccessToken.mockResolvedValue('user-1');
 
@@ -148,13 +167,83 @@ describe('ChatboxGateway', () => {
         });
     });
 
+    describe('handleWatchSession', () => {
+        it('identifies a socket without joining chat and releases it after disconnection', async () => {
+            jest.useFakeTimers();
+            try {
+                authService.verifyAccessToken.mockResolvedValue('user-1');
+                expect(await gateway.handleWatchSession(mockClient as Socket, { accessToken: 'valid-token' })).toEqual({ ok: true });
+                expect(authService.verifyAccessToken).toHaveBeenCalledWith('valid-token');
+                expect(mockClient.join).not.toHaveBeenCalled();
+                expect(mockClient.emit).not.toHaveBeenCalled();
+                gateway.handleDisconnect(mockClient as Socket);
+                await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS - 1);
+                expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+                await jest.advanceTimersByTimeAsync(1);
+                expect(authService.releaseSessionForUser).toHaveBeenCalledWith('user-1');
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('rejects an invalid token, an account switch, or a socket lost during verification', async () => {
+            authService.verifyAccessToken.mockRejectedValueOnce(new Error('invalid'));
+            expect(await gateway.handleWatchSession(mockClient as Socket, { accessToken: 'invalid' })).toEqual({ ok: false });
+            expect(mockClient.data.userId).toBeUndefined();
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+            const closed = { ...mockClient, connected: false, data: {} } as Socket;
+            expect(await gateway.handleWatchSession(closed, { accessToken: 'valid' })).toEqual({ ok: false });
+            expect(closed.data.userId).toBeUndefined();
+            mockClient.data.userId = 'user-2';
+            expect(await gateway.handleWatchSession(mockClient as Socket, { accessToken: 'valid' })).toEqual({ ok: false });
+            expect(mockClient.data.userId).toBe('user-2');
+        });
+
+        it('counts the presence socket together with existing heavy chat sockets', async () => {
+            jest.useFakeTimers();
+            try {
+                authService.verifyAccessToken.mockResolvedValue('user-1');
+                await gateway.handleWatchSession(mockClient as Socket, { accessToken: 'valid' });
+                const heavy = { ...mockClient, id: 'heavy-socket', data: {} } as Socket;
+                await gateway.handleJoinGeneral(heavy, { accessToken: 'valid' });
+                gateway.handleDisconnect(mockClient as Socket);
+                await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
+                expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+                gateway.handleDisconnect(heavy);
+                await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
+                expect(authService.releaseSessionForUser).toHaveBeenCalledTimes(1);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+    });
+
     describe('handleDisconnect', () => {
         beforeEach(() => {
             jest.useFakeTimers();
         });
 
         afterEach(() => {
+            gateway.onModuleDestroy();
             jest.useRealTimers();
+        });
+
+        it('a rejected token never schedules a release', async () => {
+            authService.verifyAccessToken.mockRejectedValue(new Error('invalid token'));
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'invalid-token' });
+            gateway.handleDisconnect(mockClient as Socket);
+            jest.advanceTimersByTime(DISCONNECT_GRACE_PERIOD_MS);
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+        });
+
+        it('handles a database failure during deferred release', async () => {
+            authService.verifyAccessToken.mockResolvedValue('user-1');
+            authService.releaseSessionForUser.mockRejectedValue(new Error('offline'));
+            const warning = jest.spyOn(gateway['logger'], 'warn').mockImplementation(() => undefined);
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
+            gateway.handleDisconnect(mockClient as Socket);
+            await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
+            expect(warning).toHaveBeenCalled();
         });
 
         it('should do nothing for a socket that never joined the general channel', () => {
@@ -165,7 +254,7 @@ describe('ChatboxGateway', () => {
             expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
         });
 
-        it('should release the session after the grace period once the user\'s last socket disconnects', async () => {
+        it("should release the session after the grace period once the user's last socket disconnects", async () => {
             authService.verifyAccessToken.mockResolvedValue('user-1');
             await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
 

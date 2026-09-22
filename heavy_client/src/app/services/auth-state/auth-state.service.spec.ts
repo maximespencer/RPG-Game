@@ -54,11 +54,38 @@ describe('AuthStateService', () => {
     expect(supabaseServiceSpy.getSession).toHaveBeenCalledTimes(1);
   });
 
-  it('should update the current user when the auth state changes to a session', async () => {
+  it('does not publish SIGNED_IN before claim_session succeeds', async () => {
     authStateChange$.next({ event: 'SIGNED_IN', session: mockSession });
     await Promise.resolve();
 
-    expect(service.currentUser$.value).toEqual(mockProfile);
+    expect(service.currentUser$.value).toBeNull();
+    expect(supabaseServiceSpy.getProfile).not.toHaveBeenCalled();
+  });
+
+  it('does not restore a session whose profile is offline', async () => {
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    supabaseServiceSpy.getProfile.and.resolveTo({ ...mockProfile, isOnline: false });
+    await service.initialize();
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(supabaseServiceSpy.getProfile).toHaveBeenCalledWith('user-1');
+  });
+
+  it('does not restore a session without a profile', async () => {
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    supabaseServiceSpy.getProfile.and.resolveTo(null);
+    await service.initialize();
+    expect(service.isAuthenticated()).toBeFalse();
+  });
+
+  it('a delayed profile response cannot restore a user after logout', async () => {
+    let resolveProfile!: (profile: UserProfile) => void;
+    supabaseServiceSpy.getProfile.and.returnValue(new Promise((resolve) => (resolveProfile = resolve)));
+    authStateChange$.next({ event: 'TOKEN_REFRESHED', session: mockSession });
+    await Promise.resolve();
+    authStateChange$.next({ event: 'SIGNED_OUT', session: null });
+    resolveProfile(mockProfile);
+    await Promise.resolve();
+    expect(service.isAuthenticated()).toBeFalse();
   });
 
   it('should clear the current user when the auth state changes to no session', async () => {
