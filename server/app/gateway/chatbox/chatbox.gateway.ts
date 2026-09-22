@@ -1,15 +1,9 @@
 import { AuthService } from '@app/services/auth/auth.service';
+import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
-import {
-    ConnectedSocket,
-    MessageBody,
-    OnGatewayDisconnect,
-    SubscribeMessage,
-    WebSocketGateway,
-    WebSocketServer,
-} from '@nestjs/websockets';
+import { ConnectedSocket, MessageBody, OnGatewayDisconnect, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
 export const DISCONNECT_GRACE_PERIOD_MS = 5000;
@@ -17,7 +11,7 @@ export const DISCONNECT_GRACE_PERIOD_MS = 5000;
 @WebSocketGateway({
     cors: { origin: '*' },
 })
-export class ChatboxGateway implements OnGatewayDisconnect {
+export class ChatboxGateway implements OnGatewayDisconnect, OnModuleDestroy {
     @WebSocketServer()
     server: Server;
 
@@ -26,6 +20,7 @@ export class ChatboxGateway implements OnGatewayDisconnect {
     // ref-counted per user rather than releasing on the first socket to go away.
     private readonly socketsByUser = new Map<string, Set<string>>();
     private readonly pendingReleases = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly logger = new Logger(ChatboxGateway.name);
 
     constructor(private readonly authService: AuthService) {}
 
@@ -44,29 +39,51 @@ export class ChatboxGateway implements OnGatewayDisconnect {
 
     @SubscribeMessage(ChatEvents.JoinGeneralChannel)
     async handleJoinGeneral(@ConnectedSocket() client: Socket, @MessageBody() data: { accessToken: string }) {
-        let userId: string;
-        try {
-            userId = await this.authService.verifyAccessToken(data?.accessToken);
-        } catch {
+        if (!(await this.identifySession(client, data?.accessToken))) {
             client.emit(ChatEvents.GeneralChannelJoinRejected);
             return;
         }
-
-        client.data.userId = userId;
-        this.registerSocketForUser(userId, client.id);
 
         client.join(GENERAL_CHANNEL_ID);
         client.emit(ChatEvents.GeneralChannelJoined);
     }
 
-    // Fires on ANY disconnect - clean close, crash, killed process, lost network - unlike a
-    // client-triggered signout, which can only run on a clean close. This is what actually
-    // guarantees is_online eventually gets released no matter how the client goes away.
+    // Session monitoring does not join a chat room or enable chat messages.
+    // Reuse the same user/socket registry so heavy and light clients count together.
+    @SubscribeMessage('watchSession')
+    async handleWatchSession(@ConnectedSocket() client: Socket, @MessageBody() data: { accessToken: string }) {
+        return { ok: await this.identifySession(client, data?.accessToken) };
+    }
+
+    private async identifySession(client: Socket, accessToken: string): Promise<boolean> {
+        let userId: string;
+        try {
+            userId = await this.authService.verifyAccessToken(accessToken);
+        } catch {
+            return false;
+        }
+
+        if (client.connected === false) return false;
+        if (client.data.userId && client.data.userId !== userId) {
+            return false;
+        }
+        client.data.userId = userId;
+        this.registerSocketForUser(userId, client.id);
+        return true;
+    }
+
+    // Only registered sockets are tracked. With the current boolean presence schema,
+    // an old delayed release can still affect a newer login for the same account.
     handleDisconnect(client: Socket): void {
         const userId = client.data?.userId as string | undefined;
         if (!userId) return;
 
         this.unregisterSocketForUser(userId, client.id);
+    }
+
+    onModuleDestroy(): void {
+        this.pendingReleases.forEach((timer) => clearTimeout(timer));
+        this.pendingReleases.clear();
     }
 
     private registerSocketForUser(userId: string, socketId: string): void {
@@ -93,7 +110,9 @@ export class ChatboxGateway implements OnGatewayDisconnect {
             userId,
             setTimeout(() => {
                 this.pendingReleases.delete(userId);
-                void this.authService.releaseSessionForUser(userId);
+                void this.authService.releaseSessionForUser(userId).catch(() => {
+                    this.logger.warn('Impossible de libérer la présence après déconnexion');
+                });
             }, DISCONNECT_GRACE_PERIOD_MS),
         );
     }
