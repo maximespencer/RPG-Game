@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { ChatShellComponent } from '@app/components/chat-shell/chat-shell.component';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ElectronBridgeService } from '@app/services/electron-bridge/electron-bridge.service';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 
 @Component({
@@ -15,6 +16,7 @@ export class AppComponent {
     private readonly authStateService = inject(AuthStateService);
     private readonly supabaseService = inject(SupabaseService);
     private readonly electronBridge = inject(ElectronBridgeService);
+    private readonly sessionPresenceService = inject(SessionPresenceService);
 
     constructor() {
         // window:beforeunload can't tell a real app close apart from a page refresh, and its
@@ -31,6 +33,7 @@ export class AppComponent {
 
     private async handleAppClosing(): Promise<void> {
         if (this.authStateService.isAuthenticated()) {
+            this.sessionPresenceService.close();
             try {
                 await this.supabaseService.signOut();
             } catch {

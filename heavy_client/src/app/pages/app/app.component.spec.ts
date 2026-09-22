@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { AppComponent } from '@app/pages/app/app.component';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ElectronBridgeService } from '@app/services/electron-bridge/electron-bridge.service';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 
 describe('AppComponent', () => {
@@ -11,6 +12,7 @@ describe('AppComponent', () => {
     let component: AppComponent;
     let authStateService: AuthStateService;
     let supabaseService: SupabaseService;
+    let sessionPresenceService: SessionPresenceService;
     let electronBridgeSpy: jasmine.SpyObj<ElectronBridgeService>;
     let beforeQuitCallback: () => void;
 
@@ -29,6 +31,7 @@ describe('AppComponent', () => {
         component = fixtureMock.componentInstance;
         authStateService = TestBed.inject(AuthStateService);
         supabaseService = TestBed.inject(SupabaseService);
+        sessionPresenceService = TestBed.inject(SessionPresenceService);
     });
 
     it('should create the app', () => {
@@ -55,6 +58,17 @@ describe('AppComponent', () => {
 
             expect(signOutSpy).toHaveBeenCalled();
             expect(electronBridgeSpy.notifyQuitReady).toHaveBeenCalled();
+        }));
+
+        it('should stop session presence before signing out, so the released lease is not reported as revoked', fakeAsync(() => {
+            spyOn(authStateService, 'isAuthenticated').and.returnValue(true);
+            const closeSpy = spyOn(sessionPresenceService, 'close');
+            const signOutSpy = spyOn(supabaseService, 'signOut').and.resolveTo();
+
+            beforeQuitCallback();
+            tick();
+
+            expect(closeSpy).toHaveBeenCalledBefore(signOutSpy);
         }));
 
         it('should notify quit-ready without signing out when no user is connected', fakeAsync(() => {
