@@ -140,6 +140,9 @@ class _ChatShellState extends State<ChatShell> {
         child: Column(
           children: [
             _header(room, activeChannel),
+            // Selectable "à tout moment" per 2.4 — shown for every channel,
+            // not just Partie, since it's not tied to any one chat's content.
+            _reactionPicker(),
             Expanded(child: _channelView(room, activeChannel)),
           ],
         ),
@@ -248,17 +251,10 @@ class _ChatShellState extends State<ChatShell> {
           Positioned.fill(
             child: Offstage(
               offstage: activeChannel != _ChatChannel.party,
-              child: Column(
-                children: [
-                  _reactionPicker(),
-                  Expanded(
-                    child: ChatPanel(
-                      key: _partyChatKey,
-                      roomId: room.roomId,
-                      playerName: room.playerName,
-                    ),
-                  ),
-                ],
+              child: ChatPanel(
+                key: _partyChatKey,
+                roomId: room.roomId,
+                playerName: room.playerName,
               ),
             ),
           ),
