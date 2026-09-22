@@ -84,7 +84,7 @@ que les clients périmés se taisent.
 ### Où bat le cœur
 
 Les clients ne portent **aucun minuteur** : leur socket *est* leur signal de vivacité, et la
-passerelle le convertit en renouvellement de bail (un appel groupé toutes les 5 s, quel que soit
+passerelle le convertit en renouvellement de bail (un appel groupé toutes les 2 s, quel que soit
 le nombre de joueurs). Tuer le serveur arrête donc tous les renouvellements d'un coup et chaque
 bail expire de lui-même : **aucun état ici n'a besoin de survivre, et aucun ne survit.**
 
@@ -99,8 +99,8 @@ une génération périmée ne touche rien. Le TTL reste la seule garantie.
 
 | | Valeur | Pourquoi |
 | --- | --- | --- |
-| Battement de cœur | **5 s** | `SESSION_HEARTBEAT_INTERVAL_MS = 5000`, plus un renouvellement immédiat dès qu'une socket s'enregistre |
-| TTL | **20 s** | Tolère 4 battements manqués consécutifs plus la latence. **À ne jamais baisser seul** : le ratio TTL / battement est ce qui empêche une pause GC d'évincer un client vivant. |
+| Battement de cœur | **2 s** | `SESSION_HEARTBEAT_INTERVAL_MS = 2000`, plus un renouvellement immédiat dès qu'une socket s'enregistre |
+| TTL | **8 s** | Tolère 4 battements manqués consécutifs plus la latence. **À ne jamais baisser seul** : le ratio TTL / battement est ce qui empêche une pause GC d'évincer un client vivant. |
 | Détection d'un pair mort (courant coupé, câble arraché) | **≤ 20 s** | `pingInterval` / `pingTimeout` socket.io à 10 s. Les valeurs par défaut (25 s / 20 s) laissaient ~45 s, pendant lesquelles la passerelle renouvelait le bail d'une machine déjà morte — c'est donc ici, et non dans le TTL, que se règle ce cas. |
 
 ---
@@ -127,7 +127,7 @@ une génération périmée ne touche rien. Le TTL reste la seule garantie.
 | Déconnexion / fermeture propre | `release_session` fencée supprime la ligne | immédiatement |
 | Le délai de grâce Electron (2 s) expire d'abord | La libération n'aboutit pas ; la socket se ferme avec le processus | ~5 s |
 | `kill -9` du client, crash, fenêtre tuée | Aucun code ne s'exécute. Aucun n'a besoin de s'exécuter : l'OS ferme la socket, la passerelle libère après le délai de grâce. | ~5 s |
-| **`kill -9` du serveur NestJS** | Plus aucun renouvellement : tous les baux expirent seuls. Aucun état à reconstituer au redémarrage, puisque le serveur n'en détient aucun. Le client léger, qui n'a pas de reconnexion automatique, se déconnecte immédiatement. | ≤ 20 s |
+| **`kill -9` du serveur NestJS** | Plus aucun renouvellement : tous les baux expirent seuls. Aucun état à reconstituer au redémarrage, puisque le serveur n'en détient aucun. Le client léger, qui n'a pas de reconnexion automatique, se déconnecte immédiatement. | ≤ 8 s |
 | Coupure réseau < 30 s | Battements repris ; le bail ne s'éteint jamais ; aucun événement visible côté client lourd | — |
 | Machine perdue, courant coupé | Détecté par le ping socket.io, puis libéré | ≤ 30 s |
 | Veille puis réveil | Minuteurs gelés ; la première socket rétablie n'est plus la session courante ⇒ « session expirée » propre | au réveil |
@@ -219,7 +219,7 @@ fonction, si bien que retirer le droit à `anon` et `authenticated` le laissait 
 2. Redémarrer le serveur : il appelle `touch_sessions`, `release_session_for` et
    `is_current_session`, qui n'existent pas avant l'étape 1. **Cette étape n'est pas optionnelle** :
    les clients ne portent aucun minuteur, c'est la passerelle qui renouvelle chaque bail. Avec la
-   seule migration appliquée, tous les baux expireraient au bout de 20 s.
+   seule migration appliquée, tous les baux expireraient au bout de 8 s.
 3. Reconstruire le client lourd. Le client léger n'a rien à reconstruire : il bénéficie des
    contraintes 1 à 7 et 9 par le serveur et la migration seuls.
 
@@ -244,12 +244,12 @@ La correction n'en dépend pas : `claim_session` décide l'admission à partir d
 | `is_online` est-il approprié ? | Non — à remplacer. Il ne survit que comme colonne dérivée dans `profiles_presence`. |
 | Comment représenter une session en PG ? | `active_sessions`, une ligne par compte, PK `user_id`, jeton de *fencing* `auth_session_id`, `last_seen_at`. |
 | Comment savoir qu'une session a expiré ? | `last_seen_at < now() - session_ttl()`, avec l'horloge de la base. Aucun processus impliqué. |
-| Comment doit fonctionner le battement de cœur ? | La socket du client *est* le signal ; la passerelle le convertit en renouvellement groupé toutes les 5 s, TTL 20 s. |
+| Comment doit fonctionner le battement de cœur ? | La socket du client *est* le signal ; la passerelle le convertit en renouvellement groupé toutes les 2 s, TTL 8 s. |
 | Comment `claim_session` garantit-elle l'atomicité ? | Une seule instruction `INSERT … ON CONFLICT DO UPDATE … WHERE expiré RETURNING`. Verrou de ligne plus réévaluation après verrou ⇒ un seul gagnant. |
 | Comment doit fonctionner `release_session` ? | `delete … where user_id = auth.uid() and auth_session_id = <celui du JWT>`. Fencée, et retourne si elle a agi. |
 | Empêcher une ancienne session d'invalider une nouvelle ? | Le *fencing* par `auth_session_id`, appliqué à **toutes** les mutations — y compris celles du serveur. |
 | Coupure réseau temporaire ? | On conserve le bail. Seul un `false` explicite, ou un TTL écoulé sans succès, met fin à la session. |
-| Après un `kill` brutal du serveur ? | Aucun état à perdre. Les baux expirent seuls en ≤ 20 s. |
+| Après un `kill` brutal du serveur ? | Aucun état à perdre. Les baux expirent seuls en ≤ 8 s. |
 | Après un `kill` brutal du client ? | La socket se ferme, le compte est libéré en ~5 s. Rien n'a besoin de s'exécuter. |
 | TTL plutôt que booléen ? | TTL. Un booléen ne peut pas exprimer « c'était vrai, et il ne reste personne pour dire le contraire ». |
 | Quelles modifications ? | Section 5. |

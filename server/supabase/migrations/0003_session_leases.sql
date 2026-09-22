@@ -37,6 +37,9 @@ create table if not exists public.active_sessions (
 
 alter table public.active_sessions enable row level security;
 
+-- create policy has no "or replace": dropping first lets this file be re-run on a database that
+-- already has it, like every other statement here.
+drop policy if exists "Active sessions are readable by authenticated users" on public.active_sessions;
 create policy "Active sessions are readable by authenticated users"
     on public.active_sessions for select
     to authenticated
@@ -57,7 +60,7 @@ grant select (user_id, last_seen_at) on public.active_sessions to authenticated;
 --
 -- Never lower this on its own: it has to absorb several missed heartbeats, or a GC pause or a
 -- slow round trip evicts a client that is perfectly alive. Keep it at 3-4x
--- SESSION_HEARTBEAT_INTERVAL_MS (currently 5 s, so 20 s is 4x).
+-- SESSION_HEARTBEAT_INTERVAL_MS (currently 2 s, so 8 s is 4x).
 --
 -- Note what this value does *not* govern. When a client is killed, the OS closes its TCP socket
 -- and the gateway releases the lease within its grace period; when the machine loses power, how
@@ -68,7 +71,7 @@ create or replace function public.session_ttl()
 returns interval
 language sql
 immutable
-as $$ select interval '20 seconds' $$;
+as $$ select interval '8 seconds' $$;
 
 -- NULL when the access token predates GoTrue's session_id claim. `is not distinct from`
 -- comparisons below then degrade to "any session of this account", i.e. exactly today's
@@ -91,6 +94,14 @@ as $$ select nullif(auth.jwt() ->> 'session_id', '') $$;
 -- Signature and error messages are unchanged on purpose: the light client matches
 -- error.message against these exact strings, and an added parameter - even one with a default -
 -- would create a second overload and make PostgREST's zero-argument lookup ambiguous (PGRST203).
+--
+-- The *argument* signature is what is unchanged. The return type is not, on every deployment:
+-- 0001 declares `returns uuid`, but a database that has had session_id taken out of profiles
+-- carries a `returns void` claim_session instead, and create-or-replace cannot change a return
+-- type (42P13). Dropping first covers both, and costs nothing here: the drop takes the grants
+-- with it and the grants section at the end of this file puts them back.
+drop function if exists public.claim_session();
+
 create or replace function public.claim_session()
 returns uuid
 language plpgsql
@@ -330,10 +341,13 @@ begin
 
     delete from public.active_sessions where user_id = auth.uid();
 
+    -- profiles.session_id is deliberately not touched: the lease replaced it, nothing reads it
+    -- any more, and it is already gone from deployments that ran the session_id removal. A
+    -- plpgsql body is only name-resolved when it runs, so naming a dropped column here would
+    -- create cleanly and then fail at account-deletion time, on the one path nobody exercises.
     update public.profiles
     set username = '[supprimé]',
         is_online = false,
-        session_id = null,
         is_deleted = true
     where id = auth.uid();
 end;
@@ -386,5 +400,7 @@ grant execute on function public.touch_sessions(jsonb),
 -- cover - the gateway itself being killed - so the green dots go out on their own too.
 -- select cron.schedule('reconcile-presence', '* * * * *', $$select public.reconcile_presence()$$);
 
--- Note: profiles.session_id is now written by nothing and read by nothing (claim_session no
--- longer sets it). Left in place for the chore/drop-session-id branch to remove.
+-- Note: nothing in this file reads or writes profiles.session_id any more, so it applies the
+-- same either way - to a database still carrying the column from 0001, and to one where the
+-- session_id removal already took it out. Dropping the column, where it is still there, is left
+-- to the chore/drop-session-id branch.

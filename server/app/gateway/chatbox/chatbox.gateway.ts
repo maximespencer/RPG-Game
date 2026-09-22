@@ -7,9 +7,9 @@ import { ConnectedSocket, MessageBody, OnGatewayDisconnect, SubscribeMessage, We
 import { Server, Socket } from 'socket.io';
 
 export const DISCONNECT_GRACE_PERIOD_MS = 5000;
-// Must stay well under public.session_ttl() (20 s): four ticks may be missed before a lease held
+// Must stay well under public.session_ttl() (8 s): four ticks may be missed before a lease held
 // by a live client expires underneath it. Change the two together, never one alone.
-export const SESSION_HEARTBEAT_INTERVAL_MS = 5000;
+export const SESSION_HEARTBEAT_INTERVAL_MS = 2000;
 
 // socket.io's defaults (25 s / 20 s) leave a dead peer undetected for up to ~45 s, and the
 // gateway renews that client's lease for the whole of it - so how fast a yanked cable or a lost
