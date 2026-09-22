@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -18,6 +20,8 @@ describe('GeneralChatSessionService', () => {
   let supabaseSpy: jasmine.SpyObj<SupabaseService>;
   let chatSocketSpy: jasmine.SpyObj<ChatboxSocketService>;
   let socketClientSpy: jasmine.SpyObj<SocketClientService>;
+  let revoked$: Subject<void>;
+  let routerSpy: jasmine.SpyObj<Router>;
 
   const user: UserProfile = { id: 'user-1', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true };
   // eslint-disable-next-line @typescript-eslint/naming-convention -- access_token is the Supabase Session field name
@@ -27,18 +31,23 @@ describe('GeneralChatSessionService', () => {
     currentUser$ = new BehaviorSubject<UserProfile | null>(null);
     joined$ = new Subject<void>();
     rejected$ = new Subject<void>();
+    revoked$ = new Subject<void>();
 
-    authStateSpy = jasmine.createSpyObj('AuthStateService', [], { currentUser$ });
-    supabaseSpy = jasmine.createSpyObj('SupabaseService', ['getSession']);
+    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser'], { currentUser$ });
+    supabaseSpy = jasmine.createSpyObj('SupabaseService', ['getSession', 'signOut']);
     supabaseSpy.getSession.and.resolveTo(session);
+    supabaseSpy.signOut.and.resolveTo();
     chatSocketSpy = jasmine.createSpyObj('ChatboxSocketService', [
       'joinGeneralChannel',
       'onGeneralChannelJoined',
       'onGeneralChannelJoinRejected',
+      'onSessionRevoked',
     ]);
     chatSocketSpy.onGeneralChannelJoined.and.returnValue(joined$.asObservable());
     chatSocketSpy.onGeneralChannelJoinRejected.and.returnValue(rejected$.asObservable());
+    chatSocketSpy.onSessionRevoked.and.returnValue(revoked$.asObservable());
     socketClientSpy = jasmine.createSpyObj('SocketClientService', ['disconnect']);
+    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -47,6 +56,7 @@ describe('GeneralChatSessionService', () => {
         { provide: SupabaseService, useValue: supabaseSpy },
         { provide: ChatboxSocketService, useValue: chatSocketSpy },
         { provide: SocketClientService, useValue: socketClientSpy },
+        { provide: Router, useValue: routerSpy },
       ],
     });
 
@@ -136,5 +146,41 @@ describe('GeneralChatSessionService', () => {
     joined$.next();
 
     expect(joinedStates).toEqual([false, false]);
+  });
+
+  describe('session revoked', () => {
+    it('should sign out and send the user back to the welcome page when the session is taken over', async () => {
+      currentUser$.next(user);
+
+      revoked$.next();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(supabaseSpy.signOut).toHaveBeenCalled();
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], { state: { toast: AuthMessages.SessionRevoked } });
+    });
+
+    it('should still sign the user out locally when the sign-out call itself fails', async () => {
+      supabaseSpy.signOut.and.rejectWith(new Error('offline'));
+      currentUser$.next(user);
+
+      revoked$.next();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(routerSpy.navigate).toHaveBeenCalled();
+    });
+
+    it('should ignore a revocation that arrives after the user already logged out', async () => {
+      currentUser$.next(user);
+      currentUser$.next(null);
+
+      revoked$.next();
+      await Promise.resolve();
+
+      expect(supabaseSpy.signOut).not.toHaveBeenCalled();
+    });
   });
 });

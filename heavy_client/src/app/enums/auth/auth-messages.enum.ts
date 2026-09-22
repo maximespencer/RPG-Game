@@ -14,6 +14,8 @@ export enum AuthMessages {
   AvatarRequired = 'Veuillez choisir votre avatar',
   InvalidCredentials = 'Pseudonyme ou mot de passe incorrect.',
   AlreadyConnectedElsewhere = 'Ce compte est déjà connecté sur un autre appareil. Déconnectez-le avant de continuer.',
+  SessionRetryIn = 'Réessayez dans {seconds} s.',
+  SessionRevoked = 'Votre session a été reprise sur un autre appareil.',
   SignupGenericError = 'Impossible de créer le compte. Veuillez réessayer.',
   LoggedOut = 'Vous avez été déconnecté.',
   AccountDeleted = 'Votre compte a été supprimé.',

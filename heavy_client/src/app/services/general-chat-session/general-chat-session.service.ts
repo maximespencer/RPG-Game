@@ -1,4 +1,6 @@
 import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -21,7 +23,8 @@ export class GeneralChatSessionService {
     private readonly authStateService: AuthStateService,
     private readonly supabaseService: SupabaseService,
     private readonly chatboxSocketService: ChatboxSocketService,
-    private readonly socketClientService: SocketClientService
+    private readonly socketClientService: SocketClientService,
+    private readonly router: Router
   ) {
     this.username$ = this.usernameSubject.asObservable();
     this.isJoined$ = this.isJoinedSubject.asObservable();
@@ -44,8 +47,20 @@ export class GeneralChatSessionService {
     this.channelSubscriptions = new Subscription();
     this.channelSubscriptions.add(this.chatboxSocketService.onGeneralChannelJoined().subscribe(() => this.isJoinedSubject.next(true)));
     this.channelSubscriptions.add(this.chatboxSocketService.onGeneralChannelJoinRejected().subscribe(() => this.isJoinedSubject.next(false)));
+    this.channelSubscriptions.add(this.chatboxSocketService.onSessionRevoked().subscribe(() => void this.handleSessionRevoked()));
 
     void this.joinGeneralChannel();
+  }
+  
+  private async handleSessionRevoked(): Promise<void> {
+    try {
+      await this.supabaseService.signOut();
+    } catch {
+      // The local tokens are cleared regardless; the account is already someone else's.
+    }
+
+    this.authStateService.setCurrentUser(null);
+    this.router.navigate(['/welcome'], { state: { toast: AuthMessages.SessionRevoked } });
   }
 
   private async joinGeneralChannel(): Promise<void> {

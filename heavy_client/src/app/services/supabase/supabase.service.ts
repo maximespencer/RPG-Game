@@ -74,14 +74,21 @@ export class SupabaseService {
   }
 
   async signOut(): Promise<void> {
-    // Independent requests (RPC vs. auth endpoint) run concurrently instead of sequentially -
-    // roughly halves the latency, which matters most when this runs during app close, where every
-    // extra millisecond is a visible delay before the window is allowed to shut.
-    await Promise.all([this.releaseSession(), this.client.auth.signOut()]);
+    // Sequential, not Promise.all: signOut() revokes the very token that authorises
+    // release_session(). Racing them let the RPC land with a dead JWT, where auth.uid() is null
+    // and the release silently matched nothing - holding the account for a full TTL after a
+    // perfectly clean logout. The ~100 ms saved at app close was never worth that.
+    try {
+      await this.releaseSession();
+    } finally {
+      await this.client.auth.signOut();
+    }
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {
-    const { data, error } = await this.client.from('profiles').select('id, username, avatar, is_online').eq('id', userId).single();
+    // profiles_presence, not profiles: is_online on the table is a projection of the lease that
+    // can lag behind it, while the view derives it from last_seen_at on every read.
+    const { data, error } = await this.client.from('profiles_presence').select('id, username, avatar, is_online').eq('id', userId).single();
     if (error || !data) return null;
 
     return { id: data.id, username: data.username, avatar: data.avatar, isOnline: data.is_online };
@@ -131,12 +138,28 @@ export class SupabaseService {
 
   private async claimSession(): Promise<void> {
     const { error } = await this.client.rpc('claim_session');
-    if (error) {
-      throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+    if (!error) return;
+
+    if (error.message !== 'ACCOUNT_ALREADY_ONLINE') {
+      throw new Error(AuthMessages.ServiceUnavailable);
     }
+
+    // The holder may well be this same machine, whose previous run was killed: its lease is still
+    // running out. Saying how long turns a dead end into a wait.
+    const seconds = await this.sessionRetryAfterSeconds();
+    if (!seconds) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+
+    throw new Error(`${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', String(seconds))}`);
+  }
+
+  private async sessionRetryAfterSeconds(): Promise<number | null> {
+    const { data, error } = await this.client.rpc('session_retry_after');
+    return error || typeof data !== 'number' ? null : data;
   }
 
   private async releaseSession(): Promise<void> {
+    // Fenced server-side by this login's token: a stale client calling this after another device
+    // took the account over deletes nothing and returns false, which is not an error here.
     await this.client.rpc('release_session');
   }
 
