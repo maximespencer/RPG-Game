@@ -40,8 +40,7 @@ class AvailableGamesService {
   Future<void> dispose() async {
     _appSocket
       ..off(SocketEvents.unlockedGamesList, _handleGames)
-      ..off(SocketEvents.unlockedGamesUpdated, _handleGames)
-      ..disconnect();
+      ..off(SocketEvents.unlockedGamesUpdated, _handleGames);
     await _controller.close();
   }
 }

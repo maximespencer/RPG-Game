@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../auth/auth_scope.dart';
+import '../auth/registration_rules.dart';
+import '../auth/user_profile.dart';
 import '../creation/creation_page.dart';
 import '../join/join_game_page.dart';
 import '../../shared/theme/app_theme.dart';
@@ -23,6 +26,7 @@ class HomePage extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      const _AccountActions(),
                       const _Title(),
                       const _ShipImage(),
                       _MainActions(isMobile: isMobile),
@@ -32,6 +36,79 @@ class HomePage extends StatelessWidget {
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountActions extends StatelessWidget {
+  const _AccountActions();
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = AuthScope.of(context);
+    final user = auth.user;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Text(user?.username ?? '', overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: 8),
+          if (user != null) ...[
+            _AccountAvatar(profile: user),
+            const SizedBox(width: 8),
+          ],
+          IconButton(
+            key: const ValueKey('logout-button'),
+            tooltip: 'Se déconnecter',
+            onPressed: auth.logout,
+            icon: const Icon(Icons.exit_to_app),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountAvatar extends StatelessWidget {
+  const _AccountAvatar({required this.profile});
+
+  final UserProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    // Supabase keeps the heavy client's path; Flutter bundles the same images
+    // in assets/avatars. An unknown avatar uses a neutral placeholder.
+    final index = RegistrationRules.avatars.indexOf(profile.avatar);
+    const placeholder = Icon(Icons.person, color: AppTheme.lightBlue);
+    return Semantics(
+      key: const ValueKey('account-avatar'),
+      image: true,
+      label: 'Avatar de ${profile.username}',
+      child: ExcludeSemantics(
+        child: Container(
+          width: 48,
+          height: 48,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppTheme.darkBlue,
+            border: Border.all(color: AppTheme.lightBlue, width: 2),
+          ),
+          child: ClipOval(
+            child: index < 0
+                ? placeholder
+                : Image.asset(
+                    'assets/avatars/avatar${index + 1}.webp',
+                    key: ValueKey('${profile.id}:${profile.avatar}'),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => placeholder,
+                  ),
           ),
         ),
       ),
@@ -179,7 +256,7 @@ class _Footer extends StatelessWidget {
       child: Column(
         children: [
           const Text(
-            'Équipe 404',
+            'Équipe 202',
             style: TextStyle(
               color: AppTheme.white,
               fontWeight: FontWeight.bold,

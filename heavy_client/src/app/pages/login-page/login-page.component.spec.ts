@@ -20,7 +20,8 @@ describe('LoginPageComponent', () => {
 
   beforeEach(async () => {
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signInWithPassword', 'getSession', 'getProfile']);
+    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signInWithPassword', 'getSession', 'getProfile', 'signOut']);
+    supabaseServiceSpy.signOut.and.resolveTo();
     authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser']);
 
     await TestBed.configureTestingModule({
@@ -93,5 +94,17 @@ describe('LoginPageComponent', () => {
     await component.submit();
 
     expect(supabaseServiceSpy.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('cleans up a successful claim when the profile is missing, without navigating home', async () => {
+    component.identifier = 'testName';
+    component.password = 'password';
+    supabaseServiceSpy.signInWithPassword.and.resolveTo();
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    supabaseServiceSpy.getProfile.and.resolveTo(null);
+    await component.submit();
+    expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
+    expect(authStateSpy.setCurrentUser).not.toHaveBeenCalled();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 
 @Component({
@@ -38,17 +39,27 @@ export class LoginPageComponent {
     this.isLoading = true;
     this.errorMessage = null;
 
+    let claimed = false;
     try {
       await this.supabaseService.signInWithPassword(this.identifier, this.password);
+      claimed = true;
 
       const session = await this.supabaseService.getSession();
-      if (session) {
-        const profile = await this.supabaseService.getProfile(session.user.id);
-        this.authStateService.setCurrentUser(profile);
+      const profile = session ? await this.supabaseService.getProfile(session.user.id) : null;
+      if (!profile?.isOnline) {
+        throw new Error(AuthMessages.ServiceUnavailable);
       }
+      this.authStateService.setCurrentUser(profile);
 
       this.router.navigate(['/home']);
     } catch (err) {
+      if (claimed) {
+        try {
+          await this.supabaseService.signOut();
+        } catch {
+          // Preserve the original failure; no user is published to the application.
+        }
+      }
       this.errorMessage = (err as Error).message;
     } finally {
       this.isLoading = false;

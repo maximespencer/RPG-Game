@@ -12,6 +12,7 @@ import { environment } from 'src/environments/environment';
 })
 export class SupabaseService {
   private supabaseClient?: SupabaseClient;
+  private authOperationInProgress = false;
 
   constructor(private readonly http: HttpClient) {}
 
@@ -47,13 +48,33 @@ export class SupabaseService {
     // here keeps account creation from silently granting a session: the user must still log in
     // through signInWithPassword()/claim_session() to be considered "online".
     if (data.session) {
-      await this.client.auth.signOut();
+      await this.client.auth.signOut({ scope: 'local' });
     }
 
     return data.user.id;
   }
 
   async signInWithPassword(identifier: string, password: string): Promise<void> {
+    if (this.authOperationInProgress) throw new Error(AuthMessages.ServiceUnavailable);
+    this.authOperationInProgress = true;
+    try {
+      await this.login(identifier, password);
+    } finally {
+      this.authOperationInProgress = false;
+    }
+  }
+
+  private async login(identifier: string, password: string): Promise<void> {
+    const existing = await this.getSession();
+    if (existing) {
+      const profile = await this.getProfile(existing.user.id);
+      if (!profile) throw new Error(AuthMessages.ServiceUnavailable);
+      // Presence is the only available check; the current schema cannot identify its owner.
+      if (profile.isOnline) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+      // A stored JWT may outlive its presence. Clear only that local session, then retry login.
+      const { error: signOutError } = await this.client.auth.signOut({ scope: 'local' });
+      if (signOutError) throw new Error(AuthMessages.ServiceUnavailable);
+    }
     // eslint-disable-next-line @typescript-eslint/naming-convention -- p_identifier is the Postgres RPC's parameter name
     const { data: resolvedEmail, error: resolveError } = await this.client.rpc('resolve_login_email', { p_identifier: identifier });
     if (resolveError) {
@@ -68,16 +89,38 @@ export class SupabaseService {
     try {
       await this.claimSession();
     } catch (claimError) {
-      await this.signOut();
+      // Never release the reservation or revoke other sessions after a refused claim.
+      await this.client.auth.signOut({ scope: 'local' });
       throw claimError;
     }
   }
 
   async signOut(): Promise<void> {
-    // Independent requests (RPC vs. auth endpoint) run concurrently instead of sequentially -
-    // roughly halves the latency, which matters most when this runs during app close, where every
-    // extra millisecond is a visible delay before the window is allowed to shut.
-    await Promise.all([this.releaseSession(), this.client.auth.signOut()]);
+    if (this.authOperationInProgress) throw new Error(AuthMessages.ServiceUnavailable);
+    this.authOperationInProgress = true;
+    try {
+      await this.closeSession();
+    } finally {
+      this.authOperationInProgress = false;
+    }
+  }
+
+  private async closeSession(): Promise<void> {
+    if (!(await this.getSession())) return;
+    // The existing RPC releases by account ID. Keep the JWT until it completes.
+    let failure: unknown;
+    try {
+      await this.releaseSession();
+    } catch (error) {
+      failure = error;
+    }
+    try {
+      const { error } = await this.client.auth.signOut({ scope: 'local' });
+      if (error) throw new Error(AuthMessages.ServiceUnavailable);
+    } catch (error) {
+      failure ??= error;
+    }
+    if (failure) throw failure;
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {
@@ -132,12 +175,13 @@ export class SupabaseService {
   private async claimSession(): Promise<void> {
     const { error } = await this.client.rpc('claim_session');
     if (error) {
-      throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+      throw new Error(error.message === 'ACCOUNT_ALREADY_ONLINE' ? AuthMessages.AlreadyConnectedElsewhere : AuthMessages.ServiceUnavailable);
     }
   }
 
   private async releaseSession(): Promise<void> {
-    await this.client.rpc('release_session');
+    const { error } = await this.client.rpc('release_session');
+    if (error) throw new Error(AuthMessages.ServiceUnavailable);
   }
 
   private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {

@@ -30,13 +30,21 @@ Tout le reste — cartes, parties, salles, combat, tours, déplacement, clavarda
    └────────────────────┘               └───────────────────────┘
 ```
 
-La plupart des opérations d'authentification/profil vont **directement du navigateur vers Supabase** en utilisant la clé publique `anon` — aucune implication de NestJS, aucune entrée de journal côté serveur pour ces appels. La seule exception est la suppression définitive de compte, qui nécessite la clé `service_role` (contourne RLS, peut appeler `auth.admin.deleteUser`) et doit donc résider côté serveur.
+La connexion et la déconnexion vont **directement des clients lourd et léger vers
+Supabase** avec la clé publique `anon` et le JWT de l'utilisateur. NestJS utilise
+sa clé `service_role` pour supprimer définitivement un compte, vérifier le JWT
+lors de la jointure au clavardage et remettre le compte hors ligne après la
+déconnexion de son dernier socket enregistré.
 
 Cette séparation est intentionnelle et correspond au modèle même de Supabase : la clé `anon` est un identifiant public, non secret, du projet, et non une information d'authentification à protéger. Ce qui applique réellement le contrôle d'accès, c'est la **Row Level Security (RLS)** dans Postgres, ainsi qu'une poignée de fonctions `SECURITY DEFINER` à portée restreinte pour les rares cas nécessitant une élévation contrôlée au-delà de la portée par ligne de RLS. `service_role` est la seule information d'authentification qui ne doit jamais atteindre le client, et c'est le cas — elle n'existe que dans `server/.env` (`SUPABASE_SERVICE_ROLE_KEY`) et dans `AuthService`.
 
 ## Côté client : `SupabaseService`
 
-`heavy_client/src/app/services/supabase/supabase.service.ts` est le point de contact unique avec Supabase depuis l'application. Il crée paresseusement un `SupabaseClient` à partir de `environment.supabaseUrl` / `environment.supabaseAnonKey` (`heavy_client/src/environments/environment.ts` pour le développement, `environment.prod.ts` pour la production — **les deux sont actuellement vides**, ils doivent être remplis pour chaque environnement avant que ce build puisse communiquer avec Supabase).
+`heavy_client/src/app/services/supabase/supabase.service.ts` crée paresseusement un
+`SupabaseClient` à partir de `environment.supabaseUrl` / `environment.supabaseAnonKey`.
+Le léger utilise `light_client/lib/features/auth/auth_service.dart` avec le client
+initialisé dans `main.dart`. Chaque environnement doit cibler le même projet
+Supabase que le serveur.
 
 | Méthode | Ce qu'elle fait | Communique avec |
 |---|---|---|
@@ -51,7 +59,8 @@ Cette séparation est intentionnelle et correspond au modèle même de Supabase 
 
 ## Couche base de données : `public.profiles`
 
-Définie dans `server/supabase/migrations/0001_account_management.sql` (appliquée manuellement via l'éditeur SQL — il n'existe pas encore d'historique de migrations suivi par CLI pour ce projet, `list_migrations` retourne un résultat vide).
+Le SQL ci-dessous
+décrit la structure actuelle de Supabase en date du 2026-09-19:
 
 ```sql
 create table public.profiles (
@@ -64,15 +73,15 @@ create table public.profiles (
 );
 ```
 
-Politiques RLS :
+Politiques RLS documentées dans les migrations existantes (inchangées ici) :
 
 - **Select** : tout utilisateur `authenticated` peut lire tous les profils (`using (true)`) — c'est voulu, puisque les joueurs doivent voir le pseudonyme, l'avatar et le statut en ligne des autres dans un contexte multijoueur.
-- **Insert** : `to authenticated with check (auth.uid() = id)` — un utilisateur ne peut créer que la ligne de profil correspondant à son propre id d'authentification.
+- **Insert** : `to authenticated with check (auth.uid() = id)` — uniquement son propre profil. Le client envoie `is_online: false` à la création.
 - **Update** : `to authenticated using (auth.uid() = id) with check (auth.uid() = id)` — un utilisateur ne peut mettre à jour que sa propre ligne. (Possède correctement à la fois `USING` et `WITH CHECK` — une paire souvent oubliée ; voir Lacunes connues pour la mise en garde au niveau des colonnes que cela ne couvre pas.)
 
 ### Pourquoi des RPC plutôt que des requêtes simples, pour certaines choses
 
-Cinq fonctions Postgres `SECURITY DEFINER` existent spécifiquement parce que RLS seul ne peut pas exprimer ce dont elles ont besoin :
+Les fonctions Postgres `SECURITY DEFINER` couvrent les opérations suivantes :
 
 - `check_username_available` / `check_email_available` — doivent vérifier l'existence (`profiles.username`, `auth.users.email`) sans jamais exposer les lignes sous-jacentes à `anon`/`authenticated`. `auth.users` en particulier n'est sélectionnable par aucun de ces deux rôles ; la fonction n'expose qu'un booléen.
 - `resolve_login_email` — transforme un pseudonyme en courriel pour que la connexion accepte l'un ou l'autre, encore une fois sans exposer directement la jointure `profiles`↔`auth.users`.
@@ -83,9 +92,36 @@ Cinq fonctions Postgres `SECURITY DEFINER` existent spécifiquement parce que RL
 
 **Inscription :** `signUpWithProfile()` appelle `auth.signUp()`, qui crée `auth.users` et — **seulement si la confirmation par courriel est désactivée sur le projet** (Dashboard → Authentication → Providers → Email) — retourne immédiatement une session active. L'étape suivante insère dans `profiles`, ce qui nécessite cette session (`auth.uid() = id` dans la politique INSERT). Si l'insertion échoue après que l'utilisateur d'authentification a déjà été créé, `signUpWithProfile()` appelle désormais `rollbackOrphanedSignUp()`, qui réutilise `finalizeAccountDeletion()` (le même point de terminaison qu'utilise le flux de suppression de compte d'un utilisateur) avec le jeton d'accès qui vient d'être émis, supprimant la ligne `auth.users` orpheline avant de relancer l'erreur d'origine. Cela ne fonctionne que lorsqu'une session a réellement été retournée — avec la confirmation encore activée, il n'y a pas encore de jeton, et l'annulation ne fait rien (documenté dans le code comme une limitation connue).
 
-**Connexion :** `resolve_login_email` → `auth.signInWithPassword` → `claim_session`. Si `claim_session` lève une exception (`ACCOUNT_ALREADY_ONLINE`, c.-à-d. que `is_online` était déjà `true`), le client se déconnecte immédiatement et affiche « déjà connecté ailleurs » — le compte n'est jamais laissé dans un état connecté côté client mais rejeté par l'application.
+**Connexion :** `resolve_login_email` → `auth.signInWithPassword` → `claim_session`
+→ lecture du profil. La RPC existante vérifie `is_online` et réserve le compte
+(la migration disponible utilise un verrou de ligne). Si elle répond
+`ACCOUNT_ALREADY_ONLINE`, le client appelle seulement `auth.signOut` avec portée
+`local`, sans appeler `release_session` ni révoquer les autres sessions.
+Le lourd préserve une session locale dont le profil est en ligne. Si le profil
+est hors ligne, il ferme seulement l'ancienne session locale avant de retenter
+la connexion ; si le profil est indisponible, il conserve la session et signale
+l'erreur. Le léger, sans persistance de session, refuse une nouvelle connexion
+tant qu'une session locale est présente.
+Angular ignore l'événement SDK `SIGNED_IN` prématuré : la page publie le profil
+après réservation et lecture réussies. Pour restaurer une session Supabase
+existante, Angular vérifie uniquement que son profil existe et est en ligne.
+Cela ne prouve pas que cette session possède la réservation. Les lectures de
+profil devenues obsolètes après une déconnexion sont ignorées.
 
-**Déconnexion :** `release_session` (efface `is_online`) puis `auth.signOut()`.
+**Déconnexion :** `release_session` remet `is_online` à `false` pour le compte
+du JWT courant. Les clients ferment ensuite leur session Supabase avec portée
+`local`, même si la libération échoue. Une sortie sans session locale ne fait
+rien. Les opérations de connexion/déconnexion simultanées d'une même instance de
+service sont refusées. La base ne vérifie pas le propriétaire de la réservation.
+
+**Socket serveur :** le JWT est vérifié par Supabase. Les sockets et délais de
+cinq secondes restent regroupés par compte. `releaseSessionForUser(userId)`
+utilise la mise à jour administrative existante de `profiles.is_online`.
+Un jeton valide ne prouve pas qu'une réservation a réussi. Le serveur ne vérifie
+pas de propriétaire de session à la jointure ou à chaque message. Une ancienne
+déconnexion peut encore remettre une nouvelle connexion hors ligne. Les arrêts
+avant jointure, les redémarrages serveur et les pannes de libération restent aussi
+des limites connues. Leur traitement est reporté à une autre branche.
 
 **La suppression de compte** est à deux niveaux, par conception :
 - `softDeleteOwnProfile()` (client, RPC protégée par RLS) — anonymise le profil immédiatement, laisse le compte d'authentification lui-même intact.

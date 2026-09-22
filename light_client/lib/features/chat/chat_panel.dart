@@ -8,17 +8,25 @@ import 'chat_message.dart';
 import 'chat_service.dart';
 
 class ChatPanel extends StatefulWidget {
-  const ChatPanel({required this.roomId, required this.playerName, super.key});
+  const ChatPanel({
+    required this.roomId,
+    required this.playerName,
+    this.service,
+    this.enabled = true,
+    super.key,
+  });
 
   final String roomId;
   final String playerName;
+  final ChatService? service;
+  final bool enabled;
 
   @override
   State<ChatPanel> createState() => ChatPanelState();
 }
 
 class ChatPanelState extends State<ChatPanel> {
-  final _service = ChatService();
+  late final ChatService _service;
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   final _scrollController = ScrollController();
@@ -29,18 +37,19 @@ class ChatPanelState extends State<ChatPanel> {
   @override
   void initState() {
     super.initState();
+    _service = widget.service ?? ChatService();
     _subscription = _service.messages.listen((message) {
       if (!mounted) return;
       setState(() => _messages.add(message));
       _scrollToBottom();
     });
-    _service.start(widget.roomId);
+    if (widget.service == null) _service.start(widget.roomId);
   }
 
   @override
   void dispose() {
     _subscription?.cancel();
-    _service.dispose();
+    if (widget.service == null) _service.dispose();
     _controller.dispose();
     _focusNode.dispose();
     _scrollController.dispose();
@@ -62,8 +71,7 @@ class ChatPanelState extends State<ChatPanel> {
   /// whether the send happened via the button or the Enter key.
   void sendDraft() {
     final content = _controller.text;
-    if (content.trim().isEmpty) return;
-    _sendContent(content);
+    if (!widget.enabled || !_sendContent(content)) return;
     _controller.clear();
     _focusNode.requestFocus();
   }
@@ -79,10 +87,10 @@ class ChatPanelState extends State<ChatPanel> {
     if (last != null) _sendContent(last);
   }
 
-  void _sendContent(String content) {
-    if (content.trim().isEmpty) return;
-    _service.send(widget.roomId, widget.playerName, content);
-    _lastSentContent = content;
+  bool _sendContent(String content) {
+    final sent = _service.send(widget.roomId, widget.playerName, content);
+    if (sent) _lastSentContent = content;
+    return sent;
   }
 
   @override
@@ -145,7 +153,10 @@ class ChatPanelState extends State<ChatPanel> {
                 const SizedBox(width: 6),
                 Text(
                   message.time,
-                  style: GoogleFonts.spaceMono(color: Colors.white54, fontSize: 9),
+                  style: GoogleFonts.spaceMono(
+                    color: Colors.white54,
+                    fontSize: 9,
+                  ),
                 ),
               ],
             ),
@@ -166,6 +177,8 @@ class ChatPanelState extends State<ChatPanel> {
       children: [
         Expanded(
           child: TextField(
+            key: ValueKey('chat-input-${widget.roomId}'),
+            enabled: widget.enabled,
             controller: _controller,
             focusNode: _focusNode,
             maxLength: maxMessageLength,
@@ -181,7 +194,8 @@ class ChatPanelState extends State<ChatPanel> {
         ),
         const SizedBox(width: 8),
         IconButton(
-          onPressed: sendDraft,
+          key: ValueKey('chat-send-${widget.roomId}'),
+          onPressed: widget.enabled ? sendDraft : null,
           icon: const Icon(Icons.send, color: Colors.white),
         ),
       ],
