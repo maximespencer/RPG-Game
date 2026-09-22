@@ -249,6 +249,15 @@ class _MainButton extends StatelessWidget {
 class _Footer extends StatelessWidget {
   const _Footer();
 
+  static const _memberNames = [
+    'Hubert Khouzam',
+    'Maxime Spencer',
+    'André LePatient Boumkwo Masse',
+    'Elias Dawiss',
+    'Amen Allah Ben Cheikh',
+    'Victor Popovic',
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -266,14 +275,14 @@ class _Footer extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.center,
             children: [
-              for (var index = 1; index <= 6; index++) ...[
+              for (final (index, name) in _memberNames.indexed) ...[
                 Text(
-                  'Membre #$index',
+                  name,
                   style: TextStyle(
-                    color: index.isEven ? AppTheme.lightBlue : AppTheme.purple,
+                    color: index.isEven ? AppTheme.purple : AppTheme.lightBlue,
                   ),
                 ),
-                if (index < 6)
+                if (index < _memberNames.length - 1)
                   const Text(', ', style: TextStyle(color: AppTheme.white)),
               ],
             ],
