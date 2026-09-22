@@ -1,3 +1,8 @@
+workflow:
+  rules:
+    # Temporarily disable pipeline creation.
+    - when: never
+
 stages:
   - deploy
 
