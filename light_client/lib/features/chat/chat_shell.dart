@@ -30,34 +30,48 @@ class _ChatShellState extends State<ChatShell> {
   bool _isExpanded = false;
   _ChatChannel _activeChannel = _ChatChannel.general;
   String _selectedReaction = kReactions.first;
-  ShakeDetector? _shakeDetector;
+  late final ShakeDetector _shakeDetector;
   final _partyChatKey = GlobalKey<ChatPanelState>();
+
+  // Not a GlobalKey: the general panel is rebuilt under `ObjectKey(service)`
+  // on reconnect, which a GlobalKey doesn't survive. Tracked via
+  // ChatPanel.onMount/onUnmount instead — see that field's doc comment.
+  ChatPanelState? _generalChatState;
+
+  @override
+  void initState() {
+    super.initState();
+    // Selectable and shake-able "à tout moment" per 2.4 — not gated on
+    // being in a partie, since Général is usable on its own too.
+    _shakeDetector = ShakeDetector()..start(_handleShake);
+  }
 
   @override
   void dispose() {
-    _shakeDetector?.stop();
+    _shakeDetector.stop();
     super.dispose();
   }
 
-  // Started/stopped from build() via the ValueListenableBuilder below —
-  // a plain field mutation, not a setState, so it's safe to run during
-  // build and needs no separate listener/lifecycle wiring of its own.
-  void _syncShakeDetector(ActiveRoomInfo? room) {
-    if (room != null && _shakeDetector == null) {
-      _shakeDetector = ShakeDetector()..start(_handleShake);
-    } else if (room == null && _shakeDetector != null) {
-      _shakeDetector?.stop();
-      _shakeDetector = null;
-    }
+  void _onGeneralChatMount(ChatPanelState state) => _generalChatState = state;
+
+  void _onGeneralChatUnmount(ChatPanelState state) {
+    // Guards against dispose-after-recreate ordering: only clear the
+    // reference if it's still pointing at the instance being torn down,
+    // never a newer instance that already replaced it.
+    if (identical(_generalChatState, state)) _generalChatState = null;
   }
 
   void _handleShake(ShakeDirection direction) {
-    final partyChat = _partyChatKey.currentState;
-    if (partyChat == null) return;
+    final room = ActiveRoom.instance.current.value;
+    final activeChannel = room == null ? _ChatChannel.general : _activeChannel;
+    final chat = activeChannel == _ChatChannel.party
+        ? _partyChatKey.currentState
+        : _generalChatState;
+    if (chat == null) return;
     if (direction == ShakeDirection.vertical) {
-      partyChat.sendReaction(_selectedReaction);
+      chat.sendReaction(_selectedReaction);
     } else {
-      partyChat.resendLastMessage();
+      chat.resendLastMessage();
     }
   }
 
@@ -67,7 +81,6 @@ class _ChatShellState extends State<ChatShell> {
     builder: (context, _) => ValueListenableBuilder<ActiveRoomInfo?>(
       valueListenable: ActiveRoom.instance.current,
       builder: (context, room, _) {
-        _syncShakeDetector(room);
         final activeChannel = room == null
             ? _ChatChannel.general
             : _activeChannel;
@@ -282,6 +295,8 @@ class _ChatShellState extends State<ChatShell> {
                       playerName: widget.session.username ?? '',
                       service: service,
                       enabled: widget.session.canSend,
+                      onMount: _onGeneralChatMount,
+                      onUnmount: _onGeneralChatUnmount,
                     ),
                   ),
               ],

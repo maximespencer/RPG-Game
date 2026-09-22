@@ -13,6 +13,8 @@ class ChatPanel extends StatefulWidget {
     required this.playerName,
     this.service,
     this.enabled = true,
+    this.onMount,
+    this.onUnmount,
     super.key,
   });
 
@@ -20,6 +22,16 @@ class ChatPanel extends StatefulWidget {
   final String playerName;
   final ChatService? service;
   final bool enabled;
+
+  /// Fired from [State.initState]/[State.dispose]. Lets an ancestor reach
+  /// this panel's state (e.g. to trigger a shake-sent reaction) even when
+  /// the panel is rebuilt under a fresh key — such as `ObjectKey(service)`
+  /// resetting the general channel's panel on reconnect — where a plain
+  /// `GlobalKey` would go stale. [onUnmount] always fires with the exact
+  /// state instance that mounted, so a later instance's registration can
+  /// never be clobbered by an earlier instance's disposal.
+  final void Function(ChatPanelState state)? onMount;
+  final void Function(ChatPanelState state)? onUnmount;
 
   @override
   State<ChatPanel> createState() => ChatPanelState();
@@ -44,10 +56,12 @@ class ChatPanelState extends State<ChatPanel> {
       _scrollToBottom();
     });
     if (widget.service == null) _service.start(widget.roomId);
+    widget.onMount?.call(this);
   }
 
   @override
   void dispose() {
+    widget.onUnmount?.call(this);
     _subscription?.cancel();
     if (widget.service == null) _service.dispose();
     _controller.dispose();
