@@ -27,6 +27,7 @@
         <input
           type="email"
           placeholder="nom@domaine.com"
+          maxlength="254"
           autocomplete="email"
           [(ngModel)]="email"
           (ngModelChange)="onEmailInput()"
@@ -94,6 +95,7 @@
         <input
           [type]="showPassword ? 'text' : 'password'"
           placeholder="Mot de passe"
+          maxlength="72"
           autocomplete="new-password"
           [(ngModel)]="password"
           (ngModelChange)="validateConfirmPassword()"
@@ -145,6 +147,7 @@
         <input
           [type]="showConfirmPassword ? 'text' : 'password'"
           placeholder="Confirmer le mot de passe"
+          maxlength="72"
           autocomplete="new-password"
           [(ngModel)]="confirmPassword"
           (ngModelChange)="validateConfirmPassword()"

@@ -24,6 +24,7 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
   @Input() showJournal: boolean = true;
   @ViewChild('messagesContainer') messagesContainer!: ElementRef<HTMLDivElement>;
   @ViewChild('logsContainer') logsContainer!: ElementRef<HTMLDivElement>;
+  @ViewChild('messageInput') messageInput!: ElementRef<HTMLInputElement>;
 
   protected chatboxTabs = ChatboxTabs;
   protected logType = LogType;
@@ -124,6 +125,7 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
     this.chatSocketService.sendMessage(this.roomId, message);
     this.newMessage = '';
     this.shouldScroll = true;
+    this.messageInput?.nativeElement.focus();
   }
 
   protected stopGameShortcuts(event: KeyboardEvent): void {
