@@ -1,0 +1,179 @@
+import { AuthService, SessionContext } from '@app/services/auth/auth.service';
+import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Socket } from 'socket.io';
+
+export const DISCONNECT_GRACE_PERIOD_MS = 5000;
+// Must stay well under public.session_ttl() (8 s): four ticks may be missed before a lease held
+// by a live client expires underneath it. Change the two together, never one alone.
+export const SESSION_HEARTBEAT_INTERVAL_MS = 2000;
+
+interface UserPresence {
+    authSessionId: string | null;
+    sockets: Map<string, Socket>;
+}
+const enum IdentifyResult {
+    Ok = 'ok',
+    Rejected = 'rejected',
+    Revoked = 'revoked',
+}
+
+@Injectable()
+export class SessionPresenceService implements OnModuleDestroy {
+    private readonly presenceByUser = new Map<string, UserPresence>();
+    private readonly pendingReleases = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly logger = new Logger(SessionPresenceService.name);
+    private heartbeat: ReturnType<typeof setInterval> | null = null;
+
+    constructor(private readonly authService: AuthService) {}
+
+
+    async identify(client: Socket, accessToken: string): Promise<boolean> {
+        const result = await this.identifySession(client, accessToken);
+        if (result === IdentifyResult.Revoked) client.emit(ChatEvents.SessionRevoked);
+
+        return result === IdentifyResult.Ok;
+    }
+
+    // Must see ANY disconnect - clean close, crash, killed process, lost network - unlike a
+    // client-triggered signout, which can only run on a clean close.
+    forget(client: Socket): void {
+        const userId = client.data?.userId as string | undefined;
+        if (!userId) return;
+
+        this.unregisterSocketForUser(userId, client.id);
+    }
+
+    onModuleDestroy(): void {
+        this.stopHeartbeat();
+        for (const timer of this.pendingReleases.values()) {
+            clearTimeout(timer);
+        }
+        this.pendingReleases.clear();
+        this.presenceByUser.clear();
+    }
+
+    private async identifySession(client: Socket, accessToken: string): Promise<IdentifyResult> {
+        let session: SessionContext;
+        try {
+            session = await this.authService.verifySession(accessToken);
+        } catch {
+            return IdentifyResult.Rejected;
+        }
+
+        const knownUserId = client.data?.userId as string | undefined;
+        if (knownUserId && knownUserId !== session.userId) return IdentifyResult.Rejected;
+
+        try {
+            if (!(await this.authService.isCurrentSession(session.userId, session.authSessionId))) {
+                return IdentifyResult.Revoked;
+            }
+        } catch (error) {
+            this.logger.warn(`Session check failed for ${session.userId}: ${error}`);
+            return IdentifyResult.Rejected;
+        }
+
+        if (client.connected === false || client.disconnected === true) return IdentifyResult.Rejected;
+
+        client.data.userId = session.userId;
+        this.registerSocketForUser(session, client);
+        return IdentifyResult.Ok;
+    }
+
+    private registerSocketForUser(session: SessionContext, client: Socket): void {
+        const pending = this.pendingReleases.get(session.userId);
+        if (pending) {
+            clearTimeout(pending);
+            this.pendingReleases.delete(session.userId);
+        }
+
+        const presence = this.presenceByUser.get(session.userId);
+
+        if (presence && presence.authSessionId !== session.authSessionId) {
+            this.revokeSockets(session.userId, presence);
+        }
+
+        const current = this.presenceByUser.get(session.userId) ?? { authSessionId: session.authSessionId, sockets: new Map<string, Socket>() };
+        const isFirstSocket = current.sockets.size === 0;
+        current.sockets.set(client.id, client);
+        this.presenceByUser.set(session.userId, current);
+        this.startHeartbeat();
+
+        if (isFirstSocket) {
+            this.authService.touchSessions([session]).catch((error) => {
+                // The next tick will retry; the lease still has its full TTL from claim_session().
+                this.logger.warn(`Initial session renewal failed for ${session.userId}: ${error}`);
+            });
+        }
+    }
+
+    private unregisterSocketForUser(userId: string, socketId: string): void {
+        const presence = this.presenceByUser.get(userId);
+        if (!presence) return;
+
+        presence.sockets.delete(socketId);
+        if (presence.sockets.size > 0) return;
+
+        this.presenceByUser.delete(userId);
+        if (this.presenceByUser.size === 0) this.stopHeartbeat();
+
+        const { authSessionId } = presence;
+        this.pendingReleases.set(
+            userId,
+            setTimeout(() => {
+                this.pendingReleases.delete(userId);
+                this.authService.releaseSessionForUser(userId, authSessionId).catch((error) => {
+                    this.logger.warn(`Deferred session release failed for ${userId}: ${error}`);
+                });
+            }, DISCONNECT_GRACE_PERIOD_MS),
+        );
+    }
+
+    private startHeartbeat(): void {
+        if (this.heartbeat) return;
+
+        this.heartbeat = setInterval(() => void this.renewSessions(), SESSION_HEARTBEAT_INTERVAL_MS);
+        this.heartbeat.unref?.();
+    }
+
+    private stopHeartbeat(): void {
+        if (!this.heartbeat) return;
+
+        clearInterval(this.heartbeat);
+        this.heartbeat = null;
+    }
+
+    private async renewSessions(): Promise<void> {
+        const sessions = [...this.presenceByUser].map(([userId, { authSessionId }]) => ({ userId, authSessionId }));
+        if (sessions.length === 0) return;
+
+        let refused: string[];
+        try {
+            refused = await this.authService.touchSessions(sessions);
+        } catch (error) {
+            this.logger.warn(`Session heartbeat failed: ${error}`);
+            return;
+        }
+
+        for (const userId of refused) {
+            const presence = this.presenceByUser.get(userId);
+            if (presence) this.revokeSockets(userId, presence);
+        }
+    }
+
+    private revokeSockets(userId: string, presence: UserPresence): void {
+        this.presenceByUser.delete(userId);
+        if (this.presenceByUser.size === 0) this.stopHeartbeat();
+
+        const pending = this.pendingReleases.get(userId);
+        if (pending) {
+            clearTimeout(pending);
+            this.pendingReleases.delete(userId);
+        }
+
+        for (const socket of presence.sockets.values()) {
+            socket.emit(ChatEvents.SessionRevoked);
+            socket.disconnect(true);
+        }
+    }
+}

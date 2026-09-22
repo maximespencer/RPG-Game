@@ -38,6 +38,8 @@ dans les documents [inscription](auth-registration-testing.md),
 npm test -- --runInBand \
   app/services/auth/auth.service.spec.ts \
   app/controllers/auth/auth.controller.spec.ts \
+  app/services/session-presence/session-presence.service.spec.ts \
+  app/gateway/presence/presence.gateway.spec.ts \
   app/gateway/chatbox/chatbox.gateway.spec.ts
 ```
 

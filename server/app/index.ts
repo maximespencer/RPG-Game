@@ -1,3 +1,4 @@
+import { PresenceIoAdapter } from '@app/adapters/presence-io.adapter';
 import { AppModule } from '@app/app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -8,6 +9,7 @@ EventEmitter.defaultMaxListeners = 20;
 
 const bootstrap = async () => {
     const app = await NestFactory.create(AppModule);
+    app.useWebSocketAdapter(new PresenceIoAdapter(app));
     app.setGlobalPrefix('api');
     app.useGlobalPipes(new ValidationPipe());
     app.enableCors();

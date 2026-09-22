@@ -22,8 +22,11 @@ Accueil Android ou le verrouillage lorsqu'ils provoquent `paused`.
 
 Le délai de grâce est de **5 secondes après la détection de la déconnexion du
 dernier socket identifié**. Une coupure silencieuse peut demander environ
-**50 secondes** avec les délais Engine.IO actuels (25 s + 20 s + 5 s), plus la
-requête Supabase. Ce délai suppose un serveur actif et Supabase joignable.
+**25 secondes** avec les délais Engine.IO actuels (10 s + 10 s + 5 s), plus la
+requête Supabase. Ces délais sont fixés une seule fois dans
+`server/app/adapters/presence-io.adapter.ts` : placés sur un
+`@WebSocketGateway()`, ils seraient ignorés, car Nest construit le serveur
+socket.io partagé avec les options du premier gateway créé. Ce délai suppose un serveur actif et Supabase joignable.
 Les temporisateurs ne survivent pas à un redémarrage serveur ; les autres
 [règles du bail de session](auth-session-testing.md#présence-et-bail-de-session)
 restent applicables.
@@ -43,7 +46,7 @@ et le retour à l'entrée après passage en arrière-plan.
 Depuis `server` :
 
 ```sh
-npm test -- --runInBand app/gateway/chatbox/chatbox.gateway.spec.ts app/services/auth/auth.service.spec.ts
+npm test -- --runInBand app/services/session-presence app/gateway/presence app/gateway/chatbox app/services/auth/auth.service.spec.ts
 ```
 
 Vérifie les jetons, le délai de grâce, les sockets multiples lourd/léger et
