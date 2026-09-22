@@ -18,9 +18,8 @@ navigation et les changements d'onglet. Quitter la liste des parties ne ferme
 plus ce socket, dont la durée de vie dépend de la session authentifiée.
 
 Le suivi de présence dédié `watchSession` reste en place. Le serveur compte
-ensemble les sockets de présence et de chat ; les limites connues de
-[`is_online`](auth-session-testing.md) subsistent. Aucun changement Supabase ou
-de contrat serveur n'est requis. Les messages restent en mémoire, sans
+ensemble les sockets de présence et de chat pour renouveler le bail ; voir
+[présence et bail de session](auth-session-testing.md#présence-et-bail-de-session). Les messages restent en mémoire, sans
 chargement d'historique après une nouvelle connexion.
 
 ## Tests automatisés

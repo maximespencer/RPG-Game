@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -14,6 +15,7 @@ describe('LoginPageComponent', () => {
   let routerSpy: jasmine.SpyObj<Router>;
   let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
   let authStateSpy: jasmine.SpyObj<AuthStateService>;
+  let sessionPresenceSpy: jasmine.SpyObj<SessionPresenceService>;
 
   const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
   const mockSession = { user: { id: 'user-1' } } as unknown as Session;
@@ -23,6 +25,8 @@ describe('LoginPageComponent', () => {
     supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signInWithPassword', 'getSession', 'getProfile', 'signOut']);
     supabaseServiceSpy.signOut.and.resolveTo();
     authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser']);
+    sessionPresenceSpy = jasmine.createSpyObj('SessionPresenceService', ['start']);
+    sessionPresenceSpy.start.and.resolveTo();
 
     await TestBed.configureTestingModule({
       imports: [LoginPageComponent],
@@ -30,6 +34,7 @@ describe('LoginPageComponent', () => {
         { provide: Router, useValue: routerSpy },
         { provide: SupabaseService, useValue: supabaseServiceSpy },
         { provide: AuthStateService, useValue: authStateSpy },
+        { provide: SessionPresenceService, useValue: sessionPresenceSpy },
       ],
     }).compileComponents();
 
@@ -59,6 +64,7 @@ describe('LoginPageComponent', () => {
     await component.submit();
 
     expect(supabaseServiceSpy.signInWithPassword).toHaveBeenCalledWith('someone', 'password123');
+    expect(sessionPresenceSpy.start).toHaveBeenCalledWith(mockSession);
     expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(mockProfile);
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
     expect(component.isLoading).toBeFalse();
@@ -103,6 +109,22 @@ describe('LoginPageComponent', () => {
     supabaseServiceSpy.getSession.and.resolveTo(mockSession);
     supabaseServiceSpy.getProfile.and.resolveTo(null);
     await component.submit();
+    expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
+    expect(authStateSpy.setCurrentUser).not.toHaveBeenCalled();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
+  });
+
+  it('refuses the login and releases the claim when the server cannot confirm the session', async () => {
+    component.identifier = 'someone';
+    component.password = 'password123';
+    supabaseServiceSpy.signInWithPassword.and.resolveTo();
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    supabaseServiceSpy.getProfile.and.resolveTo(mockProfile);
+    sessionPresenceSpy.start.and.rejectWith(new Error(AuthMessages.ServerUnreachable));
+
+    await component.submit();
+
+    expect(component.errorMessage).toBe(AuthMessages.ServerUnreachable);
     expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
     expect(authStateSpy.setCurrentUser).not.toHaveBeenCalled();
     expect(routerSpy.navigate).not.toHaveBeenCalled();

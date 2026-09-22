@@ -1,7 +1,7 @@
 @if (toastMessage) {
   <app-alert-modal
     [message]="toastMessage"
-    [type]="alertType.Success"
+    [type]="toastType"
     [buttonsAlign]="'right'"
     (action)="toastMessage = null">
   </app-alert-modal>

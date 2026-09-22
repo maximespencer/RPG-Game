@@ -69,8 +69,11 @@ export class SupabaseService {
     if (existing) {
       const profile = await this.getProfile(existing.user.id);
       if (!profile) throw new Error(AuthMessages.ServiceUnavailable);
-      // Presence is the only available check; the current schema cannot identify its owner.
-      if (profile.isOnline) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+      // The stored login still holds a live lease. Signing out locally here would throw away the
+      // JWT that release_session() is fenced on, holding the account for a full TTL - so refuse,
+      // and refuse with the same countdown claim_session() would have given further down. The
+      // holder is often this very machine, whose previous run was killed.
+      if (profile.isOnline) throw await this.alreadyOnlineError();
       // A stored JWT may outlive its presence. Clear only that local session, then retry login.
       const { error: signOutError } = await this.client.auth.signOut({ scope: 'local' });
       if (signOutError) throw new Error(AuthMessages.ServiceUnavailable);
@@ -105,9 +108,14 @@ export class SupabaseService {
     }
   }
 
+  // Sequential, never Promise.all: signOut() revokes the very token that authorises
+  // release_session(). Racing them let the RPC land with a dead JWT, where auth.uid() is null and
+  // the release silently matched nothing - holding the account for a full TTL after a perfectly
+  // clean logout. Both still run even if the first one fails, and the first failure is the one
+  // reported.
   private async closeSession(): Promise<void> {
     if (!(await this.getSession())) return;
-    // The existing RPC releases by account ID. Keep the JWT until it completes.
+
     let failure: unknown;
     try {
       await this.releaseSession();
@@ -124,6 +132,9 @@ export class SupabaseService {
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {
+    // is_online is not a stored column but a computed field (migration 0004): it asks the session
+    // lease on every read, so it is never stale - and, like any computed field, only comes back
+    // when named in the select.
     const { data, error } = await this.client.from('profiles').select('id, username, avatar, is_online').eq('id', userId).single();
     if (error || !data) return null;
 
@@ -174,22 +185,43 @@ export class SupabaseService {
 
   private async claimSession(): Promise<void> {
     const { error } = await this.client.rpc('claim_session');
-    if (error) {
-      throw new Error(error.message === 'ACCOUNT_ALREADY_ONLINE' ? AuthMessages.AlreadyConnectedElsewhere : AuthMessages.ServiceUnavailable);
+    if (!error) return;
+
+    if (error.message !== 'ACCOUNT_ALREADY_ONLINE') {
+      throw new Error(AuthMessages.ServiceUnavailable);
     }
+
+    throw await this.alreadyOnlineError();
+  }
+
+  // Both places that refuse a login for an occupied account come through here, so they cannot
+  // drift apart: a lease is running out either way, and saying how long turns a dead end into a
+  // wait. Falls back to the bare message when the countdown cannot be read - not knowing how long
+  // is no reason to fail the refusal itself.
+  private async alreadyOnlineError(): Promise<Error> {
+    const seconds = await this.sessionRetryAfterSeconds();
+    if (!seconds) return new Error(AuthMessages.AlreadyConnectedElsewhere);
+
+    return new Error(`${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', String(seconds))}`);
+  }
+
+  private async sessionRetryAfterSeconds(): Promise<number | null> {
+    const { data, error } = await this.client.rpc('session_retry_after');
+    return error || typeof data !== 'number' ? null : data;
   }
 
   private async releaseSession(): Promise<void> {
+    // Fenced server-side by this login's token: a stale client calling this after another device
+    // took the account over deletes nothing and returns false. That is not a failure - only the
+    // RPC itself not landing is, and the caller needs to hear about that one.
     const { error } = await this.client.rpc('release_session');
     if (error) throw new Error(AuthMessages.ServiceUnavailable);
   }
 
   private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {
-    // is_online starts false and is only ever set by claim_session(), during an actual login. Setting it
-    // true here left every freshly created account "already online" with no session actually claimed,
-    // so the very next real login was rejected as ACCOUNT_ALREADY_ONLINE.
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name (see migration 0001)
-    const { error } = await this.client.from('profiles').insert({ id, username, avatar, is_online: false });
+    // No is_online: presence is derived from the session lease (migration 0004), and the column it
+    // used to be written to no longer exists - sending it would make PostgREST refuse the insert.
+    const { error } = await this.client.from('profiles').insert({ id, username, avatar });
     if (error) {
       throw new Error(AuthMessages.SignupGenericError);
     }

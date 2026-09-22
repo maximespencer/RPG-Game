@@ -5,7 +5,8 @@ Flutter reprend les règles du lourd : courriel valide, pseudonyme de 3 à
 chiffre et caractère spécial, confirmation identique et choix parmi 12 avatars.
 
 `AuthService.register()` vérifie les disponibilités, crée le compte Supabase
-et insère son profil avec `is_online: false`. Le chemin d'avatar reste compatible
+et insère son profil (`id`, `username`, `avatar`). La présence n'est pas écrite :
+`is_online` est calculé à partir du bail de session. Le chemin d'avatar reste compatible
 avec le lourd (`assets/images/avatarN.webp`). L'inscription ferme sa session
 temporaire puis ramène au formulaire de connexion ; elle n'ouvre pas l'accueil.
 
@@ -41,6 +42,6 @@ Le pseudonyme et l'avatar doivent correspondre. Après déconnexion, une nouvell
 inscription avec le même courriel ou pseudonyme doit signaler le doublon.
 Cet essai utilise réellement Supabase et n'est pas effectué par les tests simulés.
 
-Les [limites de `is_online`](auth-session-testing.md) s'appliquent
-une fois connecté. Les commandes générales, dont les tests du lourd, figurent
+Les [règles du bail de session](auth-session-testing.md#présence-et-bail-de-session)
+s'appliquent une fois connecté. Les commandes générales, dont les tests du lourd, figurent
 également dans ce document.

@@ -6,6 +6,7 @@ import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.com
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 
 @Component({
@@ -26,6 +27,7 @@ export class LoginPageComponent {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly authStateService: AuthStateService,
+    private readonly sessionPresenceService: SessionPresenceService,
     private readonly router: Router,
   ) {}
 
@@ -46,9 +48,12 @@ export class LoginPageComponent {
 
       const session = await this.supabaseService.getSession();
       const profile = session ? await this.supabaseService.getProfile(session.user.id) : null;
-      if (!profile?.isOnline) {
+      if (!session || !profile?.isOnline) {
         throw new Error(AuthMessages.ServiceUnavailable);
       }
+      // Only the server renews the lease claimed above. Letting the user in before it confirms would
+      // leave the account unprotected once the lease runs out, so an unreachable server fails the login.
+      await this.sessionPresenceService.start(session);
       this.authStateService.setCurrentUser(profile);
 
       this.router.navigate(['/home']);

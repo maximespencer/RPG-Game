@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -6,9 +8,12 @@ import { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { Subject } from 'rxjs';
 import { AuthStateService } from './auth-state.service';
 
+const PENDING_TICKS = 3;
+
 describe('AuthStateService', () => {
   let service: AuthStateService;
   let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
+  let sessionPresenceSpy: jasmine.SpyObj<SessionPresenceService>;
   let authStateChange$: Subject<{ event: AuthChangeEvent; session: Session | null }>;
 
   const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
@@ -20,9 +25,15 @@ describe('AuthStateService', () => {
     supabaseServiceSpy.onAuthStateChange.and.returnValue(authStateChange$);
     supabaseServiceSpy.getSession.and.resolveTo(null);
     supabaseServiceSpy.getProfile.and.resolveTo(mockProfile);
+    sessionPresenceSpy = jasmine.createSpyObj('SessionPresenceService', ['start']);
+    sessionPresenceSpy.start.and.resolveTo();
 
     TestBed.configureTestingModule({
-      providers: [AuthStateService, { provide: SupabaseService, useValue: supabaseServiceSpy }],
+      providers: [
+        AuthStateService,
+        { provide: SupabaseService, useValue: supabaseServiceSpy },
+        { provide: SessionPresenceService, useValue: sessionPresenceSpy },
+      ],
     });
 
     service = TestBed.inject(AuthStateService);
@@ -43,8 +54,107 @@ describe('AuthStateService', () => {
     await service.initialize();
 
     expect(supabaseServiceSpy.getProfile).toHaveBeenCalledWith('user-1');
+    expect(sessionPresenceSpy.start).toHaveBeenCalledWith(mockSession);
     expect(service.currentUser$.value).toEqual(mockProfile);
     expect(service.isAuthenticated()).toBeTrue();
+  });
+
+  it('does not restore a session the server cannot confirm', async () => {
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    sessionPresenceSpy.start.and.rejectWith(new Error('unreachable'));
+
+    await expectAsync(service.initialize()).toBeResolved();
+
+    expect(service.isAuthenticated()).toBeFalse();
+  });
+
+  describe('restore failure', () => {
+    beforeEach(() => supabaseServiceSpy.getSession.and.resolveTo(mockSession));
+
+    it('reports an expired session when the stored login lost its lease', async () => {
+      supabaseServiceSpy.getProfile.and.resolveTo({ ...mockProfile, isOnline: false });
+
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBe(AuthMessages.SessionExpired);
+    });
+
+    it('reports the presence service reason when the server refuses the session', async () => {
+      sessionPresenceSpy.start.and.rejectWith(new Error(AuthMessages.SessionNotConfirmed));
+
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBe(AuthMessages.SessionNotConfirmed);
+    });
+
+    it('reports an unreachable server when the confirmation times out', async () => {
+      sessionPresenceSpy.start.and.rejectWith(new Error(AuthMessages.ServerUnreachable));
+
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBe(AuthMessages.ServerUnreachable);
+    });
+
+    it('falls back to the service being unavailable for any other error', async () => {
+      sessionPresenceSpy.start.and.rejectWith(new Error('boom'));
+
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBe(AuthMessages.ServiceUnavailable);
+    });
+
+    it('reports the service as unavailable when the profile cannot be read', async () => {
+      supabaseServiceSpy.getProfile.and.resolveTo(null);
+
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBe(AuthMessages.ServiceUnavailable);
+    });
+
+    it('hands the failure out only once', async () => {
+      supabaseServiceSpy.getProfile.and.resolveTo({ ...mockProfile, isOnline: false });
+      await service.initialize();
+
+      service.takeRestoreFailure();
+
+      expect(service.takeRestoreFailure()).toBeNull();
+    });
+
+    it('forgets the failure once a user logs in', async () => {
+      supabaseServiceSpy.getProfile.and.resolveTo({ ...mockProfile, isOnline: false });
+      await service.initialize();
+
+      service.setCurrentUser(mockProfile);
+
+      expect(service.takeRestoreFailure()).toBeNull();
+    });
+
+    it('reports nothing when there was no stored session', async () => {
+      supabaseServiceSpy.getSession.and.resolveTo(null);
+
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBeNull();
+    });
+
+    it('reports nothing when the session was restored', async () => {
+      await service.initialize();
+
+      expect(service.takeRestoreFailure()).toBeNull();
+    });
+  });
+
+  it('a delayed server confirmation cannot restore a user after logout', async () => {
+    let confirm!: () => void;
+    sessionPresenceSpy.start.and.returnValue(new Promise<void>((resolve) => (confirm = resolve)));
+    authStateChange$.next({ event: 'TOKEN_REFRESHED', session: mockSession });
+    for (let i = 0; i < PENDING_TICKS; i++) await Promise.resolve();
+    authStateChange$.next({ event: 'SIGNED_OUT', session: null });
+    confirm();
+    for (let i = 0; i < PENDING_TICKS; i++) await Promise.resolve();
+
+    expect(sessionPresenceSpy.start).toHaveBeenCalled();
+    expect(service.isAuthenticated()).toBeFalse();
   });
 
   it('should only fetch the session once even if initialize() is called twice', async () => {
@@ -68,6 +178,7 @@ describe('AuthStateService', () => {
     await service.initialize();
     expect(service.isAuthenticated()).toBeFalse();
     expect(supabaseServiceSpy.getProfile).toHaveBeenCalledWith('user-1');
+    expect(sessionPresenceSpy.start).not.toHaveBeenCalled();
   });
 
   it('does not restore a session without a profile', async () => {

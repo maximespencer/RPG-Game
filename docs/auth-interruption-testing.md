@@ -22,10 +22,13 @@ Accueil Android ou le verrouillage lorsqu'ils provoquent `paused`.
 
 Le délai de grâce est de **5 secondes après la détection de la déconnexion du
 dernier socket identifié**. Une coupure silencieuse peut demander environ
-**50 secondes** avec les délais Engine.IO actuels (25 s + 20 s + 5 s), plus la
-requête Supabase. Ce délai suppose un serveur actif et Supabase joignable.
+**25 secondes** avec les délais Engine.IO actuels (10 s + 10 s + 5 s), plus la
+requête Supabase. Ces délais sont fixés une seule fois dans
+`server/app/adapters/presence-io.adapter.ts` : placés sur un
+`@WebSocketGateway()`, ils seraient ignorés, car Nest construit le serveur
+socket.io partagé avec les options du premier gateway créé. Ce délai suppose un serveur actif et Supabase joignable.
 Les temporisateurs ne survivent pas à un redémarrage serveur ; les autres
-[limites de `is_online`](auth-session-testing.md#mises-en-garde-sur-is_online)
+[règles du bail de session](auth-session-testing.md#présence-et-bail-de-session)
 restent applicables.
 
 ## Tests ciblés
@@ -43,7 +46,7 @@ et le retour à l'entrée après passage en arrière-plan.
 Depuis `server` :
 
 ```sh
-npm test -- --runInBand app/gateway/chatbox/chatbox.gateway.spec.ts app/services/auth/auth.service.spec.ts
+npm test -- --runInBand app/services/session-presence app/gateway/presence app/gateway/chatbox app/services/auth/auth.service.spec.ts
 ```
 
 Vérifie les jetons, le délai de grâce, les sockets multiples lourd/léger et
@@ -59,7 +62,7 @@ de test déconnecté ailleurs et un serveur qui reste actif.
 
 - **Sortie et arrière-plan** : tester la porte, puis Accueil Android et le retour
   à l'application. Vérifier l'entrée, l'absence de retour vers l'ancien accueil
-  et `profiles.is_online = false` après nettoyage.
+  et que le profil repasse hors ligne (`is_online` calculé = `false`) après nettoyage.
 - **Fermeture complète** : après connexion, balayer l'application dans les tâches
   récentes ; refaire l'essai avec la commande ci-dessous pour un arrêt forcé.
 - **Perte réseau** : couper le réseau de l'émulateur en gardant l'application au

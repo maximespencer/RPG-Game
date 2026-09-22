@@ -50,6 +50,13 @@ export class SocketClientService {
     this.socket.emit(event, ...[data, callback].filter((x) => x));
   }
 
+  // Rejects when no acknowledgement arrives in time, including when the server is unreachable: the
+  // emit is buffered until a connection that never comes.
+  emitWithAck<R>(event: string, data: unknown, timeoutMs: number): Promise<R> {
+    this.ensureSocketConnected();
+    return this.socket.timeout(timeoutMs).emitWithAck(event, data);
+  }
+
   private ensureSocketConnected(): void {
     if (!this.isSocketAlive()) {
       this.connect();

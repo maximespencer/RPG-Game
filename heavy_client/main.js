@@ -29,6 +29,10 @@ function createWindow() {
             nodeIntegration: false,
             contextIsolation: true,
             preload: PRELOAD_SCRIPT,
+            // Chromium throttles timers in a hidden or minimized window, which starves
+            // socket.io's ping/pong. The socket is what keeps this client's session lease
+            // renewed server-side, so minimizing the app would eventually sign the user out.
+            backgroundThrottling: false,
         },
     });
 
@@ -64,16 +68,37 @@ function createWindow() {
     });
 }
 
-app.whenReady().then(() => {
-    createWindow();
+// Two instances started from the same install share one Electron profile, so supabase-js hands
+// them the same stored session - and therefore the same GoTrue session_id, which is what every
+// session write is fenced by. The second instance is refused at login while the first is alive,
+// but once the first dies and the second claims the account, a returning zombie of the first
+// would still pass the fence and could release or renew the second's lease. Nothing downstream
+// can tell them apart, so the fix is to make the situation impossible instead of detectable.
+// (Two separate machines, or two different accounts, each get their own session_id and are
+// unaffected - this only closes the shared-profile case.)
+if (!app.requestSingleInstanceLock()) {
+    app.quit();
+} else {
+    app.on('second-instance', () => {
+        if (!mainWindow) return;
 
-    // macOS: re-create a window when the dock icon is clicked and none are open.
-    app.on('activate', () => {
-        if (BrowserWindow.getAllWindows().length === 0) {
-            createWindow();
+        if (mainWindow.isMinimized()) {
+            mainWindow.restore();
         }
+        mainWindow.focus();
     });
-});
+
+    app.whenReady().then(() => {
+        createWindow();
+
+        // macOS: re-create a window when the dock icon is clicked and none are open.
+        app.on('activate', () => {
+            if (BrowserWindow.getAllWindows().length === 0) {
+                createWindow();
+            }
+        });
+    });
+}
 
 // Windows / Linux: quit the app once all windows are closed.
 app.on('window-all-closed', () => {

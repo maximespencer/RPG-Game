@@ -65,6 +65,31 @@ describe('SupabaseService', () => {
     }
   });
 
+  describe('getProfile', () => {
+    it('reads is_online by name from profiles, where it is computed from the session lease', async () => {
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase computed field name
+      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true };
+      const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
+      const eq = jasmine.createSpy('eq').and.returnValue({ single });
+      const select = jasmine.createSpy('select').and.returnValue({ eq });
+      mockClient.from.and.returnValue({ select });
+
+      const profile = await service.getProfile('user-1');
+
+      expect(mockClient.from).toHaveBeenCalledWith('profiles');
+      expect(select).toHaveBeenCalledWith('id, username, avatar, is_online');
+      expect(eq).toHaveBeenCalledWith('id', 'user-1');
+      expect(profile).toEqual({ id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true });
+    });
+
+    it('returns null when the profile cannot be read', async () => {
+      const single = jasmine.createSpy('single').and.resolveTo({ data: null, error: { message: 'boom' } });
+      mockClient.from.and.returnValue({ select: () => ({ eq: () => ({ single }) }) });
+
+      expect(await service.getProfile('user-1')).toBeNull();
+    });
+  });
+
   describe('signUpWithProfile', () => {
     it('should create the profile and return the new user id on success', async () => {
       authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
@@ -75,8 +100,7 @@ describe('SupabaseService', () => {
 
       expect(id).toBe('user-1');
       expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password123' });
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
-      expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1, is_online: false });
+      expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1 });
     });
 
     it('should sign back out when signUp() implicitly created a session, so the account starts logged out', async () => {
@@ -193,13 +217,48 @@ describe('SupabaseService', () => {
       expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
     });
 
-    it('preserves an existing online local session without calling any RPC or signing in again', async () => {
+    it('should tell the user when to retry after claim_session refuses a still-running lease', async () => {
+      rpcSpy.and.callFake((fn: string) => {
+        if (fn === 'resolve_login_email') return Promise.resolve({ data: 'a@b.com', error: null });
+        if (fn === 'claim_session') return Promise.resolve({ data: null, error: { message: 'ACCOUNT_ALREADY_ONLINE' } });
+        if (fn === 'session_retry_after') return Promise.resolve({ data: 31, error: null });
+        throw new Error(`Unexpected RPC: ${fn}`);
+      });
+      authSpy.signInWithPassword.and.resolveTo({ error: null });
+
+      await expectAsync(service.signInWithPassword('a@b.com', 'password123')).toBeRejectedWithError(
+        `${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', '31')}`,
+      );
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('preserves an existing online local session, and says how long it has left', async () => {
       authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
       spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
+      rpcSpy.and.callFake((name: string) => {
+        if (name === 'session_retry_after') return Promise.resolve({ data: 12, error: null });
+        throw new Error(`Unexpected RPC: ${name}`);
+      });
+
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(
+        `${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', '12')}`,
+      );
+
+      // Reading the countdown is the only thing allowed here: the stored JWT is what
+      // release_session() is fenced on, so a refused login must leave the session untouched.
+      expect(rpcSpy).toHaveBeenCalledOnceWith('session_retry_after');
+      expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
+      expect(authSpy.signOut).not.toHaveBeenCalled();
+    });
+
+    it('still refuses an existing online local session when the countdown cannot be read', async () => {
+      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
+      rpcSpy.and.resolveTo({ data: null, error: { message: 'offline' } });
+
       await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.AlreadyConnectedElsewhere);
       expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
       expect(authSpy.signOut).not.toHaveBeenCalled();
-      expect(rpcSpy).not.toHaveBeenCalled();
     });
 
     it('can log in again when a stored JWT remains but the profile is offline', async () => {

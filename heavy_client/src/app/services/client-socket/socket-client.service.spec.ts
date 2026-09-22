@@ -62,6 +62,20 @@ describe('SocketClientService', () => {
     expect(service.connect).toHaveBeenCalledTimes(1);
   });
 
+  it('should emit with an acknowledgement bounded by the given timeout', async () => {
+    const timedSocket = jasmine.createSpyObj('TimedSocket', ['emitWithAck']);
+    timedSocket.emitWithAck.and.resolveTo({ ok: true });
+    const timeoutSpy = jasmine.createSpy('timeout').and.returnValue(timedSocket);
+    (mockSocket as unknown as { timeout: jasmine.Spy }).timeout = timeoutSpy;
+
+    const timeoutMs = 1234;
+    await expectAsync(service.emitWithAck('event', { value: 1 }, timeoutMs)).toBeResolvedTo({ ok: true });
+
+    expect(service.connect).toHaveBeenCalled();
+    expect(timeoutSpy).toHaveBeenCalledWith(timeoutMs);
+    expect(timedSocket.emitWithAck).toHaveBeenCalledWith('event', { value: 1 });
+  });
+
   it('should call disconnect() on the socket', () => {
     service['socket'] = mockSocket;
     service.disconnect();

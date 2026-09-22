@@ -110,7 +110,20 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
   }
 
   protected sendMessage(): void {
-    if (this.disabled || ChatBoxComponent.invisibleContentPattern.test(this.newMessage) || !this.roomId) return;
+    if (this.disabled) return;
+
+    this.relayDraft();
+
+    // Clicking Envoyer puts focus on the button, and alert() below takes it too - neither of which
+    // depends on the message actually going out. Restoring focus only on the success path meant a
+    // refused draft left the caret nowhere: the next keystroke went to the button instead of the
+    // field, and clicking send again just did the same thing over. Losing focus is the cost of the
+    // click, not of the message being sent, so it is given back on every path through here.
+    this.messageInput?.nativeElement.focus();
+  }
+
+  private relayDraft(): void {
+    if (ChatBoxComponent.invisibleContentPattern.test(this.newMessage) || !this.roomId) return;
     if (this.newMessage.length > MAX_MESSAGE_LENGTH) {
       alert('Message trop long (max 200 caractères).');
       return;
@@ -125,7 +138,6 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
     this.chatSocketService.sendMessage(this.roomId, message);
     this.newMessage = '';
     this.shouldScroll = true;
-    this.messageInput?.nativeElement.focus();
   }
 
   protected stopGameShortcuts(event: KeyboardEvent): void {

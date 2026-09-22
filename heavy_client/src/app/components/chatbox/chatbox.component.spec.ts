@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* any is used in multiple tests to bypass protected attribute for testing purpose */
+/* eslint-disable max-lines */
 
 import { ElementRef, SimpleChanges } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -219,6 +220,27 @@ describe('ChatBoxComponent', () => {
       (component as any).sendMessage();
       expect(window.alert).toHaveBeenCalledWith('Message trop long (max 200 caractères).');
       expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('should hand focus back to the input when a draft is refused, not leave it on the button', () => {
+      spyOn(window, 'alert');
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="text"]');
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector('.send-button');
+
+      // button.focus() is where a real click leaves things before the handler ever runs.
+      component['newMessage'] = '   ';
+      button.focus();
+      (component as any).sendMessage();
+      expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(input);
+
+      // alert() takes the focus for itself, so the too-long path has to give it back as well.
+      /** eslint disabled, it is used to generate a long string for testing */
+      // eslint-disable-next-line @typescript-eslint/no-magic-numbers
+      component['newMessage'] = 'x'.repeat(201);
+      button.focus();
+      (component as any).sendMessage();
+      expect(document.activeElement).toBe(input);
     });
 
     it('should send a valid message', () => {

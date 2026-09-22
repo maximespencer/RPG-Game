@@ -2,6 +2,14 @@ import { Injectable, InternalServerErrorException, UnauthorizedException } from 
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+// One authenticated login (one device). Distinct from the account: `userId` answers "who", and
+// `authSessionId` answers "which of that account's clients", which is what every session write
+// has to be fenced by so a stale client can never act on a newer client's lease.
+export interface SessionContext {
+    userId: string;
+    authSessionId: string | null;
+}
+
 @Injectable()
 export class AuthService {
     private readonly supabaseAdmin: SupabaseClient;
@@ -38,16 +46,71 @@ export class AuthService {
         return user.id;
     }
 
-    // Called server-side when the client's socket disconnects without having explicitly signed
-    // out (crash, network loss, killed process) - release_session() only resets the caller's own
-    // auth.uid(), so there is no session/JWT to invoke it with here. The service_role key bypasses
-    // RLS instead, which is safe precisely because this only ever runs from trusted server code.
-    async releaseSessionForUser(userId: string): Promise<void> {
-        // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
-        const { error } = await this.supabaseAdmin.from('profiles').update({ is_online: false }).eq('id', userId);
+    async verifySession(accessToken: string): Promise<SessionContext> {
+        const userId = await this.verifyAccessToken(accessToken);
+
+        return { userId, authSessionId: AuthService.readAuthSessionId(accessToken) };
+    }
+
+    async isCurrentSession(userId: string, authSessionId: string | null): Promise<boolean> {
+        const { data, error } = await this.supabaseAdmin.rpc('is_current_session', {
+            /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
+            p_user_id: userId,
+            p_auth_session_id: authSessionId,
+            /* eslint-enable @typescript-eslint/naming-convention */
+        });
+
+        if (error) {
+            throw new InternalServerErrorException('Impossible de vérifier la session');
+        }
+
+        return data === true;
+    }
+
+    // Renews the lease of every socket the gateway currently holds, in one round trip, and
+    // returns the user ids whose renewal was refused - superseded by another device, or already
+    // expired. Those sockets no longer speak for the account and must be dropped.
+    async touchSessions(sessions: SessionContext[]): Promise<string[]> {
+        if (sessions.length === 0) {
+            return [];
+        }
+
+        const { data, error } = await this.supabaseAdmin.rpc('touch_sessions', {
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- p_sessions is the Postgres RPC's parameter name
+            p_sessions: sessions.map(({ userId, authSessionId }) => ({ userId, authSessionId })),
+        });
+
+        if (error) {
+            throw new InternalServerErrorException('Impossible de renouveler les sessions');
+        }
+
+        return (data ?? []) as string[];
+    }
+
+    async releaseSessionForUser(userId: string, authSessionId: string | null): Promise<void> {
+        const { error } = await this.supabaseAdmin.rpc('release_session_for', {
+            /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
+            p_user_id: userId,
+            p_auth_session_id: authSessionId,
+            /* eslint-enable @typescript-eslint/naming-convention */
+        });
 
         if (error) {
             throw new InternalServerErrorException('Impossible de libérer la session');
+        }
+    }
+
+    private static readAuthSessionId(accessToken: string): string | null {
+        try {
+            const payload = accessToken.split('.')[1];
+            if (!payload) {
+                return null;
+            }
+
+            const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+            return typeof claims?.session_id === 'string' ? claims.session_id : null;
+        } catch {
+            return null;
         }
     }
 }

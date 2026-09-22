@@ -72,7 +72,6 @@ void main() {
         'id': _id,
         'username': 'testName',
         'avatar': 'assets/images/avatar12.webp',
-        'is_online': false,
       });
       expect(
         fixture.requests[3].headers['authorization'],

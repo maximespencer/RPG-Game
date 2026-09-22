@@ -140,7 +140,6 @@ class AuthService {
           'id': user.id,
           'username': username,
           'avatar': avatar,
-          'is_online': false,
         });
       } on PostgrestException catch (error) {
         if (error.code == '23505' &&
@@ -278,6 +277,9 @@ class AuthService {
 
   Future<UserProfile> _loadProfile(String userId) async {
     try {
+      // is_online is a computed field (migration 0004), not a stored column:
+      // it asks the session lease on every read, so it cannot be stale. Like
+      // any computed field it is only returned when named in the select.
       final data = await _client
           .from('profiles')
           .select('id, username, avatar, is_online')
