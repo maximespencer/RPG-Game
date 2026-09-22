@@ -44,6 +44,14 @@
     text-align: center;
 }
 
+.footer-item p :nth-child(even) {
+    color: var(--light-blue);
+}
+
+.footer-item p :nth-child(odd) {
+    color: var(--purple);
+}
+
 .large-button {
     width: 220px;
     height: 90px;

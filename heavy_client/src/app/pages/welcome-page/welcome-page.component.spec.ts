@@ -25,6 +25,13 @@ describe('WelcomePageComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should render the team member names in the footer', () => {
+    const footerText = (fixture.nativeElement.querySelector('.footer-item') as HTMLElement).textContent;
+
+    expect(footerText).toContain('Hubert Khouzam');
+    expect(footerText).toContain('Victor Popovic');
+  });
+
   it('should navigate to /login', () => {
     component.goToLogin();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/login']);

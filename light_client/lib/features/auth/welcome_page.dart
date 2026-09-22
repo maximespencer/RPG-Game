@@ -10,6 +10,15 @@ import 'auth_visuals.dart';
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
 
+  static const _memberNames = [
+    'Hubert Khouzam',
+    'Maxime Spencer',
+    'André LePatient Boumkwo Masse',
+    'Elias Dawiss',
+    'Amen Allah Ben Cheikh',
+    'Victor Popovic',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
@@ -115,14 +124,39 @@ class WelcomePage extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              'Équipe 202',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Column(
+                              children: [
+                                const Text(
+                                  'Équipe 202',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    for (
+                                      final (index, name)
+                                          in _memberNames.indexed
+                                    ) ...[
+                                      Text(
+                                        name,
+                                        style: TextStyle(
+                                          color: index.isEven
+                                              ? AuthVisuals.purple
+                                              : AuthVisuals.lightBlue,
+                                        ),
+                                      ),
+                                      if (index < _memberNames.length - 1)
+                                        const Text(', '),
+                                    ],
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ],

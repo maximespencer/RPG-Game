@@ -5,6 +5,7 @@ import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
+import 'package:flutter_application_1/shared/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/fake_auth_service.dart';
@@ -34,9 +35,34 @@ void main() {
     expect(find.text('SE CONNECTER'), findsOneWidget);
     expect(find.text('Créer une partie'), findsNothing);
     expect(find.text('Joindre une partie'), findsNothing);
+    expect(find.text('Hubert Khouzam'), findsOneWidget);
+    expect(find.text('Maxime Spencer'), findsOneWidget);
+    expect(find.text('André LePatient Boumkwo Masse'), findsOneWidget);
+    expect(find.text('Elias Dawiss'), findsOneWidget);
+    expect(find.text('Amen Allah Ben Cheikh'), findsOneWidget);
+    expect(find.text('Victor Popovic'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.text('SE CONNECTER'), findsOneWidget);
+  });
+
+  testWidgets('signed-in home displays the team member names', (tester) async {
+    await start(tester, connected: true);
+
+    expect(find.text('Hubert Khouzam'), findsOneWidget);
+    expect(find.text('Maxime Spencer'), findsOneWidget);
+    expect(find.text('André LePatient Boumkwo Masse'), findsOneWidget);
+    expect(find.text('Elias Dawiss'), findsOneWidget);
+    expect(find.text('Amen Allah Ben Cheikh'), findsOneWidget);
+    expect(find.text('Victor Popovic'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Hubert Khouzam')).style?.color,
+      AppTheme.purple,
+    );
+    expect(
+      tester.widget<Text>(find.text('Maxime Spencer')).style?.color,
+      AppTheme.lightBlue,
+    );
   });
 
   testWidgets('login form waits for a validated profile before exposing home', (

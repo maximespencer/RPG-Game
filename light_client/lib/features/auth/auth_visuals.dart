@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 abstract final class AuthVisuals {
   static const blue = Color(0xFF4361EE);
   static const lightBlue = Color(0xFFBEC5FF);
+  static const purple = Color(0xFF7209B7);
   static const green = Color(0xFF43EEB2);
   static const pink = Color(0xFFF72585);
   static const gray = Color(0xFFADADAD);
