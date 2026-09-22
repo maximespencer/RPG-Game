@@ -3,7 +3,9 @@
 La connexion et l'inscription utilisent directement Supabase. NestJS assure
 la suppression des comptes et la libération différée de la présence. Flutter
 attend la réservation `claim_session`, la confirmation serveur `watchSession`
-et le profil avant d'ouvrir l'accueil. Aucune migration Supabase n'est requise.
+et le profil avant d'ouvrir l'accueil ; le lourd fait de même depuis le
+remplacement de `is_online` par le bail. Migrations requises : 0003 (bail) et 0004
+(`is_online` calculé).
 
 Le canal général du léger est relié à l'authentification : le socket de chat
 rejoint `general` avec le JWT Supabase et les messages utilisent le pseudonyme
@@ -40,7 +42,7 @@ npm test -- --runInBand \
 ```
 
 Vérifie la validation des jetons, la suppression autorisée, le suivi des sockets
-et la libération de `is_online` après déconnexion.
+et la libération du bail après déconnexion.
 
 ### Client lourd — depuis `heavy_client`
 
@@ -59,17 +61,19 @@ Vérifie notamment qu'une connexion refusée ne libère pas le compte déjà act
 que la déconnexion reste locale à la session et que les réponses tardives ne
 rétablissent pas une ancienne identité.
 
-## Mises en garde sur `is_online`
+## Présence et bail de session
 
-- `is_online` est un booléen, sans identifiant de session propriétaire. Une
-  libération ancienne ou différée peut donc affecter une connexion plus récente.
-- Un JWT valide et un profil en ligne ne prouvent pas que ce JWT possède la
-  réservation. Le suivi serveur reste fondé sur l'identifiant du compte.
-- Une réponse de réservation perdue, un arrêt avant l'identification du socket,
-  une panne pendant la libération ou un redémarrage serveur peuvent laisser
-  `is_online = true`. La récupération persistante n'est pas implémentée.
-- Le nettoyage différé nécessite un serveur actif pouvant joindre Supabase.
-  Le compte peut rester temporairement refusé pendant le délai de détection.
+`is_online` n'est plus stocké : c'est un champ calculé à partir du bail
+(`active_sessions.last_seen_at`), qui expire après 8 s sans renouvellement.
+Il ne peut donc plus rester bloqué à `true` après un arrêt forcé ou une panne.
+
+- Le bail est clôturé par la session GoTrue (`session_id` du JWT) : une
+  libération ancienne ou différée ne touche pas une connexion plus récente.
+- Seul le serveur renouvelle le bail. Sans serveur, la connexion est refusée ;
+  après une coupure plus longue que le TTL, le client revient à l'accueil avec
+  « La connexion au serveur a été perdue ».
+- Après un arrêt forcé, le compte reste refusé jusqu'à la libération par le
+  serveur (5 s) ou l'expiration du bail (8 s) ; le message indique le délai.
   Voir les [délais et essais d'interruption](auth-interruption-testing.md).
 
 Pour un essai entre deux clients à jour : connecter A, vérifier que B est

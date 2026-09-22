@@ -132,9 +132,10 @@ export class SupabaseService {
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {
-    // profiles_presence, not profiles: is_online on the table is a projection of the lease that
-    // can lag behind it, while the view derives it from last_seen_at on every read.
-    const { data, error } = await this.client.from('profiles_presence').select('id, username, avatar, is_online').eq('id', userId).single();
+    // is_online is not a stored column but a computed field (migration 0004): it asks the session
+    // lease on every read, so it is never stale - and, like any computed field, only comes back
+    // when named in the select.
+    const { data, error } = await this.client.from('profiles').select('id, username, avatar, is_online').eq('id', userId).single();
     if (error || !data) return null;
 
     return { id: data.id, username: data.username, avatar: data.avatar, isOnline: data.is_online };
@@ -218,11 +219,9 @@ export class SupabaseService {
   }
 
   private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {
-    // is_online starts false and is only ever set by claim_session(), during an actual login. Setting it
-    // true here left every freshly created account "already online" with no session actually claimed,
-    // so the very next real login was rejected as ACCOUNT_ALREADY_ONLINE.
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name (see migration 0001)
-    const { error } = await this.client.from('profiles').insert({ id, username, avatar, is_online: false });
+    // No is_online: presence is derived from the session lease (migration 0004), and the column it
+    // used to be written to no longer exists - sending it would make PostgREST refuse the insert.
+    const { error } = await this.client.from('profiles').insert({ id, username, avatar });
     if (error) {
       throw new Error(AuthMessages.SignupGenericError);
     }

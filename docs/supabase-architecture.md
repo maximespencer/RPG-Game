@@ -60,23 +60,43 @@ Supabase que le serveur.
 ## Couche base de données : `public.profiles`
 
 Le SQL ci-dessous
-décrit la structure actuelle de Supabase en date du 2026-09-19:
+décrit la structure actuelle de Supabase (migrations 0001 à 0004) :
 
 ```sql
 create table public.profiles (
     id uuid primary key references auth.users (id) on delete cascade,
     username text not null,
     avatar text not null,
-    is_online boolean not null default false,
     is_deleted boolean not null default false,
     created_at timestamptz not null default now()
 );
+
+-- Bail de session : au plus une session vivante par compte (0003).
+create table public.active_sessions (
+    user_id         uuid primary key references auth.users (id) on delete cascade,
+    session_id      uuid not null,
+    auth_session_id text,             -- claim session_id du JWT GoTrue
+    claimed_at      timestamptz not null default now(),
+    last_seen_at    timestamptz not null default now()
+);
+
+-- is_online n'est plus une colonne : champ calculé PostgREST (0004).
+create function public.is_online(p public.profiles) returns boolean
+    stable security definer
+    as $$ select exists (select 1 from public.active_sessions s
+                          where s.user_id = p.id
+                            and s.last_seen_at >= now() - public.session_ttl()) $$;
 ```
+
+`is_online` se lit comme une colonne (`from('profiles').select('id, username, avatar, is_online')`)
+mais n'est jamais stockée : chaque lecture interroge le bail, qui expire seul après
+`session_ttl()` (8 s) sans renouvellement. Un champ calculé n'est renvoyé que s'il est nommé
+dans le `select` (jamais par `*`), et ne peut pas être écrit.
 
 Politiques RLS documentées dans les migrations existantes (inchangées ici) :
 
 - **Select** : tout utilisateur `authenticated` peut lire tous les profils (`using (true)`) — c'est voulu, puisque les joueurs doivent voir le pseudonyme, l'avatar et le statut en ligne des autres dans un contexte multijoueur.
-- **Insert** : `to authenticated with check (auth.uid() = id)` — uniquement son propre profil. Le client envoie `is_online: false` à la création.
+- **Insert** : `to authenticated with check (auth.uid() = id)` — uniquement son propre profil. Le client envoie `id`, `username` et `avatar` ; envoyer `is_online` est refusé par PostgREST depuis 0004.
 - **Update** : `to authenticated using (auth.uid() = id) with check (auth.uid() = id)` — un utilisateur ne peut mettre à jour que sa propre ligne. (Possède correctement à la fois `USING` et `WITH CHECK` — une paire souvent oubliée ; voir Lacunes connues pour la mise en garde au niveau des colonnes que cela ne couvre pas.)
 
 ### Pourquoi des RPC plutôt que des requêtes simples, pour certaines choses
@@ -85,7 +105,8 @@ Les fonctions Postgres `SECURITY DEFINER` couvrent les opérations suivantes :
 
 - `check_username_available` / `check_email_available` — doivent vérifier l'existence (`profiles.username`, `auth.users.email`) sans jamais exposer les lignes sous-jacentes à `anon`/`authenticated`. `auth.users` en particulier n'est sélectionnable par aucun de ces deux rôles ; la fonction n'expose qu'un booléen.
 - `resolve_login_email` — transforme un pseudonyme en courriel pour que la connexion accepte l'un ou l'autre, encore une fois sans exposer directement la jointure `profiles`↔`auth.users`.
-- `claim_session` / `release_session` — implémentent le rejet de connexion si déjà connecté ailleurs, ce qui nécessite une lecture puis une écriture conditionnelle sur sa propre ligne (verrou `for update` inclus) — non exprimable comme politique de visibilité de ligne.
+- `claim_session` / `release_session` — réservent et libèrent le bail dans `active_sessions` (fermé aux clients). `claim_session` n'accorde le bail que s'il est libre ou expiré, en une seule instruction atomique ; `release_session` ne supprime que le bail de la session GoTrue appelante.
+- `is_online(profiles)` — champ calculé : un booléen par profil, dérivé du bail.
 - `soft_delete_own_profile` — anonymise la ligne en une seule étape atomique (réinitialisation du pseudonyme + indicateur `is_deleted`), indépendamment de la forme du paramètre `changes` fourni par le client que `updateProfile` accepte.
 
 ## Flux d'authentification
@@ -93,8 +114,9 @@ Les fonctions Postgres `SECURITY DEFINER` couvrent les opérations suivantes :
 **Inscription :** `signUpWithProfile()` appelle `auth.signUp()`, qui crée `auth.users` et — **seulement si la confirmation par courriel est désactivée sur le projet** (Dashboard → Authentication → Providers → Email) — retourne immédiatement une session active. L'étape suivante insère dans `profiles`, ce qui nécessite cette session (`auth.uid() = id` dans la politique INSERT). Si l'insertion échoue après que l'utilisateur d'authentification a déjà été créé, `signUpWithProfile()` appelle désormais `rollbackOrphanedSignUp()`, qui réutilise `finalizeAccountDeletion()` (le même point de terminaison qu'utilise le flux de suppression de compte d'un utilisateur) avec le jeton d'accès qui vient d'être émis, supprimant la ligne `auth.users` orpheline avant de relancer l'erreur d'origine. Cela ne fonctionne que lorsqu'une session a réellement été retournée — avec la confirmation encore activée, il n'y a pas encore de jeton, et l'annulation ne fait rien (documenté dans le code comme une limitation connue).
 
 **Connexion :** `resolve_login_email` → `auth.signInWithPassword` → `claim_session`
-→ lecture du profil. La RPC existante vérifie `is_online` et réserve le compte
-(la migration disponible utilise un verrou de ligne). Si elle répond
+→ confirmation serveur `watchSession` → lecture du profil. La RPC accorde le bail
+s'il est libre ou expiré. Sans confirmation du serveur, la connexion est refusée
+et le bail libéré : c'est le serveur qui le renouvelle. Si la RPC répond
 `ACCOUNT_ALREADY_ONLINE`, le client appelle seulement `auth.signOut` avec portée
 `local`, sans appeler `release_session` ni révoquer les autres sessions.
 Le lourd préserve une session locale dont le profil est en ligne. Si le profil
@@ -103,25 +125,28 @@ la connexion ; si le profil est indisponible, il conserve la session et signale
 l'erreur. Le léger, sans persistance de session, refuse une nouvelle connexion
 tant qu'une session locale est présente.
 Angular ignore l'événement SDK `SIGNED_IN` prématuré : la page publie le profil
-après réservation et lecture réussies. Pour restaurer une session Supabase
-existante, Angular vérifie uniquement que son profil existe et est en ligne.
-Cela ne prouve pas que cette session possède la réservation. Les lectures de
-profil devenues obsolètes après une déconnexion sont ignorées.
+après réservation, confirmation serveur et lecture réussies. Une session Supabase
+restaurée au démarrage passe par la même confirmation `watchSession` ; si elle
+échoue, l'accueil public affiche pourquoi (session expirée, non confirmée, serveur
+injoignable). Les lectures de profil devenues obsolètes après une déconnexion
+sont ignorées.
 
-**Déconnexion :** `release_session` remet `is_online` à `false` pour le compte
-du JWT courant. Les clients ferment ensuite leur session Supabase avec portée
-`local`, même si la libération échoue. Une sortie sans session locale ne fait
-rien. Les opérations de connexion/déconnexion simultanées d'une même instance de
-service sont refusées. La base ne vérifie pas le propriétaire de la réservation.
+**Déconnexion :** `release_session` supprime le bail de la session GoTrue
+courante, et seulement celui-là : un client périmé ne peut pas libérer le bail
+d'un autre appareil. Les clients ferment ensuite leur session Supabase avec portée
+`local`, même si la libération échoue ; le bail expire alors seul. Une sortie sans
+session locale ne fait rien. Les opérations de connexion/déconnexion simultanées
+d'une même instance de service sont refusées.
 
-**Socket serveur :** le JWT est vérifié par Supabase. Les sockets et délais de
-cinq secondes restent regroupés par compte. `releaseSessionForUser(userId)`
-utilise la mise à jour administrative existante de `profiles.is_online`.
-Un jeton valide ne prouve pas qu'une réservation a réussi. Le serveur ne vérifie
-pas de propriétaire de session à la jointure ou à chaque message. Une ancienne
-déconnexion peut encore remettre une nouvelle connexion hors ligne. Les arrêts
-avant jointure, les redémarrages serveur et les pannes de libération restent aussi
-des limites connues. Leur traitement est reporté à une autre branche.
+**Socket serveur :** le JWT est vérifié par Supabase, puis `is_current_session`
+confirme que cette session GoTrue détient le bail. Un socket identifié
+(`watchSession` ou `joinGeneralChannel`) fait renouveler le bail toutes les 2 s
+(`touch_sessions`). À la déconnexion du dernier socket d'un compte, le bail est
+libéré après cinq secondes de grâce (`release_session_for`, clôturé par la session
+GoTrue). Si le client ou le serveur est tué, plus rien ne renouvelle le bail, qui
+expire seul après 8 s : aucune libération n'a besoin de s'exécuter. Un
+renouvellement refusé (bail repris ou expiré) déconnecte le socket avec
+`sessionRevoked`.
 
 **La suppression de compte** est à deux niveaux, par conception :
 - `softDeleteOwnProfile()` (client, RPC protégée par RLS) — anonymise le profil immédiatement, laisse le compte d'authentification lui-même intact.

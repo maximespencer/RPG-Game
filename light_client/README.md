@@ -107,12 +107,12 @@ même lorsque la libération distante échoue, et signale cet échec à l'appela
 Une tentative refusée par `claim_session` ferme uniquement sa session Supabase
 (`SignOutScope.local`) sans appeler `release_session`. Une réservation confirmée
 est libérée si la lecture du profil échoue. Cela évite que le léger libère la
-présence d'un compte dont la connexion a été refusée. Cette version utilise
-uniquement les RPC existantes et `profiles.is_online` : aucune migration ni
-modification du projet Supabase partagé n'est nécessaire.
+présence d'un compte dont la connexion a été refusée. La présence repose sur le
+bail de session (migration 0003) et `is_online` est un champ calculé de `profiles`
+(migration 0004) : le léger le lit sans jamais l'écrire.
 Voir [fonctionnement et tests des sessions](../docs/auth-session-testing.md).
-Le booléen ne permet pas de distinguer deux connexions successives : une ancienne
-déconnexion différée peut encore libérer une nouvelle réservation. 
+Le bail est clôturé par la session GoTrue : une ancienne déconnexion différée ne
+peut plus libérer une nouvelle réservation. 
 Une réponse réseau perdue ou une fermeture avant l'enregistrement d'un socket
 peut encore laisser la présence active.
 

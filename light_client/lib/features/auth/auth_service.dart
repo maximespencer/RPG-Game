@@ -140,7 +140,6 @@ class AuthService {
           'id': user.id,
           'username': username,
           'avatar': avatar,
-          'is_online': false,
         });
       } on PostgrestException catch (error) {
         if (error.code == '23505' &&
@@ -278,13 +277,11 @@ class AuthService {
 
   Future<UserProfile> _loadProfile(String userId) async {
     try {
-      // profiles_presence, not profiles, for the same reason as the heavy
-      // client: is_online on the table is a projection of the lease and can
-      // lag behind it, while the view derives it from last_seen_at on every
-      // read. Reading the projection here would answer a question about the
-      // past - and the two clients would answer it differently.
+      // is_online is a computed field (migration 0004), not a stored column:
+      // it asks the session lease on every read, so it cannot be stale. Like
+      // any computed field it is only returned when named in the select.
       final data = await _client
-          .from('profiles_presence')
+          .from('profiles')
           .select('id, username, avatar, is_online')
           .eq('id', userId)
           .single();

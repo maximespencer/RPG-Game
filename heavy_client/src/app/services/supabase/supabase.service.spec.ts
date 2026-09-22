@@ -65,6 +65,31 @@ describe('SupabaseService', () => {
     }
   });
 
+  describe('getProfile', () => {
+    it('reads is_online by name from profiles, where it is computed from the session lease', async () => {
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase computed field name
+      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true };
+      const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
+      const eq = jasmine.createSpy('eq').and.returnValue({ single });
+      const select = jasmine.createSpy('select').and.returnValue({ eq });
+      mockClient.from.and.returnValue({ select });
+
+      const profile = await service.getProfile('user-1');
+
+      expect(mockClient.from).toHaveBeenCalledWith('profiles');
+      expect(select).toHaveBeenCalledWith('id, username, avatar, is_online');
+      expect(eq).toHaveBeenCalledWith('id', 'user-1');
+      expect(profile).toEqual({ id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true });
+    });
+
+    it('returns null when the profile cannot be read', async () => {
+      const single = jasmine.createSpy('single').and.resolveTo({ data: null, error: { message: 'boom' } });
+      mockClient.from.and.returnValue({ select: () => ({ eq: () => ({ single }) }) });
+
+      expect(await service.getProfile('user-1')).toBeNull();
+    });
+  });
+
   describe('signUpWithProfile', () => {
     it('should create the profile and return the new user id on success', async () => {
       authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
@@ -75,8 +100,7 @@ describe('SupabaseService', () => {
 
       expect(id).toBe('user-1');
       expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password123' });
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
-      expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1, is_online: false });
+      expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1 });
     });
 
     it('should sign back out when signUp() implicitly created a session, so the account starts logged out', async () => {

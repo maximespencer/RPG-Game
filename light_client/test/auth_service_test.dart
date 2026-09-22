@@ -15,7 +15,7 @@ import 'helpers/fake_session_presence.dart';
 const _resolve = '/rest/v1/rpc/resolve_login_email';
 const _token = '/auth/v1/token';
 const _claim = '/rest/v1/rpc/claim_session';
-const _presenceView = '/rest/v1/profiles_presence';
+const _profiles = '/rest/v1/profiles';
 const _release = '/rest/v1/rpc/release_session';
 const _logout = '/auth/v1/logout';
 const _userId = '00000000-0000-4000-8000-000000000001';
@@ -42,7 +42,7 @@ void main() {
       addTearDown(auth.dispose);
       final requested = Completer<void>();
       final profileResponse = Completer<http.Response>();
-      fixture.handlers[_presenceView] = (_) {
+      fixture.handlers[_profiles] = (_) {
         requested.complete();
         return profileResponse.future;
       };
@@ -70,7 +70,7 @@ void main() {
       expect(profile.isOnline, isTrue);
       expect(fixture.presence.connected, isTrue);
       expect(fixture.presence.token, fixture.accessToken);
-      expect(fixture.paths, [_resolve, _token, _claim, _presenceView]);
+      expect(fixture.paths, [_resolve, _token, _claim, _profiles]);
       expect(fixture.requests.map((request) => request.method), [
         'POST',
         'POST',
@@ -294,7 +294,7 @@ void main() {
     expect(fixture.client.auth.currentSession, isNull);
   });
 
-  for (final path in [_resolve, _token, _presenceView]) {
+  for (final path in [_resolve, _token, _profiles]) {
     test(
       'maps transport failure at $path and cleans up acquired resources',
       () async {
@@ -306,17 +306,17 @@ void main() {
         );
 
         expect(fixture.client.auth.currentSession, isNull);
-        expect(fixture.paths.contains(_release), path == _presenceView);
-        if (path == _presenceView) {
+        expect(fixture.paths.contains(_release), path == _profiles);
+        if (path == _profiles) {
           expect(fixture.paths.take(4), [
             _resolve,
             _token,
             _claim,
-            _presenceView,
+            _profiles,
           ]);
           // Profile reads may be retried by the SDK before cleanup.
           expect(
-            fixture.paths.skip(4).skipWhile((path) => path == _presenceView),
+            fixture.paths.skip(4).skipWhile((path) => path == _profiles),
             [_release, _logout],
           );
         }
@@ -359,7 +359,7 @@ void main() {
     test(
       'a ${entry.key} profile fails login and releases its claimed session',
       () async {
-        fixture.handlers[_presenceView] = (_) => entry.value;
+        fixture.handlers[_profiles] = (_) => entry.value;
 
         await expectLater(
           fixture.login(),
@@ -370,7 +370,7 @@ void main() {
           _resolve,
           _token,
           _claim,
-          _presenceView,
+          _profiles,
           _release,
           _logout,
         ]);
@@ -394,7 +394,7 @@ void main() {
   );
 
   test('cleanup failure does not hide the original login failure', () async {
-    fixture.handlers[_presenceView] = (_) =>
+    fixture.handlers[_profiles] = (_) =>
         _databaseError('PGRST116', 'No rows', 406);
     fixture.handlers[_release] = (_) => throw http.ClientException('Offline');
 
@@ -487,7 +487,7 @@ void main() {
       resolver.complete(_json('test@example.test'));
 
       await pendingLogin;
-      expect(fixture.paths, [_resolve, _token, _claim, _presenceView]);
+      expect(fixture.paths, [_resolve, _token, _claim, _profiles]);
       expect(fixture.client.auth.currentSession, isNotNull);
     },
   );
@@ -540,7 +540,7 @@ class _AuthFixture {
                   },
                 }),
                 _claim => _json('00000000-0000-4000-8000-000000000002'),
-                _presenceView => _json(_profile),
+                _profiles => _json(_profile),
                 _release || _logout => http.Response('', 204),
                 _ => throw StateError(
                   'Unexpected request: ${request.url.path}',
