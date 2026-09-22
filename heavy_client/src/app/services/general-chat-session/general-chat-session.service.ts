@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
+import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
-import { SocketClientService } from '@app/services/client-socket/socket-client.service';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject, Observable, Subscription } from 'rxjs';
@@ -23,7 +24,7 @@ export class GeneralChatSessionService {
     private readonly authStateService: AuthStateService,
     private readonly supabaseService: SupabaseService,
     private readonly chatboxSocketService: ChatboxSocketService,
-    private readonly socketClientService: SocketClientService,
+    private readonly sessionPresenceService: SessionPresenceService,
     private readonly router: Router
   ) {
     this.username$ = this.usernameSubject.asObservable();
@@ -38,7 +39,7 @@ export class GeneralChatSessionService {
     if (!user) {
       this.usernameSubject.next(null);
       this.isJoinedSubject.next(false);
-      this.socketClientService.disconnect();
+      this.sessionPresenceService.close();
       return;
     }
 
@@ -47,12 +48,15 @@ export class GeneralChatSessionService {
     this.channelSubscriptions = new Subscription();
     this.channelSubscriptions.add(this.chatboxSocketService.onGeneralChannelJoined().subscribe(() => this.isJoinedSubject.next(true)));
     this.channelSubscriptions.add(this.chatboxSocketService.onGeneralChannelJoinRejected().subscribe(() => this.isJoinedSubject.next(false)));
-    this.channelSubscriptions.add(this.chatboxSocketService.onSessionRevoked().subscribe(() => void this.handleSessionRevoked()));
+    this.channelSubscriptions.add(this.sessionPresenceService.ended$.subscribe((message) => void this.endSession(message)));
+    // A reconnection lands on a new server-side socket that is in no room: presence re-registers it,
+    // and the channel has to be rejoined on top.
+    this.channelSubscriptions.add(this.sessionPresenceService.reconnected$.subscribe(() => void this.joinGeneralChannel()));
 
     void this.joinGeneralChannel();
   }
-  
-  private async handleSessionRevoked(): Promise<void> {
+
+  private async endSession(message: AuthMessages): Promise<void> {
     try {
       await this.supabaseService.signOut();
     } catch {
@@ -60,7 +64,7 @@ export class GeneralChatSessionService {
     }
 
     this.authStateService.setCurrentUser(null);
-    this.router.navigate(['/welcome'], { state: { toast: AuthMessages.SessionRevoked } });
+    this.router.navigate(['/welcome'], { state: { toast: message, toastType: AlertType.Warning } });
   }
 
   private async joinGeneralChannel(): Promise<void> {

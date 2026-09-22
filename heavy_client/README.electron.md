@@ -36,8 +36,8 @@ npm run start:electron
 
 Ce script :
 
-1. compile Angular en mode développement avec `--base-href ./`
-   (`ng build --configuration=development --base-href ./`) ;
+1. compile Angular en mode développement avec `--base-href ./index.html`
+   (`ng build --configuration=development --base-href ./index.html`) ;
 2. écrit le résultat dans `heavy_client/dist/client` ;
 3. lance Electron (`electron .`), qui ouvre une fenêtre desktop chargeant
    `dist/client/index.html`.
@@ -46,6 +46,10 @@ La fenêtre affiche directement la page d'accueil de l'application (`#/home`).
 
 > Le routing Angular utilise déjà `withHashLocation()` (voir `src/main.ts`), ce qui est
 > nécessaire pour que la navigation fonctionne sous le protocole `file://` d'Electron.
+>
+> La base doit être `./index.html` et non `./` : le navigateur résout l'URL écrite par le
+> routeur (`#/home`) par rapport à la base. Avec `./`, l'adresse devenait `dist/client/#/home`,
+> sans `index.html`, et un rechargement (F5) chargeait un dossier (`ERR_FILE_NOT_FOUND`).
 
 ---
 
@@ -58,7 +62,7 @@ npm run build:electron
 
 Ce script :
 
-1. compile Angular en mode production avec `--base-href ./` ;
+1. compile Angular en mode production avec `--base-href ./index.html` ;
 2. exécute `@electron/packager` pour produire une application Windows autonome.
 
 Résultat :

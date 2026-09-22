@@ -22,5 +22,9 @@ export enum AuthMessages {
   DeleteGenericError = 'Impossible de supprimer le compte. Veuillez réessayer.',
   ProfileUpdateSuccess = 'Profil mis à jour avec succès !',
   ProfileUpdateError = 'Impossible de mettre à jour le profil.',
+  ServerUnreachable = 'Le serveur est injoignable. Veuillez réessayer plus tard.',
+  ConnectionLost = 'La connexion au serveur a été perdue. Veuillez vous reconnecter.',
+  SessionExpired = 'Votre session a expiré. Veuillez vous reconnecter.',
+  SessionNotConfirmed = 'Le serveur n\'a pas pu confirmer votre session. Veuillez vous reconnecter.',
   ServiceUnavailable = 'Le service d\'authentification est temporairement indisponible. Veuillez réessayer plus tard.',
 }

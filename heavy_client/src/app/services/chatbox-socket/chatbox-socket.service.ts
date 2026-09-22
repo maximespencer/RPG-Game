@@ -40,10 +40,6 @@ export class ChatboxSocketService {
         return this.socketClientService.onObservable<void>(ChatEvents.GeneralChannelJoinRejected);
     }
 
-    onSessionRevoked(): Observable<void> {
-        return this.socketClientService.onObservable<void>(ChatEvents.SessionRevoked);
-    }
-
     onLog(): Observable<JournalLog> {
         return this.socketClientService.onObservable<{
             mentionedPlayers: string[];
