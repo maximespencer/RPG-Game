@@ -24,6 +24,7 @@ class ChatPanelState extends State<ChatPanel> {
   final _scrollController = ScrollController();
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
+  String? _lastSentContent;
 
   @override
   void initState() {
@@ -62,9 +63,26 @@ class ChatPanelState extends State<ChatPanel> {
   void sendDraft() {
     final content = _controller.text;
     if (content.trim().isEmpty) return;
-    _service.send(widget.roomId, widget.playerName, content);
+    _sendContent(content);
     _controller.clear();
     _focusNode.requestFocus();
+  }
+
+  /// Sends [emoji] as a message, same as manually typing and sending it —
+  /// used by a vertical shake (2.4).
+  void sendReaction(String emoji) => _sendContent(emoji);
+
+  /// Resends the last message this user sent, manually or as a reaction —
+  /// used by a horizontal shake (2.4). No-op if nothing has been sent yet.
+  void resendLastMessage() {
+    final last = _lastSentContent;
+    if (last != null) _sendContent(last);
+  }
+
+  void _sendContent(String content) {
+    if (content.trim().isEmpty) return;
+    _service.send(widget.roomId, widget.playerName, content);
+    _lastSentContent = content;
   }
 
   @override

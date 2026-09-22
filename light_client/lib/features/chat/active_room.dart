@@ -5,6 +5,9 @@ class ActiveRoomInfo {
 
   final String roomId;
   final String playerName;
+
+  @override
+  String toString() => 'ActiveRoomInfo(roomId: $roomId, playerName: $playerName)';
 }
 
 /// Mirrors heavy_client's `ActiveGameRoomService.roomId$`: lets the globally

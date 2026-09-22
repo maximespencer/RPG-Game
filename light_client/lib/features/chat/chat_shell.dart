@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../shared/theme/app_theme.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
+import 'reactions.dart';
+import 'shake_detector.dart';
 
 enum _ChatChannel { general, party }
 
@@ -24,27 +26,36 @@ class ChatShell extends StatefulWidget {
 class _ChatShellState extends State<ChatShell> {
   bool _isExpanded = false;
   _ChatChannel _activeChannel = _ChatChannel.general;
-  ActiveRoomInfo? _room;
-
-  @override
-  void initState() {
-    super.initState();
-    _room = ActiveRoom.instance.current.value;
-    ActiveRoom.instance.current.addListener(_onRoomChanged);
-  }
+  String _selectedReaction = kReactions.first;
+  ShakeDetector? _shakeDetector;
+  final _partyChatKey = GlobalKey<ChatPanelState>();
 
   @override
   void dispose() {
-    ActiveRoom.instance.current.removeListener(_onRoomChanged);
+    _shakeDetector?.stop();
     super.dispose();
   }
 
-  void _onRoomChanged() {
-    final room = ActiveRoom.instance.current.value;
-    setState(() {
-      _room = room;
-      if (room == null) _activeChannel = _ChatChannel.general;
-    });
+  // Started/stopped from build() via the ValueListenableBuilder below —
+  // a plain field mutation, not a setState, so it's safe to run during
+  // build and needs no separate listener/lifecycle wiring of its own.
+  void _syncShakeDetector(ActiveRoomInfo? room) {
+    if (room != null && _shakeDetector == null) {
+      _shakeDetector = ShakeDetector()..start(_handleShake);
+    } else if (room == null && _shakeDetector != null) {
+      _shakeDetector?.stop();
+      _shakeDetector = null;
+    }
+  }
+
+  void _handleShake(ShakeDirection direction) {
+    final partyChat = _partyChatKey.currentState;
+    if (partyChat == null) return;
+    if (direction == ShakeDirection.vertical) {
+      partyChat.sendReaction(_selectedReaction);
+    } else {
+      partyChat.resendLastMessage();
+    }
   }
 
   @override
@@ -53,24 +64,36 @@ class _ChatShellState extends State<ChatShell> {
     final panelHeight = (screenHeight * 0.65).clamp(280.0, 520.0);
     const closedFraction = _panelWidth / _totalDrawerWidth;
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: AnimatedSlide(
-          duration: const Duration(milliseconds: 320),
-          curve: const Cubic(0.22, 1, 0.36, 1),
-          offset: _isExpanded ? Offset.zero : const Offset(closedFraction, 0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _toggleTab(),
-              _panel(panelHeight),
-            ],
+    return ValueListenableBuilder<ActiveRoomInfo?>(
+      valueListenable: ActiveRoom.instance.current,
+      builder: (context, room, _) {
+        _syncShakeDetector(room);
+        final activeChannel = room == null
+            ? _ChatChannel.general
+            : _activeChannel;
+
+        return Material(
+          type: MaterialType.transparency,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 320),
+              curve: const Cubic(0.22, 1, 0.36, 1),
+              offset: _isExpanded
+                  ? Offset.zero
+                  : const Offset(closedFraction, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _toggleTab(),
+                  _panel(panelHeight, room, activeChannel),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -94,31 +117,36 @@ class _ChatShellState extends State<ChatShell> {
     ),
   );
 
-  Widget _panel(double height) => Container(
-    width: _panelWidth,
-    height: height,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      color: const Color(0xBF141428),
-      border: Border.all(color: const Color(0x66636463), width: 2),
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(10),
-        bottomLeft: Radius.circular(10),
-      ),
-      boxShadow: const [
-        BoxShadow(color: Colors.black45, blurRadius: 20, offset: Offset(-4, 4)),
-      ],
-    ),
-    child: Column(
-      children: [
-        _header(),
-        Expanded(child: _channelView()),
-      ],
-    ),
-  );
+  Widget _panel(double height, ActiveRoomInfo? room, _ChatChannel activeChannel) =>
+      Container(
+        width: _panelWidth,
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xBF141428),
+          border: Border.all(color: const Color(0x66636463), width: 2),
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(10),
+            bottomLeft: Radius.circular(10),
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Colors.black45,
+              blurRadius: 20,
+              offset: Offset(-4, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            _header(room, activeChannel),
+            Expanded(child: _channelView(room, activeChannel)),
+          ],
+        ),
+      );
 
-  Widget _header() {
-    if (_room == null) {
+  Widget _header(ActiveRoomInfo? room, _ChatChannel activeChannel) {
+    if (room == null) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
         decoration: const BoxDecoration(
@@ -149,18 +177,33 @@ class _ChatShellState extends State<ChatShell> {
       child: Row(
         children: [
           Expanded(
-            child: _channelTab(_ChatChannel.general, Icons.public, 'Général'),
+            child: _channelTab(
+              _ChatChannel.general,
+              Icons.public,
+              'Général',
+              activeChannel,
+            ),
           ),
           Expanded(
-            child: _channelTab(_ChatChannel.party, Icons.groups, 'Partie'),
+            child: _channelTab(
+              _ChatChannel.party,
+              Icons.groups,
+              'Partie',
+              activeChannel,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _channelTab(_ChatChannel channel, IconData icon, String label) {
-    final active = _activeChannel == channel;
+  Widget _channelTab(
+    _ChatChannel channel,
+    IconData icon,
+    String label,
+    _ChatChannel activeChannel,
+  ) {
+    final active = activeChannel == channel;
     return InkWell(
       onTap: () => setState(() => _activeChannel = channel),
       child: Container(
@@ -192,24 +235,66 @@ class _ChatShellState extends State<ChatShell> {
     );
   }
 
-  Widget _channelView() {
-    final room = _room;
+  Widget _channelView(ActiveRoomInfo? room, _ChatChannel activeChannel) {
     return Stack(
       children: [
         Positioned.fill(
           child: Offstage(
-            offstage: room != null && _activeChannel != _ChatChannel.general,
+            offstage: room != null && activeChannel != _ChatChannel.general,
             child: const _GeneralPlaceholder(),
           ),
         ),
         if (room != null)
           Positioned.fill(
             child: Offstage(
-              offstage: _activeChannel != _ChatChannel.party,
-              child: ChatPanel(roomId: room.roomId, playerName: room.playerName),
+              offstage: activeChannel != _ChatChannel.party,
+              child: Column(
+                children: [
+                  _reactionPicker(),
+                  Expanded(
+                    child: ChatPanel(
+                      key: _partyChatKey,
+                      roomId: room.roomId,
+                      playerName: room.playerName,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
+    );
+  }
+
+  Widget _reactionPicker() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: Colors.white10)),
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [for (final emoji in kReactions) _reactionButton(emoji)],
+    ),
+  );
+
+  Widget _reactionButton(String emoji) {
+    final selected = emoji == _selectedReaction;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedReaction = emoji),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected
+              ? AppTheme.midBlue.withValues(alpha: 0.4)
+              : Colors.transparent,
+          border: Border.all(
+            color: selected ? AppTheme.accentCool : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Text(emoji, style: const TextStyle(fontSize: 20)),
+      ),
     );
   }
 }
