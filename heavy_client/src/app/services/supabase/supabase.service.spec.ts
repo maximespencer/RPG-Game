@@ -6,7 +6,7 @@ import { environment } from 'src/environments/environment';
 import { SupabaseService } from './supabase.service';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- field name comes from Supabase's Session type
-const mockSessionWithToken = { access_token: 'token-1' };
+const mockSessionWithToken = { access_token: 'token-1', user: { id: 'user-1' } };
 
 describe('SupabaseService', () => {
   let service: SupabaseService;
@@ -28,6 +28,8 @@ describe('SupabaseService', () => {
 
   beforeEach(() => {
     authSpy = jasmine.createSpyObj('auth', ['signUp', 'signInWithPassword', 'signOut', 'updateUser', 'getSession', 'onAuthStateChange']);
+    authSpy.getSession.and.resolveTo({ data: { session: null }, error: null });
+    authSpy.signOut.and.resolveTo({ error: null });
     rpcSpy = jasmine.createSpy('rpc');
     mockClient = { auth: authSpy, rpc: rpcSpy, from: jasmine.createSpy('from') };
 
@@ -158,8 +160,8 @@ describe('SupabaseService', () => {
     it('should resolve the identifier to an email, sign in, then claim the session', async () => {
       rpcSpy.and.callFake((fn: string) => {
         if (fn === 'resolve_login_email') return Promise.resolve({ data: 'a@b.com', error: null });
-        if (fn === 'claim_session') return Promise.resolve({ data: 'session-id', error: null });
-        return Promise.resolve({ data: null, error: null });
+        if (fn === 'claim_session') return Promise.resolve({ data: null, error: null });
+        throw new Error(`Unexpected RPC: ${fn}`);
       });
       authSpy.signInWithPassword.and.resolveTo({ error: null });
 
@@ -187,8 +189,146 @@ describe('SupabaseService', () => {
 
       await expectAsync(service.signInWithPassword('a@b.com', 'password123')).toBeRejectedWithError(AuthMessages.AlreadyConnectedElsewhere);
 
+      expect(rpcSpy).not.toHaveBeenCalledWith('release_session');
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('should tell the user when to retry after claim_session refuses a still-running lease', async () => {
+      rpcSpy.and.callFake((fn: string) => {
+        if (fn === 'resolve_login_email') return Promise.resolve({ data: 'a@b.com', error: null });
+        if (fn === 'claim_session') return Promise.resolve({ data: null, error: { message: 'ACCOUNT_ALREADY_ONLINE' } });
+        if (fn === 'session_retry_after') return Promise.resolve({ data: 31, error: null });
+        throw new Error(`Unexpected RPC: ${fn}`);
+      });
+      authSpy.signInWithPassword.and.resolveTo({ error: null });
+
+      await expectAsync(service.signInWithPassword('a@b.com', 'password123')).toBeRejectedWithError(
+        `${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', '31')}`,
+      );
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('preserves an existing online local session, and says how long it has left', async () => {
+      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
+      rpcSpy.and.callFake((name: string) => {
+        if (name === 'session_retry_after') return Promise.resolve({ data: 12, error: null });
+        throw new Error(`Unexpected RPC: ${name}`);
+      });
+
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(
+        `${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', '12')}`,
+      );
+
+      // Reading the countdown is the only thing allowed here: the stored JWT is what
+      // release_session() is fenced on, so a refused login must leave the session untouched.
+      expect(rpcSpy).toHaveBeenCalledOnceWith('session_retry_after');
+      expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
+      expect(authSpy.signOut).not.toHaveBeenCalled();
+    });
+
+    it('still refuses an existing online local session when the countdown cannot be read', async () => {
+      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
+      rpcSpy.and.resolveTo({ data: null, error: { message: 'offline' } });
+
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.AlreadyConnectedElsewhere);
+      expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
+      expect(authSpy.signOut).not.toHaveBeenCalled();
+    });
+
+    it('can log in again when a stored JWT remains but the profile is offline', async () => {
+      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: false });
+      rpcSpy.and.callFake((name: string) => {
+        if (name === 'resolve_login_email') return Promise.resolve({ data: 'test@example.test', error: null });
+        if (name === 'claim_session') return Promise.resolve({ data: null, error: null });
+        throw new Error(`Unexpected RPC: ${name}`);
+      });
+      authSpy.signInWithPassword.and.resolveTo({ error: null });
+      await service.signInWithPassword('testName', 'password');
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+      expect(authSpy.signInWithPassword).toHaveBeenCalledWith({ email: 'test@example.test', password: 'password' });
+      expect(rpcSpy).not.toHaveBeenCalledWith('release_session');
+    });
+
+    it('preserves a stored session when the profile cannot be read', async () => {
+      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+      spyOn(service, 'getProfile').and.resolveTo(null);
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.ServiceUnavailable);
+      expect(authSpy.signOut).not.toHaveBeenCalled();
+      expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
+      expect(rpcSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not report a database outage as an occupied account', async () => {
+      rpcSpy.and.callFake((name: string) =>
+        Promise.resolve({ data: 'test@example.test', error: name === 'claim_session' ? { message: 'offline' } : null }),
+      );
+      authSpy.signInWithPassword.and.resolveTo({ error: null });
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.ServiceUnavailable);
+      expect(rpcSpy).not.toHaveBeenCalledWith('release_session');
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('rejects overlapping login/logout until the login operation completes', async () => {
+      let resolveClaim!: (value: { error: null }) => void;
+      const pendingClaim = new Promise<{ error: null }>((resolve) => (resolveClaim = resolve));
+      rpcSpy.and.callFake((name: string) => (name === 'claim_session' ? pendingClaim : Promise.resolve({ data: 'test@example.test', error: null })));
+      authSpy.signInWithPassword.and.resolveTo({ error: null });
+      const first = service.signInWithPassword('testName', 'password');
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejected();
+      await expectAsync(service.signOut()).toBeRejected();
+      resolveClaim({ error: null });
+      await first;
+      expect(authSpy.signInWithPassword).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('signOut', () => {
+    beforeEach(() => {
+      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+    });
+
+    it('does nothing when there is no local session', async () => {
+      authSpy.getSession.and.resolveTo({ data: { session: null } });
+      await service.signOut();
+      expect(rpcSpy).not.toHaveBeenCalled();
+      expect(authSpy.signOut).not.toHaveBeenCalled();
+    });
+
+    it('blocks a new login and a duplicate logout while release is pending', async () => {
+      let resolveRelease!: (value: { error: null }) => void;
+      rpcSpy.and.returnValue(new Promise((resolve) => (resolveRelease = resolve)));
+      const pending = service.signOut();
+      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejected();
+      await expectAsync(service.signOut()).toBeRejected();
+      resolveRelease({ error: null });
+      await pending;
+      expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
+      expect(authSpy.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases before locally signing out, keeping the JWT available for the RPC', async () => {
+      const calls: string[] = [];
+      rpcSpy.and.callFake(async () => {
+        calls.push('release');
+        return { error: null };
+      });
+      authSpy.signOut.and.callFake(async () => {
+        calls.push('signout');
+        return { error: null };
+      });
+      await service.signOut();
+      expect(calls).toEqual(['release', 'signout']);
       expect(rpcSpy).toHaveBeenCalledWith('release_session');
-      expect(authSpy.signOut).toHaveBeenCalled();
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('still signs out locally when release fails', async () => {
+      rpcSpy.and.resolveTo({ error: { message: 'offline' } });
+      await expectAsync(service.signOut()).toBeRejectedWithError(AuthMessages.ServiceUnavailable);
+      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
     });
   });
 

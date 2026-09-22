@@ -12,6 +12,7 @@ import { environment } from 'src/environments/environment';
 })
 export class SupabaseService {
   private supabaseClient?: SupabaseClient;
+  private authOperationInProgress = false;
 
   constructor(private readonly http: HttpClient) {}
 
@@ -47,13 +48,36 @@ export class SupabaseService {
     // here keeps account creation from silently granting a session: the user must still log in
     // through signInWithPassword()/claim_session() to be considered "online".
     if (data.session) {
-      await this.client.auth.signOut();
+      await this.client.auth.signOut({ scope: 'local' });
     }
 
     return data.user.id;
   }
 
   async signInWithPassword(identifier: string, password: string): Promise<void> {
+    if (this.authOperationInProgress) throw new Error(AuthMessages.ServiceUnavailable);
+    this.authOperationInProgress = true;
+    try {
+      await this.login(identifier, password);
+    } finally {
+      this.authOperationInProgress = false;
+    }
+  }
+
+  private async login(identifier: string, password: string): Promise<void> {
+    const existing = await this.getSession();
+    if (existing) {
+      const profile = await this.getProfile(existing.user.id);
+      if (!profile) throw new Error(AuthMessages.ServiceUnavailable);
+      // The stored login still holds a live lease. Signing out locally here would throw away the
+      // JWT that release_session() is fenced on, holding the account for a full TTL - so refuse,
+      // and refuse with the same countdown claim_session() would have given further down. The
+      // holder is often this very machine, whose previous run was killed.
+      if (profile.isOnline) throw await this.alreadyOnlineError();
+      // A stored JWT may outlive its presence. Clear only that local session, then retry login.
+      const { error: signOutError } = await this.client.auth.signOut({ scope: 'local' });
+      if (signOutError) throw new Error(AuthMessages.ServiceUnavailable);
+    }
     // eslint-disable-next-line @typescript-eslint/naming-convention -- p_identifier is the Postgres RPC's parameter name
     const { data: resolvedEmail, error: resolveError } = await this.client.rpc('resolve_login_email', { p_identifier: identifier });
     if (resolveError) {
@@ -68,21 +92,43 @@ export class SupabaseService {
     try {
       await this.claimSession();
     } catch (claimError) {
-      await this.signOut();
+      // Never release the reservation or revoke other sessions after a refused claim.
+      await this.client.auth.signOut({ scope: 'local' });
       throw claimError;
     }
   }
 
   async signOut(): Promise<void> {
-    // Sequential, not Promise.all: signOut() revokes the very token that authorises
-    // release_session(). Racing them let the RPC land with a dead JWT, where auth.uid() is null
-    // and the release silently matched nothing - holding the account for a full TTL after a
-    // perfectly clean logout. The ~100 ms saved at app close was never worth that.
+    if (this.authOperationInProgress) throw new Error(AuthMessages.ServiceUnavailable);
+    this.authOperationInProgress = true;
+    try {
+      await this.closeSession();
+    } finally {
+      this.authOperationInProgress = false;
+    }
+  }
+
+  // Sequential, never Promise.all: signOut() revokes the very token that authorises
+  // release_session(). Racing them let the RPC land with a dead JWT, where auth.uid() is null and
+  // the release silently matched nothing - holding the account for a full TTL after a perfectly
+  // clean logout. Both still run even if the first one fails, and the first failure is the one
+  // reported.
+  private async closeSession(): Promise<void> {
+    if (!(await this.getSession())) return;
+
+    let failure: unknown;
     try {
       await this.releaseSession();
-    } finally {
-      await this.client.auth.signOut();
+    } catch (error) {
+      failure = error;
     }
+    try {
+      const { error } = await this.client.auth.signOut({ scope: 'local' });
+      if (error) throw new Error(AuthMessages.ServiceUnavailable);
+    } catch (error) {
+      failure ??= error;
+    }
+    if (failure) throw failure;
   }
 
   async getProfile(userId: string): Promise<UserProfile | null> {
@@ -144,12 +190,18 @@ export class SupabaseService {
       throw new Error(AuthMessages.ServiceUnavailable);
     }
 
-    // The holder may well be this same machine, whose previous run was killed: its lease is still
-    // running out. Saying how long turns a dead end into a wait.
-    const seconds = await this.sessionRetryAfterSeconds();
-    if (!seconds) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+    throw await this.alreadyOnlineError();
+  }
 
-    throw new Error(`${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', String(seconds))}`);
+  // Both places that refuse a login for an occupied account come through here, so they cannot
+  // drift apart: a lease is running out either way, and saying how long turns a dead end into a
+  // wait. Falls back to the bare message when the countdown cannot be read - not knowing how long
+  // is no reason to fail the refusal itself.
+  private async alreadyOnlineError(): Promise<Error> {
+    const seconds = await this.sessionRetryAfterSeconds();
+    if (!seconds) return new Error(AuthMessages.AlreadyConnectedElsewhere);
+
+    return new Error(`${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', String(seconds))}`);
   }
 
   private async sessionRetryAfterSeconds(): Promise<number | null> {
@@ -159,8 +211,10 @@ export class SupabaseService {
 
   private async releaseSession(): Promise<void> {
     // Fenced server-side by this login's token: a stale client calling this after another device
-    // took the account over deletes nothing and returns false, which is not an error here.
-    await this.client.rpc('release_session');
+    // took the account over deletes nothing and returns false. That is not a failure - only the
+    // RPC itself not landing is, and the caller needs to hear about that one.
+    const { error } = await this.client.rpc('release_session');
+    if (error) throw new Error(AuthMessages.ServiceUnavailable);
   }
 
   private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {

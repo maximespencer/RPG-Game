@@ -279,6 +279,20 @@ describe('ChatboxGateway session lease', () => {
             expect(authService.releaseSessionForUser).toHaveBeenCalledWith('user-1', AUTH_SESSION_ID);
         });
 
+        // Ported from main's gateway suite: the deferred release is the one call whose failure
+        // nothing retries, so it has to be swallowed and logged rather than thrown into a timer.
+        it('should log, not throw, when the deferred release itself fails', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            authService.releaseSessionForUser.mockRejectedValue(new Error('offline'));
+            const warning = jest.spyOn(gateway['logger'], 'warn').mockImplementation(() => undefined);
+            await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });
+
+            gateway.handleDisconnect(mockClient as Socket);
+            await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
+
+            expect(warning).toHaveBeenCalled();
+        });
+
         it('should cancel the pending release when the same user reconnects within the grace period', async () => {
             authService.verifySession.mockResolvedValue(sessionOf('user-1'));
             await gateway.handleJoinGeneral(mockClient as Socket, { accessToken: 'valid-token' });

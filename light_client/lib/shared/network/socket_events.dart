@@ -20,4 +20,7 @@ abstract final class SocketEvents {
   static const availableAvatarsUpdated = 'AvailableAvatarsUpdated';
   static const sendMessage = 'sendMessage';
   static const receiveMessage = 'receiveMessage';
+  static const joinGeneralChannel = 'joinGeneralChannel';
+  static const generalChannelJoined = 'generalChannelJoined';
+  static const generalChannelJoinRejected = 'generalChannelJoinRejected';
 }

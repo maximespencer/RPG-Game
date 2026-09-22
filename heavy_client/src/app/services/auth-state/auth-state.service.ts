@@ -11,11 +11,15 @@ export class AuthStateService {
   readonly currentUser$ = new BehaviorSubject<UserProfile | null>(null);
 
   private initialized = false;
+  private refreshVersion = 0;
 
   constructor(private readonly supabaseService: SupabaseService) {
     try {
       this.supabaseService.onAuthStateChange().subscribe({
-        next: ({ session }) => this.refreshFromSession(session),
+        // SIGNED_IN precedes claim_session. The login page publishes only after success.
+        next: ({ event, session }) => {
+          if (event !== 'SIGNED_IN') void this.refreshFromSession(session);
+        },
         error: () => this.handleUnavailable(),
       });
     } catch {
@@ -41,24 +45,28 @@ export class AuthStateService {
   }
 
   setCurrentUser(profile: UserProfile | null): void {
+    this.refreshVersion++;
     this.currentUser$.next(profile);
   }
 
   private async refreshFromSession(session: Session | null): Promise<void> {
+    const version = ++this.refreshVersion;
     if (!session) {
       this.currentUser$.next(null);
       return;
     }
 
     try {
+      // With the current schema, isOnline is a presence flag, not proof of session ownership.
       const profile = await this.supabaseService.getProfile(session.user.id);
-      this.currentUser$.next(profile);
+      if (version === this.refreshVersion) this.currentUser$.next(profile?.isOnline ? profile : null);
     } catch {
-      this.handleUnavailable();
+      if (version === this.refreshVersion) this.handleUnavailable();
     }
   }
 
   private handleUnavailable(): void {
+    this.refreshVersion++;
     // eslint-disable-next-line no-console -- dev diagnostic only
     console.warn('Authentication server unreachable.');
     this.currentUser$.next(null);

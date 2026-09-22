@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../shared/theme/app_theme.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
+import 'general_chat_session.dart';
 
 enum _ChatChannel { general, party }
 
@@ -15,7 +16,9 @@ const _totalDrawerWidth = _tabSize + _panelWidth;
 /// Mounted once above the whole app (see `InvasionApp.builder`) so it stays
 /// visible across every screen, not just the waiting room.
 class ChatShell extends StatefulWidget {
-  const ChatShell({super.key});
+  const ChatShell({required this.session, super.key});
+
+  final GeneralChatSession session;
 
   @override
   State<ChatShell> createState() => _ChatShellState();
@@ -48,7 +51,12 @@ class _ChatShellState extends State<ChatShell> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.session,
+    builder: (context, _) => _buildDrawer(context),
+  );
+
+  Widget _buildDrawer(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
     final panelHeight = (screenHeight * 0.65).clamp(280.0, 520.0);
     const closedFraction = _panelWidth / _totalDrawerWidth;
@@ -64,10 +72,7 @@ class _ChatShellState extends State<ChatShell> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _toggleTab(),
-              _panel(panelHeight),
-            ],
+            children: [_toggleTab(), _panel(panelHeight)],
           ),
         ),
       ),
@@ -75,6 +80,7 @@ class _ChatShellState extends State<ChatShell> {
   }
 
   Widget _toggleTab() => GestureDetector(
+    key: const ValueKey('chat-toggle'),
     onTap: () => setState(() => _isExpanded = !_isExpanded),
     child: Container(
       width: _tabSize,
@@ -199,50 +205,53 @@ class _ChatShellState extends State<ChatShell> {
         Positioned.fill(
           child: Offstage(
             offstage: room != null && _activeChannel != _ChatChannel.general,
-            child: const _GeneralPlaceholder(),
+            child: Column(
+              children: [
+                if (!widget.session.joined)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      children: [
+                        Text(
+                          widget.session.error ?? 'Connexion au chat…',
+                          style: const TextStyle(fontSize: 12),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (widget.session.error != null)
+                          TextButton(
+                            onPressed: widget.session.retry,
+                            child: const Text('Réessayer'),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (widget.session.chat case final service?)
+                  Expanded(
+                    key: const ValueKey('general-chat-panel'),
+                    child: ChatPanel(
+                      key: ObjectKey(service),
+                      roomId: generalChannelId,
+                      playerName: widget.session.username ?? '',
+                      service: service,
+                      enabled: widget.session.canSend,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         if (room != null)
           Positioned.fill(
             child: Offstage(
               offstage: _activeChannel != _ChatChannel.party,
-              child: ChatPanel(roomId: room.roomId, playerName: room.playerName),
+              child: ChatPanel(
+                key: ValueKey(room.roomId),
+                roomId: room.roomId,
+                playerName: room.playerName,
+              ),
             ),
           ),
       ],
-    );
-  }
-}
-
-class _GeneralPlaceholder extends StatelessWidget {
-  const _GeneralPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.lock_outline, color: Colors.white38, size: 32),
-            const SizedBox(height: 10),
-            Text(
-              'Connexion requise',
-              style: GoogleFonts.spaceMono(
-                color: Colors.white70,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Le chat général sera disponible une fois connecté à un compte.',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.spaceMono(color: Colors.white38, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

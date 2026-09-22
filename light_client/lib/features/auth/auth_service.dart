@@ -1,0 +1,371 @@
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../shared/config/server_config.dart';
+import 'auth_service_exception.dart';
+import 'registration_result.dart';
+import 'registration_rules.dart';
+import 'user_profile.dart';
+import 'session_presence.dart';
+
+/// Use one instance for the application's registration/login/logout operations.
+/// Supabase owns the tokens; this service tracks only a confirmed claim.
+class AuthService {
+  AuthService({
+    SupabaseClient? client,
+    this._rollbackClient,
+    String? serverBaseUrl,
+    SessionPresence? presence,
+  }) : _client = client ?? Supabase.instance.client,
+       _presence = presence ?? SocketSessionPresence(baseUrl: serverBaseUrl),
+       _serverBaseUrl = (serverBaseUrl ?? serverUrl).replaceFirst(
+         RegExp(r'/+$'),
+         '',
+       );
+
+  final SupabaseClient _client;
+  final SessionPresence _presence;
+  bool _presenceStarted = false;
+  static const _cleanupTimeout = Duration(seconds: 10);
+  // An injected client belongs to its caller. Otherwise http.delete manages
+  // a short-lived client, so this service creates no extra persistent resource.
+  final http.Client? _rollbackClient;
+  final String _serverBaseUrl;
+  String? _claimedUserId;
+  bool _operationInProgress = false;
+
+  /// Observe session loss without treating the SDK's premature signedIn event
+  /// (also emitted during registration) as an application login.
+  Stream<void> get signedOut => _client.auth.onAuthStateChange
+      .where((event) => event.event == AuthChangeEvent.signedOut)
+      .map((_) {
+        _claimedUserId = null;
+        _presenceStarted = false;
+        _presence.stop();
+      });
+
+  Stream<void> get interruptions => _presence.interruptions;
+
+  /// Read on demand so socket joins use the SDK's latest refreshed token.
+  String? get accessToken => _client.auth.currentSession?.accessToken;
+
+  void dispose() => _presence.dispose();
+
+  Future<bool> checkEmailAvailable(String email) async {
+    if (!RegistrationRules.isEmailValid(email)) {
+      throw const AuthServiceException(AuthErrorCode.invalidEmail);
+    }
+    return _checkAvailability('check_email_available', {'p_email': email});
+  }
+
+  Future<bool> checkUsernameAvailable(String username) async {
+    if (!RegistrationRules.isUsernameValid(username)) {
+      throw const AuthServiceException(AuthErrorCode.invalidUsername);
+    }
+    return _checkAvailability('check_username_available', {
+      'p_username': username,
+    });
+  }
+
+  Future<bool> _checkAvailability(
+    String function,
+    Map<String, dynamic> params,
+  ) async {
+    try {
+      final available = await _client.rpc(function, params: params);
+      if (available is! bool) {
+        throw const AuthServiceException(AuthErrorCode.serverError);
+      }
+      return available;
+    } catch (error) {
+      // A failed check must never be presented as an existing account.
+      throw _mapError(error);
+    }
+  }
+
+  Future<RegistrationResult> register({
+    required String email,
+    required String username,
+    required String password,
+    required String passwordConfirmation,
+    required String avatar,
+  }) async {
+    _ensureIdle();
+    if (_client.auth.currentSession != null) {
+      throw const AuthServiceException(AuthErrorCode.alreadyLoggedIn);
+    }
+    RegistrationRules.validate(
+      email: email,
+      username: username,
+      password: password,
+      passwordConfirmation: passwordConfirmation,
+      avatar: avatar,
+    );
+
+    _operationInProgress = true;
+    var signupStarted = false;
+    var accountMayExist = false;
+    String? accessToken;
+    try {
+      if (!await checkEmailAvailable(email)) {
+        throw const AuthServiceException(AuthErrorCode.emailAlreadyUsed);
+      }
+      if (!await checkUsernameAvailable(username)) {
+        throw const AuthServiceException(AuthErrorCode.usernameAlreadyUsed);
+      }
+      signupStarted = true;
+      final response = await _client.auth.signUp(
+        email: email,
+        password: password,
+      );
+      final user = response.user;
+      accessToken = response.session?.accessToken;
+      // Supabase can conceal an existing email behind an obfuscated user.
+      if (accessToken == null && user?.identities?.isEmpty == true) {
+        throw const AuthServiceException(AuthErrorCode.emailAlreadyUsed);
+      }
+      accountMayExist = true;
+      if (user == null) {
+        throw const AuthServiceException(AuthErrorCode.serverError);
+      }
+      if (accessToken == null) {
+        // Without a JWT, RLS prevents insertion and Nest cannot authorize
+        // rollback. Do not pretend this is a complete, usable account.
+        throw const AuthServiceException(AuthErrorCode.emailNotConfirmed);
+      }
+      try {
+        await _client.from('profiles').insert({
+          'id': user.id,
+          'username': username,
+          'avatar': avatar,
+          'is_online': false,
+        });
+      } on PostgrestException catch (error) {
+        if (error.code == '23505' &&
+            error.message.contains('profiles_username_active_unique_idx')) {
+          throw const AuthServiceException(AuthErrorCode.usernameAlreadyUsed);
+        }
+        throw const AuthServiceException(AuthErrorCode.profileCreationFailed);
+      }
+      final cleanupFailure = await _closeSession();
+      return RegistrationResult(
+        profile: UserProfile(
+          id: user.id,
+          username: username,
+          avatar: avatar,
+          isOnline: false,
+        ),
+        cleanupCode: cleanupFailure?.code,
+      );
+    } catch (error) {
+      final failure = _mapError(error);
+      AuthErrorCode? rollbackCode;
+      if (accessToken != null) {
+        try {
+          await _rollbackRegistration(accessToken);
+          accountMayExist = false;
+        } catch (rollbackError) {
+          rollbackCode = _mapError(rollbackError).code;
+        }
+      } else if (signupStarted &&
+          (failure.code == AuthErrorCode.networkError ||
+              failure.code == AuthErrorCode.serverError)) {
+        // A lost signup response cannot establish whether Auth created a user.
+        accountMayExist = true;
+      }
+      final cleanupFailure = await _closeSession();
+      throw RegistrationException(
+        failure.code,
+        accountMayExist: accountMayExist,
+        rollbackCode: rollbackCode,
+        cleanupCode: cleanupFailure?.code,
+      );
+    } finally {
+      _operationInProgress = false;
+    }
+  }
+
+  Future<void> _rollbackRegistration(String accessToken) async {
+    final uri = Uri.parse('$_serverBaseUrl/api/auth/delete-account');
+    final headers = {'Authorization': 'Bearer $accessToken'};
+    final response = await (_rollbackClient != null
+        ? _rollbackClient.delete(uri, headers: headers)
+        : http.delete(uri, headers: headers));
+    if (response.statusCode != 204) {
+      throw const AuthServiceException(AuthErrorCode.serverError);
+    }
+  }
+
+  Future<UserProfile> login({
+    required String identifier,
+    required String password,
+  }) async {
+    _ensureIdle();
+    // Do not overwrite or clean up a session that predates this attempt.
+    if (_client.auth.currentSession != null) {
+      throw const AuthServiceException(AuthErrorCode.alreadyLoggedIn);
+    }
+    if (identifier.isEmpty || password.isEmpty) {
+      throw const AuthServiceException(AuthErrorCode.invalidCredentials);
+    }
+
+    _operationInProgress = true;
+    try {
+      final resolvedEmail = await _client.rpc(
+        'resolve_login_email',
+        params: {'p_identifier': identifier},
+      );
+      if (resolvedEmail != null && resolvedEmail is! String) {
+        throw const AuthServiceException(AuthErrorCode.serverError);
+      }
+      final response = await _client.auth.signInWithPassword(
+        email: resolvedEmail as String? ?? identifier,
+        password: password,
+      );
+      final session = response.session;
+      if (session == null) {
+        throw const AuthServiceException(AuthErrorCode.serverError);
+      }
+
+      await _claimSession();
+      _claimedUserId = session.user.id;
+      await _presence.start(session.accessToken);
+      _presenceStarted = true;
+      final profile = await _loadProfile(session.user.id);
+      if (!_presence.connected) {
+        throw const AuthServiceException(AuthErrorCode.networkError);
+      }
+      return profile;
+    } catch (error) {
+      final failure = _mapError(error);
+      final cleanupFailure = await _closeSession();
+      throw AuthServiceException(
+        failure.code,
+        cleanupCode: cleanupFailure?.code,
+      );
+    } finally {
+      _operationInProgress = false;
+    }
+  }
+
+  Future<void> logout() async {
+    _ensureIdle();
+    _operationInProgress = true;
+    try {
+      final failure = await _closeSession();
+      if (failure != null) throw failure;
+    } finally {
+      _operationInProgress = false;
+    }
+  }
+
+  Future<void> _claimSession() async {
+    try {
+      // Use the existing RPC without relying on a UUID or void return value.
+      await _client.rpc('claim_session');
+    } on PostgrestException catch (error) {
+      if (error.message == 'ACCOUNT_ALREADY_ONLINE') {
+        throw const AuthServiceException(AuthErrorCode.alreadyLoggedIn);
+      }
+      if (error.message == 'PROFILE_UNAVAILABLE') {
+        throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+      }
+      rethrow;
+    }
+  }
+
+  Future<UserProfile> _loadProfile(String userId) async {
+    try {
+      final data = await _client
+          .from('profiles')
+          .select('id, username, avatar, is_online')
+          .eq('id', userId)
+          .single();
+      final profile = UserProfile.fromJson(data);
+      if (profile.id != userId || !profile.isOnline) {
+        throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+      }
+      return profile;
+    } on PostgrestException catch (error) {
+      if (error.code == 'PGRST116') {
+        throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+      }
+      rethrow;
+    } on FormatException {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+  }
+
+  Future<AuthServiceException?> _closeSession() async {
+    AuthServiceException? failure;
+    try {
+      if (_claimedUserId != null &&
+          (!_presenceStarted || _presence.connected) &&
+          _client.auth.currentSession?.user.id == _claimedUserId) {
+        // Release before signOut: the RPC needs the current user's JWT.
+        // After a detected interruption, the server owns the delayed release.
+        await _client.rpc('release_session').timeout(_cleanupTimeout);
+      }
+    } catch (error) {
+      failure = _mapError(error);
+    } finally {
+      _claimedUserId = null;
+      _presenceStarted = false;
+      _presence.stop();
+      try {
+        if (_client.auth.currentSession != null) {
+          // A refused claim must never release another client's reservation
+          // or revoke its Supabase session. The SDK clears local tokens even
+          // when the remote sign-out request fails.
+          await _client.auth
+              .signOut(scope: SignOutScope.local)
+              .timeout(_cleanupTimeout);
+        }
+      } catch (error) {
+        failure ??= _mapError(error);
+      }
+    }
+    return failure;
+  }
+
+  void _ensureIdle() {
+    if (_operationInProgress) {
+      throw const AuthServiceException(AuthErrorCode.operationInProgress);
+    }
+  }
+
+  AuthServiceException _mapError(Object error) {
+    if (error is AuthServiceException) return error;
+    if (error is http.ClientException || error is TimeoutException) {
+      return const AuthServiceException(AuthErrorCode.networkError);
+    }
+    if (error is AuthRetryableFetchException && error.statusCode == null) {
+      return const AuthServiceException(AuthErrorCode.networkError);
+    }
+    if (error is AuthException) {
+      if (error.code == 'user_already_exists' ||
+          error.code == 'email_exists' ||
+          (error.code == null &&
+              error.message.toLowerCase().contains('already registered'))) {
+        return const AuthServiceException(AuthErrorCode.emailAlreadyUsed);
+      }
+      if (error.code == 'weak_password' || error is AuthWeakPasswordException) {
+        return const AuthServiceException(AuthErrorCode.invalidPassword);
+      }
+      if (error.code == 'email_address_invalid') {
+        return const AuthServiceException(AuthErrorCode.invalidEmail);
+      }
+      if (error.code == 'invalid_credentials' ||
+          (error.code == null &&
+              error.message == 'Invalid login credentials')) {
+        return const AuthServiceException(AuthErrorCode.invalidCredentials);
+      }
+      if (error.code == 'email_not_confirmed') {
+        return const AuthServiceException(AuthErrorCode.emailNotConfirmed);
+      }
+    }
+    return const AuthServiceException(AuthErrorCode.serverError);
+  }
+}
