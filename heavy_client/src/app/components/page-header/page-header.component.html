@@ -12,7 +12,7 @@
   <span class="right-side-content">
     {{ rightSideContent }}
     @if (showUserBadge) {
-      <app-user-badge></app-user-badge>
+      <app-user-badge [canLogout]="canLogout"></app-user-badge>
     }
   </span>
 </div>

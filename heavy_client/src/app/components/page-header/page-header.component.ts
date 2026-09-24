@@ -21,6 +21,7 @@ export class PageHeaderComponent {
   @Input() buttonMessage?: string = 'Retour';
   @Input() rightSideContent: string = '';
   @Input() showUserBadge: boolean = false;
+  @Input() canLogout: boolean = true;
 
   showDialog = false;
 
