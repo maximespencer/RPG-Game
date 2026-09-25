@@ -9,13 +9,11 @@ import { VirtualPlayerFormComponent } from '@app/components/virtual-player-form/
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
-import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
-import { GameType } from '@common/enums/game-type.enum';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject } from 'rxjs';
 
 @Component({
   selector: 'app-wait-page',
@@ -35,14 +33,12 @@ export class WaitPageComponent implements OnInit, OnDestroy {
 
   private roomId: string | null = null;
   private nMaxPlayers: number = 0;
-  private currentGameMode: GameType | null = null;
   private destroy$ = new Subject<void>();
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly waitingRoomService: WaitingRoomSocketService,
-    private readonly joinGameSocketService: JoinGameSocketService,
     private readonly gameCoordinator: GameCoordinatorService,
   ) {}
 
@@ -51,12 +47,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
     this.nMaxPlayers = Number(this.route.snapshot.paramMap.get('maxPlayers'));
     this.organizerSocketId = sessionStorage.getItem(SessionStorageKeys.OrganiserSocketId);
     this.initializeSockets();
-    this.joinGameSocketService
-      .getGameType(this.roomId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((mode) => {
-        this.currentGameMode = mode;
-      });
   }
 
   ngOnDestroy(): void {
@@ -85,10 +75,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
     this.waitingRoomService.emitPlayerQuit(this.roomId);
   }
 
-  startGame(): void {
-    this.waitingRoomService.emitStartGame(this.roomId);
-  }
-
   returnToHome(): void {
     this.kickingMessage = null;
     this.router.navigate(['/']);
@@ -108,16 +94,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
   protected get nEmptySlots(): number[] {
     const emptyCount = this.nMaxPlayers - this.players.length;
     return Array(Math.max(0, emptyCount)).fill(0);
-  }
-
-  protected disableStartButton(): boolean {
-    if (this.players.length < 2) {
-      return true;
-    }
-    if (this.currentGameMode === GameType.Ctf && this.players.length % 2 !== 0) {
-      return true;
-    }
-    return false;
   }
 
   private handlePlayersUpdate(players: Player[]): void {
