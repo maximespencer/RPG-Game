@@ -5,15 +5,13 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
-import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
-import { GameType } from '@common/enums/game-type.enum';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
 
 describe('WaitPageComponent', () => {
@@ -32,7 +30,6 @@ describe('WaitPageComponent', () => {
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
             'emitPlayerQuit',
-            'emitStartGame',
             'setupRoom',
             'initializeConnection'
         ]);
@@ -43,10 +40,6 @@ describe('WaitPageComponent', () => {
             'send'
         ]);
         mockSocketService.send.and.stub();
-        const mockJoinGameSocketService: jasmine.SpyObj<JoinGameSocketService> =
-            jasmine.createSpyObj('JoinGameSocketService', ['getGameType']);
-        mockJoinGameSocketService.getGameType.and.returnValue(of(GameType.Classic));
-
         Object.defineProperty(mockGameCoordinator, 'myPlayer', {
             get: () => mockPlayers[0],
             configurable: true,
@@ -59,7 +52,6 @@ describe('WaitPageComponent', () => {
                 { provide: WaitingRoomSocketService, useValue: mockWaitingRoomService },
                 { provide: GameCoordinatorService, useValue: mockGameCoordinator },
                 { provide: SocketClientService, useValue: mockSocketService },
-                { provide: JoinGameSocketService, useValue: mockJoinGameSocketService },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -114,10 +106,13 @@ describe('WaitPageComponent', () => {
         expect(mockWaitingRoomService.emitPlayerQuit).toHaveBeenCalledWith('r1');
     });
 
-    it('should start game', () => {
-        component['roomId'] = 'r1';
-        component.startGame();
-        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledWith('r1');
+    it('should keep the start game button disabled for the organizer', () => {
+        component['isCurrentOrganizer'] = true;
+        fixture.detectChanges();
+
+        const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
+        expect(startButton).not.toBeNull();
+        expect(startButton.disabled).toBeTrue();
     });
 
     it('should return to home and clear kicking message', () => {
@@ -221,45 +216,6 @@ describe('WaitPageComponent', () => {
         component['isVirtualFormOpen'] = true;
         component['closeVirtualPlayerForm']();
         expect(component['isVirtualFormOpen']).toBeFalse();
-    });
-
-    describe('disableStartButton', () => {
-
-        it('should return true when there are fewer than 2 players', () => {
-            component.players = [{},] as Player[];
-            component['currentGameMode'] = GameType.Classic;
-
-            expect(component['disableStartButton']()).toBeTrue();
-        });
-
-        it('should return false when there are at least 2 players in Classic mode', () => {
-            component.players = [{}, {}] as Player[];
-            component['currentGameMode'] = GameType.Classic;
-
-            expect(component['disableStartButton']()).toBeFalse();
-        });
-
-        it('should return true in CTF mode when number of players is odd', () => {
-            component.players = [{}, {}, {}] as Player[];
-            component['currentGameMode'] = GameType.Ctf;
-
-            expect(component['disableStartButton']()).toBeTrue();
-        });
-
-        it('should return false in CTF mode when number of players is even', () => {
-            component.players = [{}, {}, {}, {}] as Player[];
-            component['currentGameMode'] = GameType.Ctf;
-
-            expect(component['disableStartButton']()).toBeFalse();
-        });
-
-        it('should return true in CTF mode when fewer than 2 players', () => {
-            component.players = [{}] as Player[];
-            component['currentGameMode'] = GameType.Ctf;
-
-            expect(component['disableStartButton']()).toBeTrue();
-        });
-
     });
 
     describe('nEmptySlots getter', () => {
