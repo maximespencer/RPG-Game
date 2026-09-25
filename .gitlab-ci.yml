@@ -1,10 +1,35 @@
 workflow:
   rules:
-    # Temporarily disable pipeline creation.
-    - when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
 
 stages:
+  - build
   - deploy
+
+build_server:
+  stage: build
+  image: node:22
+  script:
+    - cd server
+    - npm ci
+    - npm run build
+
+build_heavy_client:
+  stage: build
+  image: node:22
+  script:
+    - cd heavy_client
+    - npm ci
+    - npm run build
+
+build_light_client:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:stable
+  script:
+    - cd light_client
+    - flutter pub get
+    - flutter build apk --debug
 
 deploy_production:
   stage: deploy
