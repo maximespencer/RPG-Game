@@ -33,6 +33,11 @@
   align-items: center;
 }
 
-.logout-button:hover {
+.logout-button:hover:not(:disabled) {
   color: var(--warning-pink);
+}
+
+.logout-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
 }

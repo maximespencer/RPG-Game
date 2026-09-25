@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, Input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
@@ -16,6 +16,10 @@ export class UserBadgeComponent {
   private readonly authStateService = inject(AuthStateService);
   private readonly supabaseService = inject(SupabaseService);
   private readonly router = inject(Router);
+
+  // TEMPORAIRE: mis a false par la page d'attente, le temps de regler les bugs de
+  // deconnexion en salle. A retirer (ici et dans wait-page) une fois corriges.
+  @Input() canLogout = true;
 
   readonly currentUser$ = this.authStateService.currentUser$;
 
