@@ -3,7 +3,7 @@
 <div class="game-list">
   @for (game of gameList; track game._id) {
     @if (game.isVisible) {
-      <div class="map" (click)="goToForm(game._id, game.size)">
+      <div class="map">
         <div class="header">
           <span class="size">{{ game.size }}x{{ game.size }}</span>
         </div>
@@ -31,6 +31,5 @@
     }
   }
 </div>
-
 
 
