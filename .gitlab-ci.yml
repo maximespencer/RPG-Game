@@ -25,7 +25,10 @@ build_heavy_client:
 
 build_light_client:
   stage: build
-  image: ghcr.io/cirruslabs/flutter:3.47.5
+  # cirruslabs/flutter stopped publishing updates in May 2026, leaving
+  # :stable pinned to a stale digest with an old Dart SDK; this is the
+  # actively maintained drop-in continuation.
+  image: ghcr.io/adrianjagielak/flutter:stable
   script:
     - cd light_client
     - flutter pub get
