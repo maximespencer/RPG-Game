@@ -41,10 +41,11 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Inactive alone also occurs for system dialogs. Paused means Android has
-    // backgrounded the app; end access before the OS can suspend/kill Dart.
-    if ((state == AppLifecycleState.paused ||
-            state == AppLifecycleState.detached) &&
+    // Inactive, hidden and paused only mean that the app is temporarily in the
+    // background. Keep the authenticated session alive so returning to the app
+    // does not require another login. Detached means the Flutter view is being
+    // destroyed, so its session can be cleaned up.
+    if (state == AppLifecycleState.detached &&
         (_auth.isAuthenticated || _auth.status == AuthStatus.authenticating)) {
       unawaited(_auth.logout());
     }

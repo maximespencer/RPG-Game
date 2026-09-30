@@ -313,32 +313,26 @@ void main() {
     expect(find.text('SE CONNECTER'), findsOneWidget);
   });
 
-  testWidgets(
-    'backgrounding logs out once but a transient focus loss does not',
-    (tester) async {
-      await start(tester, connected: true);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      await tester.pump();
-      expect(auth.isAuthenticated, isTrue);
-      expect(service.logoutCalls, 0);
-      final pending = Completer<void>();
-      service.onLogout = () => pending.future;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pump();
-      expect(auth.user, isNull);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
-      expect(service.logoutCalls, 1);
-      pending.complete();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pump();
-      expect(find.text('SE CONNECTER'), findsOneWidget);
-      expect(find.byKey(const ValueKey('account-avatar')), findsNothing);
-      await tester.binding.handlePopRoute();
-      await tester.pump();
-      expect(find.byKey(const ValueKey('create-game-button')), findsNothing);
-    },
-  );
+  testWidgets('backgrounding keeps the authenticated session alive', (
+    tester,
+  ) async {
+    await start(tester, connected: true);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(auth.isAuthenticated, isTrue);
+    expect(service.logoutCalls, 0);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(auth.isAuthenticated, isTrue);
+    expect(service.logoutCalls, 0);
+    expect(find.byKey(const ValueKey('account-avatar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('create-game-button')), findsOneWidget);
+  });
 
   testWidgets('closing during login never publishes the late profile', (
     tester,
