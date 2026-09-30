@@ -9,6 +9,7 @@ import 'auth_visuals.dart';
 import 'auth_page_scaffold.dart';
 import 'auth_scope.dart';
 import 'auth_state.dart';
+import 'avatar_selection.dart';
 import 'registration_rules.dart';
 
 class SignupPage extends StatefulWidget {
@@ -30,7 +31,7 @@ class _SignupPageState extends State<SignupPage> {
   int _usernameCheck = 0;
   String? _emailFeedback;
   String? _usernameFeedback;
-  String? _avatar;
+  AvatarSelection? _avatar;
   bool _submitted = false;
   bool _showPassword = false;
   bool _showConfirmation = false;
@@ -106,7 +107,11 @@ class _SignupPageState extends State<SignupPage> {
     final auth = AuthScope.of(context);
     if (auth.isBusy) return;
     setState(() => _submitted = true);
-    if (!_form.currentState!.validate() || _avatar == null) return;
+    final avatar = _avatar;
+    // A captured photo cannot be submitted until registration knows how to
+    // upload it (separate step); the submit button stays disabled for that
+    // case in the meantime, so this only guards against a stale call.
+    if (!_form.currentState!.validate() || avatar is! PredefinedAvatar) return;
     _emailTimer?.cancel();
     _usernameTimer?.cancel();
     FocusScope.of(context).unfocus();
@@ -115,7 +120,7 @@ class _SignupPageState extends State<SignupPage> {
       username: _username.text,
       password: _password.text,
       passwordConfirmation: _confirmation.text,
-      avatar: _avatar!,
+      avatar: avatar.path,
     );
     if (!mounted || result == null) return;
     Navigator.of(context).pushReplacementNamed('/login', arguments: result);
@@ -271,6 +276,13 @@ class _SignupPageState extends State<SignupPage> {
                   'Choisissez un avatar.',
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              if (_avatar is CapturedAvatar)
+                Text(
+                  'L’envoi d’une photo prise à la caméra arrive bientôt : '
+                  'choisissez un avatar prédéfini pour créer votre compte '
+                  'dès maintenant.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               const SizedBox(height: 20),
               const AuthFeedback(),
               AuthSubmitButton(
@@ -281,7 +293,7 @@ class _SignupPageState extends State<SignupPage> {
                         !RegistrationRules.isUsernameValid(_username.text) ||
                         !RegistrationRules.isPasswordValid(_password.text) ||
                         _password.text != _confirmation.text ||
-                        _avatar == null
+                        _avatar is! PredefinedAvatar
                     ? null
                     : _submit,
                 label: 'Créer mon compte',
