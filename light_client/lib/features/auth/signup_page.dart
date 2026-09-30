@@ -108,10 +108,7 @@ class _SignupPageState extends State<SignupPage> {
     if (auth.isBusy) return;
     setState(() => _submitted = true);
     final avatar = _avatar;
-    // A captured photo cannot be submitted until registration knows how to
-    // upload it (separate step); the submit button stays disabled for that
-    // case in the meantime, so this only guards against a stale call.
-    if (!_form.currentState!.validate() || avatar is! PredefinedAvatar) return;
+    if (!_form.currentState!.validate() || avatar == null) return;
     _emailTimer?.cancel();
     _usernameTimer?.cancel();
     FocusScope.of(context).unfocus();
@@ -120,7 +117,7 @@ class _SignupPageState extends State<SignupPage> {
       username: _username.text,
       password: _password.text,
       passwordConfirmation: _confirmation.text,
-      avatar: avatar.path,
+      avatar: avatar,
     );
     if (!mounted || result == null) return;
     Navigator.of(context).pushReplacementNamed('/login', arguments: result);
@@ -276,13 +273,6 @@ class _SignupPageState extends State<SignupPage> {
                   'Choisissez un avatar.',
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              if (_avatar is CapturedAvatar)
-                Text(
-                  'L’envoi d’une photo prise à la caméra arrive bientôt : '
-                  'choisissez un avatar prédéfini pour créer votre compte '
-                  'dès maintenant.',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
               const SizedBox(height: 20),
               const AuthFeedback(),
               AuthSubmitButton(
@@ -293,7 +283,7 @@ class _SignupPageState extends State<SignupPage> {
                         !RegistrationRules.isUsernameValid(_username.text) ||
                         !RegistrationRules.isPasswordValid(_password.text) ||
                         _password.text != _confirmation.text ||
-                        _avatar is! PredefinedAvatar
+                        _avatar == null
                     ? null
                     : _submit,
                 label: 'Créer mon compte',

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'auth_service.dart';
 import 'auth_service_exception.dart';
+import 'avatar_selection.dart';
 import 'user_profile.dart';
 import 'registration_result.dart';
 
@@ -71,7 +72,7 @@ class AuthState extends ChangeNotifier {
     required String username,
     required String password,
     required String passwordConfirmation,
-    required String avatar,
+    required AvatarSelection avatar,
   }) async {
     if (_disposed || isBusy || isAuthenticated) return null;
     _isRegistering = true;

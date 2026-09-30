@@ -1,4 +1,5 @@
 import 'auth_service_exception.dart';
+import 'avatar_selection.dart';
 
 /// Mirrors the heavy client's signup form, without trimming submitted values.
 abstract final class RegistrationRules {
@@ -27,7 +28,7 @@ abstract final class RegistrationRules {
     required String username,
     required String password,
     required String passwordConfirmation,
-    required String avatar,
+    required AvatarSelection avatar,
   }) {
     if (!isEmailValid(email)) {
       throw const AuthServiceException(AuthErrorCode.invalidEmail);
@@ -41,7 +42,11 @@ abstract final class RegistrationRules {
     if (passwordConfirmation != password) {
       throw const AuthServiceException(AuthErrorCode.passwordMismatch);
     }
-    if (!avatars.contains(avatar)) {
+    final invalid = switch (avatar) {
+      PredefinedAvatar(:final path) => !avatars.contains(path),
+      CapturedAvatar(:final bytes) => bytes.isEmpty,
+    };
+    if (invalid) {
       throw const AuthServiceException(AuthErrorCode.invalidAvatar);
     }
   }

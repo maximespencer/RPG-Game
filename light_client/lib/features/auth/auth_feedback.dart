@@ -66,6 +66,8 @@ class AuthFeedback extends StatelessWidget {
       AuthErrorCode.emailAlreadyUsed => 'Ce courriel est déjà utilisé.',
       AuthErrorCode.usernameAlreadyUsed => 'Ce pseudonyme est déjà utilisé.',
       AuthErrorCode.profileCreationFailed => 'Le profil n’a pas pu être créé.',
+      AuthErrorCode.avatarUploadFailed =>
+        'La photo n’a pas pu être envoyée.',
       _ => 'L’opération n’a pas pu être terminée. Veuillez réessayer.',
     };
     if (error is RegistrationException && error.accountMayExist) {

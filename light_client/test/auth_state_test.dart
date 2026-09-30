@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
+import 'package:flutter_application_1/features/auth/avatar_selection.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/auth/registration_result.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
     username: 'testName',
     password: 'Password123!',
     passwordConfirmation: 'Password123!',
-    avatar: 'assets/images/avatar1.webp',
+    avatar: const PredefinedAvatar('assets/images/avatar1.webp'),
   );
 
   test(

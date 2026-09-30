@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_application_1/features/auth/auth_service.dart';
+import 'package:flutter_application_1/features/auth/avatar_selection.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/auth/registration_result.dart';
 
@@ -24,7 +25,7 @@ class FakeAuthService implements AuthService {
   Future<bool> Function(String)? onEmailCheck;
   Future<bool> Function(String)? onUsernameCheck;
   int registerCalls = 0;
-  Map<String, String>? registrationFields;
+  Map<String, Object?>? registrationFields;
   int loginCalls = 0;
   int logoutCalls = 0;
   String? lastIdentifier;
@@ -47,7 +48,7 @@ class FakeAuthService implements AuthService {
     required String username,
     required String password,
     required String passwordConfirmation,
-    required String avatar,
+    required AvatarSelection avatar,
   }) async {
     registerCalls++;
     registrationFields = {
