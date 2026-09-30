@@ -14,6 +14,25 @@ void main() {
     expect(profile.username, 'Victor');
     expect(profile.avatar, 'assets/images/avatar1.webp');
     expect(profile.isOnline, isFalse);
+    expect(profile.customAvatarUrl, isNull);
+  });
+
+  test('carries a resolved custom avatar URL when the caller supplies one', () {
+    final profile = UserProfile.fromJson(
+      {
+        'id': 'account-id',
+        'username': 'Victor',
+        'avatar': 'assets/images/avatar1.webp',
+        'is_online': false,
+        'custom_avatar_path': 'account-id/avatar.jpg',
+      },
+      customAvatarUrl: 'https://example.test/avatars/account-id/avatar.jpg',
+    );
+
+    expect(
+      profile.customAvatarUrl,
+      'https://example.test/avatars/account-id/avatar.jpg',
+    );
   });
 
   test('rejects incomplete or incorrectly typed profiles', () {

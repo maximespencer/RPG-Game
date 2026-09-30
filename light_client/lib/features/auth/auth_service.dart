@@ -184,6 +184,9 @@ class AuthService {
           username: username,
           avatar: storedAvatar,
           isOnline: false,
+          customAvatarUrl: uploadedAvatarPath == null
+              ? null
+              : _client.storage.from('avatars').getPublicUrl(uploadedAvatarPath),
         ),
         cleanupCode: cleanupFailure?.code,
       );
@@ -318,10 +321,16 @@ class AuthService {
       // any computed field it is only returned when named in the select.
       final data = await _client
           .from('profiles')
-          .select('id, username, avatar, is_online')
+          .select('id, username, avatar, is_online, custom_avatar_path')
           .eq('id', userId)
           .single();
-      final profile = UserProfile.fromJson(data);
+      final customPath = data['custom_avatar_path'] as String?;
+      final profile = UserProfile.fromJson(
+        data,
+        customAvatarUrl: customPath == null
+            ? null
+            : _client.storage.from('avatars').getPublicUrl(customPath),
+      );
       if (profile.id != userId || !profile.isOnline) {
         throw const AuthServiceException(AuthErrorCode.profileUnavailable);
       }

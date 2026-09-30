@@ -127,6 +127,10 @@ void main() {
       // profiles.avatar is NOT NULL: still gets a predefined fallback.
       expect(profileBody['avatar'], isNotEmpty);
       expect(result.profile.id, _id);
+      expect(
+        result.profile.customAvatarUrl,
+        'https://auth.example.test/storage/v1/object/public/avatars/$_avatarPath',
+      );
       expect(fixture.paths, isNot(contains(_avatarRemove)));
     },
   );
