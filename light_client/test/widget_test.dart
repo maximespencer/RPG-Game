@@ -313,6 +313,25 @@ void main() {
     expect(find.text('SE CONNECTER'), findsOneWidget);
   });
 
+  testWidgets('a custom avatar photo takes priority over the predefined one', (
+    tester,
+  ) async {
+    const photoUrl = 'https://example.test/avatars/test-user-id/avatar.jpg';
+    service.onLogin = () async => const UserProfile(
+      id: 'test-custom-avatar',
+      username: 'testName',
+      avatar: 'assets/images/avatar1.webp',
+      isOnline: true,
+      customAvatarUrl: photoUrl,
+    );
+    await start(tester, connected: true);
+    expect(find.image(const NetworkImage(photoUrl)), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/avatars/avatar1.webp')),
+      findsNothing,
+    );
+  });
+
   testWidgets('backgrounding keeps the authenticated session alive', (
     tester,
   ) async {

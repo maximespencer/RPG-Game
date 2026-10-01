@@ -9,6 +9,7 @@ import 'auth_visuals.dart';
 import 'auth_page_scaffold.dart';
 import 'auth_scope.dart';
 import 'auth_state.dart';
+import 'avatar_selection.dart';
 import 'registration_rules.dart';
 
 class SignupPage extends StatefulWidget {
@@ -30,7 +31,7 @@ class _SignupPageState extends State<SignupPage> {
   int _usernameCheck = 0;
   String? _emailFeedback;
   String? _usernameFeedback;
-  String? _avatar;
+  AvatarSelection? _avatar;
   bool _submitted = false;
   bool _showPassword = false;
   bool _showConfirmation = false;
@@ -106,7 +107,8 @@ class _SignupPageState extends State<SignupPage> {
     final auth = AuthScope.of(context);
     if (auth.isBusy) return;
     setState(() => _submitted = true);
-    if (!_form.currentState!.validate() || _avatar == null) return;
+    final avatar = _avatar;
+    if (!_form.currentState!.validate() || avatar == null) return;
     _emailTimer?.cancel();
     _usernameTimer?.cancel();
     FocusScope.of(context).unfocus();
@@ -115,7 +117,7 @@ class _SignupPageState extends State<SignupPage> {
       username: _username.text,
       password: _password.text,
       passwordConfirmation: _confirmation.text,
-      avatar: _avatar!,
+      avatar: avatar,
     );
     if (!mounted || result == null) return;
     Navigator.of(context).pushReplacementNamed('/login', arguments: result);

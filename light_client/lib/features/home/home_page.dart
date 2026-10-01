@@ -82,10 +82,17 @@ class _AccountAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Supabase keeps the heavy client's path; Flutter bundles the same images
-    // in assets/avatars. An unknown avatar uses a neutral placeholder.
+    // A captured photo takes priority; otherwise fall back to the predefined
+    // avatar (Supabase keeps the heavy client's path, Flutter bundles the
+    // same images in assets/avatars). An unknown avatar uses a placeholder.
+    final customUrl = profile.customAvatarUrl;
     final index = RegistrationRules.avatars.indexOf(profile.avatar);
     const placeholder = Icon(Icons.person, color: AppTheme.lightBlue);
+    final ImageProvider? image = customUrl != null
+        ? NetworkImage(customUrl)
+        : index < 0
+        ? null
+        : AssetImage('assets/avatars/avatar${index + 1}.webp');
     return Semantics(
       key: const ValueKey('account-avatar'),
       image: true,
@@ -101,11 +108,13 @@ class _AccountAvatar extends StatelessWidget {
             border: Border.all(color: AppTheme.lightBlue, width: 2),
           ),
           child: ClipOval(
-            child: index < 0
+            child: image == null
                 ? placeholder
-                : Image.asset(
-                    'assets/avatars/avatar${index + 1}.webp',
-                    key: ValueKey('${profile.id}:${profile.avatar}'),
+                : Image(
+                    image: image,
+                    key: ValueKey(
+                      '${profile.id}:${customUrl ?? profile.avatar}',
+                    ),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => placeholder,
                   ),

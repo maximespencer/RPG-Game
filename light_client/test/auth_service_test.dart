@@ -98,12 +98,27 @@ void main() {
         'Bearer ${fixture.accessToken}',
       );
       expect(fixture.requests[3].url.queryParameters, {
-        'select': 'id,username,avatar,is_online',
+        'select': 'id,username,avatar,is_online,custom_avatar_path',
         'id': 'eq.$_userId',
       });
       expect(fixture.client.auth.currentSession?.user.id, _userId);
     },
   );
+
+  test('login resolves a custom avatar path to its public storage URL', () async {
+    fixture.handlers[_profiles] = (_) =>
+        _json({..._profile, 'custom_avatar_path': '$_userId/avatar.jpg'});
+    final profile = await fixture.login();
+    expect(
+      profile.customAvatarUrl,
+      'https://auth.example.test/storage/v1/object/public/avatars/$_userId/avatar.jpg',
+    );
+  });
+
+  test('login without a custom avatar path leaves it null', () async {
+    final profile = await fixture.login();
+    expect(profile.customAvatarUrl, isNull);
+  });
 
   test(
     'login waits for server monitoring and releases a refused watch',

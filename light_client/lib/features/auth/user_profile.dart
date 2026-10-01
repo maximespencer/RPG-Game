@@ -5,6 +5,7 @@ class UserProfile {
     required this.username,
     required this.avatar,
     required this.isOnline,
+    this.customAvatarUrl,
   });
 
   final String id;
@@ -12,7 +13,12 @@ class UserProfile {
   final String avatar;
   final bool isOnline;
 
-  factory UserProfile.fromJson(Map<String, dynamic> json) {
+  /// Public Storage URL for a captured photo, resolved by the caller (only
+  /// `AuthService` has the Supabase client needed to build it). Null means
+  /// [avatar] is the one to render.
+  final String? customAvatarUrl;
+
+  factory UserProfile.fromJson(Map<String, dynamic> json, {String? customAvatarUrl}) {
     if (json case {
       'id': final String id,
       'username': final String username,
@@ -24,6 +30,7 @@ class UserProfile {
         username: username,
         avatar: avatar,
         isOnline: isOnline,
+        customAvatarUrl: customAvatarUrl,
       );
     }
     throw const FormatException('Invalid account profile');

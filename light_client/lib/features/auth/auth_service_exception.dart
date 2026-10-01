@@ -15,6 +15,7 @@ enum AuthErrorCode {
   emailAlreadyUsed,
   usernameAlreadyUsed,
   profileCreationFailed,
+  avatarUploadFailed,
 }
 
 /// Domain errors; presentation and translated messages belong to the UI.

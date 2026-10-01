@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'auth_visuals.dart';
+import 'avatar_selection.dart';
 import 'registration_rules.dart';
 
 class AuthAvatarPicker extends StatelessWidget {
@@ -10,13 +12,20 @@ class AuthAvatarPicker extends StatelessWidget {
     required this.onChanged,
     super.key,
   });
-  final String? value;
+  final AvatarSelection? value;
   final bool enabled;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<AvatarSelection> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = RegistrationRules.avatars.indexOf(value ?? '');
+    final selected = value;
+    // `RegistrationRules.avatars` entries are identifiers, not the real
+    // bundled asset paths (declared under assets/avatars/ in pubspec.yaml) —
+    // translate via index, same as the grid below.
+    final selectedIndex = switch (selected) {
+      PredefinedAvatar(:final path) => RegistrationRules.avatars.indexOf(path),
+      _ => -1,
+    };
     return OutlinedButton(
       key: const ValueKey('signup-avatar-picker'),
       style: OutlinedButton.styleFrom(
@@ -29,9 +38,9 @@ class AuthAvatarPicker extends StatelessWidget {
       onPressed: !enabled
           ? null
           : () async {
-              final picked = await showDialog<String>(
+              final picked = await showDialog<AvatarSelection>(
                 context: context,
-                builder: (context) => _AvatarDialog(selected: value),
+                builder: (context) => _AvatarDialog(selected: selected),
               );
               if (context.mounted && picked != null) onChanged(picked);
             },
@@ -40,10 +49,14 @@ class AuthAvatarPicker extends StatelessWidget {
           CircleAvatar(
             radius: 20,
             backgroundColor: const Color(0x1AFFFFFF),
-            foregroundImage: selectedIndex < 0
-                ? null
-                : AssetImage('assets/avatars/avatar${selectedIndex + 1}.webp'),
-            child: selectedIndex < 0
+            foregroundImage: switch (selected) {
+              CapturedAvatar(:final bytes) => MemoryImage(bytes),
+              PredefinedAvatar() when selectedIndex >= 0 => AssetImage(
+                'assets/avatars/avatar${selectedIndex + 1}.webp',
+              ),
+              _ => null,
+            },
+            child: selected == null
                 ? const Text(
                     '?',
                     style: TextStyle(
@@ -57,7 +70,7 @@ class AuthAvatarPicker extends StatelessWidget {
           const SizedBox(width: 12),
           Flexible(
             child: Text(
-              value == null ? 'Choisir un avatar' : 'Changer d’avatar',
+              selected == null ? 'Choisir un avatar' : 'Changer d’avatar',
               style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
             ),
           ),
@@ -67,9 +80,44 @@ class AuthAvatarPicker extends StatelessWidget {
   }
 }
 
-class _AvatarDialog extends StatelessWidget {
+class _AvatarDialog extends StatefulWidget {
   const _AvatarDialog({this.selected});
-  final String? selected;
+  final AvatarSelection? selected;
+
+  @override
+  State<_AvatarDialog> createState() => _AvatarDialogState();
+}
+
+class _AvatarDialogState extends State<_AvatarDialog> {
+  String? _captureError;
+  bool _capturing = false;
+
+  Future<void> _takePhoto() async {
+    setState(() {
+      _captureError = null;
+      _capturing = true;
+    });
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (photo == null) return;
+      final bytes = await photo.readAsBytes();
+      if (!mounted) return;
+      Navigator.of(context).pop(CapturedAvatar(bytes));
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _captureError = 'Impossible d’accéder à l’appareil photo.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -111,20 +159,25 @@ class _AvatarDialog extends StatelessWidget {
                     Semantics(
                       button: true,
                       label: 'Avatar ${index + 1}',
-                      selected: selected == RegistrationRules.avatars[index],
+                      selected:
+                          widget.selected ==
+                          PredefinedAvatar(RegistrationRules.avatars[index]),
                       child: InkWell(
                         key: ValueKey('signup-avatar-${index + 1}'),
                         customBorder: const CircleBorder(),
-                        onTap: () =>
-                            Navigator.of(context)
-                                .pop(RegistrationRules.avatars[index]),
+                        onTap: () => Navigator.of(context).pop(
+                          PredefinedAvatar(RegistrationRules.avatars[index]),
+                        ),
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
                               width: 3,
                               color:
-                                  selected == RegistrationRules.avatars[index]
+                                  widget.selected ==
+                                      PredefinedAvatar(
+                                        RegistrationRules.avatars[index],
+                                      )
                                   ? const Color(0xFF00AAFF)
                                   : Colors.transparent,
                             ),
@@ -140,6 +193,51 @@ class _AvatarDialog extends StatelessWidget {
                     ),
                 ],
               ),
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                key: const ValueKey('signup-avatar-camera'),
+                onPressed: _capturing ? null : _takePhoto,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: widget.selected is CapturedAvatar
+                      ? const Color(0x3300AAFF)
+                      : const Color(0x14FFFFFF),
+                  side: const BorderSide(color: Color(0x66636463), width: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                ),
+                icon: _capturing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.camera_alt_outlined),
+                label: Text(
+                  widget.selected is CapturedAvatar
+                      ? 'Reprendre une photo'
+                      : 'Prendre une photo',
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ),
+              if (_captureError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _captureError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 20),
               AuthSubmitButton(
                 buttonKey: const ValueKey('avatar-picker-close'),

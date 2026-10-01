@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_application_1/features/auth/auth_service.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
+import 'package:flutter_application_1/features/auth/avatar_selection.dart';
 import 'package:flutter_application_1/features/auth/registration_result.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +21,9 @@ const _profiles = '/rest/v1/profiles';
 const _delete = '/api/auth/delete-account';
 const _logout = '/auth/v1/logout';
 const _id = '00000000-0000-4000-8000-000000000001';
+const _avatarPath = '$_id/avatar.jpg';
+const _avatarUpload = '/storage/v1/object/avatars/$_avatarPath';
+const _avatarRemove = '/storage/v1/object/avatars';
 const _user = {
   'id': _id,
   'aud': 'authenticated',
@@ -72,6 +77,7 @@ void main() {
         'id': _id,
         'username': 'testName',
         'avatar': 'assets/images/avatar12.webp',
+        'custom_avatar_path': null,
       });
       expect(
         fixture.requests[3].headers['authorization'],
@@ -83,6 +89,95 @@ void main() {
       expect(result.profile.isOnline, isFalse);
       expect(result.cleanupCode, isNull);
       expect(fixture.client.auth.currentSession, isNull);
+    },
+  );
+
+  test(
+    'a captured photo is uploaded to storage and its path is persisted',
+    () async {
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final result = await fixture.service.register(
+        email: 'test@example.test',
+        username: 'testName',
+        password: 'Password123!',
+        passwordConfirmation: 'Password123!',
+        avatar: CapturedAvatar(bytes),
+      );
+
+      final upload = fixture.requests.firstWhere(
+        (request) => request.url.path == _avatarUpload,
+      );
+      expect(upload.method, 'POST');
+      // Storage uploads go out as multipart/form-data, so the raw file
+      // bytes are a substring of the encoded body, not the whole of it.
+      expect(
+        String.fromCharCodes(upload.bodyBytes),
+        contains(String.fromCharCodes(bytes)),
+      );
+      expect(upload.headers['content-type'], contains('multipart/form-data'));
+
+      final profileBody =
+          jsonDecode(
+                fixture.requests.firstWhere(
+                  (request) => request.url.path == _profiles,
+                ).body,
+              )
+              as Map;
+      expect(profileBody['custom_avatar_path'], _avatarPath);
+      // profiles.avatar is NOT NULL: still gets a predefined fallback.
+      expect(profileBody['avatar'], isNotEmpty);
+      expect(result.profile.id, _id);
+      expect(
+        result.profile.customAvatarUrl,
+        'https://auth.example.test/storage/v1/object/public/avatars/$_avatarPath',
+      );
+      expect(fixture.paths, isNot(contains(_avatarRemove)));
+    },
+  );
+
+  test(
+    'a failed photo upload rolls back without inserting a profile',
+    () async {
+      fixture.handlers[_avatarUpload] = (_) => http.Response('', 500);
+      await expectLater(
+        fixture.service.register(
+          email: 'test@example.test',
+          username: 'testName',
+          password: 'Password123!',
+          passwordConfirmation: 'Password123!',
+          avatar: CapturedAvatar(Uint8List.fromList([1, 2, 3])),
+        ),
+        _fails(AuthErrorCode.avatarUploadFailed),
+      );
+      expect(fixture.paths, isNot(contains(_profiles)));
+      expect(fixture.paths, contains(_delete));
+      expect(fixture.paths, isNot(contains(_avatarRemove)));
+    },
+  );
+
+  test(
+    'a profile failure after a successful photo upload also removes it',
+    () async {
+      fixture.handlers[_profiles] = (_) =>
+          _dbError('42501', 'Permission denied');
+      await expectLater(
+        fixture.service.register(
+          email: 'test@example.test',
+          username: 'testName',
+          password: 'Password123!',
+          passwordConfirmation: 'Password123!',
+          avatar: CapturedAvatar(Uint8List.fromList([1, 2, 3])),
+        ),
+        _fails(AuthErrorCode.profileCreationFailed),
+      );
+      final removal = fixture.requests.firstWhere(
+        (request) => request.url.path == _avatarRemove,
+      );
+      expect(removal.method, 'DELETE');
+      expect(jsonDecode(removal.body), {
+        'prefixes': [_avatarPath],
+      });
+      expect(fixture.paths, contains(_delete));
     },
   );
 
@@ -359,8 +454,7 @@ void main() {
         'username': 'testName',
         'password': 'Password123!',
         'passwordConfirmation': 'Password123!',
-        'avatar': 'assets/images/avatar1.webp',
-        entry.key: '',
+        if (entry.key != 'avatar') entry.key: '',
       };
       await expectLater(
         fixture.service.register(
@@ -368,7 +462,9 @@ void main() {
           username: fields['username']!,
           password: fields['password']!,
           passwordConfirmation: fields['passwordConfirmation']!,
-          avatar: fields['avatar']!,
+          avatar: PredefinedAvatar(
+            entry.key == 'avatar' ? '' : 'assets/images/avatar1.webp',
+          ),
         ),
         throwsA(
           isA<AuthServiceException>().having(
@@ -426,6 +522,8 @@ class _Fixture {
               }),
               _profiles => http.Response('', 201),
               _delete || _logout => http.Response('', 204),
+              _avatarUpload => _json({'Key': 'avatars/$_avatarPath'}),
+              _avatarRemove => _json([]),
               _ => throw StateError('Unexpected request: ${request.url}'),
             };
       return http.Response.bytes(
@@ -485,7 +583,7 @@ class _Fixture {
     username: 'testName',
     password: ' Password123! ',
     passwordConfirmation: ' Password123! ',
-    avatar: 'assets/images/avatar12.webp',
+    avatar: const PredefinedAvatar('assets/images/avatar12.webp'),
   );
 }
 

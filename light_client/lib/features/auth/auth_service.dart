@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../shared/config/server_config.dart';
 import 'auth_service_exception.dart';
+import 'avatar_selection.dart';
 import 'registration_result.dart';
 import 'registration_rules.dart';
 import 'user_profile.dart';
@@ -90,7 +91,7 @@ class AuthService {
     required String username,
     required String password,
     required String passwordConfirmation,
-    required String avatar,
+    required AvatarSelection avatar,
   }) async {
     _ensureIdle();
     if (_client.auth.currentSession != null) {
@@ -108,6 +109,7 @@ class AuthService {
     var signupStarted = false;
     var accountMayExist = false;
     String? accessToken;
+    String? uploadedAvatarPath;
     try {
       if (!await checkEmailAvailable(email)) {
         throw const AuthServiceException(AuthErrorCode.emailAlreadyUsed);
@@ -135,11 +137,38 @@ class AuthService {
         // rollback. Do not pretend this is a complete, usable account.
         throw const AuthServiceException(AuthErrorCode.emailNotConfirmed);
       }
+
+      // profiles.avatar is NOT NULL: a captured photo still needs a
+      // predefined fallback stored there. Rendering prefers
+      // custom_avatar_path when it is set (separate step).
+      var storedAvatar = RegistrationRules.avatars.first;
+      if (avatar case PredefinedAvatar(:final path)) {
+        storedAvatar = path;
+      } else if (avatar case CapturedAvatar(:final bytes)) {
+        final path = '${user.id}/avatar.jpg';
+        try {
+          await _client.storage
+              .from('avatars')
+              .uploadBinary(
+                path,
+                bytes,
+                fileOptions: const FileOptions(
+                  contentType: 'image/jpeg',
+                  upsert: true,
+                ),
+              );
+        } catch (_) {
+          throw const AuthServiceException(AuthErrorCode.avatarUploadFailed);
+        }
+        uploadedAvatarPath = path;
+      }
+
       try {
         await _client.from('profiles').insert({
           'id': user.id,
           'username': username,
-          'avatar': avatar,
+          'avatar': storedAvatar,
+          'custom_avatar_path': uploadedAvatarPath,
         });
       } on PostgrestException catch (error) {
         if (error.code == '23505' &&
@@ -153,14 +182,24 @@ class AuthService {
         profile: UserProfile(
           id: user.id,
           username: username,
-          avatar: avatar,
+          avatar: storedAvatar,
           isOnline: false,
+          customAvatarUrl: uploadedAvatarPath == null
+              ? null
+              : _client.storage.from('avatars').getPublicUrl(uploadedAvatarPath),
         ),
         cleanupCode: cleanupFailure?.code,
       );
     } catch (error) {
       final failure = _mapError(error);
       AuthErrorCode? rollbackCode;
+      if (uploadedAvatarPath != null) {
+        // Best-effort: the account rollback below removes the auth user
+        // regardless, but nothing else would ever clean up this object.
+        try {
+          await _client.storage.from('avatars').remove([uploadedAvatarPath]);
+        } catch (_) {}
+      }
       if (accessToken != null) {
         try {
           await _rollbackRegistration(accessToken);
@@ -282,10 +321,16 @@ class AuthService {
       // any computed field it is only returned when named in the select.
       final data = await _client
           .from('profiles')
-          .select('id, username, avatar, is_online')
+          .select('id, username, avatar, is_online, custom_avatar_path')
           .eq('id', userId)
           .single();
-      final profile = UserProfile.fromJson(data);
+      final customPath = data['custom_avatar_path'] as String?;
+      final profile = UserProfile.fromJson(
+        data,
+        customAvatarUrl: customPath == null
+            ? null
+            : _client.storage.from('avatars').getPublicUrl(customPath),
+      );
       if (profile.id != userId || !profile.isOnline) {
         throw const AuthServiceException(AuthErrorCode.profileUnavailable);
       }
