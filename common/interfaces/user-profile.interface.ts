@@ -5,4 +5,5 @@ export interface UserProfile {
   username: string;
   avatar: AvatarEnum;
   isOnline: boolean;
+  customAvatarPath?: string | null;
 }

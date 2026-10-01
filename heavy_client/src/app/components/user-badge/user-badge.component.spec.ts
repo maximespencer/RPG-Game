@@ -19,8 +19,9 @@ describe('UserBadgeComponent', () => {
   beforeEach(async () => {
     currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signOut']);
+    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signOut', 'getAvatarPublicUrl']);
     supabaseServiceSpy.signOut.and.resolveTo();
+    supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
 
     await TestBed.configureTestingModule({
       imports: [UserBadgeComponent],
@@ -43,6 +44,15 @@ describe('UserBadgeComponent', () => {
   it('should render the current user avatar and username', () => {
     const compiled = fixture.debugElement.nativeElement;
     expect(compiled.querySelector('.user-name').textContent).toContain('Player');
+  });
+
+  it('should render the custom avatar photo instead of the predefined one when set', () => {
+    currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
+    fixture.detectChanges();
+
+    const img = fixture.debugElement.nativeElement.querySelector('.user-avatar') as HTMLImageElement;
+    expect(img.src).toBe('https://storage.example.test/avatars/user-1/avatar.jpg');
+    expect(supabaseServiceSpy.getAvatarPublicUrl).toHaveBeenCalledWith('user-1/avatar.jpg');
   });
 
   it('should navigate to /account when the identity is clicked', () => {

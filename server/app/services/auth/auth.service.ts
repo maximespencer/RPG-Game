@@ -27,6 +27,25 @@ export class AuthService {
         if (deleteError) {
             throw new InternalServerErrorException('Impossible de supprimer le compte');
         }
+
+        await this.removeAvatarFiles(user);
+    }
+
+    // Storage objects are only path-prefixed by the user's id, not foreign-keyed to auth.users - so
+    // nothing cascades when the row above is deleted. Best-effort and only after that delete
+    // succeeds: a cleanup failure must never block account deletion, and it must never run against
+    // an account that, in the end, was not actually deleted.
+    private async removeAvatarFiles(userId: string): Promise<void> {
+        try {
+            const { data, error } = await this.supabaseAdmin.storage.from('avatars').list(userId);
+            if (error || !data?.length) {
+                return;
+            }
+
+            await this.supabaseAdmin.storage.from('avatars').remove(data.map((file) => `${userId}/${file.name}`));
+        } catch {
+            // Best-effort: an orphaned file under a now-unreachable id is an acceptable trade-off.
+        }
     }
 
     async verifyAccessToken(accessToken: string): Promise<string> {

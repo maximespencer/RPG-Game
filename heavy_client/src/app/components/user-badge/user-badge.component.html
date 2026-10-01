@@ -1,7 +1,7 @@
 @if (currentUser$ | async; as user) {
   <div class="user-badge">
     <button class="user-identity" (click)="goToAccount()">
-      <img [src]="user.avatar" alt="Avatar" class="user-avatar" />
+      <img [src]="avatarUrl(user)" alt="Avatar" class="user-avatar" />
       <span class="user-name">{{ user.username }}</span>
     </button>
     <button

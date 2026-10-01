@@ -28,12 +28,15 @@ describe('AccountPageComponent', () => {
     supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', [
       'checkUsernameAvailable',
       'updateProfile',
+      'updateAvatar',
+      'getAvatarPublicUrl',
       'updatePassword',
       'signOut',
       'getSession',
       'softDeleteOwnProfile',
       'finalizeAccountDeletion',
     ]);
+    supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
     authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser'], { currentUser$ });
 
     await TestBed.configureTestingModule({
@@ -96,6 +99,86 @@ describe('AccountPageComponent', () => {
       expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledWith('user-1', { username: 'NewName' });
       expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, username: 'NewName' });
       expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+    });
+  });
+
+  describe('avatar editing', () => {
+    it('should disable save when the predefined avatar is unchanged', () => {
+      expect(component.isAvatarSaveDisabled).toBeTrue();
+    });
+
+    it('should preview the custom photo on load when the account has one', () => {
+      currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
+      expect(component.avatarPreviewUrl).toBe('https://storage.example.test/avatars/user-1/avatar.jpg');
+    });
+
+    it('should have no preview on load when the account only has a predefined avatar', () => {
+      expect(component.avatarPreviewUrl).toBeNull();
+    });
+
+    it('should enable save when a different predefined avatar is picked', () => {
+      component.selectAvatar({ avatar: AvatarEnum.Avatar3, isTaken: false });
+      expect(component.isAvatarSaveDisabled).toBeFalse();
+    });
+
+    it('should enable save for the current fallback avatar when a custom photo is active', () => {
+      currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
+      component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+      expect(component.isAvatarSaveDisabled).toBeFalse();
+    });
+
+    it('should save a predefined avatar and update auth state', async () => {
+      component.selectAvatar({ avatar: AvatarEnum.Avatar3, isTaken: false });
+      supabaseServiceSpy.updateAvatar.and.resolveTo({ avatar: AvatarEnum.Avatar3, customAvatarPath: null });
+
+      await component.saveAvatar();
+
+      expect(supabaseServiceSpy.updateAvatar).toHaveBeenCalledWith('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 }, undefined);
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, avatar: AvatarEnum.Avatar3, customAvatarPath: null });
+      expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+    });
+
+    it('should enable save and clear the predefined pick once a file is chosen', () => {
+      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+      component.onAvatarFileSelected(file);
+
+      expect(component.editAvatar).toBeNull();
+      expect(component.isAvatarSaveDisabled).toBeFalse();
+    });
+
+    it('should save an uploaded photo, passing along any existing custom path to replace', async () => {
+      currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
+      const file = new File(['data'], 'photo.png', { type: 'image/png' });
+      component.onAvatarFileSelected(file);
+      supabaseServiceSpy.updateAvatar.and.resolveTo({ customAvatarPath: 'user-1/avatar.png' });
+
+      await component.saveAvatar();
+
+      expect(supabaseServiceSpy.updateAvatar).toHaveBeenCalledWith('user-1', { kind: 'uploaded', file }, 'user-1/avatar.jpg');
+      expect(component.avatarFile).toBeNull();
+      // Re-derived from the saved profile via the currentUser$ subscription, not left blank.
+      expect(component.avatarPreviewUrl).toBe('https://storage.example.test/avatars/user-1/avatar.png');
+    });
+
+    it('should clear the preview after reverting to a predefined avatar', async () => {
+      currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
+      component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+      supabaseServiceSpy.updateAvatar.and.resolveTo({ avatar: AvatarEnum.Avatar1, customAvatarPath: null });
+
+      await component.saveAvatar();
+
+      expect(component.avatarPreviewUrl).toBeNull();
+    });
+
+    it('should surface the error and keep the picked file when saving fails', async () => {
+      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+      component.onAvatarFileSelected(file);
+      supabaseServiceSpy.updateAvatar.and.rejectWith(new Error(AuthMessages.AvatarUploadError));
+
+      await component.saveAvatar();
+
+      expect(component.errorMessage).toBe(AuthMessages.AvatarUploadError);
+      expect(component.avatarFile).toBe(file);
     });
   });
 

@@ -20,10 +20,14 @@ describe('SupabaseService', () => {
     onAuthStateChange: jasmine.Spy;
   }>;
   let rpcSpy: jasmine.Spy;
+  let storageUploadSpy: jasmine.Spy;
+  let storageRemoveSpy: jasmine.Spy;
+  let storageGetPublicUrlSpy: jasmine.Spy;
   let mockClient: {
     auth: typeof authSpy;
     rpc: jasmine.Spy;
     from: jasmine.Spy;
+    storage: { from: jasmine.Spy };
   };
 
   beforeEach(() => {
@@ -31,7 +35,23 @@ describe('SupabaseService', () => {
     authSpy.getSession.and.resolveTo({ data: { session: null }, error: null });
     authSpy.signOut.and.resolveTo({ error: null });
     rpcSpy = jasmine.createSpy('rpc');
-    mockClient = { auth: authSpy, rpc: rpcSpy, from: jasmine.createSpy('from') };
+    storageUploadSpy = jasmine.createSpy('upload').and.resolveTo({ error: null });
+    storageRemoveSpy = jasmine.createSpy('remove').and.resolveTo({ error: null });
+    storageGetPublicUrlSpy = jasmine
+      .createSpy('getPublicUrl')
+      .and.callFake((path: string) => ({ data: { publicUrl: `https://storage.example.test/avatars/${path}` } }));
+    mockClient = {
+      auth: authSpy,
+      rpc: rpcSpy,
+      from: jasmine.createSpy('from'),
+      storage: {
+        from: jasmine.createSpy('storage.from').and.returnValue({
+          upload: storageUploadSpy,
+          remove: storageRemoveSpy,
+          getPublicUrl: storageGetPublicUrlSpy,
+        }),
+      },
+    };
 
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
@@ -67,8 +87,8 @@ describe('SupabaseService', () => {
 
   describe('getProfile', () => {
     it('reads is_online by name from profiles, where it is computed from the session lease', async () => {
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase computed field name
-      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true };
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online/custom_avatar_path are Supabase column names
+      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true, custom_avatar_path: null };
       const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
       const eq = jasmine.createSpy('eq').and.returnValue({ single });
       const select = jasmine.createSpy('select').and.returnValue({ eq });
@@ -77,9 +97,20 @@ describe('SupabaseService', () => {
       const profile = await service.getProfile('user-1');
 
       expect(mockClient.from).toHaveBeenCalledWith('profiles');
-      expect(select).toHaveBeenCalledWith('id, username, avatar, is_online');
+      expect(select).toHaveBeenCalledWith('id, username, avatar, is_online, custom_avatar_path');
       expect(eq).toHaveBeenCalledWith('id', 'user-1');
-      expect(profile).toEqual({ id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true });
+      expect(profile).toEqual({ id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true, customAvatarPath: null });
+    });
+
+    it('carries a custom avatar path when one is stored', async () => {
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online/custom_avatar_path are Supabase column names
+      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true, custom_avatar_path: 'user-1/avatar.jpg' };
+      const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
+      mockClient.from.and.returnValue({ select: () => ({ eq: () => ({ single }) }) });
+
+      const profile = await service.getProfile('user-1');
+
+      expect(profile?.customAvatarPath).toBe('user-1/avatar.jpg');
     });
 
     it('returns null when the profile cannot be read', async () => {
@@ -96,7 +127,7 @@ describe('SupabaseService', () => {
       const insertSpy = jasmine.createSpy('insert').and.resolveTo({ error: null });
       mockClient.from.and.returnValue({ insert: insertSpy });
 
-      const id = await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1);
+      const id = await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 });
 
       expect(id).toBe('user-1');
       expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password123' });
@@ -107,7 +138,7 @@ describe('SupabaseService', () => {
       authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
       mockClient.from.and.returnValue({ insert: jasmine.createSpy('insert').and.resolveTo({ error: null }) });
 
-      await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1);
+      await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 });
 
       expect(authSpy.signOut).toHaveBeenCalled();
     });
@@ -116,7 +147,7 @@ describe('SupabaseService', () => {
       authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: null }, error: null });
       mockClient.from.and.returnValue({ insert: jasmine.createSpy('insert').and.resolveTo({ error: null }) });
 
-      await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1);
+      await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 });
 
       expect(authSpy.signOut).not.toHaveBeenCalled();
     });
@@ -124,18 +155,18 @@ describe('SupabaseService', () => {
     it('should map an "already registered" error to EmailTaken without touching profiles', async () => {
       authSpy.signUp.and.resolveTo({ data: { user: null }, error: { message: 'User already registered' } });
 
-      await expectAsync(service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1)).toBeRejectedWithError(
-        AuthMessages.EmailTaken,
-      );
+      await expectAsync(
+        service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 }),
+      ).toBeRejectedWithError(AuthMessages.EmailTaken);
       expect(mockClient.from).not.toHaveBeenCalled();
     });
 
     it('should map any other signUp error to the generic signup error', async () => {
       authSpy.signUp.and.resolveTo({ data: { user: null }, error: { message: 'network issue' } });
 
-      await expectAsync(service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1)).toBeRejectedWithError(
-        AuthMessages.SignupGenericError,
-      );
+      await expectAsync(
+        service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 }),
+      ).toBeRejectedWithError(AuthMessages.SignupGenericError);
     });
 
     it('should roll back the orphaned auth user when profile creation fails and a session exists', fakeAsync(() => {
@@ -143,7 +174,9 @@ describe('SupabaseService', () => {
       mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
 
       let rejection: Error | undefined;
-      service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1).catch((err) => (rejection = err));
+      service
+        .signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 })
+        .catch((err) => (rejection = err));
       tick();
 
       const req = httpMock.expectOne((r) => r.url.endsWith('/api/auth/delete-account'));
@@ -158,9 +191,9 @@ describe('SupabaseService', () => {
       authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: null }, error: null });
       mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
 
-      await expectAsync(service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1)).toBeRejectedWithError(
-        AuthMessages.SignupGenericError,
-      );
+      await expectAsync(
+        service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 }),
+      ).toBeRejectedWithError(AuthMessages.SignupGenericError);
       httpMock.expectNone((r) => r.url.endsWith('/api/auth/delete-account'));
     });
 
@@ -169,7 +202,9 @@ describe('SupabaseService', () => {
       mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
 
       let rejection: Error | undefined;
-      service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', AvatarEnum.Avatar1).catch((err) => (rejection = err));
+      service
+        .signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 })
+        .catch((err) => (rejection = err));
       tick();
 
       const req = httpMock.expectOne((r) => r.url.endsWith('/api/auth/delete-account'));
@@ -178,6 +213,130 @@ describe('SupabaseService', () => {
 
       expect(rejection?.message).toBe(AuthMessages.SignupGenericError);
     }));
+
+    it('should upload an uploaded avatar and persist its storage path', async () => {
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: null }, error: null });
+      const insertSpy = jasmine.createSpy('insert').and.resolveTo({ error: null });
+      mockClient.from.and.returnValue({ insert: insertSpy });
+      const file = new File(['data'], 'photo.png', { type: 'image/png' });
+
+      const id = await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'uploaded', file });
+
+      expect(id).toBe('user-1');
+      expect(mockClient.storage.from).toHaveBeenCalledWith('avatars');
+      expect(storageUploadSpy).toHaveBeenCalledWith('user-1/avatar.png', file, { contentType: 'image/png', upsert: true });
+      expect(insertSpy).toHaveBeenCalledWith({
+        id: 'user-1',
+        username: 'newPlayer',
+        avatar: AvatarEnum.Avatar1,
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
+        custom_avatar_path: 'user-1/avatar.png',
+      });
+    });
+
+    it('should roll back the upload and the auth user when the upload itself fails', fakeAsync(() => {
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
+      storageUploadSpy.and.resolveTo({ error: { message: 'too large' } });
+      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+
+      let rejection: Error | undefined;
+      service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'uploaded', file }).catch((err) => (rejection = err));
+      tick();
+
+      httpMock.expectOne((r) => r.url.endsWith('/api/auth/delete-account')).flush(null);
+      tick();
+
+      expect(rejection?.message).toBe(AuthMessages.AvatarUploadError);
+      expect(mockClient.from).not.toHaveBeenCalled();
+      expect(storageRemoveSpy).not.toHaveBeenCalled();
+    }));
+
+    it('should remove the uploaded photo when profile creation fails afterwards', fakeAsync(() => {
+      authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
+      mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
+      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+
+      service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'uploaded', file }).catch(() => undefined);
+      tick();
+
+      httpMock.expectOne((r) => r.url.endsWith('/api/auth/delete-account')).flush(null);
+      tick();
+
+      expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+    }));
+  });
+
+  describe('updateAvatar', () => {
+    it('should switch to a predefined avatar and clear the custom path', async () => {
+      const eq = jasmine.createSpy('eq').and.resolveTo({ error: null });
+      const update = jasmine.createSpy('update').and.returnValue({ eq });
+      mockClient.from.and.returnValue({ update });
+
+      const changes = await service.updateAvatar('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 }, 'user-1/avatar.jpg');
+
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
+      expect(update).toHaveBeenCalledWith({ avatar: AvatarEnum.Avatar3, custom_avatar_path: null });
+      expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+      expect(changes).toEqual({ avatar: AvatarEnum.Avatar3, customAvatarPath: null });
+    });
+
+    it('should not attempt a removal when there was no previous custom photo', async () => {
+      const eq = jasmine.createSpy('eq').and.resolveTo({ error: null });
+      mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
+
+      await service.updateAvatar('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 }, null);
+
+      expect(storageRemoveSpy).not.toHaveBeenCalled();
+    });
+
+    it('should throw ProfileUpdateError when clearing the custom path fails', async () => {
+      const eq = jasmine.createSpy('eq').and.resolveTo({ error: { message: 'boom' } });
+      mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
+
+      await expectAsync(service.updateAvatar('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 })).toBeRejectedWithError(
+        AuthMessages.ProfileUpdateError,
+      );
+      expect(storageRemoveSpy).not.toHaveBeenCalled();
+    });
+
+    it('should upload a new photo, persist it, then remove the previous one', async () => {
+      const eq = jasmine.createSpy('eq').and.resolveTo({ error: null });
+      mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
+      const file = new File(['data'], 'photo.webp', { type: 'image/webp' });
+
+      const changes = await service.updateAvatar('user-1', { kind: 'uploaded', file }, 'user-1/avatar.jpg');
+
+      expect(storageUploadSpy).toHaveBeenCalledWith('user-1/avatar.webp', file, { contentType: 'image/webp', upsert: true });
+      expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+      expect(changes).toEqual({ customAvatarPath: 'user-1/avatar.webp' });
+    });
+
+    it('should not remove the previous photo when the new one reuses the same path', async () => {
+      const eq = jasmine.createSpy('eq').and.resolveTo({ error: null });
+      mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
+      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+
+      await service.updateAvatar('user-1', { kind: 'uploaded', file }, 'user-1/avatar.jpg');
+
+      expect(storageRemoveSpy).not.toHaveBeenCalled();
+    });
+
+    it('should clean up the upload when persisting the new path fails', async () => {
+      const eq = jasmine.createSpy('eq').and.resolveTo({ error: { message: 'boom' } });
+      mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
+      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+
+      await expectAsync(service.updateAvatar('user-1', { kind: 'uploaded', file })).toBeRejectedWithError(AuthMessages.ProfileUpdateError);
+
+      expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+    });
+  });
+
+  describe('getAvatarPublicUrl', () => {
+    it('should resolve the public Storage URL for a path', () => {
+      expect(service.getAvatarPublicUrl('user-1/avatar.jpg')).toBe('https://storage.example.test/avatars/user-1/avatar.jpg');
+      expect(mockClient.storage.from).toHaveBeenCalledWith('avatars');
+    });
   });
 
   describe('signInWithPassword', () => {

@@ -10,13 +10,15 @@
     type="button"
     class="profile-picture-trigger"
     (click)="openPicker()"
-    [attr.aria-label]="selectedAvatar ? 'Changer d\'avatar' : 'Choisir un avatar'">
-    @if (selectedAvatar) {
+    [attr.aria-label]="selectedAvatar || customPreviewUrl ? 'Changer d\'avatar' : 'Choisir un avatar'">
+    @if (customPreviewUrl) {
+      <img [src]="customPreviewUrl" alt="" class="profile-picture-preview" />
+    } @else if (selectedAvatar) {
       <img [src]="selectedAvatar.avatar" alt="" class="profile-picture-preview" />
     } @else {
       <span class="profile-picture-placeholder" aria-hidden="true">?</span>
     }
-    <span class="profile-picture-trigger-text">{{ selectedAvatar ? "Changer d'avatar" : 'Choisir un avatar' }}</span>
+    <span class="profile-picture-trigger-text">{{ selectedAvatar || customPreviewUrl ? "Changer d'avatar" : 'Choisir un avatar' }}</span>
   </button>
 </div>
 
@@ -34,6 +36,14 @@
           <p>Aucun avatar disponible.</p>
         }
       </div>
+
+      <input
+        #fileInput
+        type="file"
+        accept="image/png, image/jpeg, image/webp"
+        class="profile-picture-file-input"
+        (change)="onFileChange($event)" />
+      <button type="button" class="profile-picture-import-button" (click)="triggerFilePicker()">Importer une photo</button>
 
       <button type="button" class="profile-picture-modal-close" (click)="closePicker()">Fermer</button>
     </div>
