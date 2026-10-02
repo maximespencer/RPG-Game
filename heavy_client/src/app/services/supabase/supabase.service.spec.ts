@@ -224,14 +224,19 @@ describe('SupabaseService', () => {
 
       expect(id).toBe('user-1');
       expect(mockClient.storage.from).toHaveBeenCalledWith('avatars');
-      expect(storageUploadSpy).toHaveBeenCalledWith('user-1/avatar.png', file, { contentType: 'image/png', upsert: true });
-      expect(insertSpy).toHaveBeenCalledWith({
-        id: 'user-1',
-        username: 'newPlayer',
-        avatar: AvatarEnum.Avatar1,
-        // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
-        custom_avatar_path: 'user-1/avatar.png',
+      expect(storageUploadSpy).toHaveBeenCalledWith(jasmine.stringMatching(/^user-1\/avatar-[\w-]+\.png$/), file, {
+        contentType: 'image/png',
+        upsert: true,
       });
+      expect(insertSpy).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          id: 'user-1',
+          username: 'newPlayer',
+          avatar: AvatarEnum.Avatar1,
+          // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
+          custom_avatar_path: jasmine.stringMatching(/^user-1\/avatar-[\w-]+\.png$/),
+        }),
+      );
     });
 
     it('should roll back the upload and the auth user when the upload itself fails', fakeAsync(() => {
@@ -262,7 +267,7 @@ describe('SupabaseService', () => {
       httpMock.expectOne((r) => r.url.endsWith('/api/auth/delete-account')).flush(null);
       tick();
 
-      expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+      expect(storageRemoveSpy).toHaveBeenCalledWith([jasmine.stringMatching(/^user-1\/avatar-[\w-]+\.jpg$/)]);
     }));
   });
 
@@ -306,19 +311,14 @@ describe('SupabaseService', () => {
 
       const changes = await service.updateAvatar('user-1', { kind: 'uploaded', file }, 'user-1/avatar.jpg');
 
-      expect(storageUploadSpy).toHaveBeenCalledWith('user-1/avatar.webp', file, { contentType: 'image/webp', upsert: true });
+      expect(storageUploadSpy).toHaveBeenCalledWith(jasmine.stringMatching(/^user-1\/avatar-[\w-]+\.webp$/), file, {
+        contentType: 'image/webp',
+        upsert: true,
+      });
+      // The previous photo is always a different key now (each upload gets a unique one), so a
+      // replace must always clean it up - this is what actually fixes stale browser image caching.
       expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
-      expect(changes).toEqual({ customAvatarPath: 'user-1/avatar.webp' });
-    });
-
-    it('should not remove the previous photo when the new one reuses the same path', async () => {
-      const eq = jasmine.createSpy('eq').and.resolveTo({ error: null });
-      mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
-      const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
-
-      await service.updateAvatar('user-1', { kind: 'uploaded', file }, 'user-1/avatar.jpg');
-
-      expect(storageRemoveSpy).not.toHaveBeenCalled();
+      expect(changes.customAvatarPath).toMatch(/^user-1\/avatar-[\w-]+\.webp$/);
     });
 
     it('should clean up the upload when persisting the new path fails', async () => {
@@ -328,7 +328,7 @@ describe('SupabaseService', () => {
 
       await expectAsync(service.updateAvatar('user-1', { kind: 'uploaded', file })).toBeRejectedWithError(AuthMessages.ProfileUpdateError);
 
-      expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+      expect(storageRemoveSpy).toHaveBeenCalledWith([jasmine.stringMatching(/^user-1\/avatar-[\w-]+\.jpg$/)]);
     });
   });
 

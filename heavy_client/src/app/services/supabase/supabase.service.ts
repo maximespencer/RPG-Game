@@ -102,7 +102,10 @@ export class SupabaseService {
   }
 
   private async uploadAvatarFile(userId: string, file: File): Promise<string> {
-    const path = `${userId}/avatar.${this.extensionFor(file)}`;
+    // A unique key per upload, not a fixed one: replacing a photo with another of the same
+    // extension would otherwise reuse the exact same public URL, and browsers keep serving the
+    // old cached image for that URL even though the Storage object behind it changed.
+    const path = `${userId}/avatar-${crypto.randomUUID()}.${this.extensionFor(file)}`;
     const { error } = await this.client.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: true });
     if (error) {
       throw new Error(AuthMessages.AvatarUploadError);
