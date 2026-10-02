@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/app/app.dart';
+import 'package:flutter_application_1/features/auth/auth_field_status.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
 import 'package:flutter_application_1/features/auth/avatar_selection.dart';
@@ -318,9 +319,13 @@ void main() {
     oldResult.complete(false);
     await tester.pump();
     expect(
-      tester.widget<Text>(key('username-availability')).data,
-      'Disponible',
+      tester
+          .widget<FieldStatusIcon>(key('username-availability'))
+          .status
+          ?.isValid,
+      isTrue,
     );
+    expect(find.byIcon(Icons.check), findsOneWidget);
   });
 
   testWidgets('availability distinguishes duplicates from request failures', (
@@ -334,11 +339,17 @@ void main() {
     await enter(tester, 'signup-username', 'testName');
     await tester.pump(const Duration(milliseconds: 401));
     await tester.pump();
-    expect(tester.widget<Text>(key('email-availability')).data, 'Déjà utilisé');
+    final email = tester.widget<FieldStatusIcon>(key('email-availability'));
+    expect(email.status?.isValid, isFalse);
+    expect(email.status?.message, 'Un compte existe déjà avec ce courriel.');
     expect(
-      tester.widget<Text>(key('username-availability')).data,
-      contains('Vérification indisponible'),
+      tester
+          .widget<FieldStatusIcon>(key('username-availability'))
+          .status
+          ?.isValid,
+      isNull,
     );
+    expect(find.textContaining('Vérification indisponible'), findsOneWidget);
   });
 
   testWidgets(
@@ -384,5 +395,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Votre session a expiré'), findsOneWidget);
     expect(find.text('Vous avez été déconnecté.'), findsNothing);
+  });
+
+  testWidgets('signup marks an invalid email and a mismatch inside fields', (
+    tester,
+  ) async {
+    await open(tester, 'signup');
+    await enter(tester, 'signup-email', 'not-an-email');
+    await enter(tester, 'signup-password', 'Password123!');
+    await enter(tester, 'signup-confirmation', 'Password124!');
+    await tester.pump(const Duration(milliseconds: 401));
+    FieldStatus? status(String name) =>
+        tester.widget<FieldStatusIcon>(key(name)).status;
+    expect(status('email-availability')?.isValid, isFalse);
+    expect(status('password-status')?.isValid, isTrue);
+    expect(status('confirmation-status')?.isValid, isFalse);
+    expect(
+      status('confirmation-status')?.message,
+      'Les mots de passe ne correspondent pas.',
+    );
   });
 }
