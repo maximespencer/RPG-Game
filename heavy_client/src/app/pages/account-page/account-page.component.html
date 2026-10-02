@@ -62,7 +62,7 @@
     <section class="account-section">
       <h2>Pseudonyme</h2>
       <div class="input-section">
-        <input type="text" maxlength="15" [(ngModel)]="editUsername" (blur)="onUsernameBlur()" />
+        <input type="text" maxlength="15" appTrimOnPaste [(ngModel)]="editUsername" (blur)="onUsernameBlur()" />
         @if (usernameError) {
           <p class="field-error">{{ usernameError }}</p>
         }

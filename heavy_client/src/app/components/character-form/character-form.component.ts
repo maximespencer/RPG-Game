@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
+import { TrimOnPasteDirective } from '@app/directives/trim-on-paste/trim-on-paste.directive';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
@@ -29,7 +30,8 @@ import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avat
     PageHeaderComponent,
     MatIconModule,
     AlertModalComponent,
-    CommonModule
+    CommonModule,
+    TrimOnPasteDirective,
   ],
   templateUrl: './character-form.component.html',
   styleUrls: ['./character-form.component.scss']

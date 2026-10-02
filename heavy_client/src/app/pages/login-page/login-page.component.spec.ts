@@ -129,4 +129,21 @@ describe('LoginPageComponent', () => {
     expect(authStateSpy.setCurrentUser).not.toHaveBeenCalled();
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
+
+  // Regression: a pasted identifier with stray spaces was reported as a wrong password.
+  it('should sign in with the identifier trimmed and the password as typed', async () => {
+    component.identifier = '  someone ';
+    component.password = ' pass word ';
+    supabaseServiceSpy.signInWithPassword.and.rejectWith(new Error('nope'));
+
+    await component.submit();
+
+    expect(supabaseServiceSpy.signInWithPassword).toHaveBeenCalledWith('someone', ' pass word ');
+  });
+
+  it('should keep submit disabled for a whitespace-only identifier', () => {
+    component.identifier = '   ';
+    component.password = 'password123';
+    expect(component.isSubmitDisabled).toBeTrue();
+  });
 });

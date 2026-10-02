@@ -3,6 +3,7 @@ export enum AuthMessages {
   UsernameTooShort = 'Le pseudonyme doit contenir au moins 3 caractères',
   UsernameTooLong = 'Le pseudonyme ne peut pas dépasser 15 caractères',
   UsernameTaken = 'Ce pseudonyme est déjà utilisé.',
+  UsernameHasWhitespace = 'Le pseudonyme ne peut pas contenir d\'espaces',
   EmailRequired = 'Veuillez entrer un courriel',
   EmailTooLong = 'Le courriel ne peut pas dépasser 254 caractères',
   EmailInvalid = 'Ce courriel ne semble pas valide',
