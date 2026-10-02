@@ -181,8 +181,7 @@ export class AccountPageComponent implements OnInit {
   }
 
   async logout(): Promise<void> {
-    await this.supabaseService.signOut();
-    this.authStateService.setCurrentUser(null);
+    await this.authStateService.logOut();
     this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
   }
 

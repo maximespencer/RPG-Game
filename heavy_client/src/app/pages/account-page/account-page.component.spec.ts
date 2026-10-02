@@ -34,7 +34,8 @@ describe('AccountPageComponent', () => {
       'softDeleteOwnProfile',
       'finalizeAccountDeletion',
     ]);
-    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser'], { currentUser$ });
+    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser', 'logOut'], { currentUser$ });
+    authStateSpy.logOut.and.resolveTo();
 
     await TestBed.configureTestingModule({
       imports: [AccountPageComponent],
@@ -156,13 +157,10 @@ describe('AccountPageComponent', () => {
   });
 
   describe('logout', () => {
-    it('should sign out, clear the current user and navigate to /welcome with a toast', async () => {
-      supabaseServiceSpy.signOut.and.resolveTo();
-
+    it('should log out through AuthStateService and navigate to /welcome with a toast', async () => {
       await component.logout();
 
-      expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
-      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(authStateSpy.logOut).toHaveBeenCalled();
       expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: { toast: AuthMessages.LoggedOut } }));
     });
   });

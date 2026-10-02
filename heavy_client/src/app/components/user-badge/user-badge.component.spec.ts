@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
-import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject } from 'rxjs';
@@ -11,7 +10,7 @@ describe('UserBadgeComponent', () => {
   let component: UserBadgeComponent;
   let fixture: ComponentFixture<UserBadgeComponent>;
   let routerSpy: jasmine.SpyObj<Router>;
-  let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
+  let logOutSpy: jasmine.Spy<() => Promise<void>>;
   let currentUser$: BehaviorSubject<UserProfile | null>;
 
   const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
@@ -19,15 +18,13 @@ describe('UserBadgeComponent', () => {
   beforeEach(async () => {
     currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signOut']);
-    supabaseServiceSpy.signOut.and.resolveTo();
+    logOutSpy = jasmine.createSpy('logOut').and.resolveTo();
 
     await TestBed.configureTestingModule({
       imports: [UserBadgeComponent],
       providers: [
         { provide: Router, useValue: routerSpy },
-        { provide: SupabaseService, useValue: supabaseServiceSpy },
-        { provide: AuthStateService, useValue: { currentUser$, setCurrentUser: jasmine.createSpy('setCurrentUser') } },
+        { provide: AuthStateService, useValue: { currentUser$, logOut: logOutSpy } },
       ],
     }).compileComponents();
 
@@ -53,7 +50,7 @@ describe('UserBadgeComponent', () => {
   it('should sign out and navigate to /welcome with a toast when logging out', async () => {
     await component.logout();
 
-    expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
+    expect(logOutSpy).toHaveBeenCalled();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: jasmine.any(Object) }));
   });
 
