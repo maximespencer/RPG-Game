@@ -20,6 +20,14 @@ void main() {
     addTearDown(auth.dispose);
   });
 
+  /// Closes the auth outcome modal (logout, error) the entry page shows.
+  Future<void> dismissAlert(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    expect(find.text('OK'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> start(WidgetTester tester, {bool connected = false}) async {
     if (connected) {
       await auth.login(identifier: 'testName', password: 'password');
@@ -123,7 +131,7 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('login-button')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       find.text('Pseudonyme, courriel ou mot de passe incorrect.'),
       findsOneWidget,
@@ -138,10 +146,13 @@ void main() {
         throw const AuthServiceException(AuthErrorCode.networkError);
     await start(tester, connected: true);
     await tester.tap(find.byKey(const ValueKey('logout-button')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('SE CONNECTER'), findsOneWidget);
     expect(find.text('Créer une partie'), findsNothing);
     expect(find.textContaining('Impossible de joindre'), findsOneWidget);
+    // A failed remote cleanup is an error, not a logout confirmation.
+    expect(find.text('Vous avez été déconnecté.'), findsNothing);
+    await dismissAlert(tester);
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.text('Créer une partie'), findsNothing);
@@ -185,6 +196,7 @@ void main() {
       pending.complete();
       await operation;
       await tester.pump();
+      await dismissAlert(tester);
       await tester.binding.handlePopRoute();
       await tester.pump();
       expect(find.text('SE CONNECTER'), findsOneWidget);
@@ -241,6 +253,7 @@ void main() {
     await tester.pump();
     expect(service.logoutCalls, 1);
     expect(find.text('SE CONNECTER'), findsOneWidget);
+    await dismissAlert(tester);
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(find.byKey(const ValueKey('logout-button')), findsNothing);

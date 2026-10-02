@@ -159,8 +159,11 @@ void main() {
       await enter(tester, 'login-identifier', 'testName');
       await enter(tester, 'login-password', 'password');
       await tap(tester, 'login-button');
-      expect(key('auth-error'), findsOneWidget);
+      expect(find.text('OK'), findsOneWidget);
       expect(find.text('Créer une partie'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(auth.error, isNull);
       service.onLogin = null;
       await tap(tester, 'login-button');
       expect(find.text('Créer une partie'), findsOneWidget);
@@ -351,4 +354,35 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  Future<void> logIn(WidgetTester tester) async {
+    await open(tester, 'login');
+    await enter(tester, 'login-identifier', 'testName');
+    await enter(tester, 'login-password', 'password');
+    await tap(tester, 'login-button');
+    expect(find.text('Créer une partie'), findsOneWidget);
+  }
+
+  testWidgets('a requested logout is confirmed by a modal once', (
+    tester,
+  ) async {
+    await logIn(tester);
+    await auth.logout();
+    await tester.pumpAndSettle();
+    expect(find.text('Vous avez été déconnecté.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vous avez été déconnecté.'), findsNothing);
+    expect(key('welcome-login-button'), findsOneWidget);
+  });
+
+  testWidgets('a session ended by Supabase is announced as expired', (
+    tester,
+  ) async {
+    await logIn(tester);
+    service.events.add(null);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Votre session a expiré'), findsOneWidget);
+    expect(find.text('Vous avez été déconnecté.'), findsNothing);
+  });
 }
