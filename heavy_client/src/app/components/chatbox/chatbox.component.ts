@@ -131,13 +131,18 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges, OnDestroy 
 
     const message: ChatMessage = {
       sender: this.playerName,
-      content: this.newMessage,
+      content: this.newMessage.trim(),
+      // Still sent for older clients that display it; up-to-date receivers stamp their own local time.
       time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
     };
 
     this.chatSocketService.sendMessage(this.roomId, message);
     this.newMessage = '';
     this.shouldScroll = true;
+  }
+
+  protected get isDraftBlank(): boolean {
+    return ChatBoxComponent.invisibleContentPattern.test(this.newMessage);
   }
 
   protected stopGameShortcuts(event: KeyboardEvent): void {
