@@ -13,7 +13,6 @@ Future<bool> showPixelConfirmation(
           message: message,
           backgroundColor: AppTheme.lightBlue,
           textColor: Colors.black,
-          shadowColor: Colors.white,
           actions: [
             _DialogAction(label: 'Annuler', color: Colors.white, result: false),
             _DialogAction(
@@ -38,7 +37,6 @@ Future<void> showPixelError(
       message: message,
       backgroundColor: const Color(0xFFFFD6D6),
       textColor: const Color(0xFF7A0000),
-      shadowColor: const Color(0xFFFFB3B3),
       rounded: true,
       actions: const [
         _DialogAction(label: 'OK', color: Color(0xFFFF4D4D)),
@@ -52,7 +50,6 @@ class _PixelDialog extends StatelessWidget {
     required this.message,
     required this.backgroundColor,
     required this.textColor,
-    required this.shadowColor,
     required this.actions,
     this.rounded = false,
   });
@@ -60,7 +57,6 @@ class _PixelDialog extends StatelessWidget {
   final String message;
   final Color backgroundColor;
   final Color textColor;
-  final Color shadowColor;
   final List<_DialogAction> actions;
   final bool rounded;
 
@@ -79,7 +75,14 @@ class _PixelDialog extends StatelessWidget {
             color: backgroundColor,
             border: Border.all(color: Colors.black, width: 3),
             borderRadius: rounded ? BorderRadius.circular(12) : null,
-            boxShadow: [BoxShadow(color: shadowColor, offset: const Offset(9, 9))],
+            // A darker shade of the fill: a same-tint shadow read as a second,
+            // stacked popup, and a black one vanished on the dark background.
+            boxShadow: [
+              BoxShadow(
+                color: Color.lerp(backgroundColor, Colors.black, 0.35)!,
+                offset: const Offset(9, 9),
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
