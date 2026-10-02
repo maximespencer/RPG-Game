@@ -51,6 +51,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
   editAvatar: Avatar | null = null;
   avatarFile: File | null = null;
   avatarPreviewUrl: string | null = null;
+  private avatarTouched = false;
 
   newPassword = '';
   confirmPassword = '';
@@ -81,6 +82,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         this.editUsername = user.username;
         this.editAvatar = { avatar: user.avatar, isTaken: false };
         this.avatarPreviewUrl = user.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(user.customAvatarPath) : null;
+        this.avatarTouched = false;
       }
     });
   }
@@ -125,11 +127,13 @@ export class AccountPageComponent implements OnInit, OnDestroy {
 
   selectAvatar(avatar: Avatar): void {
     this.editAvatar = avatar;
+    this.avatarTouched = true;
     this.clearAvatarFile();
   }
 
   onAvatarFileSelected(file: File): void {
     this.editAvatar = null;
+    this.avatarTouched = true;
     this.clearAvatarPreview();
     this.avatarFile = file;
     this.avatarPreviewUrl = URL.createObjectURL(file);
@@ -138,7 +142,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
   get isAvatarSaveDisabled(): boolean {
     if (!this.currentUser) return true;
     if (this.avatarFile) return false;
-    if (!this.editAvatar) return true;
+    if (!this.avatarTouched || !this.editAvatar) return true;
     // Picking the same predefined avatar the account already falls back to is still a real change
     // when a custom photo is currently active: saving must be able to clear it.
     return this.editAvatar.avatar === this.currentUser.avatar && !this.currentUser.customAvatarPath;
@@ -157,6 +161,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     try {
       const changes = await this.supabaseService.updateAvatar(this.currentUser.id, avatar, this.currentUser.customAvatarPath);
       this.avatarFile = null;
+      this.avatarTouched = false;
       if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
       this.avatarPreviewUrl = changes.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(changes.customAvatarPath) : null;
       this.authStateService.setCurrentUser({ ...this.currentUser, ...changes });

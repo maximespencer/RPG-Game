@@ -116,6 +116,11 @@ describe('AccountPageComponent', () => {
       expect(component.avatarPreviewUrl).toBeNull();
     });
 
+    it('should keep save disabled on load when the account has a custom photo and nothing was picked yet', () => {
+      currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
+      expect(component.isAvatarSaveDisabled).toBeTrue();
+    });
+
     it('should enable save when a different predefined avatar is picked', () => {
       component.selectAvatar({ avatar: AvatarEnum.Avatar3, isTaken: false });
       expect(component.isAvatarSaveDisabled).toBeFalse();
@@ -168,6 +173,7 @@ describe('AccountPageComponent', () => {
       await component.saveAvatar();
 
       expect(component.avatarPreviewUrl).toBeNull();
+      expect(component.isAvatarSaveDisabled).toBeTrue();
     });
 
     it('should surface the error and keep the picked file when saving fails', async () => {
