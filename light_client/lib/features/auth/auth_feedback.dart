@@ -48,7 +48,8 @@ class AuthFeedback extends StatelessWidget {
             'La libération du compte peut prendre environ 50 secondes.',
       AuthErrorCode.invalidCredentials =>
         'Pseudonyme, courriel ou mot de passe incorrect.',
-      AuthErrorCode.alreadyLoggedIn => 'Ce compte est déjà connecté.',
+      AuthErrorCode.alreadyLoggedIn =>
+        'Ce compte est déjà connecté sur un autre appareil. Déconnectez-le avant de continuer.',
       AuthErrorCode.emailNotConfirmed =>
         'Confirmez votre courriel avant de vous connecter.',
       AuthErrorCode.profileUnavailable =>

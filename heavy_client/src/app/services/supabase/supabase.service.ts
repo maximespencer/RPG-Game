@@ -71,9 +71,9 @@ export class SupabaseService {
       if (!profile) throw new Error(AuthMessages.ServiceUnavailable);
       // The stored login still holds a live lease. Signing out locally here would throw away the
       // JWT that release_session() is fenced on, holding the account for a full TTL - so refuse,
-      // and refuse with the same countdown claim_session() would have given further down. The
-      // holder is often this very machine, whose previous run was killed.
-      if (profile.isOnline) throw await this.alreadyOnlineError();
+      // with the same message claim_session() gives further down. The holder is often this very
+      // machine, whose previous run was killed.
+      if (profile.isOnline) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
       // A stored JWT may outlive its presence. Clear only that local session, then retry login.
       const { error: signOutError } = await this.client.auth.signOut({ scope: 'local' });
       if (signOutError) throw new Error(AuthMessages.ServiceUnavailable);
@@ -191,23 +191,7 @@ export class SupabaseService {
       throw new Error(AuthMessages.ServiceUnavailable);
     }
 
-    throw await this.alreadyOnlineError();
-  }
-
-  // Both places that refuse a login for an occupied account come through here, so they cannot
-  // drift apart: a lease is running out either way, and saying how long turns a dead end into a
-  // wait. Falls back to the bare message when the countdown cannot be read - not knowing how long
-  // is no reason to fail the refusal itself.
-  private async alreadyOnlineError(): Promise<Error> {
-    const seconds = await this.sessionRetryAfterSeconds();
-    if (!seconds) return new Error(AuthMessages.AlreadyConnectedElsewhere);
-
-    return new Error(`${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', String(seconds))}`);
-  }
-
-  private async sessionRetryAfterSeconds(): Promise<number | null> {
-    const { data, error } = await this.client.rpc('session_retry_after');
-    return error || typeof data !== 'number' ? null : data;
+    throw new Error(AuthMessages.AlreadyConnectedElsewhere);
   }
 
   private async releaseSession(): Promise<void> {
