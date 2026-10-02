@@ -3,7 +3,7 @@
     <div class="modal-content" [ngClass]="type">
       <p>{{ message }}</p>
 
-      @if (!autoClose) {
+      @if (buttons.length > 0) {
         <div class="modal-buttons" [class.align-right]="buttonsAlign === 'right'">
           @for (button of buttons; track button; let i = $index) {
             <button
