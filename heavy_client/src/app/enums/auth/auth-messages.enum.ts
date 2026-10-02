@@ -20,7 +20,7 @@ export enum AuthMessages {
   LoggedOut = 'Vous avez été déconnecté.',
   AccountDeleted = 'Votre compte a été supprimé.',
   DeleteGenericError = 'Impossible de supprimer le compte. Veuillez réessayer.',
-  ProfileUpdateSuccess = 'Profil mis à jour avec succès !',
+  ProfileUpdateSuccess = 'Profil mis à jour',
   ProfileUpdateError = 'Impossible de mettre à jour le profil.',
   AvatarUploadError = 'La photo n\'a pas pu être envoyée.',
   ServerUnreachable = 'Le serveur est injoignable. Veuillez réessayer plus tard.',
