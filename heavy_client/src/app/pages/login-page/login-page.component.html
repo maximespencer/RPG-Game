@@ -20,7 +20,7 @@
       type="text"
       placeholder="Pseudonyme ou courriel"
       maxlength="254"
-      appTrimOnPaste
+      appNoWhitespace
       autocomplete="username"
       [(ngModel)]="identifier"
       (keydown.enter)="submit()" />
@@ -28,7 +28,7 @@
 
   <div class="input-section">
     <div class="input-wrapper password-wrapper">
-      <input
+      <input appNoWhitespace
         [type]="showPassword ? 'text' : 'password'"
         placeholder="Mot de passe"
         maxlength="72"

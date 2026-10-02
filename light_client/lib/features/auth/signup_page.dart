@@ -162,6 +162,7 @@ class _SignupPageState extends State<SignupPage> {
               const AuthFieldLabel('Courriel'),
               TextFormField(
                 key: const ValueKey('signup-email'),
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 controller: _email,
                 style: AuthVisuals.input,
                 enabled: !auth.isBusy,
@@ -197,6 +198,7 @@ class _SignupPageState extends State<SignupPage> {
                 style: AuthVisuals.input,
                 enabled: !auth.isBusy,
                 maxLength: 15,
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newUsername],
                 autocorrect: false,
@@ -223,6 +225,7 @@ class _SignupPageState extends State<SignupPage> {
               const AuthFieldLabel('Mot de passe'),
               TextFormField(
                 key: const ValueKey('signup-password'),
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 controller: _password,
                 onChanged: (_) => setState(() {}),
                 style: AuthVisuals.input,
@@ -278,6 +281,7 @@ class _SignupPageState extends State<SignupPage> {
               const AuthFieldLabel('Confirmer le mot de passe'),
               TextFormField(
                 key: const ValueKey('signup-confirmation'),
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 controller: _confirmation,
                 onChanged: (_) => setState(() {}),
                 style: AuthVisuals.input,

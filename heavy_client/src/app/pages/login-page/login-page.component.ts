@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
-import { TrimOnPasteDirective } from '@app/directives/trim-on-paste/trim-on-paste.directive';
+import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
@@ -12,7 +12,7 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule, AlertModalComponent, MatIconModule, TrimOnPasteDirective],
+  imports: [FormsModule, AlertModalComponent, MatIconModule, NoWhitespaceDirective],
   templateUrl: './login-page.component.html',
   styleUrl: './login-page.component.scss',
 })

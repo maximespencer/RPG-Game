@@ -101,7 +101,8 @@ void main() {
       isNull,
     );
     expect(service.lastIdentifier, 'testName');
-    expect(service.lastPassword, ' password ');
+    // The field never accepts a space, so the typed ones never reach the service.
+    expect(service.lastPassword, 'password');
     pending.complete(testProfile);
     await tester.pump();
     await tester.pump();

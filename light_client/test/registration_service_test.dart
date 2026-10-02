@@ -71,7 +71,7 @@ void main() {
       expect(jsonDecode(fixture.requests[1].body), {'p_username': 'testName'});
       final signupBody = jsonDecode(fixture.requests[2].body) as Map;
       expect(signupBody['email'], 'test@example.test');
-      expect(signupBody['password'], ' Password123! ');
+      expect(signupBody['password'], 'Password123!');
       expect(signupBody.containsKey('passwordConfirmation'), isFalse);
       expect(jsonDecode(fixture.requests[3].body), {
         'id': _id,
@@ -92,48 +92,43 @@ void main() {
     },
   );
 
-  test(
-    'a captured photo is uploaded to storage and its path is persisted',
-    () async {
-      final bytes = Uint8List.fromList([1, 2, 3]);
-      final result = await fixture.service.register(
-        email: 'test@example.test',
-        username: 'testName',
-        password: 'Password123!',
-        passwordConfirmation: 'Password123!',
-        avatar: CapturedAvatar(bytes),
-      );
+  test('a captured photo is uploaded to storage and its path is persisted', () async {
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final result = await fixture.service.register(
+      email: 'test@example.test',
+      username: 'testName',
+      password: 'Password123!',
+      passwordConfirmation: 'Password123!',
+      avatar: CapturedAvatar(bytes),
+    );
 
-      final upload = fixture.requests.firstWhere(
-        (request) => request.url.path == _avatarUpload,
-      );
-      expect(upload.method, 'POST');
-      // Storage uploads go out as multipart/form-data, so the raw file
-      // bytes are a substring of the encoded body, not the whole of it.
-      expect(
-        String.fromCharCodes(upload.bodyBytes),
-        contains(String.fromCharCodes(bytes)),
-      );
-      expect(upload.headers['content-type'], contains('multipart/form-data'));
+    final upload = fixture.requests.firstWhere(
+      (request) => request.url.path == _avatarUpload,
+    );
+    expect(upload.method, 'POST');
+    // Storage uploads go out as multipart/form-data, so the raw file
+    // bytes are a substring of the encoded body, not the whole of it.
+    expect(
+      String.fromCharCodes(upload.bodyBytes),
+      contains(String.fromCharCodes(bytes)),
+    );
+    expect(upload.headers['content-type'], contains('multipart/form-data'));
 
-      final profileBody =
-          jsonDecode(
-                fixture.requests.firstWhere(
-                  (request) => request.url.path == _profiles,
-                ).body,
-              )
-              as Map;
-      expect(profileBody['custom_avatar_path'], _avatarPath);
-      // profiles.avatar is NOT NULL: still gets a predefined fallback.
-      expect(profileBody['avatar'], isNotEmpty);
-      expect(result.profile.id, _id);
-      expect(
-        result.profile.customAvatarUrl,
-        'https://auth.example.test/storage/v1/object/public/avatars/$_avatarPath',
-      );
-      expect(fixture.paths, isNot(contains(_avatarRemove)));
-    },
-  );
+    final profileBody = jsonDecode(
+      fixture.requests
+          .firstWhere((request) => request.url.path == _profiles)
+          .body,
+    ) as Map;
+    expect(profileBody['custom_avatar_path'], _avatarPath);
+    // profiles.avatar is NOT NULL: still gets a predefined fallback.
+    expect(profileBody['avatar'], isNotEmpty);
+    expect(result.profile.id, _id);
+    expect(
+      result.profile.customAvatarUrl,
+      'https://auth.example.test/storage/v1/object/public/avatars/$_avatarPath',
+    );
+    expect(fixture.paths, isNot(contains(_avatarRemove)));
+  });
 
   test(
     'a failed photo upload rolls back without inserting a profile',
@@ -189,16 +184,11 @@ void main() {
         await fixture.service.checkEmailAvailable('TEST@example.test'),
         isTrue,
       );
-      expect(
-        await fixture.service.checkUsernameAvailable(' testName '),
-        isFalse,
-      );
+      expect(await fixture.service.checkUsernameAvailable('TestName'), isFalse);
       expect(jsonDecode(fixture.requests[0].body), {
         'p_email': 'TEST@example.test',
       });
-      expect(jsonDecode(fixture.requests[1].body), {
-        'p_username': ' testName ',
-      });
+      expect(jsonDecode(fixture.requests[1].body), {'p_username': 'TestName'});
     },
   );
 
@@ -581,8 +571,8 @@ class _Fixture {
   Future<RegistrationResult> register() => service.register(
     email: 'test@example.test',
     username: 'testName',
-    password: ' Password123! ',
-    passwordConfirmation: ' Password123! ',
+    password: 'Password123!',
+    passwordConfirmation: 'Password123!',
     avatar: const PredefinedAvatar('assets/images/avatar12.webp'),
   );
 }

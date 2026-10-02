@@ -5,6 +5,7 @@ import 'auth_page_scaffold.dart';
 import 'auth_scope.dart';
 import 'registration_result.dart';
 import 'auth_visuals.dart';
+import 'registration_rules.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -56,6 +57,7 @@ class _LoginPageState extends State<LoginPage> {
             ],
             TextField(
               key: const ValueKey('login-identifier'),
+              inputFormatters: RegistrationRules.noWhitespaceInput,
               controller: _identifier,
               style: AuthVisuals.input,
               enabled: !auth.isBusy,
@@ -72,6 +74,7 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(height: 30),
             TextField(
               key: const ValueKey('login-password'),
+              inputFormatters: RegistrationRules.noWhitespaceInput,
               controller: _password,
               style: AuthVisuals.input,
               enabled: !auth.isBusy,

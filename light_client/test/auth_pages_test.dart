@@ -415,4 +415,39 @@ void main() {
       'Les mots de passe ne correspondent pas.',
     );
   });
+
+  testWidgets('no space can be typed in any signup or login field', (
+    tester,
+  ) async {
+    String text(String name) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: key(name),
+            matching: find.byType(TextField),
+            matchRoot: true,
+          ),
+        )
+        .controller!
+        .text;
+
+    await open(tester, 'signup');
+    await enter(tester, 'signup-email', ' a b@c.test ');
+    await enter(tester, 'signup-username', 'te st');
+    await enter(tester, 'signup-password', 'Password 123!');
+    await enter(tester, 'signup-confirmation', 'Password 123!');
+    expect(text('signup-email'), 'ab@c.test');
+    expect(text('signup-username'), 'test');
+    expect(text('signup-password'), 'Password123!');
+    expect(text('signup-confirmation'), 'Password123!');
+    expect(
+      tester.widget<FieldStatusIcon>(key('password-status')).status?.isValid,
+      isTrue,
+    );
+
+    await tap(tester, 'signup-login-link');
+    await enter(tester, 'login-identifier', ' test ');
+    await enter(tester, 'login-password', 'Pass word1!');
+    expect(text('login-identifier'), 'test');
+    expect(text('login-password'), 'Password1!');
+  });
 }

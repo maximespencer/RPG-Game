@@ -7,7 +7,7 @@ import { DeleteAccountDialogComponent } from '@app/components/delete-account-dia
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { PasswordChecklistComponent } from '@app/components/password-checklist/password-checklist.component';
 import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
-import { TrimOnPasteDirective } from '@app/directives/trim-on-paste/trim-on-paste.directive';
+import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
@@ -29,7 +29,7 @@ import { firstValueFrom } from 'rxjs';
     DeleteAccountDialogComponent,
     PageHeaderComponent,
     PasswordChecklistComponent,
-    TrimOnPasteDirective,
+    NoWhitespaceDirective,
   ],
   templateUrl: './account-page.component.html',
   styleUrl: './account-page.component.scss',

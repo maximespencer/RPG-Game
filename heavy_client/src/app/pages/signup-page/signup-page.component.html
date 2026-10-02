@@ -24,7 +24,7 @@
         }
       </div>
       <div class="input-wrapper">
-        <input
+        <input appNoWhitespace
           type="email"
           placeholder="nom@domaine.com"
           maxlength="254"
@@ -62,7 +62,7 @@
           type="text"
           placeholder="3 à 15 caractères"
           maxlength="15"
-          appTrimOnPaste
+          appNoWhitespace
           autocomplete="username"
           [(ngModel)]="username"
           (ngModelChange)="onUsernameInput()"
@@ -93,7 +93,7 @@
         }
       </div>
       <div class="input-wrapper password-wrapper">
-        <input
+        <input appNoWhitespace
           [type]="showPassword ? 'text' : 'password'"
           placeholder="Mot de passe"
           maxlength="72"
@@ -145,7 +145,7 @@
         }
       </div>
       <div class="input-wrapper password-wrapper">
-        <input
+        <input appNoWhitespace
           [type]="showConfirmPassword ? 'text' : 'password'"
           placeholder="Confirmer le mot de passe"
           maxlength="72"

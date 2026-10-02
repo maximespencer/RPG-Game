@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { PasswordChecklistComponent } from '@app/components/password-checklist/password-checklist.component';
 import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
-import { TrimOnPasteDirective } from '@app/directives/trim-on-paste/trim-on-paste.directive';
+import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
@@ -19,7 +19,7 @@ const VALIDATION_DEBOUNCE_MS = 400;
 
 @Component({
   selector: 'app-signup-page',
-  imports: [FormsModule, ProfilePictureSelectorComponent, AlertModalComponent, PasswordChecklistComponent, MatIconModule, TrimOnPasteDirective],
+  imports: [FormsModule, ProfilePictureSelectorComponent, AlertModalComponent, PasswordChecklistComponent, MatIconModule, NoWhitespaceDirective],
   templateUrl: './signup-page.component.html',
   styleUrl: './signup-page.component.scss',
 })
