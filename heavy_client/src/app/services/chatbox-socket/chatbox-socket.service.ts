@@ -24,7 +24,7 @@ export class ChatboxSocketService {
     onMessage(roomId: string): Observable<ChatMessage> {
         return this.socketClientService.onObservable<ChatBroadcast>(ChatEvents.ReceiveMessage).pipe(
             filter((broadcast) => broadcast.roomId === roomId),
-            map((broadcast) => broadcast.message)
+            map((broadcast) => ({ ...broadcast.message, time: ChatboxSocketService.localTime() }))
         );
     }
 
@@ -54,7 +54,7 @@ export class ChatboxSocketService {
                     mentionedPlayers,
                     content: this.formatLog(mentionedPlayers, type, globalType, data, combatReport),
                     messageType: globalType,
-                    time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+                    time: ChatboxSocketService.localTime(),
                 } as JournalLog;
             })
         );
@@ -112,5 +112,9 @@ export class ChatboxSocketService {
                 .replace('{p1BonusDef}', data[2].toString());
         }
         return message;
+    }
+
+    private static localTime(): string {
+        return new Date().toLocaleTimeString('en-GB', { hour12: false });
     }
 }

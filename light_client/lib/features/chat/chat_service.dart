@@ -31,7 +31,14 @@ class ChatService {
       if (broadcast['roomId'] != _roomId) return;
       final message = broadcast['message'];
       if (message is! Map) return;
-      _messages.add(ChatMessage.fromJson(message.cast<String, dynamic>()));
+      final received = ChatMessage.fromJson(message.cast<String, dynamic>());
+      _messages.add(
+        ChatMessage(
+          sender: received.sender,
+          content: received.content,
+          time: _now(),
+        ),
+      );
     };
     _socket.on(SocketEvents.receiveMessage, _messageHandler);
     _listening = true;
@@ -53,7 +60,7 @@ class ChatService {
     });
     return true;
   }
-
+  
   String _now() {
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
