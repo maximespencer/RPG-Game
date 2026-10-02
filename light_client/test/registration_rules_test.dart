@@ -19,42 +19,44 @@ void main() {
     expect(RegistrationRules.isEmailValid('${'a' * 250}@b.co'), isFalse);
   });
 
-  test(
-    'username has 3–15 UTF-16 units without extra character restrictions',
-    () {
-      expect(RegistrationRules.isUsernameValid('ab'), isFalse);
-      expect(RegistrationRules.isUsernameValid('abc'), isTrue);
-      expect(RegistrationRules.isUsernameValid('a' * 15), isTrue);
-      expect(RegistrationRules.isUsernameValid('a' * 16), isFalse);
-      expect(RegistrationRules.isUsernameValid(' É '), isTrue);
-      expect(RegistrationRules.isUsernameValid('😀a'), isTrue);
-      expect(RegistrationRules.isUsernameValid('😀' * 8), isFalse);
-    },
-  );
+  test('username has 3–15 UTF-16 units and no whitespace', () {
+    expect(RegistrationRules.isUsernameValid('ab'), isFalse);
+    expect(RegistrationRules.isUsernameValid('abc'), isTrue);
+    expect(RegistrationRules.isUsernameValid('a' * 15), isTrue);
+    expect(RegistrationRules.isUsernameValid('a' * 16), isFalse);
+    expect(RegistrationRules.isUsernameValid('ÉÉÉ'), isTrue);
+    for (final username in [' É ', 'a b', 'ab	', 'a b']) {
+      expect(
+        RegistrationRules.isUsernameValid(username),
+        isFalse,
+        reason: username,
+      );
+    }
+    expect(RegistrationRules.isUsernameValid('😀a'), isTrue);
+    expect(RegistrationRules.isUsernameValid('😀' * 8), isFalse);
+  });
 
-  test(
-    'password requires length, upper/lower case, digit and special character',
-    () {
-      for (final password in [
-        'Aa1!aaa',
-        'aa1!aaaa',
-        'AA1!AAAA',
-        'Aaa!aaaa',
-        'Aa12aaaa',
-        'Aa1!${'a' * 69}',
-      ]) {
-        expect(
-          RegistrationRules.isPasswordValid(password),
-          isFalse,
-          reason: password,
-        );
-      }
-      expect(RegistrationRules.isPasswordValid('Aa1!aaaa'), isTrue);
-      expect(RegistrationRules.isPasswordValid('Aa1!${'a' * 68}'), isTrue);
-      // Like the heavy regex, a space counts as a special character.
-      expect(RegistrationRules.isPasswordValid('Aa1 aaaa'), isTrue);
-    },
-  );
+  test('password requires length, upper/lower case, digit, special character and no space', () {
+    for (final password in [
+      'Aa1!aaa',
+      'aa1!aaaa',
+      'AA1!AAAA',
+      'Aaa!aaaa',
+      'Aa12aaaa',
+      'Aa1!${'a' * 69}',
+    ]) {
+      expect(
+        RegistrationRules.isPasswordValid(password),
+        isFalse,
+        reason: password,
+      );
+    }
+    expect(RegistrationRules.isPasswordValid('Aa1!aaaa'), isTrue);
+    expect(RegistrationRules.isPasswordValid('Aa1!${'a' * 68}'), isTrue);
+    // Like the heavy client, a space is refused and is not a special character.
+    expect(RegistrationRules.isPasswordValid('Aa1 aaaa'), isFalse);
+    expect(RegistrationRules.isPasswordValid('Aa1! aaaa'), isFalse);
+  });
 
   test(
     'account avatars use all twelve heavy paths, not Flutter asset paths',

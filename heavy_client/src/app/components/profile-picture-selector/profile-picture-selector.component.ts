@@ -2,7 +2,6 @@ import {
   Component,
   EmbeddedViewRef,
   EventEmitter,
-  HostListener,
   Input,
   OnDestroy,
   Output,
@@ -11,6 +10,7 @@ import {
   ViewChild,
   ViewContainerRef,
 } from '@angular/core';
+import { ModalDirective } from '@app/directives/modal/modal.directive';
 import { Avatar } from '@common/interfaces/avatar.interface';
 
 /**
@@ -19,7 +19,7 @@ import { Avatar } from '@common/interfaces/avatar.interface';
  */
 @Component({
   selector: 'app-profile-picture-selector',
-  imports: [],
+  imports: [ModalDirective],
   templateUrl: './profile-picture-selector.component.html',
   styleUrls: ['./profile-picture-selector.component.scss']
 })
@@ -39,11 +39,6 @@ export class ProfilePictureSelectorComponent implements OnDestroy {
     private readonly viewContainerRef: ViewContainerRef,
     private readonly renderer: Renderer2,
   ) {}
-
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.isPickerOpen) this.closePicker();
-  }
 
   ngOnDestroy(): void {
     this.destroyPickerView();

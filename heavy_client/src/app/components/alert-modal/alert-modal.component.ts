@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
+import { ModalDirective } from '@app/directives/modal/modal.directive';
 import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 
 @Component({
   selector: 'app-alert-modal',
-  imports: [CommonModule],
+  imports: [CommonModule, ModalDirective],
   templateUrl: './alert-modal.component.html',
   styleUrl: './alert-modal.component.scss'
 })
@@ -34,6 +35,11 @@ export class AlertModalComponent implements OnChanges {
 
   handleButtonClick(action: string) {
     this.action.emit(action);
+  }
+
+  // Escape only dismisses an alert that offers a plain close; one asking for a choice must be answered.
+  handleEscape(): void {
+    if (this.autoClose || this.buttons.some((button) => button.action === 'close')) this.action.emit('close');
   }
 
 }

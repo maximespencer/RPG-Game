@@ -15,7 +15,7 @@
   background: #ffd6d6;
   color: var(--black);
   border: 3px solid var(--black);
-  box-shadow: 9px 9px 0 var(--black);
+  box-shadow: 9px 9px 0 color-mix(in srgb, #ffd6d6 65%, black);
   min-width: 300px;
   max-width: 500px;
   padding: 24px;
@@ -30,25 +30,25 @@
 
 .modal-content.error {
   background: #ffd6d6;
-  box-shadow: 9px 9px 0 #ffb3b3;
+  box-shadow: 9px 9px 0 color-mix(in srgb, #ffd6d6 65%, black);
   color: #7a0000;
 }
 
 .modal-content.success {
   background: #d6ffd6;
-  box-shadow: 9px 9px 0 #b3ffb3;
+  box-shadow: 9px 9px 0 color-mix(in srgb, #d6ffd6 65%, black);
   color: #007a00;
 }
 
 .modal-content.warning {
   background: #fff1c2;
-  box-shadow: 9px 9px 0 #ffe08a;
+  box-shadow: 9px 9px 0 color-mix(in srgb, #fff1c2 65%, black);
   color: #a36a00;
 }
 
 .modal-content.info {
   background: #d9eaff;
-  box-shadow: 9px 9px 0 #a4c7ff;
+  box-shadow: 9px 9px 0 color-mix(in srgb, #d9eaff 65%, black);
   color: #003366;
 }
 

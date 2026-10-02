@@ -16,26 +16,28 @@ class AuthState extends ChangeNotifier {
     _subscription = _service.signedOut.listen(
       (_) {
         if (_disposed || !isAuthenticated) return;
+        _error = const AuthServiceException(AuthErrorCode.sessionExpired);
         _revokeAccess();
         notifyListeners();
       },
       // A transient refresh transport error is not a signed-out event.
       onError: (Object _) {},
     );
-    _interruptions = _service.interruptions.listen((_) {
+    _interruptions = _service.interruptions.listen((reason) {
       if (_disposed || !isAuthenticated) return;
-      unawaited(logout(interrupted: true));
+      unawaited(logout(interruption: reason));
     });
   }
 
   final AuthService _service;
   late final StreamSubscription<void> _subscription;
-  late final StreamSubscription<void> _interruptions;
+  late final StreamSubscription<AuthErrorCode> _interruptions;
   AuthStatus _status = AuthStatus.unauthenticated;
   UserProfile? _user;
   AuthServiceException? _error;
   Future<UserProfile>? _pendingLogin;
   bool _isSigningOut = false;
+  bool _loggedOutNotice = false;
   bool _isRegistering = false;
   bool _disposed = false;
   int _attempt = 0;
@@ -54,6 +56,12 @@ class AuthState extends ChangeNotifier {
   /// Replaces the entire navigation stack at every access boundary, including
   /// a logout/login pair completed before the next Flutter frame.
   int get sessionRevision => _sessionRevision;
+
+  /// True once a logout the user asked for has completed, until the entry page
+  /// has confirmed it with [consumeLoggedOutNotice].
+  bool get hasLoggedOutNotice => _loggedOutNotice && !_isSigningOut;
+
+  void consumeLoggedOutNotice() => _loggedOutNotice = false;
 
   /// A fresh public form should not inherit errors from a previous attempt.
   void clearError() {
@@ -103,6 +111,7 @@ class AuthState extends ChangeNotifier {
     if (_disposed || isBusy || isAuthenticated) return false;
     final attempt = ++_attempt;
     _error = null;
+    _loggedOutNotice = false;
     _status = AuthStatus.authenticating;
     final pending = _service.login(identifier: identifier, password: password);
     _pendingLogin = pending;
@@ -127,12 +136,12 @@ class AuthState extends ChangeNotifier {
     }
   }
 
-  Future<void> logout({bool interrupted = false}) async {
+  /// [interruption] is the reason a session ended without the user asking.
+  Future<void> logout({AuthErrorCode? interruption}) async {
     if (_disposed || _isSigningOut || _isRegistering) return;
     _isSigningOut = true;
-    _error = interrupted
-        ? const AuthServiceException(AuthErrorCode.sessionInterrupted)
-        : null;
+    _error = interruption == null ? null : AuthServiceException(interruption);
+    _loggedOutNotice = interruption == null && isAuthenticated;
     final pending = _pendingLogin;
     _revokeAccess();
     notifyListeners();
@@ -149,12 +158,13 @@ class AuthState extends ChangeNotifier {
       await _service.logout();
     } catch (error) {
       if (!_disposed) {
-        _error = interrupted
+        _error = interruption != null
             ? AuthServiceException(
-                AuthErrorCode.sessionInterrupted,
+                interruption,
                 cleanupCode: _asAuthError(error).code,
               )
             : _asAuthError(error);
+        _loggedOutNotice = false;
       }
     } finally {
       _isSigningOut = false;

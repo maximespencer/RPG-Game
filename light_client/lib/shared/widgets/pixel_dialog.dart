@@ -13,7 +13,6 @@ Future<bool> showPixelConfirmation(
           message: message,
           backgroundColor: AppTheme.lightBlue,
           textColor: Colors.black,
-          shadowColor: Colors.white,
           actions: [
             _DialogAction(label: 'Annuler', color: Colors.white, result: false),
             _DialogAction(
@@ -27,21 +26,58 @@ Future<bool> showPixelConfirmation(
       false;
 }
 
-Future<void> showPixelError(
+/// Same four variants as the heavy client's alert modal.
+enum PixelAlertType {
+  error(Color(0xFFFFD6D6), Color(0xFF7A0000), Color(0xFFFF4D4D), Colors.white),
+  success(
+    Color(0xFFD6FFD6),
+    Color(0xFF007A00),
+    Color(0xFF4DFF4D),
+    Colors.black,
+  ),
+  warning(
+    Color(0xFFFFF1C2),
+    Color(0xFFA36A00),
+    Color(0xFFFFD966),
+    Color(0xFF5A3F00),
+  ),
+  info(Color(0xFFD9EAFF), Color(0xFF003366), Color(0xFF40FFC9), Colors.black);
+
+  const PixelAlertType(
+    this.background,
+    this.text,
+    this.button,
+    this.buttonText,
+  );
+
+  final Color background;
+  final Color text;
+  final Color button;
+  final Color buttonText;
+}
+
+Future<void> showPixelError(BuildContext context, {required String message}) =>
+    showPixelAlert(context, message: message);
+
+Future<void> showPixelAlert(
   BuildContext context, {
   required String message,
+  PixelAlertType type = PixelAlertType.error,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => _PixelDialog(
       message: message,
-      backgroundColor: const Color(0xFFFFD6D6),
-      textColor: const Color(0xFF7A0000),
-      shadowColor: const Color(0xFFFFB3B3),
+      backgroundColor: type.background,
+      textColor: type.text,
       rounded: true,
-      actions: const [
-        _DialogAction(label: 'OK', color: Color(0xFFFF4D4D)),
+      actions: [
+        _DialogAction(
+          label: 'OK',
+          color: type.button,
+          textColor: type.buttonText,
+        ),
       ],
     ),
   );
@@ -52,7 +88,6 @@ class _PixelDialog extends StatelessWidget {
     required this.message,
     required this.backgroundColor,
     required this.textColor,
-    required this.shadowColor,
     required this.actions,
     this.rounded = false,
   });
@@ -60,7 +95,6 @@ class _PixelDialog extends StatelessWidget {
   final String message;
   final Color backgroundColor;
   final Color textColor;
-  final Color shadowColor;
   final List<_DialogAction> actions;
   final bool rounded;
 
@@ -79,7 +113,14 @@ class _PixelDialog extends StatelessWidget {
             color: backgroundColor,
             border: Border.all(color: Colors.black, width: 3),
             borderRadius: rounded ? BorderRadius.circular(12) : null,
-            boxShadow: [BoxShadow(color: shadowColor, offset: const Offset(9, 9))],
+            // A darker shade of the fill: a same-tint shadow read as a second,
+            // stacked popup, and a black one vanished on the dark background.
+            boxShadow: [
+              BoxShadow(
+                color: Color.lerp(backgroundColor, Colors.black, 0.35)!,
+                offset: const Offset(9, 9),
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -110,7 +151,7 @@ class _PixelDialog extends StatelessWidget {
     return OutlinedButton(
       onPressed: () => Navigator.of(context).pop(action.result),
       style: OutlinedButton.styleFrom(
-        foregroundColor: action.label == 'OK' ? Colors.white : Colors.black,
+        foregroundColor: action.textColor,
         backgroundColor: action.color,
         side: const BorderSide(color: Colors.black, width: 3),
         shape: RoundedRectangleBorder(
@@ -127,17 +168,20 @@ class _PixelDialog extends StatelessWidget {
     final baseStyle = rounded
         ? GoogleFonts.pixelifySans()
         : GoogleFonts.spaceMono();
-    return baseStyle.copyWith(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w800,
-    );
+    return baseStyle.copyWith(fontSize: fontSize, fontWeight: FontWeight.w800);
   }
 }
 
 class _DialogAction {
-  const _DialogAction({required this.label, required this.color, this.result});
+  const _DialogAction({
+    required this.label,
+    required this.color,
+    this.textColor = Colors.black,
+    this.result,
+  });
 
   final String label;
   final Color color;
+  final Color textColor;
   final bool? result;
 }

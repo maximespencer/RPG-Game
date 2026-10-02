@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/app/app.dart';
+import 'package:flutter_application_1/features/auth/auth_field_status.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
 import 'package:flutter_application_1/features/auth/avatar_selection.dart';
@@ -159,8 +160,11 @@ void main() {
       await enter(tester, 'login-identifier', 'testName');
       await enter(tester, 'login-password', 'password');
       await tap(tester, 'login-button');
-      expect(key('auth-error'), findsOneWidget);
+      expect(find.text('OK'), findsOneWidget);
       expect(find.text('Créer une partie'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(auth.error, isNull);
       service.onLogin = null;
       await tap(tester, 'login-button');
       expect(find.text('Créer une partie'), findsOneWidget);
@@ -315,9 +319,13 @@ void main() {
     oldResult.complete(false);
     await tester.pump();
     expect(
-      tester.widget<Text>(key('username-availability')).data,
-      'Disponible',
+      tester
+          .widget<FieldStatusIcon>(key('username-availability'))
+          .status
+          ?.isValid,
+      isTrue,
     );
+    expect(find.byIcon(Icons.check), findsOneWidget);
   });
 
   testWidgets('availability distinguishes duplicates from request failures', (
@@ -331,11 +339,17 @@ void main() {
     await enter(tester, 'signup-username', 'testName');
     await tester.pump(const Duration(milliseconds: 401));
     await tester.pump();
-    expect(tester.widget<Text>(key('email-availability')).data, 'Déjà utilisé');
+    final email = tester.widget<FieldStatusIcon>(key('email-availability'));
+    expect(email.status?.isValid, isFalse);
+    expect(email.status?.message, 'Un compte existe déjà avec ce courriel.');
     expect(
-      tester.widget<Text>(key('username-availability')).data,
-      contains('Vérification indisponible'),
+      tester
+          .widget<FieldStatusIcon>(key('username-availability'))
+          .status
+          ?.isValid,
+      isNull,
     );
+    expect(find.textContaining('Vérification indisponible'), findsOneWidget);
   });
 
   testWidgets(
@@ -351,4 +365,89 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  Future<void> logIn(WidgetTester tester) async {
+    await open(tester, 'login');
+    await enter(tester, 'login-identifier', 'testName');
+    await enter(tester, 'login-password', 'password');
+    await tap(tester, 'login-button');
+    expect(find.text('Créer une partie'), findsOneWidget);
+  }
+
+  testWidgets('a requested logout is confirmed by a modal once', (
+    tester,
+  ) async {
+    await logIn(tester);
+    await auth.logout();
+    await tester.pumpAndSettle();
+    expect(find.text('Vous avez été déconnecté.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vous avez été déconnecté.'), findsNothing);
+    expect(key('welcome-login-button'), findsOneWidget);
+  });
+
+  testWidgets('a session ended by Supabase is announced as expired', (
+    tester,
+  ) async {
+    await logIn(tester);
+    service.events.add(null);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Votre session a expiré'), findsOneWidget);
+    expect(find.text('Vous avez été déconnecté.'), findsNothing);
+  });
+
+  testWidgets('signup marks an invalid email and a mismatch inside fields', (
+    tester,
+  ) async {
+    await open(tester, 'signup');
+    await enter(tester, 'signup-email', 'not-an-email');
+    await enter(tester, 'signup-password', 'Password123!');
+    await enter(tester, 'signup-confirmation', 'Password124!');
+    await tester.pump(const Duration(milliseconds: 401));
+    FieldStatus? status(String name) =>
+        tester.widget<FieldStatusIcon>(key(name)).status;
+    expect(status('email-availability')?.isValid, isFalse);
+    expect(status('password-status')?.isValid, isTrue);
+    expect(status('confirmation-status')?.isValid, isFalse);
+    expect(
+      status('confirmation-status')?.message,
+      'Les mots de passe ne correspondent pas.',
+    );
+  });
+
+  testWidgets('no space can be typed in any signup or login field', (
+    tester,
+  ) async {
+    String text(String name) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: key(name),
+            matching: find.byType(TextField),
+            matchRoot: true,
+          ),
+        )
+        .controller!
+        .text;
+
+    await open(tester, 'signup');
+    await enter(tester, 'signup-email', ' a b@c.test ');
+    await enter(tester, 'signup-username', 'te st');
+    await enter(tester, 'signup-password', 'Password 123!');
+    await enter(tester, 'signup-confirmation', 'Password 123!');
+    expect(text('signup-email'), 'ab@c.test');
+    expect(text('signup-username'), 'test');
+    expect(text('signup-password'), 'Password123!');
+    expect(text('signup-confirmation'), 'Password123!');
+    expect(
+      tester.widget<FieldStatusIcon>(key('password-status')).status?.isValid,
+      isTrue,
+    );
+
+    await tap(tester, 'signup-login-link');
+    await enter(tester, 'login-identifier', ' test ');
+    await enter(tester, 'login-password', 'Pass word1!');
+    expect(text('login-identifier'), 'test');
+    expect(text('login-password'), 'Password1!');
+  });
 }

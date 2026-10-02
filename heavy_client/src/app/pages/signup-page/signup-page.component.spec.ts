@@ -122,4 +122,63 @@ describe('SignupPageComponent', () => {
     expect(component.errorMessage).toBe(AuthMessages.EmailTaken);
     expect(component.isSubmitting).toBeFalse();
   });
+
+  describe('username normalization', () => {
+    it('should treat a whitespace-only username as empty', async () => {
+      component.username = '     ';
+      await component.onUsernameBlur();
+      expect(component.usernameError).toBe(AuthMessages.UsernameRequired);
+      expect(supabaseServiceSpy.checkUsernameAvailable).not.toHaveBeenCalled();
+    });
+
+    it('should count the length without the surrounding whitespace', async () => {
+      component.username = '  ab  ';
+      await component.onUsernameBlur();
+      expect(component.usernameError).toBe(AuthMessages.UsernameTooShort);
+    });
+
+    it('should reject whitespace inside the username', async () => {
+      component.username = 'a b';
+      await component.onUsernameBlur();
+      expect(component.usernameError).toBe(AuthMessages.UsernameHasWhitespace);
+    });
+
+    it('should check availability of, and sign up with, the trimmed username', async () => {
+      component.email = '  a@b.com ';
+      supabaseServiceSpy.checkEmailAvailable.and.resolveTo(true);
+      await component.onEmailBlur();
+      component.username = '  Player  ';
+      supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
+      await component.onUsernameBlur();
+      component.password = 'Password123!';
+      component.confirmPassword = 'Password123!';
+      component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+      supabaseServiceSpy.signUpWithProfile.and.resolveTo('id');
+
+      await component.submit();
+
+      expect(supabaseServiceSpy.checkUsernameAvailable).toHaveBeenCalledWith('Player');
+      expect(supabaseServiceSpy.checkEmailAvailable).toHaveBeenCalledWith('a@b.com');
+      expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'Player', AvatarEnum.Avatar1);
+    });
+
+    // Regression: an older, slower lookup used to overwrite the answer for what is in the field now.
+    it('should ignore an availability answer for a username the user has since changed', async () => {
+      let answerFirst!: (available: boolean) => void;
+      supabaseServiceSpy.checkUsernameAvailable.and.returnValues(
+        new Promise<boolean>((resolve) => (answerFirst = resolve)),
+        Promise.resolve(false),
+      );
+
+      component.username = 'freeName';
+      const first = component.onUsernameBlur();
+      component.username = 'takenName';
+      await component.onUsernameBlur();
+      answerFirst(true);
+      await first;
+
+      expect(component.usernameError).toBe(AuthMessages.UsernameTaken);
+      expect(component.usernameAvailable).toBeFalse();
+    });
+  });
 });

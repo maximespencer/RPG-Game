@@ -1,5 +1,7 @@
 :host {
   --drawer-panel-width: 380px;
+  // The panel tucks this far under the tab (see .chat-panel margin-left).
+  --drawer-panel-overlap: 10px;
   display: contents;
 }
 
@@ -17,11 +19,13 @@
 // edge) remains on-screen, flush with the viewport edge. Opening it slides the
 // entire unit left, dragging the tab along to the panel's now-visible left edge -
 // as if the tab had been physically pulled out and the panel followed it.
+// Shifting by the full panel width pushed the overlap off-screen too, clipping the tab's right
+// edge; the panel's visible width keeps the tab whole.
 .chat-drawer {
   display: flex;
   flex-direction: row;
   align-items: center;
-  transform: translateX(var(--drawer-panel-width));
+  transform: translateX(calc(var(--drawer-panel-width) - var(--drawer-panel-overlap)));
   transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -59,7 +63,7 @@
   width: var(--drawer-panel-width);
   height: 65vh;
   max-height: 620px;
-  margin-left: -10px;
+  margin-left: calc(-1 * var(--drawer-panel-overlap));
   display: flex;
   flex-direction: column;
   background: rgba(20, 20, 40, 0.75);
@@ -69,6 +73,14 @@
   border-radius: 10px 0 0 10px;
   box-shadow: -4px 4px 20px rgba(0, 0, 0, 0.4);
   overflow: hidden;
+  // Closed, the overlap now sits on-screen behind the tab: hide the panel once it has slid away.
+  visibility: hidden;
+  transition: visibility 0s linear 0.32s;
+}
+
+.chat-drawer.open .chat-panel {
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .panel-header {

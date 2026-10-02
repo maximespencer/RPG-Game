@@ -17,6 +17,9 @@ export class AuthStateService {
   // Why a stored session was not let back in, kept until the welcome page shows it: without it the
   // user lands on the public page with no idea they were ever signed in.
   private restoreFailure: AuthMessages | null = null;
+  // A second click on "Se déconnecter" joins the logout already under way instead of starting one
+  // that SupabaseService refuses (it allows one auth operation at a time) and leaves uncaught.
+  private logoutInProgress: Promise<void> | null = null;
 
   constructor(
     private readonly supabaseService: SupabaseService,
@@ -56,6 +59,18 @@ export class AuthStateService {
     this.refreshVersion++;
     if (profile) this.restoreFailure = null;
     this.currentUser$.next(profile);
+  }
+
+  logOut(): Promise<void> {
+    this.logoutInProgress ??= (async () => {
+      try {
+        await this.supabaseService.signOut();
+        this.setCurrentUser(null);
+      } finally {
+        this.logoutInProgress = null;
+      }
+    })();
+    return this.logoutInProgress;
   }
 
   // One-shot: the message is shown once, not on every later visit to the welcome page.

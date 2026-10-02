@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import 'auth_service_exception.dart';
 import 'avatar_selection.dart';
 
@@ -12,16 +14,33 @@ abstract final class RegistrationRules {
       email.length <= 254 &&
       RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email);
 
+  /// No whitespace anywhere, like the heavy client.
   static bool isUsernameValid(String username) =>
-      username.length >= 3 && username.length <= 15;
+      username.length >= 3 &&
+      username.length <= 15 &&
+      !_whitespace.hasMatch(username);
 
+  /// Passwords may not contain whitespace either.
   static bool isPasswordValid(String password) =>
       password.length >= 8 &&
       password.length <= 72 &&
       RegExp(r'[A-Z]').hasMatch(password) &&
       RegExp(r'[a-z]').hasMatch(password) &&
       RegExp(r'[0-9]').hasMatch(password) &&
-      RegExp(r'[^A-Za-z0-9]').hasMatch(password);
+      hasSpecialCharacter(password) &&
+      !_whitespace.hasMatch(password);
+
+  /// A space is not a special character: passwords refuse it outright.
+  static bool hasSpecialCharacter(String password) =>
+      RegExp(r'[^A-Za-z0-9\s]').hasMatch(password);
+
+  static final _whitespace = RegExp(r'\s');
+
+  /// For every email, username and password field: a space, typed or pasted,
+  /// never lands. The validators above still refuse one that arrives otherwise.
+  static final noWhitespaceInput = <TextInputFormatter>[
+    FilteringTextInputFormatter.deny(_whitespace),
+  ];
 
   static void validate({
     required String email,

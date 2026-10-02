@@ -451,4 +451,36 @@ describe('ChatBoxComponent', () => {
       expect(event.preventDefault).toHaveBeenCalled();
     });
   });
+
+  describe('draft handling', () => {
+    beforeEach(() => {
+      component.ngOnChanges({ roomId: { currentValue: 'room-one', previousValue: null, firstChange: true, isFirstChange: () => true } });
+      socketServiceSpy.sendMessage.calls.reset();
+    });
+
+    it('should disable Envoyer and send nothing for a whitespace-only draft', () => {
+      component['newMessage'] = '    ';
+      fixture.detectChanges();
+      const send = fixture.nativeElement.querySelector('.send-button') as HTMLButtonElement;
+      expect(send.disabled).toBeTrue();
+      component['sendMessage']();
+      expect(socketServiceSpy.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('should send the message trimmed', () => {
+      component['newMessage'] = '   hello there   ';
+      component['sendMessage']();
+      expect(socketServiceSpy.sendMessage).toHaveBeenCalledWith('room-one', jasmine.objectContaining({ content: 'hello there' }));
+    });
+
+    // Regression: rows were tracked by an HH:MM:SS timestamp, so a burst within one second collided (NG0955).
+    it('should render every message of a same-second burst', () => {
+      const time = '12:00:00';
+      const burstSize = 3;
+      for (let i = 0; i < burstSize; i++) mockMessage$.next({ sender: 'p', content: `burst ${i}`, time });
+      fixture.detectChanges();
+      const contents = Array.from(fixture.nativeElement.querySelectorAll('.content') as NodeListOf<HTMLElement>).map((el) => el.textContent);
+      expect(contents.filter((c) => c?.startsWith('burst')).length).toBe(burstSize);
+    });
+  });
 });

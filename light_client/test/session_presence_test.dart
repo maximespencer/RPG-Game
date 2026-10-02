@@ -30,7 +30,7 @@ void main() {
   test(
     'a lost socket reports one interruption and cannot restore the session',
     () async {
-      final events = <void>[];
+      final events = <AuthErrorCode>[];
       final subscription = presence.interruptions.listen(events.add);
       addTearDown(subscription.cancel);
       final operation = presence.start('test-token');
@@ -39,15 +39,28 @@ void main() {
       socket.loseConnection();
       socket.loseConnection();
       await Future<void>.delayed(Duration.zero);
-      expect(events, hasLength(1));
+      expect(events, [AuthErrorCode.sessionInterrupted]);
       expect(presence.connected, isFalse);
       socket.reply!({'ok': true});
       expect(presence.connected, isFalse);
     },
   );
 
+  test('a server revocation reports the session as revoked', () async {
+    final events = <AuthErrorCode>[];
+    final subscription = presence.interruptions.listen(events.add);
+    addTearDown(subscription.cancel);
+    final operation = presence.start('test-token');
+    socket.reply!({'ok': true});
+    await operation;
+    socket.handlers['sessionRevoked']!(null);
+    socket.loseConnection();
+    await Future<void>.delayed(Duration.zero);
+    expect(events, [AuthErrorCode.sessionRevoked]);
+  });
+
   test('an intentional stop emits no interruption', () async {
-    final events = <void>[];
+    final events = <AuthErrorCode>[];
     final subscription = presence.interruptions.listen(events.add);
     addTearDown(subscription.cancel);
     final operation = presence.start('test-token');

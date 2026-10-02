@@ -1,16 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
 import 'package:flutter_application_1/features/auth/session_presence.dart';
 
 class FakeSessionPresence implements SessionPresence {
-  final events = StreamController<void>.broadcast(sync: true);
+  final events = StreamController<AuthErrorCode>.broadcast(sync: true);
   Future<void> Function()? onStart;
   String? token;
   int starts = 0;
   @override
   bool connected = false;
   @override
-  Stream<void> get interruptions => events.stream;
+  Stream<AuthErrorCode> get interruptions => events.stream;
   @override
   Future<void> start(String accessToken) async {
     starts++;
@@ -19,9 +20,9 @@ class FakeSessionPresence implements SessionPresence {
     connected = true;
   }
 
-  void interrupt() {
+  void interrupt([AuthErrorCode reason = AuthErrorCode.sessionInterrupted]) {
     connected = false;
-    events.add(null);
+    events.add(reason);
   }
 
   @override
