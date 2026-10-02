@@ -58,8 +58,29 @@ describe('ProfilePictureSelectorComponent', () => {
   it('should close the picker on escape', () => {
     component.openPicker();
     expect(component.isPickerOpen).toBeTrue();
-    component.onEscape();
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(component.isPickerOpen).toBeFalse();
+  });
+
+  // Regression: focus used to stay on the trigger behind the overlay, so Enter/Tab reached the page underneath.
+  it('should move focus into the picker when it opens and give it back to the trigger when it closes', () => {
+    const trigger = fixture.debugElement.nativeElement.querySelector('.profile-picture-trigger') as HTMLButtonElement;
+    trigger.focus();
+    component.openPicker();
+    expect(document.activeElement?.closest('[role="dialog"]')).not.toBeNull();
+    component.closePicker();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  // Regression: pictures were bare <img> elements, so a keyboard user could not pick one at all.
+  it('should render pictures as buttons, with taken ones disabled', () => {
+    component.avatars[1].isTaken = true;
+    component.openPicker();
+    const buttons = document.body.querySelectorAll('.gallery button') as NodeListOf<HTMLButtonElement>;
+    expect(buttons.length).toBe(component.avatars.length);
+    expect(buttons[0].disabled).toBeFalse();
+    expect(buttons[1].disabled).toBeTrue();
   });
 
   it('should close the picker when the overlay backdrop is clicked', () => {

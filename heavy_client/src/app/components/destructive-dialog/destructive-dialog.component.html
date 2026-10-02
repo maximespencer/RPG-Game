@@ -1,5 +1,5 @@
 <div class="dialog-backdrop" (click)="onCancel()">
-  <div class="dialog-box" (click)="$event.stopPropagation()">
+  <div class="dialog-box" appModal (modalEscape)="showCancelButton && onCancel()" (click)="$event.stopPropagation()">
     <p>{{ message }}</p>
     <div class="dialog-actions">
       @if (showCancelButton) {

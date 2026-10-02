@@ -6,6 +6,7 @@ import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.com
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { PlayerCardComponent } from '@app/components/player-card/player-card.component';
 import { VirtualPlayerFormComponent } from '@app/components/virtual-player-form/virtual-player-form.component';
+import { ModalDirective } from '@app/directives/modal/modal.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
@@ -17,7 +18,7 @@ import { Subject } from 'rxjs';
 
 @Component({
   selector: 'app-wait-page',
-  imports: [PageHeaderComponent, PlayerCardComponent, MatIconModule, AlertModalComponent, CommonModule, VirtualPlayerFormComponent],
+  imports: [PageHeaderComponent, PlayerCardComponent, MatIconModule, AlertModalComponent, CommonModule, VirtualPlayerFormComponent, ModalDirective],
   templateUrl: './wait-page.component.html',
   styleUrls: ['./wait-page.component.scss']
 })

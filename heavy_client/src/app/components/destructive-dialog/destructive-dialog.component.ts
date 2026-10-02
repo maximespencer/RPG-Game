@@ -1,8 +1,9 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ModalDirective } from '@app/directives/modal/modal.directive';
 
 @Component({
   selector: 'app-destructive-dialog',
-  imports: [],
+  imports: [ModalDirective],
   templateUrl: './destructive-dialog.component.html',
   styleUrl: './destructive-dialog.component.scss'
 })

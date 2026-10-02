@@ -120,4 +120,32 @@ describe('AlertModalComponent', () => {
     tick(1);
     expect(component.action.emit).toHaveBeenCalledWith('close');
   }));
+
+  describe('keyboard', () => {
+    // Regression: focus stayed on the form behind the alert, so Enter re-submitted it instead of dismissing.
+    it('should move focus to the alert button when it appears', () => {
+      component.message = 'Test message';
+      fixture.detectChanges();
+      expect(document.activeElement?.textContent?.trim()).toBe('OK');
+    });
+
+    it('should emit close on Escape when the alert offers a close button', () => {
+      spyOn(component.action, 'emit');
+      component.message = 'Test message';
+      fixture.detectChanges();
+      const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(component.action.emit).toHaveBeenCalledWith('close');
+    });
+
+    it('should not dismiss a choice-only alert on Escape', () => {
+      spyOn(component.action, 'emit');
+      component.buttons = [{ label: 'A', action: 'a' }, { label: 'B', action: 'b' }];
+      component.message = 'Pick one';
+      fixture.detectChanges();
+      const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(component.action.emit).not.toHaveBeenCalled();
+    });
+  });
 });

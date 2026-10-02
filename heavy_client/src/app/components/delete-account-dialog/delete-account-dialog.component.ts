@@ -1,10 +1,11 @@
 import { Component, EventEmitter, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DELETE_CONFIRMATION_KEYWORD } from '@app/consts/auth-consts';
+import { ModalDirective } from '@app/directives/modal/modal.directive';
 
 @Component({
   selector: 'app-delete-account-dialog',
-  imports: [FormsModule],
+  imports: [FormsModule, ModalDirective],
   templateUrl: './delete-account-dialog.component.html',
   styleUrl: './delete-account-dialog.component.scss',
 })

@@ -1,6 +1,6 @@
 @if (message) {
   <div class="modal-overlay">
-    <div class="modal-content" [ngClass]="type">
+    <div class="modal-content" [ngClass]="type" appModal aria-live="assertive" (modalEscape)="handleEscape()">
       <p>{{ message }}</p>
 
       @if (!autoClose) {
