@@ -4,6 +4,8 @@ enum AuthErrorCode {
   emailNotConfirmed,
   networkError,
   sessionInterrupted,
+  sessionRevoked,
+  sessionExpired,
   serverError,
   profileUnavailable,
   operationInProgress,

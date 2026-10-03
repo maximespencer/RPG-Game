@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'auth_feedback.dart';
 import 'auth_avatar_picker.dart';
+import 'auth_field_status.dart';
 import 'auth_password_rules.dart';
 import 'auth_visuals.dart';
 import 'auth_page_scaffold.dart';
@@ -29,8 +30,8 @@ class _SignupPageState extends State<SignupPage> {
   Timer? _usernameTimer;
   int _emailCheck = 0;
   int _usernameCheck = 0;
-  String? _emailFeedback;
-  String? _usernameFeedback;
+  FieldStatus? _emailFeedback;
+  FieldStatus? _usernameFeedback;
   AvatarSelection? _avatar;
   bool _submitted = false;
   bool _showPassword = false;
@@ -53,21 +54,33 @@ class _SignupPageState extends State<SignupPage> {
       _emailTimer?.cancel();
       _emailCheck++;
       setState(() => _emailFeedback = null);
-      if (!RegistrationRules.isEmailValid(value)) return;
+      if (value.isEmpty) return;
       final version = _emailCheck;
       _emailTimer = Timer(
         const Duration(milliseconds: 400),
-        () => _checkAvailability(auth, value, email: true, version: version),
+        () => RegistrationRules.isEmailValid(value)
+            ? _checkAvailability(auth, value, email: true, version: version)
+            : setState(
+                () => _emailFeedback = const FieldStatus.invalid(
+                  'Ce courriel ne semble pas valide.',
+                ),
+              ),
       );
     } else {
       _usernameTimer?.cancel();
       _usernameCheck++;
       setState(() => _usernameFeedback = null);
-      if (!RegistrationRules.isUsernameValid(value)) return;
+      if (value.isEmpty) return;
       final version = _usernameCheck;
       _usernameTimer = Timer(
         const Duration(milliseconds: 400),
-        () => _checkAvailability(auth, value, email: false, version: version),
+        () => RegistrationRules.isUsernameValid(value)
+            ? _checkAvailability(auth, value, email: false, version: version)
+            : setState(
+                () => _usernameFeedback = const FieldStatus.invalid(
+                  'Le pseudonyme doit contenir de 3 à 15 caractères.',
+                ),
+              ),
       );
     }
   }
@@ -79,26 +92,37 @@ class _SignupPageState extends State<SignupPage> {
     required int version,
   }) async {
     if (!mounted || auth.isBusy) return;
-    void publish(String message) {
+    void publish(FieldStatus? status) {
       if (!mounted || version != (email ? _emailCheck : _usernameCheck)) return;
       setState(() {
         if (email) {
-          _emailFeedback = message;
+          _emailFeedback = status;
         } else {
-          _usernameFeedback = message;
+          _usernameFeedback = status;
         }
       });
     }
 
-    publish('Vérification en cours…');
     try {
       final available = email
           ? await auth.checkEmailAvailable(value)
           : await auth.checkUsernameAvailable(value);
-      publish(available ? 'Disponible' : 'Déjà utilisé');
+      publish(
+        available
+            ? FieldStatus.valid(
+                email ? 'Courriel disponible' : 'Pseudonyme disponible',
+              )
+            : FieldStatus.invalid(
+                email
+                    ? 'Un compte existe déjà avec ce courriel.'
+                    : 'Ce pseudonyme est déjà utilisé.',
+              ),
+      );
     } catch (_) {
       publish(
-        'Vérification indisponible. Elle sera réessayée à la soumission.',
+        const FieldStatus.unknown(
+          'Vérification indisponible. Elle sera réessayée à la soumission.',
+        ),
       );
     }
   }
@@ -138,6 +162,7 @@ class _SignupPageState extends State<SignupPage> {
               const AuthFieldLabel('Courriel'),
               TextFormField(
                 key: const ValueKey('signup-email'),
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 controller: _email,
                 style: AuthVisuals.input,
                 enabled: !auth.isBusy,
@@ -151,16 +176,20 @@ class _SignupPageState extends State<SignupPage> {
                     RegistrationRules.isEmailValid(value ?? '')
                     ? null
                     : 'Entrez un courriel valide.',
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'nom@domaine.com',
                   counterText: '',
+                  suffixIcon: FieldStatusIcon(
+                    _emailFeedback,
+                    key: const ValueKey('email-availability'),
+                  ),
                 ),
               ),
-              if (_emailFeedback != null)
-                Text(
-                  _emailFeedback!,
-                  key: const ValueKey('email-availability'),
-                ),
+              if (_emailFeedback case FieldStatus(
+                isValid: null,
+                :final message,
+              ))
+                Text(message),
               const SizedBox(height: 24),
               const AuthFieldLabel('Pseudonyme'),
               TextFormField(
@@ -169,6 +198,7 @@ class _SignupPageState extends State<SignupPage> {
                 style: AuthVisuals.input,
                 enabled: !auth.isBusy,
                 maxLength: 15,
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newUsername],
                 autocorrect: false,
@@ -177,20 +207,25 @@ class _SignupPageState extends State<SignupPage> {
                     RegistrationRules.isUsernameValid(value ?? '')
                     ? null
                     : 'Utilisez de 3 à 15 caractères.',
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: '3 à 15 caractères',
                   counterText: '',
+                  suffixIcon: FieldStatusIcon(
+                    _usernameFeedback,
+                    key: const ValueKey('username-availability'),
+                  ),
                 ),
               ),
-              if (_usernameFeedback != null)
-                Text(
-                  _usernameFeedback!,
-                  key: const ValueKey('username-availability'),
-                ),
+              if (_usernameFeedback case FieldStatus(
+                isValid: null,
+                :final message,
+              ))
+                Text(message),
               const SizedBox(height: 24),
               const AuthFieldLabel('Mot de passe'),
               TextFormField(
                 key: const ValueKey('signup-password'),
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 controller: _password,
                 onChanged: (_) => setState(() {}),
                 style: AuthVisuals.input,
@@ -208,16 +243,35 @@ class _SignupPageState extends State<SignupPage> {
                 decoration: InputDecoration(
                   hintText: 'Mot de passe',
                   counterText: '',
-                  suffixIcon: IconButton(
-                    tooltip: _showPassword
-                        ? 'Masquer le mot de passe'
-                        : 'Afficher le mot de passe',
-                    onPressed: auth.isBusy
-                        ? null
-                        : () => setState(() => _showPassword = !_showPassword),
-                    icon: Icon(
-                      _showPassword ? Icons.visibility_off : Icons.visibility,
-                    ),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FieldStatusIcon(
+                        _password.text.isEmpty
+                            ? null
+                            : RegistrationRules.isPasswordValid(_password.text)
+                            ? const FieldStatus.valid('Mot de passe valide')
+                            : const FieldStatus.invalid(
+                                'Le mot de passe ne respecte pas les critères ci-dessous.',
+                              ),
+                        key: const ValueKey('password-status'),
+                      ),
+                      IconButton(
+                        tooltip: _showPassword
+                            ? 'Masquer le mot de passe'
+                            : 'Afficher le mot de passe',
+                        onPressed: auth.isBusy
+                            ? null
+                            : () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -227,6 +281,7 @@ class _SignupPageState extends State<SignupPage> {
               const AuthFieldLabel('Confirmer le mot de passe'),
               TextFormField(
                 key: const ValueKey('signup-confirmation'),
+                inputFormatters: RegistrationRules.noWhitespaceInput,
                 controller: _confirmation,
                 onChanged: (_) => setState(() {}),
                 style: AuthVisuals.input,
@@ -244,20 +299,37 @@ class _SignupPageState extends State<SignupPage> {
                 decoration: InputDecoration(
                   hintText: 'Confirmer le mot de passe',
                   counterText: '',
-                  suffixIcon: IconButton(
-                    tooltip: _showConfirmation
-                        ? 'Masquer la confirmation'
-                        : 'Afficher la confirmation',
-                    onPressed: auth.isBusy
-                        ? null
-                        : () => setState(
-                            () => _showConfirmation = !_showConfirmation,
-                          ),
-                    icon: Icon(
-                      _showConfirmation
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                    ),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FieldStatusIcon(
+                        _confirmation.text.isEmpty
+                            ? null
+                            : _confirmation.text == _password.text
+                            ? const FieldStatus.valid(
+                                'Les mots de passe correspondent',
+                              )
+                            : const FieldStatus.invalid(
+                                'Les mots de passe ne correspondent pas.',
+                              ),
+                        key: const ValueKey('confirmation-status'),
+                      ),
+                      IconButton(
+                        tooltip: _showConfirmation
+                            ? 'Masquer la confirmation'
+                            : 'Afficher la confirmation',
+                        onPressed: auth.isBusy
+                            ? null
+                            : () => setState(
+                                () => _showConfirmation = !_showConfirmation,
+                              ),
+                        icon: Icon(
+                          _showConfirmation
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

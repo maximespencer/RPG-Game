@@ -376,46 +376,15 @@ describe('SupabaseService', () => {
       expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
     });
 
-    it('should tell the user when to retry after claim_session refuses a still-running lease', async () => {
-      rpcSpy.and.callFake((fn: string) => {
-        if (fn === 'resolve_login_email') return Promise.resolve({ data: 'a@b.com', error: null });
-        if (fn === 'claim_session') return Promise.resolve({ data: null, error: { message: 'ACCOUNT_ALREADY_ONLINE' } });
-        if (fn === 'session_retry_after') return Promise.resolve({ data: 31, error: null });
-        throw new Error(`Unexpected RPC: ${fn}`);
-      });
-      authSpy.signInWithPassword.and.resolveTo({ error: null });
-
-      await expectAsync(service.signInWithPassword('a@b.com', 'password123')).toBeRejectedWithError(
-        `${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', '31')}`,
-      );
-      expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
-    });
-
-    it('preserves an existing online local session, and says how long it has left', async () => {
+    it('preserves an existing online local session and refuses the login', async () => {
       authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
       spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
-      rpcSpy.and.callFake((name: string) => {
-        if (name === 'session_retry_after') return Promise.resolve({ data: 12, error: null });
-        throw new Error(`Unexpected RPC: ${name}`);
-      });
-
-      await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(
-        `${AuthMessages.AlreadyConnectedElsewhere} ${AuthMessages.SessionRetryIn.replace('{seconds}', '12')}`,
-      );
-
-      // Reading the countdown is the only thing allowed here: the stored JWT is what
-      // release_session() is fenced on, so a refused login must leave the session untouched.
-      expect(rpcSpy).toHaveBeenCalledOnceWith('session_retry_after');
-      expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
-      expect(authSpy.signOut).not.toHaveBeenCalled();
-    });
-
-    it('still refuses an existing online local session when the countdown cannot be read', async () => {
-      authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
-      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
-      rpcSpy.and.resolveTo({ data: null, error: { message: 'offline' } });
 
       await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.AlreadyConnectedElsewhere);
+
+      // The stored JWT is what release_session() is fenced on, so a refused login must leave the
+      // session untouched.
+      expect(rpcSpy).not.toHaveBeenCalled();
       expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
       expect(authSpy.signOut).not.toHaveBeenCalled();
     });

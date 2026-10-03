@@ -91,11 +91,12 @@ class WelcomePage extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(vertical: 28),
                             child: Column(
                               children: [
-                                if (auth.isBusy || auth.error != null)
-                                  const SizedBox(
-                                    width: 400,
-                                    child: AuthFeedback(),
-                                  ),
+                                // Always mounted: it announces how the
+                                // previous session ended.
+                                const SizedBox(
+                                  width: 400,
+                                  child: AuthFeedback(),
+                                ),
                                 Wrap(
                                   alignment: WrapAlignment.center,
                                   spacing: 24,
@@ -139,10 +140,8 @@ class WelcomePage extends StatelessWidget {
                                 Wrap(
                                   alignment: WrapAlignment.center,
                                   children: [
-                                    for (
-                                      final (index, name)
-                                          in _memberNames.indexed
-                                    ) ...[
+                                    for (final (index, name)
+                                        in _memberNames.indexed) ...[
                                       Text(
                                         name,
                                         style: TextStyle(

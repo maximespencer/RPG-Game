@@ -45,10 +45,29 @@ describe('ChatboxSocketService', () => {
             socketClientSpy.onObservable.and.returnValue(of({ roomId: 'room1', message: mockMsg }));
 
             service.onMessage('room1').subscribe((result) => {
-                expect(result).toEqual(mockMsg);
+                expect(result).toEqual(jasmine.objectContaining({ sender: 'Player', content: 'hello' }));
                 expect(socketClientSpy.onObservable).toHaveBeenCalledWith(ChatEvents.ReceiveMessage);
                 done();
             });
+        });
+
+        // Regression: the sender's wall-clock time was shown as-is, so players in other time zones saw
+        // the sender's hour instead of their own.
+        it('should stamp a received message with the receiver local time, not the sender time', () => {
+            const arrival = new Date('2026-01-01T09:08:07'); // no "Z": local time, so this holds in any time zone
+            jasmine.clock().install();
+            jasmine.clock().mockDate(arrival);
+            try {
+                const fromOtherTimeZone: ChatMessage = { sender: 'Player', content: 'hello', time: '23:59:59' };
+                socketClientSpy.onObservable.and.returnValue(of({ roomId: 'room1', message: fromOtherTimeZone }));
+
+                const emitted: ChatMessage[] = [];
+                service.onMessage('room1').subscribe((result) => emitted.push(result));
+
+                expect(emitted[0].time).toBe('09:08:07');
+            } finally {
+                jasmine.clock().uninstall();
+            }
         });
 
         it('should ignore ReceiveMessage events for a different room', () => {

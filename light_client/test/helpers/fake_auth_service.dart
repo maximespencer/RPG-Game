@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_application_1/features/auth/auth_service.dart';
+import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
 import 'package:flutter_application_1/features/auth/avatar_selection.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/auth/registration_result.dart';
@@ -18,7 +19,7 @@ class FakeAuthService implements AuthService {
   String? accessToken;
   final events = StreamController<void>.broadcast(sync: true);
   @override
-  Stream<void> get interruptions => const Stream.empty();
+  Stream<AuthErrorCode> get interruptions => const Stream.empty();
   Future<UserProfile> Function()? onLogin;
   Future<void> Function()? onLogout;
   Future<RegistrationResult> Function()? onRegister;

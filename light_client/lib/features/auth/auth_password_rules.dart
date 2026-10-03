@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'auth_visuals.dart';
+import 'registration_rules.dart';
 
 class AuthPasswordRules extends StatelessWidget {
   const AuthPasswordRules({required this.password, super.key});
@@ -8,14 +9,15 @@ class AuthPasswordRules extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Same five requirements as RegistrationRules and the heavy client.
+    // Same five requirements as the heavy client. Whitespace has no line: the
+    // field never accepts any (RegistrationRules.noWhitespaceInput).
     final requirements = [
       (password.length >= 8 && password.length <= 72, '8 à 72 caractères'),
       (RegExp(r'[A-Z]').hasMatch(password), 'Une lettre majuscule (A-Z)'),
       (RegExp(r'[a-z]').hasMatch(password), 'Une lettre minuscule (a-z)'),
       (RegExp(r'[0-9]').hasMatch(password), 'Un chiffre (0-9)'),
       (
-        RegExp(r'[^A-Za-z0-9]').hasMatch(password),
+        RegistrationRules.hasSpecialCharacter(password),
         'Un caractère spécial (!@\$...)',
       ),
     ];

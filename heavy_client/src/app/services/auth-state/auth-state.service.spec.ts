@@ -21,7 +21,7 @@ describe('AuthStateService', () => {
 
   beforeEach(() => {
     authStateChange$ = new Subject();
-    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['onAuthStateChange', 'getSession', 'getProfile']);
+    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['onAuthStateChange', 'getSession', 'getProfile', 'signOut']);
     supabaseServiceSpy.onAuthStateChange.and.returnValue(authStateChange$);
     supabaseServiceSpy.getSession.and.resolveTo(null);
     supabaseServiceSpy.getProfile.and.resolveTo(mockProfile);
@@ -214,5 +214,41 @@ describe('AuthStateService', () => {
     await expectAsync(service.initialize()).toBeResolved();
 
     expect(service.isAuthenticated()).toBeFalse();
+  });
+
+  describe('logOut', () => {
+    it('should sign out and clear the current user', async () => {
+      supabaseServiceSpy.signOut.and.resolveTo();
+      service.setCurrentUser(mockProfile);
+
+      await service.logOut();
+
+      expect(supabaseServiceSpy.signOut).toHaveBeenCalledTimes(1);
+      expect(service.currentUser$.value).toBeNull();
+    });
+
+    // Regression: a double click on "Se déconnecter" started a second signOut() that SupabaseService
+    // refused, surfacing as an uncaught "service indisponible" error.
+    it('should share one sign-out between calls made while it is in progress', async () => {
+      let finish!: () => void;
+      supabaseServiceSpy.signOut.and.returnValue(new Promise<void>((resolve) => (finish = resolve)));
+
+      const first = service.logOut();
+      const second = service.logOut();
+      finish();
+      await Promise.all([first, second]);
+
+      expect(second).toBe(first);
+      expect(supabaseServiceSpy.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('should allow a new logout once the previous one failed', async () => {
+      supabaseServiceSpy.signOut.and.rejectWith(new Error('down'));
+      await expectAsync(service.logOut()).toBeRejected();
+
+      supabaseServiceSpy.signOut.and.resolveTo();
+      await service.logOut();
+      expect(supabaseServiceSpy.signOut).toHaveBeenCalledTimes(2);
+    });
   });
 });

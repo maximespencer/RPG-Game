@@ -22,7 +22,7 @@
   @if (activeTab === chatboxTabs.Chat) {
     <div class="tab-content chat">
       <div class="messages" #messagesContainer>
-        @for (message of messages; track message.time) {
+        @for (message of messages; track $index) {
           <div class="message" [ngClass]="{ user: message.sender === playerName }">
             <div class="message-header">
               <span>{{ message.sender }}</span>
@@ -40,14 +40,14 @@
           [(ngModel)]="newMessage"
           [disabled]="disabled"
           maxlength="200"
-          placeholder="Enter a message..."
-          (keyup.enter)="sendMessage();"
+          placeholder="Écrire un message..."
+          (keydown.enter)="!$any($event).isComposing && sendMessage()"
           (keyup)="stopGameShortcuts($event)"
         />
         <button
           type="button"
           class="send-button"
-          [disabled]="disabled"
+          [disabled]="disabled || isDraftBlank"
           (click)="sendMessage()"
         >
           Envoyer
@@ -59,7 +59,7 @@
   @if (activeTab === chatboxTabs.Journal && isJournalActive) {
     <div class="tab-content console">
       <div class="console-output" #logsContainer>
-        @for (journalLog of visibleLogs; track journalLog.time) {
+        @for (journalLog of visibleLogs; track $index) {
           <div class="log">
             <span>> [{{ journalLog.time }}] </span>
             <span [ngClass]="journalLog.messageType">{{ journalLog.content }}</span>

@@ -3,7 +3,7 @@
   background: var(--light-blue, #cde3ff);
   color: var(--black);
   border: 3px solid var(--black);
-  box-shadow: 9px 9px 0 var(--white);
+  box-shadow: 9px 9px 0 color-mix(in srgb, var(--light-blue, #cde3ff) 65%, black);
   padding: 24px;
   text-align: center;
   width: fit-content;

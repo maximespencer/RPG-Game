@@ -24,14 +24,22 @@
 
 <ng-template #pickerTemplate>
   <div class="profile-picture-modal-overlay" (click)="closePicker()">
-    <div class="profile-picture-modal" role="dialog" aria-modal="true" aria-label="Choisissez votre avatar" (click)="$event.stopPropagation()">
+    <div class="profile-picture-modal" appModal aria-label="Choisissez votre avatar" (modalEscape)="closePicker()" (click)="$event.stopPropagation()">
       <h2 class="profile-picture-title">Choisissez votre avatar</h2>
 
       <div class="gallery">
         @for (avatar of avatars; track avatar.avatar) {
-          <div class="picture-item" [class.is-selected]="canBeSelected(avatar)" [class.taken]="avatar.isTaken">
-            <img [src]="avatar.avatar" alt="avatar" (click)="!avatar.isTaken && selectAvatar(avatar)" />
-          </div>
+          <button
+            type="button"
+            class="picture-item"
+            [class.is-selected]="canBeSelected(avatar)"
+            [class.taken]="avatar.isTaken"
+            [disabled]="avatar.isTaken"
+            [attr.aria-pressed]="canBeSelected(avatar)"
+            aria-label="avatar"
+            (click)="selectAvatar(avatar)">
+            <img [src]="avatar.avatar" alt="" />
+          </button>
         } @empty {
           <p>Aucun avatar disponible.</p>
         }

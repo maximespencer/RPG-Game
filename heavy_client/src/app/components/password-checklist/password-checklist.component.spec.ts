@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { PasswordChecklistComponent } from './password-checklist.component';
 
 describe('PasswordChecklistComponent', () => {
@@ -36,5 +37,13 @@ describe('PasswordChecklistComponent', () => {
     expect(byLabel('chiffre')?.isMet).toBeFalse();
     expect(byLabel('spécial')?.isMet).toBeFalse();
     expect(byLabel('minuscule')?.isMet).toBeTrue();
+  });
+
+  it('should not count a space as the special character, and refuse it outright', () => {
+    component.password = 'Password 123';
+    const byLabel = (needle: string) => component.checklist.find((requirement) => requirement.label.includes(needle));
+
+    expect(byLabel('spécial')?.isMet).toBeFalse();
+    expect(isPasswordValid('Password 123!')).toBeFalse();
   });
 });

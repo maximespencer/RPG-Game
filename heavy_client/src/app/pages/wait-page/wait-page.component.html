@@ -65,7 +65,7 @@
 
 @if (isVirtualFormOpen) {
   <div class="popup-backdrop" (click)="closeVirtualPlayerForm()">
-    <div class="popup-container" (click)="$event.stopPropagation()">
+    <div class="popup-container" appModal aria-label="Ajouter un joueur virtuel" (modalEscape)="closeVirtualPlayerForm()" (click)="$event.stopPropagation()">
       <app-virtual-player-form (addVirtualPlayerEvent)="handleAddVirtualPlayer($event)"></app-virtual-player-form>
     </div>
   </div>

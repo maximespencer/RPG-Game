@@ -11,6 +11,7 @@ describe('UserBadgeComponent', () => {
   let component: UserBadgeComponent;
   let fixture: ComponentFixture<UserBadgeComponent>;
   let routerSpy: jasmine.SpyObj<Router>;
+  let logOutSpy: jasmine.Spy<() => Promise<void>>;
   let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
   let currentUser$: BehaviorSubject<UserProfile | null>;
 
@@ -19,16 +20,16 @@ describe('UserBadgeComponent', () => {
   beforeEach(async () => {
     currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signOut', 'getAvatarPublicUrl']);
-    supabaseServiceSpy.signOut.and.resolveTo();
+    logOutSpy = jasmine.createSpy('logOut').and.resolveTo();
+    supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['getAvatarPublicUrl']);
     supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
 
     await TestBed.configureTestingModule({
       imports: [UserBadgeComponent],
       providers: [
         { provide: Router, useValue: routerSpy },
+        { provide: AuthStateService, useValue: { currentUser$, logOut: logOutSpy } },
         { provide: SupabaseService, useValue: supabaseServiceSpy },
-        { provide: AuthStateService, useValue: { currentUser$, setCurrentUser: jasmine.createSpy('setCurrentUser') } },
       ],
     }).compileComponents();
 
@@ -63,7 +64,7 @@ describe('UserBadgeComponent', () => {
   it('should sign out and navigate to /welcome with a toast when logging out', async () => {
     await component.logout();
 
-    expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
+    expect(logOutSpy).toHaveBeenCalled();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: jasmine.any(Object) }));
   });
 

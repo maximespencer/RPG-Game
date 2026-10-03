@@ -6,7 +6,9 @@ import '../../shared/config/server_config.dart';
 import 'auth_service_exception.dart';
 
 abstract interface class SessionPresence {
-  Stream<void> get interruptions;
+  /// Why a registered session ended: [AuthErrorCode.sessionRevoked] when the
+  /// server handed the account to another device, else sessionInterrupted.
+  Stream<AuthErrorCode> get interruptions;
   bool get connected;
   Future<void> start(String accessToken);
   void stop();
@@ -35,13 +37,14 @@ class SocketSessionPresence implements SessionPresence {
 
   final io.Socket Function() _createSocket;
   final Duration timeout;
-  final _interruptions = StreamController<void>.broadcast();
+  final _interruptions = StreamController<AuthErrorCode>.broadcast();
   io.Socket? _socket;
   Completer<void>? _pending;
   bool _registered = false;
+  bool _revoked = false;
 
   @override
-  Stream<void> get interruptions => _interruptions.stream;
+  Stream<AuthErrorCode> get interruptions => _interruptions.stream;
   @override
   bool get connected => _registered && (_socket?.connected ?? false);
 
@@ -52,6 +55,7 @@ class SocketSessionPresence implements SessionPresence {
     final pending = Completer<void>();
     _socket = socket;
     _pending = pending;
+    _revoked = false;
     void fail() {
       if (!identical(_socket, socket)) return;
       final wasRegistered = _registered;
@@ -61,7 +65,11 @@ class SocketSessionPresence implements SessionPresence {
           const AuthServiceException(AuthErrorCode.networkError),
         );
       } else if (wasRegistered) {
-        _interruptions.add(null);
+        _interruptions.add(
+          _revoked
+              ? AuthErrorCode.sessionRevoked
+              : AuthErrorCode.sessionInterrupted,
+        );
       }
     }
 
@@ -82,6 +90,10 @@ class SocketSessionPresence implements SessionPresence {
             }
           },
         );
+      })
+      // The server emits this just before closing the socket itself.
+      ..on('sessionRevoked', (_) {
+        if (identical(_socket, socket)) _revoked = true;
       })
       ..onConnectError((_) => fail())
       ..onDisconnect((_) => fail())

@@ -57,7 +57,7 @@
     </div>
 
     <div class="input-section">
-      <input type="text" placeholder="Nom du personnage..." maxlength="15" [(ngModel)]="character.characterName" (ngModelChange)="validateName()"/>
+      <input type="text" placeholder="Nom du personnage..." maxlength="15" appTrimOnPaste [(ngModel)]="character.characterName" (ngModelChange)="validateName()"/>
       @if (nameError){ 
         <p class="field-error">{{ nameError }}</p>
       }

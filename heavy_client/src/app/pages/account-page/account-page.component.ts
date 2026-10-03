@@ -7,7 +7,7 @@ import { DeleteAccountDialogComponent } from '@app/components/delete-account-dia
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { PasswordChecklistComponent } from '@app/components/password-checklist/password-checklist.component';
 import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
-import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from '@app/consts/auth-consts';
+import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
@@ -15,6 +15,7 @@ import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
+import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -29,6 +30,7 @@ import { firstValueFrom } from 'rxjs';
     DeleteAccountDialogComponent,
     PageHeaderComponent,
     PasswordChecklistComponent,
+    NoWhitespaceDirective,
   ],
   templateUrl: './account-page.component.html',
   styleUrl: './account-page.component.scss',
@@ -46,7 +48,12 @@ export class AccountPageComponent implements OnInit, OnDestroy {
 
   editUsername = '';
   usernameError: string | null = null;
+  isSavingUsername = false;
   private usernameAvailable = true;
+  private usernameCheckVersion = 0;
+  // The latest blur check. Clicking "Enregistrer" blurs the field first, so the save has to wait for
+  // this verdict instead of acting on the one from before the edit.
+  private usernameCheck: Promise<void> = Promise.resolve();
 
   editAvatar: Avatar | null = null;
   avatarFile: File | null = null;
@@ -87,42 +94,65 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     });
   }
 
-  async onUsernameBlur(): Promise<void> {
-    if (!this.currentUser || this.editUsername === this.currentUser.username) {
+  onUsernameBlur(): Promise<void> {
+    this.usernameCheck = this.checkUsername();
+    return this.usernameCheck;
+  }
+
+  get isUsernameSaveDisabled(): boolean {
+    return this.isSavingUsername || !this.canSaveUsername;
+  }
+
+  async saveUsername(): Promise<void> {
+    if (this.isSavingUsername || !this.currentUser) return;
+    this.isSavingUsername = true;
+
+    try {
+      await this.usernameCheck;
+      if (!this.canSaveUsername) return;
+
+      const username = normalizeUsername(this.editUsername);
+      await this.supabaseService.updateProfile(this.currentUser.id, { username });
+      this.authStateService.setCurrentUser({ ...this.currentUser, username });
+      this.successMessage = AuthMessages.ProfileUpdateSuccess;
+    } catch (err) {
+      this.errorMessage = (err as Error).message;
+    } finally {
+      this.isSavingUsername = false;
+    }
+  }
+
+  private get canSaveUsername(): boolean {
+    return !!this.currentUser && this.usernameAvailable && normalizeUsername(this.editUsername) !== this.currentUser.username;
+  }
+
+  private async checkUsername(): Promise<void> {
+    const version = ++this.usernameCheckVersion;
+    const username = normalizeUsername(this.editUsername);
+    if (!this.currentUser || username === this.currentUser.username) {
       this.usernameError = null;
       this.usernameAvailable = true;
       return;
     }
-    if (this.editUsername.length < USERNAME_MIN_LENGTH) {
-      this.usernameError = AuthMessages.UsernameTooShort;
+
+    // usernameAvailable keeps its old value while the lookup runs: flipping it now would disable
+    // "Enregistrer" between the mousedown that blurred the field and the click. saveUsername() waits
+    // for this check anyway.
+    this.usernameError = getUsernameFormatError(username);
+    if (this.usernameError) {
       this.usernameAvailable = false;
       return;
     }
-    if (this.editUsername.length > USERNAME_MAX_LENGTH) {
-      this.usernameError = AuthMessages.UsernameTooLong;
-      this.usernameAvailable = false;
+    // Only re-casing your own name: the one account it would clash with is yours.
+    if (isSameUsername(username, this.currentUser.username)) {
+      this.usernameAvailable = true;
       return;
     }
 
-    const available = await this.supabaseService.checkUsernameAvailable(this.editUsername);
+    const available = await this.supabaseService.checkUsernameAvailable(username);
+    if (version !== this.usernameCheckVersion) return;
     this.usernameAvailable = available;
     this.usernameError = available ? null : AuthMessages.UsernameTaken;
-  }
-
-  get isUsernameSaveDisabled(): boolean {
-    return !this.currentUser || !this.usernameAvailable || this.editUsername === this.currentUser.username;
-  }
-
-  async saveUsername(): Promise<void> {
-    if (this.isUsernameSaveDisabled || !this.currentUser) return;
-
-    try {
-      await this.supabaseService.updateProfile(this.currentUser.id, { username: this.editUsername });
-      this.authStateService.setCurrentUser({ ...this.currentUser, username: this.editUsername });
-      this.successMessage = AuthMessages.ProfileUpdateSuccess;
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-    }
   }
 
   selectAvatar(avatar: Avatar): void {
@@ -227,8 +257,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
   }
 
   async logout(): Promise<void> {
-    await this.supabaseService.signOut();
-    this.authStateService.setCurrentUser(null);
+    await this.authStateService.logOut();
     this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
   }
 

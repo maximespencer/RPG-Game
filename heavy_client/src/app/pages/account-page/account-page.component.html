@@ -62,7 +62,7 @@
     <section class="account-section">
       <h2>Pseudonyme</h2>
       <div class="input-section">
-        <input type="text" maxlength="15" [(ngModel)]="editUsername" (blur)="onUsernameBlur()" />
+        <input type="text" maxlength="15" appNoWhitespace [(ngModel)]="editUsername" (blur)="onUsernameBlur()" />
         @if (usernameError) {
           <p class="field-error">{{ usernameError }}</p>
         }
@@ -89,7 +89,7 @@
       <h2>Mot de passe</h2>
       <div class="input-section">
         <div class="input-wrapper password-wrapper">
-          <input
+          <input appNoWhitespace
             [type]="showPassword ? 'text' : 'password'"
             placeholder="Nouveau mot de passe"
             maxlength="72"
@@ -134,7 +134,7 @@
 
       <div class="input-section">
         <div class="input-wrapper password-wrapper">
-          <input
+          <input appNoWhitespace
             [type]="showConfirmPassword ? 'text' : 'password'"
             placeholder="Confirmer le nouveau mot de passe"
             maxlength="72"

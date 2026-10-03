@@ -37,7 +37,8 @@ describe('AccountPageComponent', () => {
       'finalizeAccountDeletion',
     ]);
     supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
-    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser'], { currentUser$ });
+    authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser', 'logOut'], { currentUser$ });
+    authStateSpy.logOut.and.resolveTo();
 
     await TestBed.configureTestingModule({
       imports: [AccountPageComponent],
@@ -245,13 +246,10 @@ describe('AccountPageComponent', () => {
   });
 
   describe('logout', () => {
-    it('should sign out, clear the current user and navigate to /welcome with a toast', async () => {
-      supabaseServiceSpy.signOut.and.resolveTo();
-
+    it('should log out through AuthStateService and navigate to /welcome with a toast', async () => {
       await component.logout();
 
-      expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
-      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);
+      expect(authStateSpy.logOut).toHaveBeenCalled();
       expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: { toast: AuthMessages.LoggedOut } }));
     });
   });
@@ -293,6 +291,61 @@ describe('AccountPageComponent', () => {
       component.cancelDelete();
       expect(component.showDeleteDialog).toBeFalse();
       expect(supabaseServiceSpy.softDeleteOwnProfile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('username editing races and normalization', () => {
+    // Regression: clicking "Enregistrer" straight from the field saved before the blur check answered.
+    it('should wait for the pending blur check before saving', async () => {
+      let answer!: (available: boolean) => void;
+      supabaseServiceSpy.checkUsernameAvailable.and.returnValue(new Promise<boolean>((resolve) => (answer = resolve)));
+      supabaseServiceSpy.updateProfile.and.resolveTo();
+
+      component.editUsername = 'TakenName';
+      void component.onUsernameBlur();
+      const save = component.saveUsername();
+      answer(false);
+      await save;
+
+      expect(supabaseServiceSpy.updateProfile).not.toHaveBeenCalled();
+      expect(component.usernameError).toBe(AuthMessages.UsernameTaken);
+    });
+
+    it('should never save a whitespace-only or space-containing username', async () => {
+      for (const value of ['   ', 'a b c']) {
+        component.editUsername = value;
+        void component.onUsernameBlur();
+        await component.saveUsername();
+      }
+      expect(supabaseServiceSpy.updateProfile).not.toHaveBeenCalled();
+      expect(supabaseServiceSpy.checkUsernameAvailable).not.toHaveBeenCalled();
+    });
+
+    it('should save the trimmed username', async () => {
+      supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
+      supabaseServiceSpy.updateProfile.and.resolveTo();
+      component.editUsername = '  NewName  ';
+      void component.onUsernameBlur();
+      await component.saveUsername();
+      expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledWith('user-1', { username: 'NewName' });
+    });
+
+    it('should send a single update for a double click on save', async () => {
+      supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
+      supabaseServiceSpy.updateProfile.and.resolveTo();
+      component.editUsername = 'NewName';
+      void component.onUsernameBlur();
+      await Promise.all([component.saveUsername(), component.saveUsername()]);
+      expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it('should let users re-case their own username without an availability lookup', async () => {
+      supabaseServiceSpy.updateProfile.and.resolveTo();
+      component.editUsername = mockProfile.username.toUpperCase();
+      void component.onUsernameBlur();
+      await component.saveUsername();
+      expect(supabaseServiceSpy.checkUsernameAvailable).not.toHaveBeenCalled();
+      expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledWith('user-1', { username: mockProfile.username.toUpperCase() });
     });
   });
 });

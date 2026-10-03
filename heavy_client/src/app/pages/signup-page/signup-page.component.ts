@@ -5,13 +5,14 @@ import { Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { PasswordChecklistComponent } from '@app/components/password-checklist/password-checklist.component';
 import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
-import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from '@app/consts/auth-consts';
+import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
+import { getUsernameFormatError, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 
@@ -19,7 +20,7 @@ const VALIDATION_DEBOUNCE_MS = 400;
 
 @Component({
   selector: 'app-signup-page',
-  imports: [FormsModule, ProfilePictureSelectorComponent, AlertModalComponent, PasswordChecklistComponent, MatIconModule],
+  imports: [FormsModule, ProfilePictureSelectorComponent, AlertModalComponent, PasswordChecklistComponent, MatIconModule, NoWhitespaceDirective],
   templateUrl: './signup-page.component.html',
   styleUrl: './signup-page.component.scss',
 })
@@ -47,6 +48,10 @@ export class SignupPageComponent implements OnDestroy {
 
   private emailDebounceHandle: ReturnType<typeof setTimeout> | null = null;
   private usernameDebounceHandle: ReturnType<typeof setTimeout> | null = null;
+  // Bumped on every check, so an availability answer for text the user has since changed is dropped
+  // instead of overwriting the answer for what is in the field now.
+  private emailCheckVersion = 0;
+  private usernameCheckVersion = 0;
 
   errorMessage: string | null = null;
   isSubmitting = false;
@@ -142,38 +147,33 @@ export class SignupPageComponent implements OnDestroy {
   }
 
   private async checkEmail(): Promise<void> {
+    const version = ++this.emailCheckVersion;
     this.emailAvailable = false;
+    const email = this.email.trim();
 
-    const formatError = getEmailFormatError(this.email);
+    const formatError = getEmailFormatError(email);
     if (formatError) {
       this.emailError = formatError;
       return;
     }
     this.emailError = null;
 
-    const available = await this.supabaseService.checkEmailAvailable(this.email);
+    const available = await this.supabaseService.checkEmailAvailable(email);
+    if (version !== this.emailCheckVersion) return;
     this.emailError = available ? null : AuthMessages.EmailTaken;
     this.emailAvailable = available;
   }
 
   private async checkUsername(): Promise<void> {
+    const version = ++this.usernameCheckVersion;
     this.usernameAvailable = false;
+    const username = normalizeUsername(this.username);
 
-    if (!this.username) {
-      this.usernameError = AuthMessages.UsernameRequired;
-      return;
-    }
-    if (this.username.length < USERNAME_MIN_LENGTH) {
-      this.usernameError = AuthMessages.UsernameTooShort;
-      return;
-    }
-    if (this.username.length > USERNAME_MAX_LENGTH) {
-      this.usernameError = AuthMessages.UsernameTooLong;
-      return;
-    }
-    this.usernameError = null;
+    this.usernameError = getUsernameFormatError(username);
+    if (this.usernameError) return;
 
-    const available = await this.supabaseService.checkUsernameAvailable(this.username);
+    const available = await this.supabaseService.checkUsernameAvailable(username);
+    if (version !== this.usernameCheckVersion) return;
     this.usernameError = available ? null : AuthMessages.UsernameTaken;
     this.usernameAvailable = available;
   }
@@ -190,7 +190,7 @@ export class SignupPageComponent implements OnDestroy {
     this.errorMessage = null;
 
     try {
-      await this.supabaseService.signUpWithProfile(this.email, this.password, this.username, avatar);
+      await this.supabaseService.signUpWithProfile(this.email.trim(), this.password, normalizeUsername(this.username), avatar);
 
       this.router.navigate(['/login']);
     } catch (err) {

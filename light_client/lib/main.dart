@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'shared/background/session_keep_alive.dart';
 import 'shared/config/supabase_config.dart';
 
 export 'app/app.dart';
@@ -21,5 +23,11 @@ Future<void> main() async {
       detectSessionInUri: false,
     ),
   );
-  runApp(const InvasionApp());
+  runApp(
+    InvasionApp(
+      keepAlive: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSessionKeepAlive()
+          : const NoSessionKeepAlive(),
+    ),
+  );
 }

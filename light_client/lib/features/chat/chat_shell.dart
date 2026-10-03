@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -94,25 +96,38 @@ class _ChatShellState extends State<ChatShell> {
     ActiveRoomInfo? room,
     _ChatChannel activeChannel,
   ) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    final panelHeight = (screenHeight * 0.65).clamp(280.0, 520.0);
+    final media = MediaQuery.of(context);
+    final keyboardHeight = media.viewInsets.bottom;
+    final visibleHeight =
+        media.size.height - keyboardHeight - media.padding.top - 16;
+    final panelHeight = math.min(
+      (media.size.height * 0.65).clamp(280.0, 520.0),
+      math.max(160.0, visibleHeight),
+    );
     const closedFraction = _panelWidth / _totalDrawerWidth;
 
     return Material(
       type: MaterialType.transparency,
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: AnimatedSlide(
-          duration: const Duration(milliseconds: 320),
-          curve: const Cubic(0.22, 1, 0.36, 1),
-          offset: _isExpanded ? Offset.zero : const Offset(closedFraction, 0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _toggleTab(),
-              _panel(panelHeight, room, activeChannel),
-            ],
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 120),
+        padding: EdgeInsets.only(
+          top: media.padding.top,
+          bottom: keyboardHeight,
+        ),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: AnimatedSlide(
+            duration: const Duration(milliseconds: 320),
+            curve: const Cubic(0.22, 1, 0.36, 1),
+            offset: _isExpanded ? Offset.zero : const Offset(closedFraction, 0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _toggleTab(),
+                _panel(panelHeight, room, activeChannel),
+              ],
+            ),
           ),
         ),
       ),

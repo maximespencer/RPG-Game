@@ -47,7 +47,7 @@ class AuthService {
         _presence.stop();
       });
 
-  Stream<void> get interruptions => _presence.interruptions;
+  Stream<AuthErrorCode> get interruptions => _presence.interruptions;
 
   /// Read on demand so socket joins use the SDK's latest refreshed token.
   String? get accessToken => _client.auth.currentSession?.accessToken;
@@ -186,7 +186,9 @@ class AuthService {
           isOnline: false,
           customAvatarUrl: uploadedAvatarPath == null
               ? null
-              : _client.storage.from('avatars').getPublicUrl(uploadedAvatarPath),
+              : _client.storage
+                    .from('avatars')
+                    .getPublicUrl(uploadedAvatarPath),
         ),
         cleanupCode: cleanupFailure?.code,
       );
