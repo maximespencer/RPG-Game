@@ -126,6 +126,52 @@ describe('ProfilePictureSelectorComponent', () => {
     expect(component.avatarSelected.emit).toHaveBeenCalledWith(fakeAvatar);
   });
 
+  it('should show the custom preview instead of the predefined avatar when one is set', () => {
+    component.selectedAvatar = component.avatars[0];
+    component.customPreviewUrl = 'blob:preview-url';
+    fixture.detectChanges();
+
+    const img = fixture.debugElement.nativeElement.querySelector('.profile-picture-preview') as HTMLImageElement;
+    expect(img.src).toContain('blob:preview-url');
+  });
+
+  it('should emit fileSelected and close the picker when a file is picked', () => {
+    spyOn(component.fileSelected, 'emit');
+    component.openPicker();
+    fixture.detectChanges();
+    const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+    const input = document.body.querySelector('.profile-picture-file-input') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [file] });
+
+    input.dispatchEvent(new Event('change'));
+
+    expect(component.fileSelected.emit).toHaveBeenCalledWith(file);
+    expect(component.isPickerOpen).toBeFalse();
+  });
+
+  it('should not emit fileSelected when the file input change has no file', () => {
+    spyOn(component.fileSelected, 'emit');
+    component.openPicker();
+    fixture.detectChanges();
+    const input = document.body.querySelector('.profile-picture-file-input') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [] });
+
+    input.dispatchEvent(new Event('change'));
+
+    expect(component.fileSelected.emit).not.toHaveBeenCalled();
+  });
+
+  it('should open the native file picker when the import button is clicked', () => {
+    component.openPicker();
+    fixture.detectChanges();
+    const input = document.body.querySelector('.profile-picture-file-input') as HTMLInputElement;
+    spyOn(input, 'click');
+
+    (document.body.querySelector('.profile-picture-import-button') as HTMLElement).click();
+
+    expect(input.click).toHaveBeenCalled();
+  });
+
   it('should check if a picture can not be selected', () => {
     component.avatars[0].isTaken = true;
     const avatar1 = component.avatars[0];

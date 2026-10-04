@@ -37,6 +37,81 @@ describe('AlertModalComponent', () => {
   });
 
 
+  it('should still show its (default) button when autoClose is true, to dismiss early', () => {
+    component.autoClose = true;
+    component.message = 'Test message';
+
+    fixture.detectChanges();
+
+    const button = fixture.debugElement.query(By.css('button'));
+    expect(button).not.toBeNull();
+    expect(button.nativeElement.textContent.trim()).toBe('OK');
+  });
+
+  it('should not show any button when autoClose is true and buttons is explicitly empty', () => {
+    component.autoClose = true;
+    component.buttons = [];
+    component.message = 'Test message';
+
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('button'))).toBeNull();
+  });
+
+  it('should cancel the pending auto-close when dismissed early by its button', fakeAsync(() => {
+    spyOn(component.action, 'emit');
+    const DELAY = 1000;
+    component.autoClose = true;
+    component.autoCloseDelay = DELAY;
+    component.message = 'Test message';
+    component.ngOnChanges({
+      message: {
+        currentValue: 'Test message',
+        previousValue: null,
+        firstChange: true,
+        isFirstChange: () => true,
+      },
+    });
+
+    component.handleButtonClick('close');
+    expect(component.action.emit).toHaveBeenCalledTimes(1);
+
+    tick(DELAY);
+    expect(component.action.emit).toHaveBeenCalledTimes(1);
+  }));
+
+  it('should dismiss on Enter when there is exactly one button', () => {
+    spyOn(component.action, 'emit');
+    component.message = 'Test message';
+    component.buttons = [{ label: 'OK', action: 'close' }];
+
+    component.onEnter();
+
+    expect(component.action.emit).toHaveBeenCalledWith('close');
+  });
+
+  it('should ignore Enter when there are two buttons, since neither is a safe default', () => {
+    spyOn(component.action, 'emit');
+    component.message = 'Test message';
+    component.buttons = [
+      { label: 'Réessayer', action: 'retry' },
+      { label: 'Quitter', action: 'quit' },
+    ];
+
+    component.onEnter();
+
+    expect(component.action.emit).not.toHaveBeenCalled();
+  });
+
+  it('should ignore Enter when there is no message shown', () => {
+    spyOn(component.action, 'emit');
+    component.message = null;
+
+    component.onEnter();
+
+    expect(component.action.emit).not.toHaveBeenCalled();
+  });
+
   it('should auto-close after delay when autoClose is true', fakeAsync(() => {
     spyOn(component.action, 'emit');
 

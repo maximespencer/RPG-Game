@@ -1,5 +1,6 @@
 import {
   Component,
+  ElementRef,
   EmbeddedViewRef,
   EventEmitter,
   Input,
@@ -26,11 +27,15 @@ import { Avatar } from '@common/interfaces/avatar.interface';
 export class ProfilePictureSelectorComponent implements OnDestroy {
 
   @Output() avatarSelected: EventEmitter<Avatar> = new EventEmitter<Avatar>();
+  @Output() fileSelected: EventEmitter<File> = new EventEmitter<File>();
   @Input() selectedAvatar?: Avatar | null;
   @Input() avatars: Avatar[] = [];
   @Input() required = false;
+  /** Object URL for a locally picked file; takes priority over `selectedAvatar` in the trigger button. */
+  @Input() customPreviewUrl?: string | null;
 
   @ViewChild('pickerTemplate') private pickerTemplate!: TemplateRef<unknown>;
+  @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
 
   isPickerOpen = false;
   private pickerView?: EmbeddedViewRef<unknown>;
@@ -60,6 +65,20 @@ export class ProfilePictureSelectorComponent implements OnDestroy {
 
   selectAvatar(avatar: Avatar): void {
     this.avatarSelected.emit(avatar);
+    this.closePicker();
+  }
+
+  triggerFilePicker(): void {
+    this.fileInput?.nativeElement.click();
+  }
+
+  onFileChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // Clears the input so picking the same file again still fires a change event.
+    input.value = '';
+    if (!file) return;
+    this.fileSelected.emit(file);
     this.closePicker();
   }
 

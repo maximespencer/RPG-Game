@@ -189,7 +189,13 @@
     </div>
   </div>
 
-  <app-profile-picture-selector [avatars]="avatars" [selectedAvatar]="selectedAvatar" [required]="true" (avatarSelected)="selectAvatar($event)"></app-profile-picture-selector>
+  <app-profile-picture-selector
+    [avatars]="avatars"
+    [selectedAvatar]="selectedAvatar"
+    [customPreviewUrl]="avatarPreviewUrl"
+    [required]="true"
+    (avatarSelected)="selectAvatar($event)"
+    (fileSelected)="onAvatarFileSelected($event)"></app-profile-picture-selector>
 
   <div class="form-button">
     <button class="submit-button" [disabled]="!isFormValid" (click)="submit()">

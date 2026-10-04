@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -11,6 +11,7 @@ import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespa
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
@@ -34,7 +35,7 @@ import { firstValueFrom } from 'rxjs';
   templateUrl: './account-page.component.html',
   styleUrl: './account-page.component.scss',
 })
-export class AccountPageComponent implements OnInit {
+export class AccountPageComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
@@ -55,6 +56,9 @@ export class AccountPageComponent implements OnInit {
   private usernameCheck: Promise<void> = Promise.resolve();
 
   editAvatar: Avatar | null = null;
+  avatarFile: File | null = null;
+  avatarPreviewUrl: string | null = null;
+  private avatarTouched = false;
 
   newPassword = '';
   confirmPassword = '';
@@ -84,6 +88,8 @@ export class AccountPageComponent implements OnInit {
       if (user) {
         this.editUsername = user.username;
         this.editAvatar = { avatar: user.avatar, isTaken: false };
+        this.avatarPreviewUrl = user.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(user.customAvatarPath) : null;
+        this.avatarTouched = false;
       }
     });
   }
@@ -151,22 +157,62 @@ export class AccountPageComponent implements OnInit {
 
   selectAvatar(avatar: Avatar): void {
     this.editAvatar = avatar;
+    this.avatarTouched = true;
+    this.clearAvatarFile();
+  }
+
+  onAvatarFileSelected(file: File): void {
+    this.editAvatar = null;
+    this.avatarTouched = true;
+    this.clearAvatarPreview();
+    this.avatarFile = file;
+    this.avatarPreviewUrl = URL.createObjectURL(file);
   }
 
   get isAvatarSaveDisabled(): boolean {
-    return !this.currentUser || !this.editAvatar || this.editAvatar.avatar === this.currentUser.avatar;
+    if (!this.currentUser) return true;
+    if (this.avatarFile) return false;
+    if (!this.avatarTouched || !this.editAvatar) return true;
+    // Picking the same predefined avatar the account already falls back to is still a real change
+    // when a custom photo is currently active: saving must be able to clear it.
+    return this.editAvatar.avatar === this.currentUser.avatar && !this.currentUser.customAvatarPath;
   }
 
   async saveAvatar(): Promise<void> {
-    if (this.isAvatarSaveDisabled || !this.currentUser || !this.editAvatar) return;
+    if (this.isAvatarSaveDisabled || !this.currentUser) return;
+
+    const avatar: AvatarSelection | null = this.avatarFile
+      ? { kind: 'uploaded', file: this.avatarFile }
+      : this.editAvatar
+        ? { kind: 'predefined', avatar: this.editAvatar.avatar }
+        : null;
+    if (!avatar) return;
 
     try {
-      await this.supabaseService.updateProfile(this.currentUser.id, { avatar: this.editAvatar.avatar });
-      this.authStateService.setCurrentUser({ ...this.currentUser, avatar: this.editAvatar.avatar });
+      const changes = await this.supabaseService.updateAvatar(this.currentUser.id, avatar, this.currentUser.customAvatarPath);
+      this.avatarFile = null;
+      this.avatarTouched = false;
+      if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
+      this.avatarPreviewUrl = changes.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(changes.customAvatarPath) : null;
+      this.authStateService.setCurrentUser({ ...this.currentUser, ...changes });
       this.successMessage = AuthMessages.ProfileUpdateSuccess;
     } catch (err) {
       this.errorMessage = (err as Error).message;
     }
+  }
+
+  private clearAvatarFile(): void {
+    this.avatarFile = null;
+    this.clearAvatarPreview();
+  }
+
+  private clearAvatarPreview(): void {
+    if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
+    this.avatarPreviewUrl = null;
+  }
+
+  ngOnDestroy(): void {
+    this.clearAvatarPreview();
   }
 
   get isNewPasswordFieldValid(): boolean {

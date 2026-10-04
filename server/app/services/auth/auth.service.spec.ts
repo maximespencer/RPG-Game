@@ -8,6 +8,8 @@ const deleteUser = jest.fn();
 const update = jest.fn();
 const updateEq = jest.fn();
 const rpc = jest.fn();
+const storageList = jest.fn();
+const storageRemove = jest.fn();
 
 jest.mock('@supabase/supabase-js', () => ({
     createClient: jest.fn(() => ({
@@ -18,6 +20,12 @@ jest.mock('@supabase/supabase-js', () => ({
         from: jest.fn(() => ({
             update,
         })),
+        storage: {
+            from: jest.fn(() => ({
+                list: storageList,
+                remove: storageRemove,
+            })),
+        },
         rpc,
     })),
 }));
@@ -35,8 +43,12 @@ describe('AuthService', () => {
         update.mockReset();
         updateEq.mockReset();
         rpc.mockReset();
+        storageList.mockReset();
+        storageRemove.mockReset();
         update.mockReturnValue({ eq: updateEq });
         rpc.mockResolvedValue({ data: null, error: null });
+        storageList.mockResolvedValue({ data: [], error: null });
+        storageRemove.mockResolvedValue({ data: [], error: null });
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
@@ -77,6 +89,46 @@ describe('AuthService', () => {
         deleteUser.mockResolvedValue({ error: { message: 'failed' } });
 
         await expect(service.deleteAccount('valid-token')).rejects.toThrow(InternalServerErrorException);
+        expect(storageList).not.toHaveBeenCalled();
+    });
+
+    it("should remove the deleted account's avatar files from storage", async () => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        deleteUser.mockResolvedValue({ error: null });
+        storageList.mockResolvedValue({ data: [{ name: 'avatar.jpg' }], error: null });
+
+        await service.deleteAccount('valid-token');
+
+        expect(storageList).toHaveBeenCalledWith('user-1');
+        expect(storageRemove).toHaveBeenCalledWith(['user-1/avatar.jpg']);
+    });
+
+    it('should not attempt removal when the account has no avatar files', async () => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        deleteUser.mockResolvedValue({ error: null });
+        storageList.mockResolvedValue({ data: [], error: null });
+
+        await service.deleteAccount('valid-token');
+
+        expect(storageRemove).not.toHaveBeenCalled();
+    });
+
+    it('should not let a storage listing failure fail the account deletion', async () => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        deleteUser.mockResolvedValue({ error: null });
+        storageList.mockResolvedValue({ data: null, error: { message: 'boom' } });
+
+        await expect(service.deleteAccount('valid-token')).resolves.toBeUndefined();
+        expect(storageRemove).not.toHaveBeenCalled();
+    });
+
+    it('should not let a storage removal exception fail the account deletion', async () => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        deleteUser.mockResolvedValue({ error: null });
+        storageList.mockResolvedValue({ data: [{ name: 'avatar.jpg' }], error: null });
+        storageRemove.mockRejectedValue(new Error('boom'));
+
+        await expect(service.deleteAccount('valid-token')).resolves.toBeUndefined();
     });
 
     describe('verifyAccessToken', () => {

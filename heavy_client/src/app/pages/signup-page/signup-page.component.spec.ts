@@ -100,8 +100,40 @@ describe('SignupPageComponent', () => {
 
     await component.submit();
 
-    expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'newPlayer', AvatarEnum.Avatar2);
+    expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'newPlayer', {
+      kind: 'predefined',
+      avatar: AvatarEnum.Avatar2,
+    });
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('should treat a picked file as a valid avatar and clear the predefined choice', () => {
+    component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+    const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+
+    component.onAvatarFileSelected(file);
+
+    expect(component.selectedAvatar).toBeNull();
+    expect(component.avatarFile).toBe(file);
+    expect(component.avatarPreviewUrl).toBeTruthy();
+  });
+
+  it('should sign up with the uploaded file when one was picked instead of a predefined avatar', async () => {
+    component.email = 'a@b.com';
+    component.username = 'newPlayer';
+    component.password = 'Password123!';
+    component.confirmPassword = 'Password123!';
+    const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
+    component.onAvatarFileSelected(file);
+    supabaseServiceSpy.checkEmailAvailable.and.resolveTo(true);
+    supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
+    await component.onEmailBlur();
+    await component.onUsernameBlur();
+    supabaseServiceSpy.signUpWithProfile.and.resolveTo('user-1');
+
+    await component.submit();
+
+    expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'newPlayer', { kind: 'uploaded', file });
   });
 
   it('should surface the signup error and re-enable submission on failure', async () => {
@@ -159,7 +191,10 @@ describe('SignupPageComponent', () => {
 
       expect(supabaseServiceSpy.checkUsernameAvailable).toHaveBeenCalledWith('Player');
       expect(supabaseServiceSpy.checkEmailAvailable).toHaveBeenCalledWith('a@b.com');
-      expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'Player', AvatarEnum.Avatar1);
+      expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'Player', {
+        kind: 'predefined',
+        avatar: AvatarEnum.Avatar1,
+      });
     });
 
     // Regression: an older, slower lookup used to overwrite the answer for what is in the field now.

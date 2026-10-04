@@ -8,6 +8,7 @@ import { ProfilePictureSelectorComponent } from '@app/components/profile-picture
 import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
@@ -32,6 +33,8 @@ export class SignupPageComponent implements OnDestroy {
   password = '';
   confirmPassword = '';
   selectedAvatar: Avatar | null = null;
+  avatarFile: File | null = null;
+  avatarPreviewUrl: string | null = null;
 
   emailError: string | null = null;
   usernameError: string | null = null;
@@ -64,13 +67,31 @@ export class SignupPageComponent implements OnDestroy {
       this.usernameAvailable &&
       isPasswordValid(this.password) &&
       this.confirmPassword === this.password &&
-      !!this.selectedAvatar &&
+      !!(this.selectedAvatar || this.avatarFile) &&
       !this.isSubmitting
     );
   }
 
   selectAvatar(avatar: Avatar): void {
     this.selectedAvatar = avatar;
+    this.clearAvatarFile();
+  }
+
+  onAvatarFileSelected(file: File): void {
+    this.selectedAvatar = null;
+    this.clearAvatarPreview();
+    this.avatarFile = file;
+    this.avatarPreviewUrl = URL.createObjectURL(file);
+  }
+
+  private clearAvatarFile(): void {
+    this.avatarFile = null;
+    this.clearAvatarPreview();
+  }
+
+  private clearAvatarPreview(): void {
+    if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
+    this.avatarPreviewUrl = null;
   }
 
   get isPasswordFieldValid(): boolean {
@@ -122,6 +143,7 @@ export class SignupPageComponent implements OnDestroy {
   ngOnDestroy(): void {
     if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
     if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
+    this.clearAvatarPreview();
   }
 
   private async checkEmail(): Promise<void> {
@@ -157,18 +179,18 @@ export class SignupPageComponent implements OnDestroy {
   }
 
   async submit(): Promise<void> {
-    if (!this.isFormValid || !this.selectedAvatar) return;
+    const avatar: AvatarSelection | null = this.avatarFile
+      ? { kind: 'uploaded', file: this.avatarFile }
+      : this.selectedAvatar
+        ? { kind: 'predefined', avatar: this.selectedAvatar.avatar }
+        : null;
+    if (!this.isFormValid || !avatar) return;
 
     this.isSubmitting = true;
     this.errorMessage = null;
 
     try {
-      await this.supabaseService.signUpWithProfile(
-        this.email.trim(),
-        this.password,
-        normalizeUsername(this.username),
-        this.selectedAvatar.avatar,
-      );
+      await this.supabaseService.signUpWithProfile(this.email.trim(), this.password, normalizeUsername(this.username), avatar);
 
       this.router.navigate(['/login']);
     } catch (err) {

@@ -72,7 +72,12 @@
 
     <section class="account-section">
       <h2>Avatar</h2>
-      <app-profile-picture-selector [avatars]="avatars" [selectedAvatar]="editAvatar" (avatarSelected)="selectAvatar($event)"></app-profile-picture-selector>
+      <app-profile-picture-selector
+        [avatars]="avatars"
+        [selectedAvatar]="editAvatar"
+        [customPreviewUrl]="avatarPreviewUrl"
+        (avatarSelected)="selectAvatar($event)"
+        (fileSelected)="onAvatarFileSelected($event)"></app-profile-picture-selector>
       <button class="save-button" [disabled]="isAvatarSaveDisabled" (click)="saveAvatar()">Enregistrer</button>
     </section>
   </div>

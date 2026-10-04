@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
+import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { AuthChangeEvent, createClient, Session, SupabaseClient } from '@supabase/supabase-js';
@@ -31,15 +32,21 @@ export class SupabaseService {
     return data.session;
   }
 
-  async signUpWithProfile(email: string, password: string, username: string, avatar: AvatarEnum): Promise<string> {
+  async signUpWithProfile(email: string, password: string, username: string, avatar: AvatarSelection): Promise<string> {
     const { data, error } = await this.client.auth.signUp({ email, password });
     if (error || !data.user) {
       throw new Error(this.mapSignUpError(error?.message));
     }
 
+    let uploadedPath: string | undefined;
     try {
-      await this.createProfile(data.user.id, username, avatar);
+      if (avatar.kind === 'uploaded') {
+        uploadedPath = await this.uploadAvatarFile(data.user.id, avatar.file);
+      }
+      const predefinedAvatar = avatar.kind === 'predefined' ? avatar.avatar : AvatarEnum.Avatar1;
+      await this.createProfile(data.user.id, username, predefinedAvatar, uploadedPath);
     } catch (profileError) {
+      if (uploadedPath) await this.removeAvatarFile(uploadedPath).catch(() => undefined);
       await this.rollbackOrphanedSignUp(data.session?.access_token);
       throw profileError;
     }
@@ -52,6 +59,68 @@ export class SupabaseService {
     }
 
     return data.user.id;
+  }
+
+  // Replaces the account avatar: a predefined choice clears any custom photo, an uploaded file
+  // replaces it. previousCustomAvatarPath (if any) is removed from Storage once the swap is safe -
+  // never before, so a failed upload/update never leaves the account without a working avatar.
+  // Returns only the fields that changed, for the caller to merge into its own UserProfile copy.
+  async updateAvatar(
+    userId: string,
+    avatar: AvatarSelection,
+    previousCustomAvatarPath?: string | null,
+  ): Promise<Pick<UserProfile, 'avatar' | 'customAvatarPath'> | Pick<UserProfile, 'customAvatarPath'>> {
+    if (avatar.kind === 'predefined') {
+      const { error: clearError } = await this.client
+        .from('profiles')
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
+        .update({ avatar: avatar.avatar, custom_avatar_path: null })
+        .eq('id', userId);
+      if (clearError) throw new Error(AuthMessages.ProfileUpdateError);
+      if (previousCustomAvatarPath) await this.removeAvatarFile(previousCustomAvatarPath).catch(() => undefined);
+      return { avatar: avatar.avatar, customAvatarPath: null };
+    }
+
+    const path = await this.uploadAvatarFile(userId, avatar.file);
+    const { error: updateError } = await this.client
+      .from('profiles')
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
+      .update({ custom_avatar_path: path })
+      .eq('id', userId);
+    if (updateError) {
+      await this.removeAvatarFile(path).catch(() => undefined);
+      throw new Error(AuthMessages.ProfileUpdateError);
+    }
+    if (previousCustomAvatarPath && previousCustomAvatarPath !== path) {
+      await this.removeAvatarFile(previousCustomAvatarPath).catch(() => undefined);
+    }
+    return { customAvatarPath: path };
+  }
+
+  getAvatarPublicUrl(path: string): string {
+    return this.client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  }
+
+  private async uploadAvatarFile(userId: string, file: File): Promise<string> {
+    // A unique key per upload, not a fixed one: replacing a photo with another of the same
+    // extension would otherwise reuse the exact same public URL, and browsers keep serving the
+    // old cached image for that URL even though the Storage object behind it changed.
+    const path = `${userId}/avatar-${crypto.randomUUID()}.${this.extensionFor(file)}`;
+    const { error } = await this.client.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: true });
+    if (error) {
+      throw new Error(AuthMessages.AvatarUploadError);
+    }
+    return path;
+  }
+
+  private async removeAvatarFile(path: string): Promise<void> {
+    await this.client.storage.from('avatars').remove([path]);
+  }
+
+  private extensionFor(file: File): string {
+    if (file.type === 'image/png') return 'png';
+    if (file.type === 'image/webp') return 'webp';
+    return 'jpg';
   }
 
   async signInWithPassword(identifier: string, password: string): Promise<void> {
@@ -135,10 +204,14 @@ export class SupabaseService {
     // is_online is not a stored column but a computed field (migration 0004): it asks the session
     // lease on every read, so it is never stale - and, like any computed field, only comes back
     // when named in the select.
-    const { data, error } = await this.client.from('profiles').select('id, username, avatar, is_online').eq('id', userId).single();
+    const { data, error } = await this.client
+      .from('profiles')
+      .select('id, username, avatar, is_online, custom_avatar_path')
+      .eq('id', userId)
+      .single();
     if (error || !data) return null;
 
-    return { id: data.id, username: data.username, avatar: data.avatar, isOnline: data.is_online };
+    return { id: data.id, username: data.username, avatar: data.avatar, isOnline: data.is_online, customAvatarPath: data.custom_avatar_path };
   }
 
   async updateProfile(userId: string, changes: { username?: string; avatar?: AvatarEnum }): Promise<void> {
@@ -202,10 +275,16 @@ export class SupabaseService {
     if (error) throw new Error(AuthMessages.ServiceUnavailable);
   }
 
-  private async createProfile(id: string, username: string, avatar: AvatarEnum): Promise<void> {
+  private async createProfile(id: string, username: string, avatar: AvatarEnum, customAvatarPath?: string): Promise<void> {
     // No is_online: presence is derived from the session lease (migration 0004), and the column it
     // used to be written to no longer exists - sending it would make PostgREST refuse the insert.
-    const { error } = await this.client.from('profiles').insert({ id, username, avatar });
+    const { error } = await this.client.from('profiles').insert({
+      id,
+      username,
+      avatar,
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
+      ...(customAvatarPath ? { custom_avatar_path: customAvatarPath } : {}),
+    });
     if (error) {
       throw new Error(AuthMessages.SignupGenericError);
     }
