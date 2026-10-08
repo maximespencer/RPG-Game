@@ -12,10 +12,18 @@
   <span class="right-side-content">
     {{ rightSideContent }}
     @if (showUserBadge) {
-      <app-user-badge [canLogout]="canLogout"></app-user-badge>
+      <app-user-badge [beforeLeave]="beforeLeave" [leaveWarning]="leaveWarning"></app-user-badge>
     }
   </span>
 </div>
+
+@if (userBadge?.pendingLeave) {
+  <app-destructive-dialog
+    [message]="leaveWarning"
+    (okClicked)="userBadge?.confirmLeave()"
+    (cancelClicked)="userBadge?.cancelLeave()">
+  </app-destructive-dialog>
+}
 
 @if (showDialog) {
   <app-destructive-dialog

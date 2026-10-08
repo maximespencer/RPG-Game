@@ -1,4 +1,4 @@
-import { Component, inject, Input } from '@angular/core';
+import { Component, inject, Input, ViewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
@@ -21,7 +21,10 @@ export class PageHeaderComponent {
   @Input() buttonMessage?: string = 'Retour';
   @Input() rightSideContent: string = '';
   @Input() showUserBadge: boolean = false;
-  @Input() canLogout: boolean = true;
+  @Input() beforeLeave?: () => void;
+  @Input() leaveWarning = '';
+
+  @ViewChild(UserBadgeComponent) userBadge?: UserBadgeComponent;
 
   showDialog = false;
 

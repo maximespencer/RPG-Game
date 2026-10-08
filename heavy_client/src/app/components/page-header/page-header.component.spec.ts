@@ -111,4 +111,30 @@ describe('PageHeaderComponent', () => {
     expect(fixture.debugElement.query(By.css('app-user-badge'))).toBeTruthy();
   });
 
+  // .page-header's backdrop-filter clips any fixed element inside it to the header strip.
+  it('should draw the badge leave confirmation outside the header, then leave once confirmed', async () => {
+    const beforeLeave = jasmine.createSpy('beforeLeave');
+    component.showUserBadge = true;
+    component.beforeLeave = beforeLeave;
+    component.leaveWarning = 'Tu es sur le point de quitter la salle d’attente. Continuer ?';
+    fixture.detectChanges();
+
+    await component.userBadge?.goToAccount();
+    fixture.detectChanges();
+
+    const dialog = fixture.debugElement.query(By.css('app-destructive-dialog'));
+    expect(dialog).toBeTruthy();
+    expect(dialog.nativeElement.closest('.page-header')).toBeNull();
+    expect(dialog.nativeElement.textContent).toContain('Tu es sur le point de quitter');
+
+    const confirm = (dialog.nativeElement as HTMLElement).querySelectorAll('button')[1];
+    confirm.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(beforeLeave).toHaveBeenCalled();
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
+    expect(fixture.debugElement.query(By.css('app-destructive-dialog'))).toBeNull();
+  });
+
 });

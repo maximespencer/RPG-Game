@@ -56,8 +56,8 @@ describe('UserBadgeComponent', () => {
     expect(supabaseServiceSpy.getAvatarPublicUrl).toHaveBeenCalledWith('user-1/avatar.jpg');
   });
 
-  it('should navigate to /account when the identity is clicked', () => {
-    component.goToAccount();
+  it('should navigate to /account when the identity is clicked', async () => {
+    await component.goToAccount();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
   });
 
@@ -66,6 +66,59 @@ describe('UserBadgeComponent', () => {
 
     expect(logOutSpy).toHaveBeenCalled();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/welcome'], jasmine.objectContaining({ state: jasmine.any(Object) }));
+  });
+
+  it('should run beforeLeave before signing out', async () => {
+    const beforeLeave = jasmine.createSpy('beforeLeave');
+    component.beforeLeave = beforeLeave;
+
+    await component.logout();
+
+    expect(beforeLeave).toHaveBeenCalledBefore(logOutSpy);
+  });
+
+  describe('with a leave warning', () => {
+    let beforeLeave: jasmine.Spy;
+
+    beforeEach(() => {
+      beforeLeave = jasmine.createSpy('beforeLeave');
+      component.beforeLeave = beforeLeave;
+      component.leaveWarning = 'Tu es sur le point de quitter la salle d’attente. Continuer ?';
+    });
+
+    it('should ask before going to /account, and stay put until confirmed', async () => {
+      await component.goToAccount();
+
+      expect(component.pendingLeave).not.toBeNull();
+      expect(beforeLeave).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should leave then go to /account once confirmed', async () => {
+      await component.goToAccount();
+      await component.confirmLeave();
+
+      expect(beforeLeave).toHaveBeenCalledBefore(routerSpy.navigate);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
+      expect(component.pendingLeave).toBeNull();
+    });
+
+    it('should stay in place when cancelled', async () => {
+      await component.goToAccount();
+      component.cancelLeave();
+
+      expect(component.pendingLeave).toBeNull();
+      expect(beforeLeave).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should ask before logging out too', async () => {
+      await component.logout();
+      expect(logOutSpy).not.toHaveBeenCalled();
+
+      await component.confirmLeave();
+      expect(beforeLeave).toHaveBeenCalledBefore(logOutSpy);
+    });
   });
 
   it('should render nothing when there is no current user', () => {
