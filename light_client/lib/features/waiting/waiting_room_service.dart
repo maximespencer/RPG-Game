@@ -4,6 +4,17 @@ import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import 'waiting_player.dart';
 
+/// Virtual player profiles, as `common/enums/profile-type.enum.ts` spells them.
+enum BotProfile {
+  aggressive('aggressive', 'Agressif'),
+  defensive('defensive', 'Défensif');
+
+  const BotProfile(this.wire, this.label);
+
+  final String wire;
+  final String label;
+}
+
 class WaitingRoomService {
   WaitingRoomService({AppSocket? appSocket})
     : _socket = appSocket ?? AppSocket.instance;
@@ -32,7 +43,10 @@ class WaitingRoomService {
         _players.add(
           values
               .whereType<Map>()
-              .map((value) => WaitingPlayer.fromJson(value.cast<String, dynamic>()))
+              .map(
+                (value) =>
+                    WaitingPlayer.fromJson(value.cast<String, dynamic>()),
+              )
               .toList(),
         );
       };
@@ -67,6 +81,12 @@ class WaitingRoomService {
       'targetPlayerId': playerId,
     });
   }
+
+  // Only the organizer may add one; the server refuses anyone else.
+  void addBot(String roomId, BotProfile profile) => _socket.emit(
+    SocketEvents.joinBot,
+    {'roomId': roomId, 'profile': profile.wire},
+  );
 
   void dispose() {
     if (_listening) {

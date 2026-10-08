@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../auth/auth_scope.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
@@ -26,6 +27,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   List<WaitingPlayer> _players = const [];
   String? _alert;
   bool _showingForcedDeparture = false;
+  bool _left = false;
 
   @override
   void initState() {
@@ -62,6 +64,9 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   @override
   void dispose() {
+    // Any way out of this page (Retour, Back gesture, logout, a forced
+    // departure) leaves the room; quitting a room already left is harmless.
+    _leave();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -75,9 +80,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     return GameSelectionScaffold(
       title: 'PAGE D’ATTENTE',
       alertMessage: _alert,
-      onBack: () => _service.quit(widget.session.roomId),
+      onBack: _leave,
       confirmBack: _confirmExit,
       popToRootOnBack: true,
+      onLogout: _logout,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 700;
@@ -105,6 +111,18 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
         },
       ),
     );
+  }
+
+  void _leave() {
+    if (_left) return;
+    _left = true;
+    _service.quit(widget.session.roomId);
+  }
+
+  // Leave the room while the socket is still open: logging out closes it.
+  void _logout() {
+    _leave();
+    AuthScope.of(context).logout();
   }
 
   Future<bool> _confirmExit() async {
@@ -141,18 +159,48 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       if (widget.session.isOrganizer)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Démarrer la partie'),
-            style: _actionStyle(),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              OutlinedButton.icon(
+                onPressed: null,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Démarrer la partie'),
+                style: _actionStyle(),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('add-bot'),
+                onPressed: _players.length < widget.session.maxPlayers
+                    ? _addBot
+                    : null,
+                icon: const Icon(Icons.smart_toy),
+                label: const Text('Ajouter joueur virtuel'),
+                style: _actionStyle(),
+              ),
+            ],
           ),
         ),
     ],
   );
 
+  Future<void> _addBot() async {
+    final profile = await showPixelChoice<BotProfile>(
+      context,
+      message: 'Choisis le profil du joueur virtuel',
+      options: {
+        for (final profile in BotProfile.values) profile.label: profile,
+      },
+    );
+    if (profile != null && mounted) {
+      _service.addBot(widget.session.roomId, profile);
+    }
+  }
+
   Widget _playerCard(WaitingPlayer player) {
-    final isMe = player.playerId == widget.session.playerId ||
+    final isMe =
+        player.playerId == widget.session.playerId ||
         player.name == widget.session.playerName;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -226,10 +274,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   );
 
   Widget _sidePanel() => _glassPanel(
-    Image.asset(
-      'assets/background-images/spaceship.gif',
-      fit: BoxFit.contain,
-    ),
+    Image.asset('assets/background-images/spaceship.gif', fit: BoxFit.contain),
   );
 
   Widget _glassPanel(Widget child) => Container(

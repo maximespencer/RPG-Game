@@ -59,6 +59,15 @@ describe('RoomsService', () => {
     expect(found).toBe(created);
   });
 
+  it('should find the waiting game a socket is in, skipping started games', () => {
+    service['games'][0].players = [{ socketId: 'p1' } as Player];
+    expect(service.findWaitingGameBySocketId('p1')).toBeUndefined();
+
+    const created = service.createGame({ _id: 'map5', size: BoardSize.Medium } as Map, { socketId: 'p1' } as Player);
+    expect(service.findWaitingGameBySocketId('p1')).toBe(created);
+    expect(service.findWaitingGameBySocketId('unknown')).toBeUndefined();
+  });
+
   it('should return undefined if no game matches roomId', () => {
     expect(service.findGameByRoomId('unknown')).toBeUndefined();
   });

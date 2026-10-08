@@ -157,6 +157,27 @@ describe('AuthStateService', () => {
     expect(service.isAuthenticated()).toBeFalse();
   });
 
+  // F5: INITIAL_SESSION starts a second refresh while initialize()'s is still reading the profile.
+  it('initialize() waits for a refresh that supersedes its own instead of resolving unauthenticated', async () => {
+    const profileReads: ((profile: UserProfile) => void)[] = [];
+    supabaseServiceSpy.getSession.and.resolveTo(mockSession);
+    supabaseServiceSpy.getProfile.and.callFake(async () => new Promise<UserProfile>((resolve) => profileReads.push(resolve)));
+
+    let settled = false;
+    const init = service.initialize().then(() => (settled = true));
+    for (let i = 0; i < PENDING_TICKS; i++) await Promise.resolve();
+    authStateChange$.next({ event: 'INITIAL_SESSION', session: mockSession });
+    for (let i = 0; i < PENDING_TICKS; i++) await Promise.resolve();
+
+    profileReads[0](mockProfile);
+    for (let i = 0; i < PENDING_TICKS; i++) await Promise.resolve();
+    expect(settled).toBeFalse();
+
+    profileReads[1](mockProfile);
+    await init;
+    expect(service.isAuthenticated()).toBeTrue();
+  });
+
   it('should only fetch the session once even if initialize() is called twice', async () => {
     await service.initialize();
     await service.initialize();

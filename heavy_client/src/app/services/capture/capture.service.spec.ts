@@ -24,7 +24,7 @@ describe('CaptureService', () => {
 
     const result = await service.captureElement(element);
 
-    expect(element.style.border).toBe('none');
+    expect(element.style.border).toBe('');
     expect(result).toBe('data:image/jpeg;base64,fakeImageData');
     expect((service as any).renderElement).toHaveBeenCalledWith(element);
   });

@@ -76,7 +76,8 @@ export class CharacterFormService {
   }
 
   validate(character: Character): CharacterFormMessages | null {
-    if (!character.characterName) return CharacterFormMessages.NameRequired;
+    const nameError = this.validateCharacterName(character.characterName ?? '');
+    if (nameError) return nameError;
     if (!character.diceBonus || !character.bonusPlus2) return CharacterFormMessages.AttributesRequired;
     if (!character.avatarSelected) return CharacterFormMessages.AvatarRequired;
     return null;

@@ -23,6 +23,7 @@ import { Subject } from 'rxjs';
   styleUrls: ['./wait-page.component.scss']
 })
 export class WaitPageComponent implements OnInit, OnDestroy {
+  static readonly reloadMessage = 'Tu as quitté la salle d’attente en rechargeant la page.';
 
   players: Player[] = [];
   protected organizerSocketId: string | null = null;
@@ -35,15 +36,27 @@ export class WaitPageComponent implements OnInit, OnDestroy {
   private roomId: string | null = null;
   private nMaxPlayers: number = 0;
   private destroy$ = new Subject<void>();
+  // A reload is the app's first navigation. beforeunload has already taken the player out of the room
+  // (and closed it, for an organizer), so there is no room left to show.
+  private readonly isPageReload: boolean;
 
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly waitingRoomService: WaitingRoomSocketService,
     private readonly gameCoordinator: GameCoordinatorService,
-  ) {}
+  ) {
+    // Read here: the current navigation is gone by the time ngOnInit runs.
+    this.isPageReload = !this.router.getCurrentNavigation()?.previousNavigation;
+  }
 
   ngOnInit(): void {
+    if (this.isPageReload) {
+      sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
+      sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+      this.kickingMessage = WaitPageComponent.reloadMessage;
+      return;
+    }
     this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
     this.nMaxPlayers = Number(this.route.snapshot.paramMap.get('maxPlayers'));
     this.organizerSocketId = sessionStorage.getItem(SessionStorageKeys.OrganiserSocketId);

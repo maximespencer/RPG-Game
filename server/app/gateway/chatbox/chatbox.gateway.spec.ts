@@ -1,3 +1,4 @@
+import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
@@ -11,6 +12,7 @@ import { ChatboxGateway } from './chatbox.gateway';
 describe('ChatboxGateway', () => {
     let gateway: ChatboxGateway;
     let presence: { identify: jest.Mock };
+    let roomsService: { findGameByRoomId: jest.Mock };
     let mockClient: Partial<Socket>;
     let mockServer: Partial<Server>;
     let mockServerTo: { emit: jest.Mock };
@@ -26,9 +28,14 @@ describe('ChatboxGateway', () => {
             data: {},
         };
         presence = { identify: jest.fn() };
+        roomsService = { findGameByRoomId: jest.fn() };
 
         const module: TestingModule = await Test.createTestingModule({
-            providers: [ChatboxGateway, { provide: SessionPresenceService, useValue: presence }],
+            providers: [
+                ChatboxGateway,
+                { provide: SessionPresenceService, useValue: presence },
+                { provide: RoomsService, useValue: roomsService },
+            ],
         }).compile();
 
         gateway = module.get(ChatboxGateway);
@@ -74,6 +81,37 @@ describe('ChatboxGateway', () => {
 
             expect(mockServer.to).not.toHaveBeenCalled();
             expect(mockServerTo.emit).not.toHaveBeenCalled();
+        });
+
+        describe('in a game channel', () => {
+            const roomId = 'game1';
+            const broadcast: ChatBroadcast = { roomId, message: { content: 'hi', sender: 'p1', time: 't1' } };
+
+            beforeEach(() => (mockClient.rooms as Set<string>).add(roomId));
+
+            it('should relay a message from one of the game players', () => {
+                roomsService.findGameByRoomId.mockReturnValue({ roomId, players: [{ socketId: 'socket123' }] });
+
+                gateway.handleMessage(mockClient as Socket, broadcast);
+
+                expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+            });
+
+            it('should not relay a message from a socket that only opened the character form', () => {
+                roomsService.findGameByRoomId.mockReturnValue({ roomId, players: [{ socketId: 'someoneElse' }] });
+
+                gateway.handleMessage(mockClient as Socket, broadcast);
+
+                expect(mockServer.to).not.toHaveBeenCalled();
+            });
+
+            it('should still relay once the game is over and deleted (stats page)', () => {
+                roomsService.findGameByRoomId.mockReturnValue(undefined);
+
+                gateway.handleMessage(mockClient as Socket, broadcast);
+
+                expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+            });
         });
 
         it('should not relay an empty or whitespace-only message', () => {

@@ -1,3 +1,4 @@
+import { MapService } from '@app/services/map/map.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
@@ -11,6 +12,7 @@ import { CharacterFormService } from './character-form.service';
 describe('CharacterFormService', () => {
   let service: CharacterFormService;
   let roomsService: jest.Mocked<RoomsService>;
+  const mapService = { getMap: jest.fn() };
   const mockClient = { id: 'socket123' } as Socket;
 
   beforeEach(async () => {
@@ -25,6 +27,7 @@ describe('CharacterFormService', () => {
             joinGame: jest.fn(),
           },
         },
+        { provide: MapService, useValue: mapService },
       ],
     }).compile();
 
@@ -48,7 +51,7 @@ describe('CharacterFormService', () => {
 
   it('should create a game without avatar', () => {
     const mockMap = { id: 'map1' } as unknown as Map;
-    const mockPlayer = { character: {} } as unknown as Player;
+    const mockPlayer = { playerId: 'p1', character: {} } as unknown as Player;
     const mockGame = { id: 'game1' } as unknown as Game;
 
     roomsService.createGame.mockReturnValue(mockGame);
@@ -64,6 +67,7 @@ describe('CharacterFormService', () => {
   it('should create a game and update avatar status when avatarSelected exists', () => {
     const mockMap = { id: 'map1' } as unknown as Map;
     const mockPlayer = {
+      playerId: 'p1',
       character: {
         avatarSelected: { avatar: 'Avatar1' },
       },
@@ -80,6 +84,24 @@ describe('CharacterFormService', () => {
     expect(mockPlayer.socketId).toBe('socket123');
   });
 
+  it('should make the creator the organizer whatever the client sent', () => {
+    const player = { playerId: 'p1', character: {}, isOrganizer: false } as unknown as Player;
+    roomsService.createGame.mockReturnValue({ roomId: 'r1' } as Game);
+
+    service.createGame(mockClient, {} as Map, player);
+
+    expect(player.isOrganizer).toBe(true);
+  });
+
+  it('should never let a joining player claim to be the organizer', () => {
+    const player = { playerId: 'p1', character: {}, isOrganizer: true } as unknown as Player;
+    roomsService.joinGame.mockReturnValue({ roomId: 'r1' } as Game);
+
+    service.joinGame(mockClient, 'r1', player, { players: [], availableAvatars: [] } as unknown as Game);
+
+    expect(player.isOrganizer).toBe(false);
+  });
+
   it('should return error if player is missing', () => {
     const result = service.joinGame(mockClient, 'room1', undefined, {} as unknown as Game);
     expect(result.error).toEqual({
@@ -89,8 +111,8 @@ describe('CharacterFormService', () => {
   });
 
   it('should return error if requested avatar not found', () => {
-    const player = { character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
-    const game = { availableAvatars: [{ avatar: 'A2', isTaken: false }] } as unknown as Game;
+    const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
+    const game = { players: [], availableAvatars: [{ avatar: 'A2', isTaken: false }] } as unknown as Game;
     const result = service.joinGame(mockClient, 'room1', player, game);
     expect(result.error).toEqual({
       code: SocketErrorCode.INVALID_DATA,
@@ -99,8 +121,8 @@ describe('CharacterFormService', () => {
   });
 
   it('should return error if requested avatar is already taken', () => {
-    const player = { character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
-    const game = { availableAvatars: [{ avatar: 'A1', isTaken: true }] } as unknown as Game;
+    const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
+    const game = { players: [], availableAvatars: [{ avatar: 'A1', isTaken: true }] } as unknown as Game;
     const result = service.joinGame(mockClient, 'room1', player, game);
     expect(result.error).toEqual({
       code: SocketErrorCode.INVALID_DATA,
@@ -109,8 +131,8 @@ describe('CharacterFormService', () => {
   });
 
   it('should return error if roomsService.joinGame returns null', () => {
-    const player = { character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
-    const game = { availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
+    const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
+    const game = { players: [], availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
     roomsService.joinGame.mockReturnValue(null);
 
     const result = service.joinGame(mockClient, 'room1', player, game);
@@ -123,8 +145,8 @@ describe('CharacterFormService', () => {
   });
 
   it('should return updatedGame when joinGame succeeds', () => {
-    const player = { character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
-    const game = { availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
+    const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
+    const game = { players: [], availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
     const mockUpdatedGame = { id: 'game1' } as unknown as Game;
     roomsService.joinGame.mockReturnValue(mockUpdatedGame);
 
@@ -136,9 +158,70 @@ describe('CharacterFormService', () => {
     expect(player.socketId).toBe('socket123');
   });
 
+  describe('findPlayableMap', () => {
+    const storedMap = { _id: 'map1', isVisible: true };
+
+    it('should return the stored map', async () => {
+      mapService.getMap.mockResolvedValue(storedMap);
+
+      await expect(service.findPlayableMap('map1')).resolves.toBe(storedMap);
+      expect(mapService.getMap).toHaveBeenCalledWith('map1');
+    });
+
+    it('should refuse a hidden map', async () => {
+      mapService.getMap.mockResolvedValue({ ...storedMap, isVisible: false });
+
+      await expect(service.findPlayableMap('map1')).resolves.toBeNull();
+    });
+
+    it('should refuse an unknown or malformed id', async () => {
+      mapService.getMap.mockRejectedValue(new Error('not found'));
+
+      await expect(service.findPlayableMap('nope')).resolves.toBeNull();
+    });
+
+    it('should refuse a missing id without querying', async () => {
+      mapService.getMap.mockClear();
+
+      await expect(service.findPlayableMap(undefined)).resolves.toBeNull();
+      expect(mapService.getMap).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('playerId', () => {
+    it.each([undefined, '', '   ', true])('should refuse to create a game with playerId %p', (playerId) => {
+      const player = { playerId, character: {} } as unknown as Player;
+
+      const result = service.createGame(mockClient, {} as Map, player);
+
+      expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData });
+      expect(roomsService.createGame).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to join without a playerId', () => {
+      const player = { character: {} } as unknown as Player;
+
+      const result = service.joinGame(mockClient, 'room1', player, { players: [], availableAvatars: [] } as unknown as Game);
+
+      expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData });
+      expect(roomsService.joinGame).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a playerId already used in the game, without taking its avatar', () => {
+      const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
+      const game = { players: [{ playerId: 'p1' }], availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
+
+      const result = service.joinGame(mockClient, 'room1', player, game);
+
+      expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.DuplicatePlayer });
+      expect(game.availableAvatars[0].isTaken).toBe(false);
+      expect(roomsService.joinGame).not.toHaveBeenCalled();
+    });
+  });
+
   it('should skip avatar check if player has no avatarSelected', () => {
-    const player = { character: {} } as unknown as Player;
-    const game = { availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
+    const player = { playerId: 'p1', character: {} } as unknown as Player;
+    const game = { players: [], availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
     const mockUpdatedGame = { id: 'game1' } as unknown as Game;
 
     roomsService.joinGame.mockReturnValue(mockUpdatedGame);

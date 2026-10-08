@@ -18,9 +18,15 @@ export class UserBadgeComponent {
   private readonly supabaseService = inject(SupabaseService);
   private readonly router = inject(Router);
 
-  // TEMPORAIRE: mis a false par la page d'attente, le temps de regler les bugs de
-  // deconnexion en salle. A retirer (ici et dans wait-page) une fois corriges.
-  @Input() canLogout = true;
+  // Lets the page leave what it is in (e.g. a waiting room) before the badge takes the user elsewhere,
+  // while the socket is still open: logging out closes it.
+  @Input() beforeLeave?: () => void;
+  // When set, going to the account page or logging out waits in pendingLeave for confirmLeave(). The
+  // host draws the confirmation: inside PageHeader, a fixed backdrop would be clipped to the header
+  // (its backdrop-filter makes it the containing block).
+  @Input() leaveWarning = '';
+
+  pendingLeave: (() => Promise<void>) | null = null;
 
   readonly currentUser$ = this.authStateService.currentUser$;
 
@@ -28,12 +34,39 @@ export class UserBadgeComponent {
     return user.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(user.customAvatarPath) : user.avatar;
   }
 
-  goToAccount(): void {
-    this.router.navigate(['/account']);
+  async goToAccount(): Promise<void> {
+    await this.leave(async () => {
+      await this.router.navigate(['/account']);
+    });
   }
 
   async logout(): Promise<void> {
-    await this.authStateService.logOut();
-    this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
+    await this.leave(async () => {
+      await this.authStateService.logOut();
+      this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
+    });
+  }
+
+  async confirmLeave(): Promise<void> {
+    const action = this.pendingLeave;
+    this.pendingLeave = null;
+    if (action) await this.runLeave(action);
+  }
+
+  cancelLeave(): void {
+    this.pendingLeave = null;
+  }
+
+  private async leave(action: () => Promise<void>): Promise<void> {
+    if (this.leaveWarning) {
+      this.pendingLeave = action;
+      return;
+    }
+    await this.runLeave(action);
+  }
+
+  private async runLeave(action: () => Promise<void>): Promise<void> {
+    this.beforeLeave?.();
+    await action();
   }
 }

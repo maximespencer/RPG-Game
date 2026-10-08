@@ -187,6 +187,16 @@ describe('CharacterFormService', () => {
       expect(result).toBe(CharacterFormMessages.NameRequired);
     });
 
+    it('should refuse an invalid name like the light client does', () => {
+      const result = service.validate({
+        characterName: 'ab',
+        bonusPlus2: AttributeEnum.Life,
+        diceBonus: AttributeEnum.Attack,
+        avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: false },
+      } as Character);
+      expect(result).toBe(CharacterFormMessages.NameTooShort);
+    });
+
     it('should return AttributesRequired if missing bonuses', () => {
       const result = service.validate({
         characterName: 'Hero',

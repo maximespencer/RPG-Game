@@ -26,7 +26,9 @@ describe('WaitPageComponent', () => {
     const nMaxPlayerRoute = 4;
 
     beforeEach(async () => {
-        mockRouter = jasmine.createSpyObj('Router', ['navigate']);
+        mockRouter = jasmine.createSpyObj('Router', ['navigate', 'getCurrentNavigation']);
+        // An in-app navigation: there was a page before this one.
+        mockRouter.getCurrentNavigation.and.returnValue({ previousNavigation: {} } as ReturnType<Router['getCurrentNavigation']>);
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
             'emitPlayerQuit',
@@ -216,6 +218,29 @@ describe('WaitPageComponent', () => {
         component['isVirtualFormOpen'] = true;
         component['closeVirtualPlayerForm']();
         expect(component['isVirtualFormOpen']).toBeFalse();
+    });
+
+    describe('after a page reload', () => {
+        beforeEach(() => {
+            mockRouter.getCurrentNavigation.and.returnValue({ previousNavigation: null } as ReturnType<Router['getCurrentNavigation']>);
+            mockWaitingRoomService.setupRoom.calls.reset();
+            fixture = TestBed.createComponent(WaitPageComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+        });
+
+        it('should say the player left the room instead of showing it', () => {
+            expect(component['kickingMessage']).toBe(WaitPageComponent.reloadMessage);
+            expect(mockWaitingRoomService.setupRoom).not.toHaveBeenCalled();
+            expect(sessionStorage.removeItem).toHaveBeenCalledWith(SessionStorageKeys.OrganiserSocketId);
+            expect(sessionStorage.removeItem).toHaveBeenCalledWith(SessionStorageKeys.PlayerName);
+        });
+
+        it('should send the player home once the message is acknowledged', () => {
+            component.returnToHome();
+
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/']);
+        });
     });
 
     describe('nEmptySlots getter', () => {

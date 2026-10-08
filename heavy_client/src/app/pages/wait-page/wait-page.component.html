@@ -12,7 +12,8 @@
   [returnFn]="quit.bind(this)"
   [warnMessage]="'Es-tu sûr de vouloir quitter la vue d’attente ?'"
   [showUserBadge]="true"
-  [canLogout]="false">
+  [beforeLeave]="quit.bind(this)"
+  [leaveWarning]="'Tu es sur le point de quitter la salle d’attente. Continuer ?'">
 </app-page-header>
 
 <div class="box-container">

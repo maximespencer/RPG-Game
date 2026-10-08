@@ -14,6 +14,7 @@ class GameSelectionScaffold extends StatefulWidget {
     this.onBack,
     this.confirmBack,
     this.popToRootOnBack = false,
+    this.onLogout,
     required this.child,
     super.key,
   });
@@ -23,6 +24,9 @@ class GameSelectionScaffold extends StatefulWidget {
   final VoidCallback? onBack;
   final Future<bool> Function()? confirmBack;
   final bool popToRootOnBack;
+
+  /// Shows a logout button in the header when set.
+  final VoidCallback? onLogout;
   final Widget child;
 
   @override
@@ -65,8 +69,33 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
     _alertTimer = Timer(const Duration(milliseconds: 3000), _closeAlert);
   }
 
+  // A page that confirms or reacts to leaving must also get Android's Back
+  // gesture: popping the route directly would skip its leave logic.
+  bool get _ownsBack => widget.confirmBack != null || widget.onBack != null;
+
+  Future<void> _handleBack() async {
+    if (widget.confirmBack != null && !await widget.confirmBack!()) return;
+    widget.onBack?.call();
+    if (!mounted) return;
+    if (widget.popToRootOnBack) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_ownsBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -77,19 +106,8 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
                 children: [
                   _PageHeader(
                     title: widget.title,
-                    onBack: () async {
-                      if (widget.confirmBack != null &&
-                          !await widget.confirmBack!()) {
-                        return;
-                      }
-                      widget.onBack?.call();
-                      if (!context.mounted) return;
-                      if (widget.popToRootOnBack) {
-                        Navigator.of(context).popUntil((route) => route.isFirst);
-                      } else {
-                        Navigator.of(context).pop();
-                      }
-                    },
+                    onBack: _handleBack,
+                    onLogout: widget.onLogout,
                   ),
                   Expanded(child: widget.child),
                 ],
@@ -105,10 +123,11 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
 }
 
 class _PageHeader extends StatelessWidget {
-  const _PageHeader({required this.title, required this.onBack});
+  const _PageHeader({required this.title, required this.onBack, this.onLogout});
 
   final String title;
   final Future<void> Function() onBack;
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +189,17 @@ class _PageHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (onLogout != null)
+            Positioned(
+              right: 15,
+              child: IconButton(
+                key: const ValueKey('logout-button'),
+                tooltip: 'Se déconnecter',
+                onPressed: onLogout,
+                color: AppTheme.white,
+                icon: const Icon(Icons.exit_to_app),
+              ),
+            ),
         ],
       ),
     );

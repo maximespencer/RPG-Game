@@ -6,6 +6,7 @@ import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
+import '../character/character_form_page.dart';
 
 class CreationPage extends StatefulWidget {
   const CreationPage({super.key});
@@ -129,7 +130,11 @@ class _MapCard extends StatelessWidget {
       child: Material(
         color: AppTheme.midBlue,
         child: InkWell(
-          onTap: null,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CharacterFormPage(mapId: map.id),
+            ),
+          ),
           child: Column(
             children: [
               _CardHeader(size: map.size),

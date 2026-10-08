@@ -11,11 +11,11 @@ import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
-import { OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import { OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway()
-export class WaitingRoomGateway implements OnGatewayInit {
+export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
@@ -33,28 +33,50 @@ export class WaitingRoomGateway implements OnGatewayInit {
 
   @SubscribeMessage(WaitingRoomEvents.CreateGame)
   async handleCreateGame(client: Socket, data: { selectedMap: Map, player: Player }) {
-    const { game, error } = this.characterFormService.createGame(client, data.selectedMap, data.player);
+    if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
+    const map = await this.characterFormService.findPlayableMap(data?.selectedMap?._id);
+    if (!map) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.MapUnavailable);
+
+    // Checked after the await so two quick CreateGame from one socket cannot both get through.
+    if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
+
+    const { game, error } = this.characterFormService.createGame(client, map, data.player);
 
     if (error) return this.emitError(client, error.code, error.message);
 
-    this.socketManager.joinRoom(client, game.roomId);
+    this.enterGameChannel(client, game.roomId);
     this.socketManager.emitToSocket(client, WaitingRoomEvents.NewGameCreated, game);
     this.emitPlayersAndAvatars(game);
     this.broadcastUnlockedGames();
   }
 
+  // Logging out or closing the app drops the socket without a PlayerQuit: without this, the player
+  // stays in the room and, for an organizer, the others never learn the room is gone.
+  handleDisconnect(client: Socket) {
+    const game = this.roomsService.findWaitingGameBySocketId(client.id);
+    if (game) this.handlePlayerQuit(client, { roomId: game.roomId });
+  }
+
   @SubscribeMessage(WaitingRoomEvents.JoinRoom)
   async handlePreJoinRoom(client: Socket, roomId: string) {
+    if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
 
-    this.socketManager.joinRoom(client, game.roomId);
+    this.enterGameChannel(client, game.roomId);
   }
 
   @SubscribeMessage(WaitingRoomEvents.JoinGame)
   handleJoinGame(client: Socket, data: { roomId: string, player: Player }) {
+    if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
     const game = this.roomsService.findGameByRoomId(data.roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+
+    // Disconnect cleanup and removePlayer both assume one socket is one player in at most one room.
+    if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
 
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
@@ -62,8 +84,8 @@ export class WaitingRoomGateway implements OnGatewayInit {
 
     if (error) return this.emitError(client, error.code, error.message);
 
-    this.lockGame(updatedGame, client);
-    this.socketManager.joinRoom(client, updatedGame.roomId);
+    this.lockGame(updatedGame);
+    this.enterGameChannel(client, updatedGame.roomId);
     this.emitPlayersAndAvatars(updatedGame);
     this.broadcastUnlockedGames();
   }
@@ -73,12 +95,15 @@ export class WaitingRoomGateway implements OnGatewayInit {
     const game = this.roomsService.findGameByRoomId(data.roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
 
+    const isOrganizer = game.players.some((player) => player.isOrganizer && player.socketId === client.id);
+    if (!isOrganizer) return this.emitError(client, SocketErrorCode.NOT_ORGANIZER, Messages.NotOrganizer);
+
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
     const bot = this.virtualPlayerService.createVirtualPlayer(game.roomId, data.profile);
     if (!bot) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.NoBotAvatarOrNameAvailable);
 
-    this.lockGame(game, client);
+    this.lockGame(game);
     this.emitPlayersAndAvatars(game);
     this.broadcastUnlockedGames();
   }
@@ -143,13 +168,22 @@ export class WaitingRoomGateway implements OnGatewayInit {
   private organizerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
     this.waitingRoomService.organizerQuit(data.roomId, socketId);
-    this.socketManager.emitToRoom(data.roomId, WaitingRoomEvents.OrganizerLeft,
-      Messages.OrganizerLeft,
-    );
+    // Only the others are told: the organizer is the one leaving, and hearing it flashed an error on its screen.
+    this.socketManager.emitToRoomExcept(data.roomId, [socketId], WaitingRoomEvents.OrganizerLeft, Messages.OrganizerLeft);
     this.socketManager.removeAllClients(data.roomId);
 
     this.socketManager.emitToRoom(data.roomId, WaitingRoomEvents.PlayersUpdated, []);
     this.broadcastUnlockedGames();
+  }
+
+  // SessionPresenceService sets userId once the socket's access token checks out (JoinGeneralChannel),
+  // which both clients send on every connection after login.
+  private isAuthenticated(client: Socket): boolean {
+    return !!client.data?.userId;
+  }
+
+  private isInWaitingRoom(client: Socket): boolean {
+    return !!this.roomsService.findWaitingGameBySocketId(client.id);
   }
 
   private emitError(client: Socket, code: SocketErrorCode, message: string,) {
@@ -157,11 +191,26 @@ export class WaitingRoomGateway implements OnGatewayInit {
     this.socketManager.emitToSocket(client, WaitingRoomEvents.Error, error);
   }
 
-  private lockGame(updatedGame: Game, client: Socket) {
+  // Only the sockets still on this room's character form need to hear it is full; the players inside
+  // already know, and the rest of the server has nothing to do with this room.
+  private lockGame(updatedGame: Game) {
     if (updatedGame.players.length >= updatedGame.maxPlayers) {
       updatedGame.isLocked = true;
-      this.socketManager.broadcastExcept(client.id, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+      const playerSocketIds = updatedGame.players.map((player) => player.socketId).filter(Boolean);
+      this.socketManager.emitToRoomExcept(updatedGame.roomId, playerSocketIds, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
     }
+  }
+
+  // A game's channel carries its players list, cancellation and chat. Opening a character form joins it,
+  // and nothing leaves it when the form is abandoned: without this, a socket keeps receiving the rooms it
+  // only browsed and reacts to their events as if they were its own room's.
+  private enterGameChannel(client: Socket, roomId: string) {
+    for (const channel of client.rooms ?? []) {
+      if (channel === client.id || channel === roomId) continue;
+      const game = this.roomsService.findGameByRoomId(channel);
+      if (game && !game.players.some((player) => player.socketId === client.id)) this.socketManager.leaveRoom(client, channel);
+    }
+    this.socketManager.joinRoom(client, roomId);
   }
 
   private broadcastUnlockedGames(): void {

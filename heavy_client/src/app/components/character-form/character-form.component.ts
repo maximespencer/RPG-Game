@@ -21,6 +21,10 @@ import { Game } from '@common/interfaces/game.interface';
 import { AttributeComponent } from 'src/app/components/attribute/attribute.component';
 import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avatar-selector.component';
 
+const QUIT_BUTTON = { label: 'Quitter', action: 'quit' };
+const GAME_LOCKED_BUTTONS = [{ label: 'Réessayer', action: 'retry' }, QUIT_BUTTON];
+const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
+
 @Component({
   selector: 'app-character-form',
   imports: [
@@ -84,6 +88,23 @@ export class CharacterFormComponent implements OnInit {
 
   generateRandomCharacter(): void {
     this.characterFormService.generateRandomCharacter(this.avatars, this.character);
+    this.nameError = null;
+  }
+
+  // What still keeps Enregistrer disabled, shown next to it. A name rule already shown under the
+  // field is not repeated: the line moves on to the next thing missing.
+  get missingField(): string | null {
+    const { characterName, bonusPlus2, diceBonus, avatarSelected } = this.character;
+    const nameRule = this.characterFormService.validateCharacterName(characterName ?? '');
+    if (nameRule && !this.nameError) return nameRule;
+    if (!bonusPlus2 || !diceBonus) return CharacterFormMessages.AttributesRequired;
+    if (!avatarSelected) return CharacterFormMessages.AvatarRequired;
+    if (avatarSelected.isTaken) return CharacterFormMessages.AvatarTaken;
+    return null;
+  }
+
+  get canSubmit(): boolean {
+    return !this.nameError && !this.missingField;
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -94,6 +115,11 @@ export class CharacterFormComponent implements OnInit {
   @HostListener('window:popstate', ['$event'])
   handleBrowserBack() {
     this.waitingRoomService.emitPlayerQuit(this.roomId);
+  }
+
+  // A cancelled game can't be retried: the only way out is back to the list.
+  get gameLockedButtons(): { label: string; action: string }[] {
+    return this.isOrganizerLeft ? ORGANIZER_LEFT_BUTTONS : GAME_LOCKED_BUTTONS;
   }
 
   protected handleGameLockedAction(action: string) {
@@ -108,14 +134,13 @@ export class CharacterFormComponent implements OnInit {
       return;
     }
 
+    if (!this.canSubmit) return;
+
     if (this.isLocked) {
       this.successMessage = null;
       this.characterFormService.handleGameLocked(Messages.GameLocked, false, this);
       return;
     }
-
-    const isAvatarTaken = this.isAvatarTaken(this.character);
-    if (isAvatarTaken) return;
 
     this.submitClickCount++;
     this.characterFormService.submitCharacter(this.character, this.isJoinMode, this.roomId, this.mapId)
@@ -137,6 +162,7 @@ export class CharacterFormComponent implements OnInit {
   deleteCharacter(): void {
     this.errorMessage = null;
     this.successMessage = null;
+    this.nameError = null;
     this.characterFormService.deleteCharacter(this.character, this.mapId);
   }
 
@@ -145,8 +171,7 @@ export class CharacterFormComponent implements OnInit {
   }
 
   validateName(): void {
-    if (!this.character.characterName) return;
-    this.nameError = this.characterFormService.validateCharacterName(this.character.characterName);
+    this.nameError = this.characterFormService.validateCharacterName(this.character.characterName ?? '');
   }
 
   private handleSuccess(): void {
@@ -157,25 +182,13 @@ export class CharacterFormComponent implements OnInit {
     }
   }
 
-  goBackToMaps(): void {
-    this.gameLockedMessage = null;
-    if (this.isJoinMode) {
-      this.router.navigate(['/join']);
-    } else {
-      this.router.navigate(['/creation']);
-    }
+  get backPath(): string {
+    return this.isJoinMode ? '/join' : '/creation';
   }
 
-  protected isAvatarTaken(character: Character): boolean {
-    const isTaken = character.avatarSelected?.isTaken;
-
-    if (isTaken) {
-      this.errorMessage = 'Cet avatar est déjà choisi';
-      this.character.avatarSelected = null;
-      return true;
-    }
-
-    return false;
+  goBackToMaps(): void {
+    this.gameLockedMessage = null;
+    this.router.navigate([this.backPath]);
   }
 
   private initializeRoute(): void {
