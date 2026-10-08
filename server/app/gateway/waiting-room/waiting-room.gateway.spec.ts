@@ -448,11 +448,14 @@ describe('WaitingRoomGateway', () => {
     gateway['organizerQuit'](mockSocket, { roomId });
 
     expect(mockWaitingRoomService.organizerQuit).toHaveBeenCalledWith(roomId, mockSocket.id);
-    expect(mockSocketManager.emitToRoom).toHaveBeenCalledWith(
+    // The organizer is the one leaving: telling it "the organizer left" flashed an error on its own screen.
+    expect(mockSocketManager.emitToRoomExcept).toHaveBeenCalledWith(
       roomId,
+      [mockSocket.id],
       WaitingRoomEvents.OrganizerLeft,
       Messages.OrganizerLeft,
     );
+    expect(mockSocketManager.emitToRoom).not.toHaveBeenCalledWith(roomId, WaitingRoomEvents.OrganizerLeft, expect.anything());
     expect(mockSocketManager.removeAllClients).toHaveBeenCalledWith(roomId);
     expect(mockSocketManager.emitToRoom).toHaveBeenCalledWith(
       roomId,

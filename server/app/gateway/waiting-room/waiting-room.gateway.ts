@@ -168,9 +168,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   private organizerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
     this.waitingRoomService.organizerQuit(data.roomId, socketId);
-    this.socketManager.emitToRoom(data.roomId, WaitingRoomEvents.OrganizerLeft,
-      Messages.OrganizerLeft,
-    );
+    // Only the others are told: the organizer is the one leaving, and hearing it flashed an error on its screen.
+    this.socketManager.emitToRoomExcept(data.roomId, [socketId], WaitingRoomEvents.OrganizerLeft, Messages.OrganizerLeft);
     this.socketManager.removeAllClients(data.roomId);
 
     this.socketManager.emitToRoom(data.roomId, WaitingRoomEvents.PlayersUpdated, []);
