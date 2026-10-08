@@ -2,6 +2,7 @@ export enum CharacterFormMessages {
   NameRequired = 'Veuillez entrer le nom du personnage',
   AttributesRequired = 'Veuillez choisir les attributs',
   AvatarRequired = 'Veuillez choisir votre avatar',
+  AvatarTaken = 'Cet avatar est déjà choisi',
   MissingGameId = 'Identifiant de partie introuvable',
   SavingSucess = 'Enregistrement réussi !',
   NameTooShort = 'Le nom doit contenir au moins 3 caractères',

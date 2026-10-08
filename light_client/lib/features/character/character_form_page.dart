@@ -5,69 +5,151 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import '../waiting/waiting_room_page.dart';
 import 'character_draft.dart';
 import 'character_game_service.dart';
 
 class CharacterFormPage extends StatefulWidget {
-  const CharacterFormPage({this.mapId, this.roomId, this.maxPlayers, super.key})
-    : assert(mapId != null || roomId != null);
+  const CharacterFormPage({
+    this.mapId,
+    this.roomId,
+    this.maxPlayers,
+    this.gameService,
+    super.key,
+  }) : assert(mapId != null || roomId != null);
 
   final String? mapId;
   final String? roomId;
   final int? maxPlayers;
+  final CharacterGameService? gameService;
 
   @override
   State<CharacterFormPage> createState() => _CharacterFormPageState();
 }
 
+/// The heavy character form's three modals; each shows one message at a time.
+enum _AlertSlot { error, mapDeleted, gameLocked }
+
+enum _LockedChoice { retry, quit }
+
 class _CharacterFormPageState extends State<CharacterFormPage> {
+  static const _gameLocked = 'La partie est verrouillée.';
+
   final _draft = CharacterDraft();
   final _name = TextEditingController();
-  final _gameService = CharacterGameService();
-  StreamSubscription<List<int>>? _avatarsSubscription;
+  late final _gameService = widget.gameService ?? CharacterGameService();
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  final _alerts = <_AlertSlot, Route<Object?>>{};
   List<int> _availableAvatars = List.generate(12, (index) => index + 1);
   bool _nameEdited = false;
   bool _saving = false;
-  String? _formError;
+  bool _locked = false;
 
   @override
   void initState() {
     super.initState();
+    _subscriptions.addAll([
+      _gameService.gameLocks.listen((message) {
+        _locked = true;
+        _showGameLocked(message);
+      }),
+      _gameService.organizerDepartures.listen((message) {
+        _locked = true;
+        _showGameLocked(message, organizerLeft: true);
+      }),
+      _gameService.gameUnlocks.listen((_) => _locked = false),
+      _gameService.deletedMaps.listen((mapId) {
+        if (mapId == widget.mapId) _showMapDeleted();
+      }),
+    ]);
+    _gameService.watch().catchError(
+      (_) => _showError('Impossible de joindre le serveur.'),
+    );
     if (widget.roomId case final roomId?) {
       _availableAvatars = const [];
-      _avatarsSubscription = _gameService.availableAvatars.listen((avatars) {
-        if (!mounted) return;
-        setState(() {
-          _availableAvatars = avatars;
-          if (_draft.avatar != null && !avatars.contains(_draft.avatar)) {
-            _draft.avatar = null;
-            _formError = 'Cet avatar est déjà choisi.';
-          }
-        });
-      });
-      _gameService.prepareJoin(roomId).catchError((_) {
-        if (mounted) {
-          setState(() => _formError = 'Impossible de joindre le serveur.');
-        }
-      });
+      _subscriptions.add(
+        _gameService.availableAvatars.listen((avatars) {
+          if (mounted) setState(() => _availableAvatars = avatars);
+        }),
+      );
+      _gameService
+          .prepareJoin(roomId)
+          .catchError((_) => _showError('Impossible de joindre le serveur.'));
     }
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _avatarsSubscription?.cancel();
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
     _gameService.dispose();
     super.dispose();
   }
 
+  /// Opens [slot]'s modal, replacing the one already there, like the heavy
+  /// form assigning a new message. Null when it was replaced or dismissed.
+  Future<T?> _alert<T>(
+    _AlertSlot slot,
+    String message, {
+    PixelAlertType type = PixelAlertType.error,
+    Map<String, T>? buttons,
+  }) async {
+    if (!mounted) return null;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final previous = _alerts.remove(slot);
+    if (previous != null && previous.isActive) navigator.removeRoute(previous);
+    final route = pixelAlertRoute<T>(
+      context,
+      message: message,
+      type: type,
+      buttons: buttons,
+    );
+    _alerts[slot] = route;
+    final result = await navigator.push(route);
+    if (_alerts[slot] != route) return null;
+    _alerts.remove(slot);
+    return result;
+  }
+
+  void _showError(String message) => _alert<void>(_AlertSlot.error, message);
+
+  Future<void> _showMapDeleted() async {
+    await _alert<void>(
+      _AlertSlot.mapDeleted,
+      'La carte que vous aviez choisie a été supprimée.',
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  // A cancelled game can't be retried: the only way out is back to the list.
+  Future<void> _showGameLocked(
+    String message, {
+    bool organizerLeft = false,
+  }) async {
+    final choice = await _alert(
+      _AlertSlot.gameLocked,
+      message,
+      type: PixelAlertType.warning,
+      buttons: {
+        if (!organizerLeft) 'Réessayer': _LockedChoice.retry,
+        'Quitter': _LockedChoice.quit,
+      },
+    );
+    if (choice == _LockedChoice.quit && mounted) Navigator.of(context).pop();
+  }
+
+  bool _isTaken(int avatar) =>
+      widget.roomId != null && !_availableAvatars.contains(avatar);
+
   Future<void> _save() async {
-    setState(() {
-      _nameEdited = true;
-      _formError = _validationError;
-    });
-    if (_formError != null) return;
+    if (!_canSubmit) return;
+    if (_locked) {
+      _showGameLocked(_gameLocked);
+      return;
+    }
 
     setState(() => _saving = true);
     try {
@@ -82,25 +164,35 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         MaterialPageRoute(builder: (_) => WaitingRoomPage(session: session)),
       );
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _formError = error is GameRequestException
-              ? error.message
-              : 'Impossible d’enregistrer le personnage.';
-        });
-      }
+      if (!mounted) return;
+      setState(() => _saving = false);
+      // A refused join because the game is locked already opens that modal.
+      if (error is GameRequestException && error.locked) return;
+      _showError(
+        error is GameRequestException
+            ? error.message
+            : 'Impossible d’enregistrer le personnage.',
+      );
     }
   }
 
-  String? get _validationError {
-    if (_draft.nameError case final error?) return error;
-    if (_draft.avatar == null) return 'Veuillez choisir un avatar.';
+  bool get _nameErrorShown => _nameEdited && _draft.nameError != null;
+
+  // What still keeps Enregistrer disabled, shown next to it (the heavy form's
+  // order and wording). A name rule already shown under the field is not
+  // repeated: the line moves on to the next thing missing.
+  String? get _missingField {
+    if (_draft.nameError case final error? when !_nameErrorShown) return error;
     if (_draft.bonus == null || _draft.combat == null) {
-      return 'Veuillez choisir les deux attributs.';
+      return 'Veuillez choisir les attributs';
     }
+    final avatar = _draft.avatar;
+    if (avatar == null) return 'Veuillez choisir votre avatar';
+    if (_isTaken(avatar)) return 'Cet avatar est déjà choisi';
     return null;
   }
+
+  bool get _canSubmit => !_nameErrorShown && _missingField == null;
 
   void _changeDraft(bool random) {
     setState(() {
@@ -281,7 +373,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.black, width: 3),
                   ),
-                  child: _draft.avatar == null
+                  child: _draft.avatar == null || _isTaken(_draft.avatar!)
                       ? null
                       : Image.asset(
                           'assets/avatars/avatar${_draft.avatar}.webp',
@@ -311,6 +403,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                       ),
                       hintText: 'Nom du personnage...',
                       errorText: _nameEdited ? _draft.nameError : null,
+                      errorStyle: _errorStyle,
                       errorMaxLines: 3,
                     ),
                   ),
@@ -390,21 +483,36 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         },
       ),
       const SizedBox(height: 8),
-      if (_formError != null)
-        Text(
-          _formError!,
-          style: const TextStyle(color: Color(0xFFFF5B8D)),
-          textAlign: TextAlign.center,
-        ),
-      Align(
-        alignment: Alignment.centerRight,
-        child: _button(
-          _saving ? 'Enregistrement...' : 'Enregistrer',
-          Icons.save,
-          _saving ? null : _save,
-        ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (_missingField case final missing?) ...[
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(missing, style: _errorStyle),
+              ),
+            ),
+            const SizedBox(width: 16),
+          ],
+          _button(
+            _saving ? 'Enregistrement...' : 'Enregistrer',
+            Icons.save,
+            _saving || !_canSubmit ? null : _save,
+          ),
+        ],
       ),
     ],
+  );
+
+  // The heavy form's field error: warning pink, 0.9rem.
+  static final _errorStyle = GoogleFonts.spaceMono(
+    color: const Color(0xFFF72585),
+    fontSize: 14.4,
   );
 
   Widget _option(

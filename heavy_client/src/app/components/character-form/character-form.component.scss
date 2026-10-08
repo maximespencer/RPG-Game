@@ -118,6 +118,23 @@ input {
   background: var(--purple);
 }
 
+.submit-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+// Same look as the name field's error.
+.submit-error {
+  color: var(--warning-pink);
+  font-size: 0.9rem;
+  background: rgba(0,0,0,0.4);
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin: 0 16px 0 0;
+  align-self: center;
+}
+
 .misc-buttons-container {
   width: 100%;
   display: flex;

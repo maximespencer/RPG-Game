@@ -126,4 +126,68 @@ void main() {
     expect(session.roomId, 'new-room');
     expect(session.isOrganizer, isTrue);
   });
+
+  group('form events, as the heavy character form hears them', () {
+    test('an organizer departure is reported', () async {
+      final departures = <String>[];
+      service.organizerDepartures.listen(departures.add);
+      await service.watch();
+
+      socket.receive('organizerLeft', 'L’organisateur a quitté la salle.');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(departures, ['L’organisateur a quitté la salle.']);
+    });
+
+    test('a lock is reported with its message, plain or wrapped', () async {
+      final locks = <String>[];
+      service.gameLocks.listen(locks.add);
+      await service.watch();
+
+      socket.receive('gameInaccessible', 'La partie est verrouillée.');
+      socket.receive('gameInaccessible', {
+        'message': 'La partie a commencé.',
+        'roomId': 'room1',
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect(locks, ['La partie est verrouillée.', 'La partie a commencé.']);
+    });
+
+    test('an unlock is reported', () async {
+      var unlocks = 0;
+      service.gameUnlocks.listen((_) => unlocks++);
+      await service.watch();
+
+      socket.receive('gameAccessible');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(unlocks, 1);
+    });
+
+    test('a deleted map is reported with its id', () async {
+      final maps = <String>[];
+      service.deletedMaps.listen(maps.add);
+      await service.watch();
+
+      socket.receive('mapDeleted', 'map1');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(maps, ['map1']);
+    });
+
+    test('dispose stops listening to all of them', () async {
+      await service.watch();
+      service.dispose();
+
+      for (final event in [
+        'organizerLeft',
+        'gameInaccessible',
+        'gameAccessible',
+        'mapDeleted',
+      ]) {
+        expect(socket.handlers[event] ?? const [], isEmpty, reason: event);
+      }
+    });
+  });
 }

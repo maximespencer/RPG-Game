@@ -4,11 +4,11 @@ import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
-import { MOCK_CHARACTERS } from '@common/test-utils/mock-characters.const.test-utils';
 import { of, throwError } from 'rxjs';
 import { CharacterFormComponent } from './character-form.component';
 
@@ -20,6 +20,13 @@ describe('CharacterFormComponent', () => {
   let socketSpy: jasmine.SpyObj<CharacterFormSocketService>;
 
   const nMaxPlayersInRoute = 4;
+
+  const completeCharacter = (): Character => ({
+    characterName: 'Hero',
+    avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: false },
+    bonusPlus2: AttributeEnum.Life,
+    diceBonus: AttributeEnum.Attack,
+  });
 
   beforeEach(async () => {
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
@@ -87,8 +94,10 @@ describe('CharacterFormComponent', () => {
 
   it('should call generateRandomCharacter', () => {
     component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
+    component.nameError = CharacterFormMessages.NameTooShort;
     component.generateRandomCharacter();
     expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.avatars, component.character);
+    expect(component.nameError).toBeNull();
   });
 
   it('should validate name when characterName is defined', () => {
@@ -99,11 +108,12 @@ describe('CharacterFormComponent', () => {
     expect(component.nameError).toBe(CharacterFormMessages.NameInvalidChars);
   });
 
-  it('should not validate name when characterName is null', () => {
+  it('should show the required name rule once the field is emptied', () => {
     component.character.characterName = null;
-    formServiceSpy.validateCharacterName.calls.reset();
+    formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
     component.validateName();
-    expect(formServiceSpy.validateCharacterName).not.toHaveBeenCalled();
+    expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('');
+    expect(component.nameError).toBe(CharacterFormMessages.NameRequired);
   });
 
   it('should not submit character when submitClickCount is higher than 0', () => {
@@ -111,17 +121,23 @@ describe('CharacterFormComponent', () => {
     const mockGame = { roomId: 'newRoom' } as Game;
 
     formServiceSpy.submitCharacter.and.returnValue(of(mockGame));
-    // any is used to bypass protected attribute for testing purpose
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const avatarSpy = spyOn<any>(component, 'isAvatarTaken').and.returnValue(true);
 
     component.submit();
     expect(component.successMessage).toBeNull();
-    expect(avatarSpy).not.toHaveBeenCalled();
     expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
   });
 
+  it('should not submit while a field is missing', () => {
+    component.character = { characterName: 'Hero', avatarSelected: null, bonusPlus2: undefined, diceBonus: undefined };
+
+    component.submit();
+
+    expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
+    expect(component.errorMessage).toBeNull();
+  });
+
   it('should set successMessage on submit success', () => {
+    component.character = completeCharacter();
     component.isLocked = false;
     const mockGame = { roomId: 'newRoom' } as Game;
     formServiceSpy.submitCharacter.and.returnValue(of(mockGame));
@@ -134,6 +150,7 @@ describe('CharacterFormComponent', () => {
   });
 
   it('should set errorMessage on submit error', () => {
+    component.character = completeCharacter();
     formServiceSpy.submitCharacter.and.returnValue(throwError(() => ({ message: 'Error' })));
 
     component.submit();
@@ -142,6 +159,7 @@ describe('CharacterFormComponent', () => {
   });
 
   it('should do nothing when submit is called while locked', () => {
+    component.character = completeCharacter();
     component.isLocked = true;
     component.successMessage = 'previous';
     component.submit();
@@ -152,9 +170,11 @@ describe('CharacterFormComponent', () => {
   it('should delete character and reset messages', () => {
     component.errorMessage = 'Error';
     component.successMessage = 'Success';
+    component.nameError = CharacterFormMessages.NameTooShort;
     component.deleteCharacter();
     expect(component.errorMessage).toBeNull();
     expect(component.successMessage).toBeNull();
+    expect(component.nameError).toBeNull();
     expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['mapId']);
   });
 
@@ -244,12 +264,6 @@ describe('CharacterFormComponent', () => {
     expect(component['isJoinMode']).toBeTrue();
   });
 
-  it('should not validate name when characterName is undefined', () => {
-    component.character.characterName = undefined as unknown as string;
-    component.validateName();
-    expect(formServiceSpy.validateCharacterName).not.toHaveBeenCalled();
-  });
-
   it('should replace previous avatar when selecting new one', () => {
     const avatar1 = { avatar: AvatarEnum.Avatar1, isTaken: false };
     const avatar2 = { avatar: AvatarEnum.Avatar2, isTaken: false };
@@ -325,43 +339,62 @@ describe('CharacterFormComponent', () => {
     });
   });
 
-  describe('isAvatarTaken', () => {
-    it('should return true, set error message, and clear selected avatar when avatar is taken', () => {
-      const character: Character = structuredClone(MOCK_CHARACTERS.character1);
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      character.avatarSelected!.isTaken = true;
-
-      component.character = structuredClone(character);
-
-      const result = component['isAvatarTaken'](character);
-
-      expect(result).toBeTrue();
-      expect(component.errorMessage).toBe('Cet avatar est déjà choisi');
-      expect(component.character.avatarSelected).toBeNull();
+  describe('missingField', () => {
+    it('should be null for a complete character', () => {
+      component.character = completeCharacter();
+      expect(component.missingField).toBeNull();
     });
 
-    it('should return false and keep avatar when avatar is not taken', () => {
-      const character: Character = structuredClone(MOCK_CHARACTERS.character2);
-      component.character = structuredClone(character);
-
-      const result = component['isAvatarTaken'](character);
-
-      expect(result).toBeFalse();
-      expect(component.errorMessage).toBeNull();
-      expect(component.character.avatarSelected).toEqual(character.avatarSelected);
+    it('should name the untouched name first', () => {
+      component.character = { ...completeCharacter(), characterName: null, bonusPlus2: undefined };
+      formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
+      expect(component.missingField).toBe(CharacterFormMessages.NameRequired);
     });
 
-    it('should return false when character has no selected avatar', () => {
-      const character: Character = structuredClone(MOCK_CHARACTERS.character3);
-      character.avatarSelected = null;
+    it('should skip a name rule already shown under the field', () => {
+      component.character = { ...completeCharacter(), characterName: 'ab', bonusPlus2: undefined };
+      formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameTooShort);
+      component.nameError = CharacterFormMessages.NameTooShort;
+      expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
+    });
 
-      component.character = structuredClone(character);
+    it('should ask for the attributes, then the avatar', () => {
+      component.character = { ...completeCharacter(), diceBonus: undefined, avatarSelected: null };
+      expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
+      component.character.diceBonus = AttributeEnum.Attack;
+      expect(component.missingField).toBe(CharacterFormMessages.AvatarRequired);
+    });
 
-      const result = component['isAvatarTaken'](character);
+    it('should report an avatar taken in the meantime', () => {
+      component.character = { ...completeCharacter(), avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: true } };
+      expect(component.missingField).toBe(CharacterFormMessages.AvatarTaken);
+    });
 
-      expect(result).toBeFalse();
-      expect(component.errorMessage).toBeNull();
-      expect(component.character.avatarSelected).toBeNull();
+    it('should disable Enregistrer and show the line while something is missing', () => {
+      component.character = { ...completeCharacter(), avatarSelected: null };
+      fixture.detectChanges();
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector('.submit-button');
+      expect(button.disabled).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.submit-error').textContent).toContain(CharacterFormMessages.AvatarRequired);
+
+      component.character = completeCharacter();
+      fixture.detectChanges();
+      expect(button.disabled).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.submit-error')).toBeNull();
+    });
+  });
+
+  describe('gameLockedButtons', () => {
+    it('should offer retry and quit when the game is locked', () => {
+      component.isOrganizerLeft = false;
+
+      expect(component.gameLockedButtons.map((b) => b.action)).toEqual(['retry', 'quit']);
+    });
+
+    it('should only offer quit when the organizer left', () => {
+      component.isOrganizerLeft = true;
+
+      expect(component.gameLockedButtons).toEqual([{ label: 'Quitter', action: 'quit' }]);
     });
   });
 

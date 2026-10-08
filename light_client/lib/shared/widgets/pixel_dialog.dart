@@ -84,26 +84,52 @@ enum PixelAlertType {
 Future<void> showPixelError(BuildContext context, {required String message}) =>
     showPixelAlert(context, message: message);
 
-Future<void> showPixelAlert(
+/// The heavy client's alert modal. [buttons] maps each label to the value the
+/// dialog returns; without it there is a single OK. Like there, only that plain
+/// OK can be dismissed (Back); a choice has to be answered.
+Future<T?> showPixelAlert<T>(
   BuildContext context, {
   required String message,
   PixelAlertType type = PixelAlertType.error,
+  Map<String, T>? buttons,
+}) => Navigator.of(context, rootNavigator: true).push(
+  pixelAlertRoute(context, message: message, type: type, buttons: buttons),
+);
+
+/// [showPixelAlert] as a route, for a page that may need to replace the alert
+/// while it is open (the heavy modal shows one message per slot).
+DialogRoute<T> pixelAlertRoute<T>(
+  BuildContext context, {
+  required String message,
+  PixelAlertType type = PixelAlertType.error,
+  Map<String, T>? buttons,
 }) {
-  return showDialog<void>(
+  return DialogRoute<T>(
     context: context,
     barrierDismissible: false,
-    builder: (dialogContext) => _PixelDialog(
-      message: message,
-      backgroundColor: type.background,
-      textColor: type.text,
-      rounded: true,
-      actions: [
-        _DialogAction(
-          label: 'OK',
-          color: type.button,
-          textColor: type.buttonText,
-        ),
-      ],
+    // The alert modal's overlay.
+    barrierColor: const Color(0x80000000),
+    themes: InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context, rootNavigator: true).context,
+    ),
+    builder: (dialogContext) => PopScope(
+      canPop: buttons == null,
+      child: _PixelDialog(
+        message: message,
+        backgroundColor: type.background,
+        textColor: type.text,
+        rounded: true,
+        actions: [
+          for (final button in (buttons ?? <String, T?>{'OK': null}).entries)
+            _DialogAction(
+              label: button.key,
+              color: type.button,
+              textColor: type.buttonText,
+              result: button.value,
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -129,7 +155,8 @@ class _PixelDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 550,
+          minWidth: rounded ? 300 : 0,
+          maxWidth: rounded ? 500 : 550,
           minHeight: rounded ? 0 : 250,
         ),
         child: Container(
@@ -154,17 +181,29 @@ class _PixelDialog extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: _fontStyle(fontSize: 22).copyWith(color: textColor),
+                style: _fontStyle(fontSize: rounded ? 19.2 : 22)
+                    .copyWith(color: textColor, height: rounded ? 1.4 : null),
               ),
               const SizedBox(height: 34),
-              Row(
-                children: [
-                  for (var index = 0; index < actions.length; index++) ...[
-                    if (index > 0) const SizedBox(width: 10),
-                    Expanded(child: _actionButton(context, actions[index])),
+              if (rounded)
+                // The alert modal's buttons: as wide as their label, centred.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 16,
+                  runSpacing: 16,
+                  children: [
+                    for (final action in actions) _alertButton(context, action),
                   ],
-                ],
-              ),
+                )
+              else
+                Row(
+                  children: [
+                    for (var index = 0; index < actions.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 10),
+                      Expanded(child: _actionButton(context, actions[index])),
+                    ],
+                  ],
+                ),
             ],
           ),
         ),
@@ -186,6 +225,28 @@ class _PixelDialog extends StatelessWidget {
         textStyle: _fontStyle(fontSize: 16),
       ),
       child: Text(action.label),
+    );
+  }
+
+  Widget _alertButton(BuildContext context, _DialogAction action) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+      ),
+      child: OutlinedButton(
+        onPressed: () => Navigator.of(context).pop(action.result),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: action.textColor,
+          backgroundColor: action.color,
+          side: const BorderSide(color: Colors.black, width: 3),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          minimumSize: const Size(110, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          textStyle: _fontStyle(fontSize: 16),
+        ),
+        child: Text(action.label),
+      ),
     );
   }
 
