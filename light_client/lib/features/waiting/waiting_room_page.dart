@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../auth/auth_scope.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
@@ -26,6 +27,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   List<WaitingPlayer> _players = const [];
   String? _alert;
   bool _showingForcedDeparture = false;
+  bool _left = false;
 
   @override
   void initState() {
@@ -62,6 +64,9 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   @override
   void dispose() {
+    // Any way out of this page (Retour, Back gesture, logout, a forced
+    // departure) leaves the room; quitting a room already left is harmless.
+    _leave();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -75,9 +80,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     return GameSelectionScaffold(
       title: 'PAGE D’ATTENTE',
       alertMessage: _alert,
-      onBack: () => _service.quit(widget.session.roomId),
+      onBack: _leave,
       confirmBack: _confirmExit,
       popToRootOnBack: true,
+      onLogout: _logout,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 700;
@@ -105,6 +111,18 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
         },
       ),
     );
+  }
+
+  void _leave() {
+    if (_left) return;
+    _left = true;
+    _service.quit(widget.session.roomId);
+  }
+
+  // Leave the room while the socket is still open: logging out closes it.
+  void _logout() {
+    _leave();
+    AuthScope.of(context).logout();
   }
 
   Future<bool> _confirmExit() async {

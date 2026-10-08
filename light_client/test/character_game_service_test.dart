@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:flutter_application_1/features/character/character_draft.dart';
+import 'package:flutter_application_1/features/character/character_game_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'helpers/fake_app_socket.dart';
+
+void main() {
+  late FakeAppSocket socket;
+  late CharacterGameService service;
+
+  CharacterDraft draft() => CharacterDraft()
+    ..name = 'Bob'
+    ..avatar = 3
+    ..bonus = AttributeBonus.life
+    ..combat = CombatBonus.attack;
+
+  Map<String, dynamic> listed(String playerId) => {
+    'playerId': playerId,
+    'character': {'characterName': 'Bob'},
+  };
+
+  String sentPlayerId() =>
+      (socket.sent.last.data as Map)['player']['playerId'] as String;
+
+  setUp(() {
+    socket = FakeAppSocket()..connected = true;
+    service = CharacterGameService(
+      appSocket: socket,
+      client: MockClient(
+        (_) async =>
+            http.Response(jsonEncode({'_id': 'map1', 'size': 15}), 200),
+      ),
+    );
+  });
+
+  test('joining waits until the server lists the player', () async {
+    var done = false;
+    final join = service
+        .save(draft: draft(), roomId: 'room1', maxPlayers: 4)
+        .then((session) {
+          done = true;
+          return session;
+        });
+    await Future<void>.delayed(Duration.zero);
+    expect(socket.sent.last.event, 'joinGame');
+
+    // An update that does not list us (another player joined) settles nothing.
+    socket.receive('playersUpdated', [listed('someone-else')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(done, isFalse);
+
+    socket.receive('playersUpdated', [
+      listed('someone-else'),
+      listed(sentPlayerId()),
+    ]);
+    final session = await join;
+    expect(session.roomId, 'room1');
+    expect(session.isOrganizer, isFalse);
+  });
+
+  test(
+    'a refused join fails with a readable message instead of opening the room',
+    () async {
+      final join = service.save(draft: draft(), roomId: 'room1', maxPlayers: 4);
+      await Future<void>.delayed(Duration.zero);
+
+      socket.receive('error', {
+        'code': 'INVALID_DATA',
+        'message': 'AvatarNotFound',
+      });
+
+      await expectLater(
+        join,
+        throwsA(
+          isA<GameRequestException>().having(
+            (e) => e.message,
+            'message',
+            'Cet avatar a déjà été choisi.',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('a full room fails the join', () async {
+    final join = service.save(draft: draft(), roomId: 'room1', maxPlayers: 2);
+    await Future<void>.delayed(Duration.zero);
+
+    socket.receive('gameInaccessible', 'La partie est verrouillée.');
+
+    await expectLater(
+      join,
+      throwsA(
+        isA<GameRequestException>().having(
+          (e) => e.message,
+          'message',
+          'La partie est verrouillée.',
+        ),
+      ),
+    );
+  });
+
+  test('handlers are removed once the join is settled', () async {
+    final join = service.save(draft: draft(), roomId: 'room1', maxPlayers: 4);
+    await Future<void>.delayed(Duration.zero);
+    socket.receive('playersUpdated', [listed(sentPlayerId())]);
+    await join;
+
+    expect(socket.handlers['playersUpdated'] ?? const [], isEmpty);
+    expect(socket.handlers['error'] ?? const [], isEmpty);
+    expect(socket.handlers['gameInaccessible'] ?? const [], isEmpty);
+  });
+
+  test('creating a game still resolves on newGameCreated', () async {
+    final create = service.save(draft: draft(), mapId: 'map1');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(socket.sent.last.event, 'createGame');
+
+    socket.receive('newGameCreated', {'roomId': 'new-room', 'maxPlayers': 4});
+
+    final session = await create;
+    expect(session.roomId, 'new-room');
+    expect(session.isOrganizer, isTrue);
+  });
+}

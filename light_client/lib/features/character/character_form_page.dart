@@ -81,11 +81,13 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => WaitingRoomPage(session: session)),
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _saving = false;
-          _formError = 'Impossible d’enregistrer le personnage.';
+          _formError = error is GameRequestException
+              ? error.message
+              : 'Impossible d’enregistrer le personnage.';
         });
       }
     }
@@ -194,8 +196,8 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         children: List.generate(12, (index) {
           final avatar = index + 1;
           final selected = _draft.avatar == avatar;
-          final taken = widget.roomId != null &&
-              !_availableAvatars.contains(avatar);
+          final taken =
+              widget.roomId != null && !_availableAvatars.contains(avatar);
           return Semantics(
             label: 'Avatar $avatar',
             selected: selected,
@@ -225,10 +227,26 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                   child: ColorFiltered(
                     colorFilter: taken
                         ? const ColorFilter.matrix(<double>[
-                            0.2126, 0.7152, 0.0722, 0, 0,
-                            0.2126, 0.7152, 0.0722, 0, 0,
-                            0.2126, 0.7152, 0.0722, 0, 0,
-                            0, 0, 0, 0.5, 0,
+                            0.2126,
+                            0.7152,
+                            0.0722,
+                            0,
+                            0,
+                            0.2126,
+                            0.7152,
+                            0.0722,
+                            0,
+                            0,
+                            0.2126,
+                            0.7152,
+                            0.0722,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0.5,
+                            0,
                           ])
                         : const ColorFilter.mode(
                             Colors.transparent,

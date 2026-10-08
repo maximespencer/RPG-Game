@@ -25,6 +25,16 @@ class GameSession {
   final bool isOrganizer;
 }
 
+/// The server refused a create or join; [message] can be shown as is.
+class GameRequestException implements Exception {
+  const GameRequestException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class CharacterGameService {
   CharacterGameService({AppSocket? appSocket, http.Client? client})
     : _appSocket = appSocket ?? AppSocket.instance,
@@ -69,10 +79,21 @@ class CharacterGameService {
     final player = _playerJson(draft, playerId, isOrganizer: roomId == null);
 
     if (roomId != null) {
-      _appSocket.emit(SocketEvents.joinGame, {
-        'roomId': roomId,
-        'player': player,
-      });
+      // Only open the waiting room once the server lists this player: a join
+      // can still be refused (avatar just taken, room full or cancelled).
+      await _exchange<bool>(
+        send: () => _appSocket.emit(SocketEvents.joinGame, {
+          'roomId': roomId,
+          'player': player,
+        }),
+        settledBy: SocketEvents.playersUpdated,
+        result: (data) =>
+            data is List &&
+                data.whereType<Map>().any((p) => p['playerId'] == playerId)
+            ? true
+            : null,
+        failedBy: const [SocketEvents.error, SocketEvents.gameInaccessible],
+      );
       return GameSession(
         roomId: roomId,
         maxPlayers: maxPlayers ?? 0,
@@ -105,34 +126,65 @@ class CharacterGameService {
   Future<Map<String, dynamic>> _createGame(
     Map<String, dynamic> selectedMap,
     Map<String, dynamic> player,
-  ) async {
-    final completer = Completer<Map<String, dynamic>>();
+  ) => _exchange(
+    send: () => _appSocket.emit(SocketEvents.createGame, {
+      'selectedMap': selectedMap,
+      'player': player,
+    }),
+    settledBy: SocketEvents.newGameCreated,
+    result: (data) => data is Map ? data.cast<String, dynamic>() : null,
+    failedBy: const [SocketEvents.error],
+  );
 
-    void onCreated(dynamic data) {
+  /// Sends a request and waits for the server's answer: the first
+  /// [settledBy] event that [result] maps to a value (null = not ours yet,
+  /// keep waiting), or the first [failedBy] event, which fails with the
+  /// server's message.
+  Future<T> _exchange<T>({
+    required void Function() send,
+    required String settledBy,
+    required T? Function(dynamic data) result,
+    required List<String> failedBy,
+  }) async {
+    final completer = Completer<T>();
+    void onSettled(dynamic data) {
+      final value = result(data);
+      if (value != null && !completer.isCompleted) completer.complete(value);
+    }
+
+    void onFailed(dynamic data) {
       if (!completer.isCompleted) {
-        completer.complete((data as Map).cast<String, dynamic>());
+        completer.completeError(GameRequestException(_readableError(data)));
       }
     }
 
-    void onError(dynamic error) {
-      if (!completer.isCompleted) completer.completeError(error);
+    _appSocket.on(settledBy, onSettled);
+    for (final event in failedBy) {
+      _appSocket.on(event, onFailed);
     }
-
-    _appSocket
-      ..on(SocketEvents.newGameCreated, onCreated)
-      ..on(SocketEvents.error, onError)
-      ..emit(SocketEvents.createGame, {
-        'selectedMap': selectedMap,
-        'player': player,
-      });
-
+    send();
     try {
       return await completer.future.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      throw const GameRequestException('Le serveur ne répond pas.');
     } finally {
-      _appSocket
-        ..off(SocketEvents.newGameCreated, onCreated)
-        ..off(SocketEvents.error, onError);
+      _appSocket.off(settledBy, onSettled);
+      for (final event in failedBy) {
+        _appSocket.off(event, onFailed);
+      }
     }
+  }
+
+  // Some server errors are codes rather than sentences.
+  static const _errorTexts = {
+    'AvatarNotFound': 'Cet avatar a déjà été choisi.',
+    'PlayerNotFound': 'Joueur introuvable.',
+  };
+
+  static String _readableError(dynamic data) {
+    final message = (data is Map ? data['message'] : data)?.toString();
+    if (message == null || message.isEmpty) return 'Erreur du serveur.';
+    return _errorTexts[message] ?? message;
   }
 
   Map<String, dynamic> _playerJson(
