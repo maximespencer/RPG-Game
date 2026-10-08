@@ -69,6 +69,11 @@ export class RoomsService {
         return this.games.find((game) => game.roomId === roomId);
     }
 
+    // A game still in its waiting room has no current player: TurnService sets one once it starts.
+    findWaitingGameBySocketId(socketId: string) {
+        return this.games.find((game) => !game.currPlayer && game.players.some((player) => player.socketId === socketId));
+    }
+
     deleteGame(roomId: string) {
         this.games = this.games.filter((game) => game.roomId !== roomId);
     }

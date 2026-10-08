@@ -20,6 +20,7 @@ export class WaitingRoomService {
 
     const targetPlayer = game.players.find(player => player.playerId === targetPlayerId);
     if (!targetPlayer) return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.PlayerNotFound } };
+    if (targetPlayer.isOrganizer) return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.CannotKickOrganizer } };
 
     if (targetPlayer.isVirtual) {
       const bot = this.roomsService.removeBot(roomId, targetPlayerId);

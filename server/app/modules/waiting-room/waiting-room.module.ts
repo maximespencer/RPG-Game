@@ -1,4 +1,5 @@
 import { WaitingRoomGateway } from '@app/gateway/waiting-room/waiting-room.gateway';
+import { MapModule } from '@app/modules/map/map.module';
 import { RoomsModule } from '@app/modules/rooms/rooms.module';
 import { SocketManagerModule } from '@app/modules/socket-manager/socket-manager.module';
 import { VirtualPlayerModule } from '@app/modules/virtual-player/virtual-player.module';
@@ -9,6 +10,7 @@ import { forwardRef, Module } from '@nestjs/common';
 @Module({
     imports: [
         RoomsModule,
+        MapModule,
         SocketManagerModule,
         forwardRef(() => VirtualPlayerModule)
     ],

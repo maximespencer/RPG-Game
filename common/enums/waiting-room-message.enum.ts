@@ -11,7 +11,12 @@ export enum Messages {
     MinPlayersRequired = 'Au moins deux joueurs sont nécessaires pour commencer.',
     AvatarNotFound = 'AvatarNotFound',
     PlayerNotFound = 'PlayerNotFound',
+    CannotKickOrganizer = 'L’organisateur ne peut pas être exclu de sa partie.',
     GameStarted = 'La partie a commencé. Vous ne pouvez plus rejoindre cette salle.',
     AbandonGame = 'Tous les autres joueurs ont abandonné. Partie terminée sans gagnant.',
-    NoBotAvatarOrNameAvailable = 'Aucun avatar ou nom disponible pour le bot.'
+    NoBotAvatarOrNameAvailable = 'Aucun avatar ou nom disponible pour le bot.',
+    NotAuthenticated = 'Vous devez être connecté pour accéder aux parties.',
+    AlreadyInWaitingRoom = 'Vous êtes déjà dans une salle d’attente.',
+    MapUnavailable = 'Cette carte n’est plus disponible.',
+    DuplicatePlayer = 'Ce joueur est déjà dans la partie.'
 }
