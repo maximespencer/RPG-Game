@@ -95,7 +95,7 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
           key: ValueKey(_auth.sessionRevision),
           title: 'Invasion',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.dark(),
+          theme: AppTheme.themeFor(_auth.user?.theme),
           initialRoute: '/',
           home: _auth.isAuthenticated ? const HomePage() : const WelcomePage(),
           routes: _auth.isAuthenticated

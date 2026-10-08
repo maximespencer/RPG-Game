@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { AuthChangeEvent, createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import { catchError, firstValueFrom, Observable, throwError } from 'rxjs';
@@ -206,15 +207,24 @@ export class SupabaseService {
     // when named in the select.
     const { data, error } = await this.client
       .from('profiles')
-      .select('id, username, avatar, is_online, custom_avatar_path')
+      .select('id, username, avatar, is_online, custom_avatar_path, theme')
       .eq('id', userId)
       .single();
     if (error || !data) return null;
 
-    return { id: data.id, username: data.username, avatar: data.avatar, isOnline: data.is_online, customAvatarPath: data.custom_avatar_path };
+    return {
+      id: data.id,
+      username: data.username,
+      avatar: data.avatar,
+      isOnline: data.is_online,
+      // Older rows predating the theme column (or a select/test double that omits it) default to
+      // the same value the DB column does.
+      theme: data.theme ?? ThemeEnum.Dark,
+      customAvatarPath: data.custom_avatar_path,
+    };
   }
 
-  async updateProfile(userId: string, changes: { username?: string; avatar?: AvatarEnum }): Promise<void> {
+  async updateProfile(userId: string, changes: { username?: string; avatar?: AvatarEnum; theme?: ThemeEnum }): Promise<void> {
     const { error } = await this.client.from('profiles').update(changes).eq('id', userId);
     if (error) {
       throw new Error(AuthMessages.ProfileUpdateError);

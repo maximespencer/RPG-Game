@@ -4,6 +4,9 @@
       <img [src]="avatarUrl(user)" alt="Avatar" class="user-avatar" />
       <span class="user-name">{{ user.username }}</span>
     </button>
+    <button class="settings-button" (click)="goToPreferences()" title="Paramètres" aria-label="Paramètres">
+      <mat-icon>settings</mat-icon>
+    </button>
     <button class="logout-button" (click)="logout()" title="Se déconnecter">
       <mat-icon>logout</mat-icon>
     </button>

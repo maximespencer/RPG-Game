@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../auth/auth_scope.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
@@ -77,6 +78,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return GameSelectionScaffold(
       title: 'PAGE D’ATTENTE',
       alertMessage: _alert,
@@ -87,8 +89,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 700;
-          final players = _playersPanel();
-          final side = _sidePanel();
+          final players = _playersPanel(palette);
+          final side = _sidePanel(palette);
           return Padding(
             padding: const EdgeInsets.all(12),
             child: wide
@@ -139,7 +141,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  Widget _playersPanel() => Column(
+  Widget _playersPanel(AppPalette palette) => Column(
     children: [
       Expanded(
         child: GridView.builder(
@@ -153,7 +155,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
           itemCount: widget.session.maxPlayers,
           itemBuilder: (context, index) => index < _players.length
               ? _playerCard(_players[index])
-              : _emptyCard(),
+              : _emptyCard(palette),
         ),
       ),
       if (widget.session.isOrganizer)
@@ -266,22 +268,29 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     );
   }
 
-  Widget _emptyCard() => Container(
+  Widget _emptyCard(AppPalette palette) => Container(
     decoration: BoxDecoration(
-      color: const Color(0x4D141428),
-      border: Border.all(color: Colors.white70, width: 3),
+      color: palette.glassBase.withValues(alpha: 0.3),
+      border: Border.all(
+        color: palette.glassBorder.withValues(alpha: 0.7),
+        width: 3,
+      ),
     ),
   );
 
-  Widget _sidePanel() => _glassPanel(
+  Widget _sidePanel(AppPalette palette) => _glassPanel(
+    palette,
     Image.asset('assets/background-images/spaceship.gif', fit: BoxFit.contain),
   );
 
-  Widget _glassPanel(Widget child) => Container(
+  Widget _glassPanel(AppPalette palette, Widget child) => Container(
     width: double.infinity,
     decoration: BoxDecoration(
-      color: const Color(0x99141428),
-      border: Border.all(color: const Color(0x66636463), width: 2),
+      color: palette.glassBase.withValues(alpha: 0.6),
+      border: Border.all(
+        color: palette.glassBorder.withValues(alpha: 0.4),
+        width: 2,
+      ),
       borderRadius: BorderRadius.circular(10),
       boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
     ),

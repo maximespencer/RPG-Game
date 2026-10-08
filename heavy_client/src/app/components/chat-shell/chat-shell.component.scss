@@ -66,9 +66,9 @@
   margin-left: calc(-1 * var(--drawer-panel-overlap));
   display: flex;
   flex-direction: column;
-  background: rgba(20, 20, 40, 0.75);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(99, 100, 99, 0.4);
+  background: rgba(var(--glass-base-rgb), calc(0.75 * var(--glass-alpha-mult)));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 2px solid rgba(var(--glass-border-rgb), 0.4);
   border-right: none;
   border-radius: 10px 0 0 10px;
   box-shadow: -4px 4px 20px rgba(0, 0, 0, 0.4);
@@ -106,7 +106,7 @@
   padding: 10px 0;
   border: none;
   background: transparent;
-  color: var(--light-gray);
+  color: var(--on-background-muted);
   font-family: var(--font-text);
   font-size: 13px;
   font-weight: bold;
@@ -123,12 +123,12 @@
 }
 
 .channel-tab:hover {
-  color: var(--white);
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--on-background);
+  background: rgba(var(--on-background-rgb), 0.05);
 }
 
 .channel-tab.active {
-  color: var(--white);
+  color: var(--on-background);
   border-bottom-color: var(--neon-blue);
 }
 
@@ -141,7 +141,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--white);
+  color: var(--on-background);
   font-family: var(--font-text);
   font-size: 13px;
   font-weight: bold;

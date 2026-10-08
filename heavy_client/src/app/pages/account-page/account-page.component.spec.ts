@@ -5,6 +5,7 @@ import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { Session } from '@supabase/supabase-js';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -18,13 +19,14 @@ describe('AccountPageComponent', () => {
   let authStateSpy: jasmine.SpyObj<AuthStateService>;
   let currentUser$: BehaviorSubject<UserProfile | null>;
 
-  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
+  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true, theme: ThemeEnum.Dark };
   // eslint-disable-next-line @typescript-eslint/naming-convention -- field name comes from Supabase's Session type
   const mockSession = { user: { id: 'user-1' }, access_token: 'token-123' } as unknown as Session;
 
   beforeEach(async () => {
     currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
-    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    routerSpy = jasmine.createSpyObj('Router', ['navigate', 'getCurrentNavigation']);
+    routerSpy.getCurrentNavigation.and.returnValue(null);
     supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', [
       'checkUsernameAvailable',
       'updateProfile',
@@ -71,6 +73,14 @@ describe('AccountPageComponent', () => {
 
       component.selectTab(AccountTab.Account);
       expect(component.activeTab).toBe(AccountTab.Account);
+    });
+
+    it('should open on the tab requested by router navigation state', () => {
+      routerSpy.getCurrentNavigation.and.returnValue({ extras: { state: { tab: AccountTab.Preferences } } } as never);
+
+      const deepLinked = TestBed.createComponent(AccountPageComponent).componentInstance;
+
+      expect(deepLinked.activeTab).toBe(AccountTab.Preferences);
     });
   });
 
@@ -242,6 +252,37 @@ describe('AccountPageComponent', () => {
       expect(component.newPassword).toBe('');
       expect(component.confirmPassword).toBe('');
       expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+    });
+  });
+
+  describe('theme preferences', () => {
+    it('applies the choice locally and persists it on the account', async () => {
+      supabaseServiceSpy.updateProfile.and.resolveTo();
+
+      await component.selectTheme(ThemeEnum.Light);
+
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(jasmine.objectContaining({ theme: ThemeEnum.Light }));
+      expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledWith('user-1', { theme: ThemeEnum.Light });
+      expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+    });
+
+    it('surfaces an error and reverts when the account write fails', async () => {
+      supabaseServiceSpy.updateProfile.and.rejectWith(new Error(AuthMessages.ProfileUpdateError));
+
+      await component.selectTheme(ThemeEnum.Light);
+
+      expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(jasmine.objectContaining({ theme: ThemeEnum.Dark }));
+      expect(component.errorMessage).toBe(AuthMessages.ProfileUpdateError);
+    });
+
+    it('re-selecting the already-active theme is a no-op and does not reopen the success modal', async () => {
+      // The success modal keeps focus on the option just clicked, so pressing Enter to dismiss it
+      // also re-fires that button's click - this must not persist again or reopen the modal.
+      await component.selectTheme(ThemeEnum.Dark);
+
+      expect(authStateSpy.setCurrentUser).not.toHaveBeenCalled();
+      expect(supabaseServiceSpy.updateProfile).not.toHaveBeenCalled();
+      expect(component.successMessage).toBeNull();
     });
   });
 

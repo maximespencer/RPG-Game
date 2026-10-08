@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject } from 'rxjs';
 import { UserBadgeComponent } from './user-badge.component';
@@ -15,7 +17,7 @@ describe('UserBadgeComponent', () => {
   let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
   let currentUser$: BehaviorSubject<UserProfile | null>;
 
-  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
+  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true, theme: ThemeEnum.Dark };
 
   beforeEach(async () => {
     currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
@@ -59,6 +61,11 @@ describe('UserBadgeComponent', () => {
   it('should navigate to /account when the identity is clicked', async () => {
     await component.goToAccount();
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
+  });
+
+  it('should navigate to /account on the preferences tab when the settings button is clicked', async () => {
+    await component.goToPreferences();
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: { tab: AccountTab.Preferences } });
   });
 
   it('should sign out and navigate to /welcome with a toast when logging out', async () => {
@@ -110,6 +117,15 @@ describe('UserBadgeComponent', () => {
       expect(component.pendingLeave).toBeNull();
       expect(beforeLeave).not.toHaveBeenCalled();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should ask before opening the preferences too', async () => {
+      await component.goToPreferences();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+
+      await component.confirmLeave();
+      expect(beforeLeave).toHaveBeenCalledBefore(routerSpy.navigate);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: { tab: AccountTab.Preferences } });
     });
 
     it('should ask before logging out too', async () => {

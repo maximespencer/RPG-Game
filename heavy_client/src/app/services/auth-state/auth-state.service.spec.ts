@@ -3,6 +3,7 @@ import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { Subject } from 'rxjs';
@@ -16,7 +17,7 @@ describe('AuthStateService', () => {
   let sessionPresenceSpy: jasmine.SpyObj<SessionPresenceService>;
   let authStateChange$: Subject<{ event: AuthChangeEvent; session: Session | null }>;
 
-  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
+  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true, theme: ThemeEnum.Dark };
   const mockSession = { user: { id: 'user-1' } } as unknown as Session;
 
   beforeEach(() => {
