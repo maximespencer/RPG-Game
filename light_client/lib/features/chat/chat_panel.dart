@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
@@ -109,20 +110,24 @@ class ChatPanelState extends State<ChatPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return Column(
       children: [
-        Expanded(child: _messagesList()),
-        _composer(),
+        Expanded(child: _messagesList(palette)),
+        _composer(palette),
       ],
     );
   }
 
-  Widget _messagesList() {
+  Widget _messagesList(AppPalette palette) {
     if (_messages.isEmpty) {
       return Center(
         child: Text(
           'Aucun message',
-          style: GoogleFonts.spaceMono(color: Colors.white54, fontSize: 12),
+          style: GoogleFonts.spaceMono(
+            color: palette.onBackgroundMuted,
+            fontSize: 12,
+          ),
         ),
       );
     }
@@ -185,7 +190,7 @@ class ChatPanelState extends State<ChatPanel> {
     );
   }
 
-  Widget _composer() => Padding(
+  Widget _composer(AppPalette palette) => Padding(
     padding: const EdgeInsets.all(8),
     child: Row(
       children: [
@@ -196,7 +201,10 @@ class ChatPanelState extends State<ChatPanel> {
             controller: _controller,
             focusNode: _focusNode,
             maxLength: maxMessageLength,
-            style: GoogleFonts.spaceMono(color: Colors.white, fontSize: 12),
+            style: GoogleFonts.spaceMono(
+              color: palette.onBackground,
+              fontSize: 12,
+            ),
             decoration: const InputDecoration(
               isDense: true,
               counterText: '',
@@ -210,7 +218,7 @@ class ChatPanelState extends State<ChatPanel> {
         IconButton(
           key: ValueKey('chat-send-${widget.roomId}'),
           onPressed: widget.enabled ? sendDraft : null,
-          icon: const Icon(Icons.send, color: Colors.white),
+          icon: Icon(Icons.send, color: palette.onBackground),
         ),
       ],
     ),

@@ -50,6 +50,15 @@
       type="button"
       role="tab"
       class="tab-button"
+      [class.active]="activeTab === accountTab.Preferences"
+      [attr.aria-selected]="activeTab === accountTab.Preferences"
+      (click)="selectTab(accountTab.Preferences)">
+      Préférences
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="tab-button"
       [class.active]="activeTab === accountTab.Account"
       [attr.aria-selected]="activeTab === accountTab.Account"
       (click)="selectTab(accountTab.Account)">
@@ -177,6 +186,28 @@
       </div>
 
       <button class="save-button" [disabled]="isPasswordSaveDisabled" (click)="savePassword()">Enregistrer</button>
+    </section>
+  </div>
+  }
+
+  @if (activeTab === accountTab.Preferences) {
+  <div role="tabpanel" class="tab-panel">
+    <section class="account-section">
+      <h2>Thème visuel</h2>
+      <div class="theme-option-list" role="radiogroup" aria-label="Thème visuel">
+        @for (option of themeOptions; track option.value) {
+          <button
+            type="button"
+            role="radio"
+            class="theme-option"
+            [class.selected]="currentUser?.theme === option.value"
+            [attr.aria-checked]="currentUser?.theme === option.value"
+            (click)="selectTheme(option.value)">
+            <span class="radio-dot" aria-hidden="true"></span>
+            {{ option.label }}
+          </button>
+        }
+      </div>
     </section>
   </div>
   }

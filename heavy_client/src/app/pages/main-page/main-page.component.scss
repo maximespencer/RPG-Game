@@ -28,16 +28,16 @@
 .team-name {
     margin-top: 0.25em;
     margin-bottom: 0.25em;
-    color: var(--white);
+    color: var(--on-background);
 }
 
 .header-item {
     justify-content: center;
     text-align: center;
     font-family: 'Press Start 2P', monospace !important;
-    font-weight: 500px;         
-    font-size: 5rem;  
-    color: var(--white);          
+    font-weight: 500px;
+    font-size: 5rem;
+    color: var(--on-background);
     text-align: center;       
     letter-spacing: 0.1em;    
     text-shadow: 
@@ -53,10 +53,10 @@
 }
 
 .footer-item p :nth-child(even) {
-    color: var(--light-blue);
+    color: var(--footer-accent);
 }
 .footer-item p :nth-child(odd) {
-    color: var(--purple);
+    color: var(--footer-accent-alt);
 }
 
 .server-message {

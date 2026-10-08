@@ -5,8 +5,10 @@ import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
 import '../creation/creation_page.dart';
 import '../join/join_game_page.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/space_background.dart';
+import '../settings/settings_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -56,13 +58,25 @@ class _AccountActions extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Flexible(
-            child: Text(user?.username ?? '', overflow: TextOverflow.ellipsis),
+            child: Text(
+              user?.username ?? '',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppPalette.of(context).onBackground),
+            ),
           ),
           const SizedBox(width: 8),
           if (user != null) ...[
             _AccountAvatar(profile: user),
             const SizedBox(width: 8),
           ],
+          IconButton(
+            key: const ValueKey('settings-button'),
+            tooltip: 'Paramètres',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+            ),
+            icon: const Icon(Icons.settings),
+          ),
           IconButton(
             key: const ValueKey('logout-button'),
             tooltip: 'Se déconnecter',
@@ -136,7 +150,7 @@ class _Title extends StatelessWidget {
         'INVASION',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.displayLarge?.copyWith(
-          color: AppTheme.white,
+          color: AppPalette.of(context).onBackground,
           fontFamily: 'monospace',
           fontWeight: FontWeight.w900,
           fontSize: 60,
@@ -273,10 +287,10 @@ class _Footer extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 20, left: 16, right: 16),
       child: Column(
         children: [
-          const Text(
+          Text(
             'Équipe 202',
             style: TextStyle(
-              color: AppTheme.white,
+              color: AppPalette.of(context).onBackground,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -288,11 +302,18 @@ class _Footer extends StatelessWidget {
                 Text(
                   name,
                   style: TextStyle(
-                    color: index.isEven ? AppTheme.purple : AppTheme.lightBlue,
+                    color: index.isEven
+                        ? AppPalette.of(context).footerAccentAlt
+                        : AppPalette.of(context).footerAccent,
                   ),
                 ),
                 if (index < _memberNames.length - 1)
-                  const Text(', ', style: TextStyle(color: AppTheme.white)),
+                  Text(
+                    ', ',
+                    style: TextStyle(
+                      color: AppPalette.of(context).onBackground,
+                    ),
+                  ),
               ],
             ],
           ),

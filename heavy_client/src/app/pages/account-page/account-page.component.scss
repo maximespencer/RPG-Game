@@ -2,7 +2,7 @@
   max-width: 600px;
   margin: 40px auto;
   padding: 20px;
-  color: var(--white);
+  color: var(--on-background);
 }
 
 .page-title {
@@ -22,19 +22,19 @@
 .tab-button {
   font-family: var(--font-text);
   font-size: 15px;
-  color: var(--light-gray);
+  color: var(--on-background-muted);
   padding: 8px 18px;
   border: 3px solid var(--black);
   box-shadow: 3px 3px 0 var(--black);
   font-weight: 750;
-  background: rgba(20, 20, 40, 0.6);
+  background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
   transition: all 0.2s ease;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .tab-button:hover {
-  color: var(--white);
+  color: var(--on-background);
 }
 
 .tab-button.active {
@@ -64,9 +64,9 @@
 }
 
 .account-section {
-  background: rgba(20, 20, 40, 0.6);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(99, 100, 99, 0.4);
+  background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 2px solid rgba(var(--glass-border-rgb), 0.4);
   border-radius: 15px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
   padding: 20px;
@@ -87,8 +87,8 @@ input {
   width: 100%;
   max-width: 400px;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--white);
+  background: rgba(var(--input-fill-rgb), 0.08);
+  color: var(--on-background);
   border-radius: 10px;
   text-indent: 20px;
   font-size: large;
@@ -197,12 +197,12 @@ input {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--light-gray);
+  color: var(--on-background-muted);
   padding: 4px;
   transition: color 0.2s ease;
 
   &:hover {
-    color: var(--white);
+    color: var(--on-background);
   }
 
   svg {
@@ -289,4 +289,41 @@ input {
 .delete-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.theme-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+  border: 2px solid rgba(var(--glass-border-rgb), 0.4);
+  border-radius: 10px;
+  color: var(--on-background);
+  font: 700 16px var(--font-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.theme-option.selected {
+  border-color: var(--mid-blue);
+}
+
+.radio-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--on-background-muted);
+  flex-shrink: 0;
+}
+
+.theme-option.selected .radio-dot {
+  border-color: var(--mid-blue);
+  background: var(--mid-blue);
 }

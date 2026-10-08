@@ -14,9 +14,11 @@ import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { ThemeService } from '@app/services/theme/theme.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { firstValueFrom } from 'rxjs';
@@ -41,6 +43,11 @@ export class AccountPageComponent implements OnInit, OnDestroy {
   protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
   protected readonly alertType = AlertType;
   protected readonly accountTab = AccountTab;
+  protected readonly themeEnum = ThemeEnum;
+  protected readonly themeOptions: readonly { value: ThemeEnum; label: string }[] = [
+    { value: ThemeEnum.Dark, label: 'Sombre' },
+    { value: ThemeEnum.Light, label: 'Clair' },
+  ];
 
   activeTab: AccountTab = AccountTab.Profile;
 
@@ -75,8 +82,14 @@ export class AccountPageComponent implements OnInit, OnDestroy {
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly authStateService: AuthStateService,
+    private readonly themeService: ThemeService,
     private readonly router: Router,
-  ) {}
+  ) {
+    // Only valid during construction - getCurrentNavigation() returns null afterwards, same as
+    // WelcomePageComponent's toast state.
+    const navigationState = this.router.getCurrentNavigation()?.extras.state as { tab?: AccountTab } | undefined;
+    if (navigationState?.tab) this.activeTab = navigationState.tab;
+  }
 
   selectTab(tab: AccountTab): void {
     this.activeTab = tab;
@@ -195,6 +208,20 @@ export class AccountPageComponent implements OnInit, OnDestroy {
       if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
       this.avatarPreviewUrl = changes.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(changes.customAvatarPath) : null;
       this.authStateService.setCurrentUser({ ...this.currentUser, ...changes });
+      this.successMessage = AuthMessages.ProfileUpdateSuccess;
+    } catch (err) {
+      this.errorMessage = (err as Error).message;
+    }
+  }
+
+  async selectTheme(theme: ThemeEnum): Promise<void> {
+    // Re-selecting the already-active theme must stay a no-op: the success modal keeps focus on
+    // this same button, so pressing Enter to dismiss it also re-fires this button's click -
+    // without this guard that reopened the modal every time, looping.
+    if (this.currentUser?.theme === theme) return;
+
+    try {
+      await this.themeService.setTheme(theme);
       this.successMessage = AuthMessages.ProfileUpdateSuccess;
     } catch (err) {
       this.errorMessage = (err as Error).message;

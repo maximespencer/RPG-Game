@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
@@ -208,15 +209,16 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return GameSelectionScaffold(
       title: 'CREER UN PERSONNAGE',
       child: DefaultTextStyle(
-        style: GoogleFonts.spaceMono(color: Colors.white, fontSize: 14),
+        style: GoogleFonts.spaceMono(color: palette.onBackground, fontSize: 14),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 800;
-            final gallery = _panel(_gallery(), decorate: !wide);
-            final editor = _panel(_editor(), decorate: !wide);
+            final gallery = _panel(palette, _gallery(), decorate: !wide);
+            final editor = _panel(palette, _editor(palette), decorate: !wide);
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: wide
@@ -228,12 +230,12 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                             children: [
                               Expanded(
                                 flex: 3,
-                                child: _panel(const SizedBox()),
+                                child: _panel(palette, const SizedBox()),
                               ),
                               const SizedBox(width: 24),
                               Expanded(
                                 flex: 7,
-                                child: _panel(const SizedBox()),
+                                child: _panel(palette, const SizedBox()),
                               ),
                             ],
                           ),
@@ -258,19 +260,25 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     );
   }
 
-  Widget _panel(Widget child, {bool decorate = true}) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: decorate
-        ? BoxDecoration(
-            color: const Color(0x99141428),
-            border: Border.all(color: const Color(0x66636463), width: 2),
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
-          )
-        : null,
-    child: child,
-  );
+  Widget _panel(AppPalette palette, Widget child, {bool decorate = true}) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: decorate
+            ? BoxDecoration(
+                color: palette.glassBase.withValues(alpha: 0.6),
+                border: Border.all(
+                  color: palette.glassBorder.withValues(alpha: 0.4),
+                  width: 2,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black45, blurRadius: 20),
+                ],
+              )
+            : null,
+        child: child,
+      );
 
   Widget _gallery() => Column(
     children: [
@@ -358,7 +366,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     ],
   );
 
-  Widget _editor() => Column(
+  Widget _editor(AppPalette palette) => Column(
     children: [
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -388,7 +396,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                     controller: _name,
                     maxLength: 15,
                     style: GoogleFonts.spaceMono(
-                      color: Colors.white,
+                      color: palette.onBackground,
                       fontSize: 15,
                     ),
                     onChanged: (value) => setState(() {

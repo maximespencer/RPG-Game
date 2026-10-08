@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'space_background.dart';
 
@@ -131,13 +132,17 @@ class _PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return Container(
       width: double.infinity,
       height: 58,
       margin: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        color: const Color(0xCC141428),
-        border: Border.all(color: const Color(0x66999999), width: 2),
+        color: palette.glassBase.withValues(alpha: 0.8),
+        border: Border.all(
+          color: palette.glassBorder.withValues(alpha: 0.4),
+          width: 2,
+        ),
         borderRadius: BorderRadius.circular(10),
         boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
       ),
@@ -158,7 +163,7 @@ class _PageHeader extends StatelessWidget {
                   softWrap: false,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.pressStart2p(
-                    color: AppTheme.white,
+                    color: palette.onBackground,
                     fontSize: 28,
                     letterSpacing: 1,
                     shadows: const [

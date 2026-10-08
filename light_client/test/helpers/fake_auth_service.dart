@@ -25,12 +25,15 @@ class FakeAuthService implements AuthService {
   Future<RegistrationResult> Function()? onRegister;
   Future<bool> Function(String)? onEmailCheck;
   Future<bool> Function(String)? onUsernameCheck;
+  Future<void> Function(String)? onUpdateTheme;
   int registerCalls = 0;
   Map<String, Object?>? registrationFields;
   int loginCalls = 0;
   int logoutCalls = 0;
+  int updateThemeCalls = 0;
   String? lastIdentifier;
   String? lastPassword;
+  String? lastTheme;
 
   @override
   Stream<void> get signedOut => events.stream;
@@ -87,6 +90,13 @@ class FakeAuthService implements AuthService {
     logoutCalls++;
     if (onLogout != null) await onLogout!();
     events.add(null);
+  }
+
+  @override
+  Future<void> updateTheme(String theme) async {
+    updateThemeCalls++;
+    lastTheme = theme;
+    if (onUpdateTheme != null) await onUpdateTheme!(theme);
   }
 
   @override

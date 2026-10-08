@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, Input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
+import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
@@ -37,6 +38,12 @@ export class UserBadgeComponent {
   async goToAccount(): Promise<void> {
     await this.leave(async () => {
       await this.router.navigate(['/account']);
+    });
+  }
+
+  async goToPreferences(): Promise<void> {
+    await this.leave(async () => {
+      await this.router.navigate(['/account'], { state: { tab: AccountTab.Preferences } });
     });
   }
 

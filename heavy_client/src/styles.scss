@@ -49,7 +49,7 @@ $my-app-theme: mat.m2-define-light-theme((
     --dark-blue: rgb(58, 12, 163);
     --mid-blue: rgb(67, 97, 238);
     --neon-blue: rgb(67, 238, 178);
-    
+
     --light-gray: rgb(173, 173, 173);
     --light-blue: rgb(190, 197, 255);
 
@@ -59,6 +59,35 @@ $my-app-theme: mat.m2-define-light-theme((
 
     --font-pixel: 'Press Start 2P', cursive;
     --font-text: 'Space Mono', monospace;
+
+    --on-background: var(--white);
+    --on-background-rgb: 255, 255, 255;
+    --on-background-muted: var(--light-gray);
+    --footer-accent: var(--light-blue);
+    --footer-accent-alt: var(--purple);
+    --glass-base-rgb: 20, 20, 40;
+    --glass-border-rgb: 99, 100, 99;
+ 
+    --glass-alpha-mult: 1;
+
+    --glass-blur: 10px;
+    --overlay-rgb: 0, 0, 0;
+    --overlay-alpha: 0.3;
+    --input-fill-rgb: 255, 255, 255;
+}
+
+html[data-theme='light'] {
+    --on-background: #070c18;
+    --on-background-rgb: 7, 12, 24;
+    --on-background-muted: #3c4a66;
+    --footer-accent: #13348f;
+    --footer-accent-alt: #4a0877;
+    --glass-base-rgb: 255, 255, 255;
+    --glass-border-rgb: 185, 192, 204;
+    --glass-alpha-mult: 0.3;
+    --glass-blur: 2px;
+    --overlay-rgb: 239, 242, 248;
+    --input-fill-rgb: 18, 23, 38;
 }
 
 mat-icon {
@@ -70,10 +99,10 @@ body {
     min-height: 100%;
     margin: 0;
     font-family: 'Space Mono', monospace;
-    color: var(--white);
-    
-    background: 
-        linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+    color: var(--on-background);
+
+    background:
+        linear-gradient(rgba(var(--overlay-rgb), var(--overlay-alpha)), rgba(var(--overlay-rgb), var(--overlay-alpha))),
         url('assets/background-images/space-background.gif') no-repeat center center;
     background-size: cover;
     background-attachment: fixed;
@@ -85,7 +114,7 @@ body {
     html,
     body {
         background:
-            linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+            linear-gradient(rgba(var(--overlay-rgb), var(--overlay-alpha)), rgba(var(--overlay-rgb), var(--overlay-alpha))),
             radial-gradient(ellipse at center, rgba(58, 12, 163, 0.45), rgba(0, 0, 0, 0.95));
         background-size: cover;
         background-attachment: fixed;
@@ -123,9 +152,9 @@ body {
     flex-shrink: 0;
     
     height: 100%;
-    background: rgba(20, 20, 40, 0.6);
-    backdrop-filter: blur(10px);
-    border: 2px solid rgba(99, 100, 99, 0.4);
+    background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 2px solid rgba(var(--glass-border-rgb), 0.4);
     border-radius: 10px;
     box-shadow: 0 4px 20px rgba(0,0,0,0.4);
 }

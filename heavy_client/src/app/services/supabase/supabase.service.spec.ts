@@ -2,6 +2,7 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { environment } from 'src/environments/environment';
 import { SupabaseService } from './supabase.service';
 
@@ -88,7 +89,7 @@ describe('SupabaseService', () => {
   describe('getProfile', () => {
     it('reads is_online by name from profiles, where it is computed from the session lease', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online/custom_avatar_path are Supabase column names
-      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true, custom_avatar_path: null };
+      const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true, custom_avatar_path: null, theme: ThemeEnum.Dark };
       const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
       const eq = jasmine.createSpy('eq').and.returnValue({ single });
       const select = jasmine.createSpy('select').and.returnValue({ eq });
@@ -97,9 +98,16 @@ describe('SupabaseService', () => {
       const profile = await service.getProfile('user-1');
 
       expect(mockClient.from).toHaveBeenCalledWith('profiles');
-      expect(select).toHaveBeenCalledWith('id, username, avatar, is_online, custom_avatar_path');
+      expect(select).toHaveBeenCalledWith('id, username, avatar, is_online, custom_avatar_path, theme');
       expect(eq).toHaveBeenCalledWith('id', 'user-1');
-      expect(profile).toEqual({ id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true, customAvatarPath: null });
+      expect(profile).toEqual({
+        id: 'user-1',
+        username: 'Player',
+        avatar: AvatarEnum.Avatar1,
+        isOnline: true,
+        theme: ThemeEnum.Dark,
+        customAvatarPath: null,
+      });
     });
 
     it('carries a custom avatar path when one is stored', async () => {
@@ -378,7 +386,13 @@ describe('SupabaseService', () => {
 
     it('preserves an existing online local session and refuses the login', async () => {
       authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
-      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: true });
+      spyOn(service, 'getProfile').and.resolveTo({
+        id: 'user-1',
+        username: 'testName',
+        avatar: AvatarEnum.Avatar1,
+        isOnline: true,
+        theme: ThemeEnum.Dark,
+      });
 
       await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.AlreadyConnectedElsewhere);
 
@@ -391,7 +405,13 @@ describe('SupabaseService', () => {
 
     it('can log in again when a stored JWT remains but the profile is offline', async () => {
       authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
-      spyOn(service, 'getProfile').and.resolveTo({ id: 'user-1', username: 'testName', avatar: AvatarEnum.Avatar1, isOnline: false });
+      spyOn(service, 'getProfile').and.resolveTo({
+        id: 'user-1',
+        username: 'testName',
+        avatar: AvatarEnum.Avatar1,
+        isOnline: false,
+        theme: ThemeEnum.Dark,
+      });
       rpcSpy.and.callFake((name: string) => {
         if (name === 'resolve_login_email') return Promise.resolve({ data: 'test@example.test', error: null });
         if (name === 'claim_session') return Promise.resolve({ data: null, error: null });
