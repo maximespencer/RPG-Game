@@ -174,6 +174,39 @@ describe('CharacterFormComponent', () => {
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/join']);
   });
 
+  describe('page header', () => {
+    it('should not leave the form when the header title is clicked', () => {
+      fixture.detectChanges();
+      routerSpy.navigate.calls.reset();
+
+      (fixture.nativeElement.querySelector('.page-title') as HTMLElement).click();
+
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should go back to the join list from Retour, without a placeholder dialog', () => {
+      component['isJoinMode'] = true;
+      fixture.detectChanges();
+      routerSpy.navigate.calls.reset();
+
+      (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/join']);
+      expect(fixture.nativeElement.querySelector('app-destructive-dialog')).toBeNull();
+    });
+
+    it('should go back to the map list from Retour when creating', () => {
+      component['isJoinMode'] = false;
+      fixture.detectChanges();
+      routerSpy.navigate.calls.reset();
+
+      (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
+
+      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/creation']);
+    });
+  });
+
   it('should retry', () => {
     component.gameLockedMessage = 'Locked';
     component.retry();

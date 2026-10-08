@@ -157,13 +157,13 @@ export class CharacterFormComponent implements OnInit {
     }
   }
 
+  get backPath(): string {
+    return this.isJoinMode ? '/join' : '/creation';
+  }
+
   goBackToMaps(): void {
     this.gameLockedMessage = null;
-    if (this.isJoinMode) {
-      this.router.navigate(['/join']);
-    } else {
-      this.router.navigate(['/creation']);
-    }
+    this.router.navigate([this.backPath]);
   }
 
   protected isAvatarTaken(character: Character): boolean {
