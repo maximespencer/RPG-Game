@@ -11,7 +11,7 @@
       <div class="game-card" (click)="joinRoom(game)">
         <div class="game-header">
           <div class="header-left">
-            <h3 class="title">{{ game.players[0].character.characterName }}</h3>
+            <h3 class="title">{{ game.players[0]?.character?.characterName }}</h3>
             <span class="sub">Organisateur</span>
           </div>
           <div class="header-right">
