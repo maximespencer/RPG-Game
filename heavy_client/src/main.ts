@@ -10,6 +10,7 @@ import { CharacterFormComponent } from '@app/components/character-form/character
 import { AccountPageComponent } from '@app/pages/account-page/account-page.component';
 import { AdminPageComponent } from '@app/pages/admin-page/admin-page.component';
 import { AppComponent } from '@app/pages/app/app.component';
+import { ChatWindowComponent } from '@app/pages/chat-window/chat-window.component';
 import { CreationPageComponent } from '@app/pages/creation-page/creation-page.component';
 import { EditionPageComponent } from '@app/pages/edition-page/edition-page.component';
 import { GamePageComponent } from '@app/pages/game-page/game-page.component';
@@ -47,6 +48,12 @@ const routes: Routes = [
 ];
 
 enableProfiling();
-bootstrapApplication(AppComponent, {
-    providers: [provideHttpClient(), provideRouter(routes, withHashLocation()), provideAnimations()],
-});
+// The preload, not a user-editable route/query parameter, selects the isolated chat renderer.
+// Bootstrapping AppComponent here would also create Supabase and the session's Socket.IO owner.
+if (window.chatWindowAPI?.role === 'detached') {
+    bootstrapApplication(ChatWindowComponent);
+} else {
+    bootstrapApplication(AppComponent, {
+        providers: [provideHttpClient(), provideRouter(routes, withHashLocation()), provideAnimations()],
+    });
+}

@@ -178,6 +178,16 @@ describe('GeneralChatSessionService', () => {
     expect(chatSocketSpy.joinGeneralChannel).not.toHaveBeenCalled();
   });
 
+  it('does not reconnect the socket when a token lookup completes after logout', async () => {
+    let resolveSession: (value: Session) => void = () => undefined;
+    supabaseSpy.getSession.and.returnValue(new Promise((resolve) => { resolveSession = resolve; }));
+    currentUser$.next(user);
+    currentUser$.next(null);
+    resolveSession(session);
+    await Promise.resolve();
+    expect(chatSocketSpy.joinGeneralChannel).not.toHaveBeenCalled();
+  });
+
   describe('session ended', () => {
     it('should sign out and send the user back to the welcome page when the session is taken over', async () => {
       currentUser$.next(user);

@@ -1,0 +1,149 @@
+import { TestBed } from '@angular/core/testing';
+import { ChatAction, ChatState, ChatWindowCommand, ChatWindowSnapshot, emptyChatState } from '@app/interfaces/chat/chat-state';
+import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
+import { BehaviorSubject } from 'rxjs';
+import { ChatWindowMirrorService } from './chat-window-mirror.service';
+import { ChatWindowService } from './chat-window.service';
+import { ElectronChatBridgeService } from './electron-chat-bridge.service';
+
+describe('ChatWindowService', () => {
+  let state$: BehaviorSubject<ChatState>;
+  let bridge: jasmine.SpyObj<ElectronChatBridgeService>;
+  let command: (value: ChatWindowCommand) => void;
+  let mode: (detached: boolean) => void;
+  let dispatch: jasmine.Spy;
+  let service: ChatWindowService;
+
+  beforeEach(() => {
+    state$ = new BehaviorSubject<ChatState>({ ...emptyChatState(), username: 'Alice' });
+    dispatch = jasmine.createSpy('dispatch');
+    bridge = jasmine.createSpyObj('ElectronChatBridgeService', ['onMode', 'onCommand', 'publish', 'detach', 'attach'], { canDetach: true });
+    bridge.onMode.and.callFake((callback) => { mode = callback; return jasmine.createSpy('removeMode'); });
+    bridge.onCommand.and.callFake((callback) => { command = callback; return jasmine.createSpy('removeCommand'); });
+    bridge.detach.and.resolveTo(true);
+    TestBed.configureTestingModule({ providers: [
+      { provide: ChatSessionService, useValue: { state$, dispatch } },
+      { provide: ElectronChatBridgeService, useValue: bridge },
+    ] });
+    service = TestBed.inject(ChatWindowService);
+  });
+
+  it('keeps the drawer integrated until the external renderer is ready, then restores it on close', async () => {
+    expect(service.detached$.value).toBeFalse();
+    await service.detach();
+    expect(service.detached$.value).toBeFalse();
+    mode(true);
+    expect(service.detached$.value).toBeTrue();
+    mode(false);
+    expect(service.detached$.value).toBeFalse();
+  });
+
+  it('does not issue concurrent open requests', async () => {
+    await Promise.all([service.detach(), service.detach()]);
+    expect(bridge.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps integrated chat usable after an open failure', async () => {
+    bridge.detach.and.rejectWith(new Error('failed'));
+    await service.detach();
+    expect(service.detached$.value).toBeFalse();
+    expect(service.error$.value).toContain('Impossible');
+  });
+
+  it('relays commands exactly once and acknowledges rejected or duplicate commands', () => {
+    const action: ChatAction = { type: 'draft', channel: 'general', version: state$.value.general.version, text: 'Texte' };
+    const envelope = { clientId: 'view1', sequence: 1, action };
+    command(envelope);
+    command(envelope);
+    expect(dispatch).toHaveBeenCalledOnceWith(action);
+    expect(bridge.publish).toHaveBeenCalledWith({ state: state$.value, acknowledged: { clientId: 'view1', sequence: 1 } });
+  });
+
+  it('publishes context changes and an empty account on logout', () => {
+    state$.next({ ...state$.value, partyRoomId: 'ROOM1' });
+    expect(bridge.publish.calls.mostRecent().args[0].state.partyRoomId).toBe('ROOM1');
+    state$.next(emptyChatState());
+    expect(bridge.publish.calls.mostRecent().args[0].state.username).toBeNull();
+  });
+
+  it('reattaches only after earlier draft commands were processed', () => {
+    command({ clientId: 'view1', sequence: 1,
+      action: { type: 'draft', channel: 'general', version: state$.value.general.version, text: 'Dernier caractère' } });
+    command({ clientId: 'view1', sequence: 2, action: { type: 'attach' } });
+    expect(dispatch).toHaveBeenCalledBefore(bridge.attach);
+  });
+
+  it('removes IPC listeners on destruction', () => {
+    const removeMode = bridge.onMode.calls.mostRecent().returnValue as jasmine.Spy;
+    const removeCommand = bridge.onCommand.calls.mostRecent().returnValue as jasmine.Spy;
+    service.ngOnDestroy();
+    expect(removeMode).toHaveBeenCalledTimes(1);
+    expect(removeCommand).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ChatWindowMirrorService', () => {
+  let bridge: jasmine.SpyObj<ElectronChatBridgeService>;
+  let snapshot: (value: ChatWindowSnapshot) => void;
+  let beforeClose: () => void;
+  let service: ChatWindowMirrorService;
+  let state: ChatState;
+
+  beforeEach(() => {
+    state = { ...emptyChatState(), username: 'Alice', generalJoined: true, partyRoomId: 'ROOM1' };
+    bridge = jasmine.createSpyObj('ElectronChatBridgeService', ['onSnapshot', 'onBeforeClose', 'ready', 'command']);
+    bridge.onSnapshot.and.callFake((callback) => { snapshot = callback; return jasmine.createSpy('unsubscribe'); });
+    bridge.onBeforeClose.and.callFake((callback) => { beforeClose = callback; return jasmine.createSpy('unsubscribe'); });
+    TestBed.configureTestingModule({ providers: [ChatWindowMirrorService, { provide: ElectronChatBridgeService, useValue: bridge }] });
+    service = TestBed.inject(ChatWindowMirrorService);
+    snapshot({ state });
+  });
+
+  function type(text: string): ChatWindowCommand {
+    service.dispatch({ type: 'draft', channel: 'general', version: state.general.version, text });
+    return bridge.command.calls.mostRecent().args[0];
+  }
+
+  it('works without an authentication or Socket.IO provider', () => {
+    expect(bridge.ready).toHaveBeenCalledTimes(1);
+    expect(service.state$.value.username).toBe('Alice');
+  });
+
+  it('never overwrites a newer keystroke with an older acknowledgement', () => {
+    const first = type('Bon');
+    const second = type('Bonjour');
+    snapshot({ state: { ...state, general: { ...state.general, draft: 'Bon' } }, acknowledged: first });
+    expect(service.state$.value.general.draft).toBe('Bonjour');
+    snapshot({ state: { ...state, general: { ...state.general, draft: 'Bonjour' } }, acknowledged: second });
+    expect(service.state$.value.general.draft).toBe('Bonjour');
+  });
+
+  it('preserves new typing after an earlier send clears the draft', () => {
+    type('Bonjour');
+    service.dispatch({ type: 'send', channel: 'general', version: state.general.version, text: 'Bonjour' });
+    expect(service.state$.value.general.draft).toBe('');
+    const sent = bridge.command.calls.mostRecent().args[0];
+    type('Message suivant');
+    snapshot({ state, acknowledged: sent });
+    expect(service.state$.value.general.draft).toBe('Message suivant');
+  });
+
+  it('does not replay edits for a removed party or an ended account', () => {
+    service.dispatch({ type: 'draft', channel: 'party', version: state.party.version, text: 'Partie' });
+    snapshot({ state: { ...state, partyRoomId: null } });
+    expect(service.state$.value.party.draft).toBe('');
+    type('Compte');
+    snapshot({ state: emptyChatState() });
+    expect(service.state$.value.username).toBeNull();
+    expect(service.state$.value.general.draft).toBe('');
+  });
+
+  it('queues native close behind the final edit, just like the Reintegrate button', () => {
+    type('Dernière lettre');
+    beforeClose();
+    const commands = bridge.command.calls.allArgs().map(([value]) => value);
+    expect(commands[0].action.type).toBe('draft');
+    expect(commands[1].action.type).toBe('attach');
+    expect(commands[1].sequence).toBe(commands[0].sequence + 1);
+  });
+});

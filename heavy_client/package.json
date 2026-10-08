@@ -9,6 +9,8 @@
     "deploy": "ng build",
     "format": "prettier --config ../.prettierrc.yaml --ignore-path ../.prettierignore --write \"src/**/*\"",
     "test": "ng test",
+    "test:electron": "node --test electron/*.test.js",
+    "test:electron:smoke": "electron electron/chat-window.smoke.js",
     "coverage": "ng test --code-coverage --source-map=true",
     "lint": "eslint --config eslint.config.mjs \"src/**/*.ts\"",
     "lint:fix": "eslint --config eslint.config.mjs \"src/**/*.ts\" --fix",

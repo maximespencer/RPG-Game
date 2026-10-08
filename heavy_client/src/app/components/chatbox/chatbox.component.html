@@ -37,11 +37,13 @@
         <input
           #messageInput
           type="text"
-          [(ngModel)]="newMessage"
+          [ngModel]="newMessage"
+          (ngModelChange)="updateDraft($event)"
           [disabled]="disabled"
           maxlength="200"
           placeholder="Écrire un message..."
           (keydown.enter)="!$any($event).isComposing && sendMessage()"
+          (keydown)="stopGameShortcuts($event)"
           (keyup)="stopGameShortcuts($event)"
         />
         <button
