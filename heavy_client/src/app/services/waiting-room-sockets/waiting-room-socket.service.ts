@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -9,6 +9,13 @@ import { Player } from '@common/interfaces/player.interface';
 import { VirtualPlayer } from '@common/interfaces/virtual-player.interface';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 
+export interface WaitingRoomHandlers {
+  onPlayers: (players: Player[]) => void;
+  onKicked: (msg: string) => void;
+  onOrganizerLeft: (msg: string) => void;
+  onGameInit: (game: Game) => void;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -17,7 +24,6 @@ export class WaitingRoomSocketService {
     private readonly socketClientService: SocketClientService,
   ) {}
 
-  private readonly destroyRef = inject(DestroyRef);
   private players$ = new BehaviorSubject<Player[]>([]);
 
   initializeConnection(): void {
@@ -26,9 +32,9 @@ export class WaitingRoomSocketService {
     }
   }
 
-  initialize(roomId: string | null): void {
+  initialize(roomId: string | null, destroyRef: DestroyRef): void {
     this.initializeConnection();
-    this.listenForPlayers(roomId);
+    this.listenForPlayers(roomId, destroyRef);
   }
 
   emitGetPlayers(roomId: string): void {
@@ -67,29 +73,31 @@ export class WaitingRoomSocketService {
     return this.socketClientService.onObservable<string>(WaitingRoomEvents.OrganizerLeft);
   }
 
+  // This service lives as long as the app: every listener is tied to [destroyRef], the waiting page's
+  // lifetime, or each visit would add another set (old callbacks, a second navigation to /game).
   setupRoom(
     roomId: string | null,
-    onPlayers: (players: Player[]) => void,
-    onKicked: (msg: string) => void,
-    onOrganizerLeft: (msg: string) => void,
-    onGameInit: (game: Game) => void,
+    destroyRef: DestroyRef,
+    { onPlayers, onKicked, onOrganizerLeft, onGameInit }: WaitingRoomHandlers,
   ): void {
-    this.initialize(roomId);
+    // The previous visit's players belong to another room.
+    this.players$.next([]);
+    this.initialize(roomId, destroyRef);
 
     this.getPlayers$()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(onPlayers);
 
     this.onKickedPlayer()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(onKicked);
 
     this.onOrganizerQuit()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(onOrganizerLeft);
 
     this.onGameInitialization()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(({ game }) => onGameInit(game));
   }
 
@@ -99,11 +107,11 @@ export class WaitingRoomSocketService {
     );
   }
 
-  private listenForPlayers(roomId: string | null): void {
+  private listenForPlayers(roomId: string | null, destroyRef: DestroyRef): void {
     if (!roomId) return;
     this.emitGetPlayers(roomId);
     this.onPlayersUpdated()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(players => this.handlePlayersUpdate(players));
   }
 

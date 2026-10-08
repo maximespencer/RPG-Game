@@ -280,10 +280,10 @@ describe('CharacterFormComponent', () => {
 
       formServiceSpy.setUpAvatars.and.returnValue(mockAvatars);
       formServiceSpy.updateAvatars.and.returnValue(mockAvatars);
-      socketSpy.onAllEvents.and.callFake((onAvatars, onLock, onOrganizerLeft) => {
+      socketSpy.onAllEvents.and.callFake((_destroyRef, { onAvatars, onGameLocked, onOrganizerQuit }) => {
         onAvatars(mockAvatars);
-        onLock('msg1');
-        onOrganizerLeft('msg2');
+        onGameLocked('msg1');
+        onOrganizerQuit('msg2');
       });
 
       (component as unknown as { initializeSockets: () => void }).initializeSockets();

@@ -129,10 +129,13 @@ describe('WaitPageComponent', () => {
         component.initializeSockets();
         expect(mockWaitingRoomService.setupRoom).toHaveBeenCalledWith(
             'r123',
-            jasmine.any(Function),
-            jasmine.any(Function),
-            jasmine.any(Function),
-            jasmine.any(Function)
+            jasmine.anything(),
+            {
+                onPlayers: jasmine.any(Function),
+                onKicked: jasmine.any(Function),
+                onOrganizerLeft: jasmine.any(Function),
+                onGameInit: jasmine.any(Function),
+            },
         );
     });
 

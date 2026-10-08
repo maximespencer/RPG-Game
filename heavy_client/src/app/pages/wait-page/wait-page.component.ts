@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
@@ -14,7 +14,6 @@ import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/wai
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { Subject } from 'rxjs';
 
 @Component({
   selector: 'app-wait-page',
@@ -22,7 +21,7 @@ import { Subject } from 'rxjs';
   templateUrl: './wait-page.component.html',
   styleUrls: ['./wait-page.component.scss']
 })
-export class WaitPageComponent implements OnInit, OnDestroy {
+export class WaitPageComponent implements OnInit {
   static readonly reloadMessage = 'Tu as quitté la salle d’attente en rechargeant la page.';
 
   players: Player[] = [];
@@ -35,7 +34,7 @@ export class WaitPageComponent implements OnInit, OnDestroy {
 
   private roomId: string | null = null;
   private nMaxPlayers: number = 0;
-  private destroy$ = new Subject<void>();
+  private readonly destroyRef = inject(DestroyRef);
   // A reload is the app's first navigation. beforeunload has already taken the player out of the room
   // (and closed it, for an organizer), so there is no room left to show.
   private readonly isPageReload: boolean;
@@ -62,12 +61,6 @@ export class WaitPageComponent implements OnInit, OnDestroy {
     this.organizerSocketId = sessionStorage.getItem(SessionStorageKeys.OrganiserSocketId);
     this.initializeSockets();
   }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
 
   @HostListener('window:beforeunload')
   handleDeconnexion() {
@@ -98,10 +91,13 @@ export class WaitPageComponent implements OnInit, OnDestroy {
     if (!this.roomId) return;
     this.waitingRoomService.setupRoom(
       this.roomId,
-      this.handlePlayersUpdate.bind(this),
-      this.handleMessage.bind(this),
-      this.handleMessage.bind(this),
-      this.handleGameInit.bind(this)
+      this.destroyRef,
+      {
+        onPlayers: this.handlePlayersUpdate.bind(this),
+        onKicked: this.handleMessage.bind(this),
+        onOrganizerLeft: this.handleMessage.bind(this),
+        onGameInit: this.handleGameInit.bind(this),
+      }
     );
   }
 

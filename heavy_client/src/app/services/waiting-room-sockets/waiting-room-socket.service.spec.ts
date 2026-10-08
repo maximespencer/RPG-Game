@@ -1,3 +1,4 @@
+import { DestroyRef, EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -11,6 +12,9 @@ import { Socket } from 'socket.io-client';
 import { WaitingRoomSocketService } from './waiting-room-socket.service';
 
 describe('WaitingRoomSocketService', () => {
+  // The waiting page's lifetime; the service is root-wide and must not outlive it.
+  const pageDestroyRef = () => createEnvironmentInjector([], TestBed.inject(EnvironmentInjector)).get(DestroyRef);
+
   let service: WaitingRoomSocketService;
   let onObservableSubject: Subject<unknown>;
   type SocketClientServiceMock = jasmine.SpyObj<SocketClientService> & { socket?: unknown };
@@ -57,9 +61,10 @@ describe('WaitingRoomSocketService', () => {
   it('should initialize and call listenForPlayers', () => {
     spyOn(service as WaitingRoomSocketService, 'listenForPlayers' as keyof WaitingRoomSocketService);
     spyOn(service, 'initializeConnection');
-    service.initialize('room1');
+    const destroyRef = pageDestroyRef();
+    service.initialize('room1', destroyRef);
     expect(service.initializeConnection).toHaveBeenCalled();
-    expect(service['listenForPlayers']).toHaveBeenCalledWith('room1');
+    expect(service['listenForPlayers']).toHaveBeenCalledWith('room1', destroyRef);
   });
 
   it('should emit getPlayers event', () => {
@@ -90,13 +95,13 @@ describe('WaitingRoomSocketService', () => {
     socketClientSpy.onObservable.and.returnValue(of(players));
 
     const nextSpy = spyOn(service['players$'], 'next');
-    service['listenForPlayers']('room1');
+    service['listenForPlayers']('room1', pageDestroyRef());
     expect(nextSpy).toHaveBeenCalledWith(players);
   });
 
   it('should not listen for players if roomId is null', () => {
     const nextSpy = spyOn(service['players$'], 'next');
-    service['listenForPlayers'](null);
+    service['listenForPlayers'](null, pageDestroyRef());
     expect(nextSpy).not.toHaveBeenCalled();
   });
 
@@ -168,12 +173,80 @@ describe('WaitingRoomSocketService', () => {
     const onOrgLeft = jasmine.createSpy('onOrgLeft');
     const onGameInit = jasmine.createSpy('onGameInit');
 
-    service.setupRoom('r1', onPlayers, onKicked, onOrgLeft, onGameInit);
+    service.setupRoom('r1', pageDestroyRef(), { onPlayers, onKicked, onOrganizerLeft: onOrgLeft, onGameInit });
 
     expect(onPlayers).toHaveBeenCalledWith(mockPlayers);
     expect(onKicked).toHaveBeenCalledWith('You were kicked');
     expect(onOrgLeft).toHaveBeenCalledWith('Organizer left');
     expect(onGameInit).toHaveBeenCalledWith(mockGame);
+  });
+
+  describe('page lifetime', () => {
+    let events: Record<string, Subject<unknown>>;
+
+    beforeEach(() => {
+      events = {};
+      (socketClientSpy.onObservable as jasmine.Spy<(event: string) => Observable<unknown>>).and.callFake(
+        (event: string) => (events[event] ??= new Subject<unknown>()).asObservable(),
+      );
+    });
+
+    const noop = () => ({ onPlayers: () => undefined, onKicked: () => undefined, onOrganizerLeft: () => undefined, onGameInit: () => undefined });
+
+    const setup = (destroyRef: DestroyRef) => {
+      const callbacks = {
+        onPlayers: jasmine.createSpy('onPlayers'),
+        onKicked: jasmine.createSpy('onKicked'),
+        onOrgLeft: jasmine.createSpy('onOrgLeft'),
+        onGameInit: jasmine.createSpy('onGameInit'),
+      };
+      service.setupRoom('r1', destroyRef, { ...callbacks, onOrganizerLeft: callbacks.onOrgLeft });
+      return callbacks;
+    };
+
+    it('should stop calling a left page and drop its socket listeners', () => {
+      const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      const callbacks = setup(injector.get(DestroyRef));
+
+      injector.destroy();
+      events[WaitingRoomEvents.PlayersUpdated].next([{ socketId: 'p1' } as Player]);
+      events[WaitingRoomEvents.KickedPlayer].next('kicked');
+      events[WaitingRoomEvents.OrganizerLeft].next('left');
+      events[GameEvents.GameInitialization].next({ game: { roomId: 'r1' } as Game });
+
+      expect(callbacks.onPlayers).not.toHaveBeenCalledWith([{ socketId: 'p1' } as Player]);
+      expect(callbacks.onKicked).not.toHaveBeenCalled();
+      expect(callbacks.onOrgLeft).not.toHaveBeenCalled();
+      expect(callbacks.onGameInit).not.toHaveBeenCalled();
+      for (const event of Object.values(events)) expect(event.observed).toBeFalse();
+    });
+
+    it('should start a new visit with no players from the previous room', () => {
+      const first = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      setup(first.get(DestroyRef));
+      events[WaitingRoomEvents.PlayersUpdated].next([{ socketId: 'old' } as Player]);
+      first.destroy();
+
+      const callbacks = setup(pageDestroyRef());
+
+      expect(callbacks.onPlayers).not.toHaveBeenCalledWith([{ socketId: 'old' } as Player]);
+    });
+
+    it('should navigate once when a game starts after several visits', () => {
+      // Every visit's page navigates to /game on GameInitialization.
+      const navigations = jasmine.createSpy('navigate to /game');
+      const previousVisits = 3;
+      for (let visit = 0; visit < previousVisits; visit++) {
+        const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+        service.setupRoom('r1', injector.get(DestroyRef), { ...noop(), onGameInit: navigations });
+        injector.destroy();
+      }
+      service.setupRoom('r1', pageDestroyRef(), { ...noop(), onGameInit: navigations });
+
+      events[GameEvents.GameInitialization].next({ game: { roomId: 'r1' } as Game });
+
+      expect(navigations).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('should not emit kickPlayer event if roomId or targetPlayerId is null', () => {
@@ -193,7 +266,7 @@ describe('WaitingRoomSocketService', () => {
     const players: Player[] = [{ socketId: 'p1' } as Player];
     const emitSpy = spyOn(service, 'emitGetPlayers');
     socketClientSpy.onObservable.and.returnValue(of(players));
-    service['listenForPlayers']('room123');
+    service['listenForPlayers']('room123', pageDestroyRef());
     expect(emitSpy).toHaveBeenCalledWith('room123');
   });
 
