@@ -201,13 +201,13 @@ export class CharacterFormComponent implements OnInit {
     this.characterFormSocket.initialize(this.roomId);
     this.avatars = this.characterFormService.setUpAvatars(this.isJoinMode, this.roomId);
 
-    this.characterFormSocket.onAllEvents(
-      (avatars) => this.avatars = this.characterFormService.updateAvatars(avatars, this.character),
-      (msg) => this.characterFormService.handleGameLocked(msg, false, this),
-      (msg) => this.characterFormService.handleGameLocked(msg, true, this),
-      () => this.handleGameUnlocked(),
-      (deletedMapId) => this.handleMapDeleted(deletedMapId)
-    );
+    this.characterFormSocket.onAllEvents(this.destroyRef, {
+      onAvatars: (avatars) => this.avatars = this.characterFormService.updateAvatars(avatars, this.character),
+      onGameLocked: (msg) => this.characterFormService.handleGameLocked(msg, false, this),
+      onOrganizerQuit: (msg) => this.characterFormService.handleGameLocked(msg, true, this),
+      onGameUnlocked: () => this.handleGameUnlocked(),
+      onMapDeleted: (deletedMapId) => this.handleMapDeleted(deletedMapId),
+    });
   }
 
   private handleMapDeleted(deletedMapId: string): void {

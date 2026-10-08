@@ -1,3 +1,4 @@
+import { DestroyRef, EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CharacterFormSocketService } from './character-form-socket.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -8,9 +9,12 @@ import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-even
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 describe('CharacterFormSocketService', () => {
+  // The character form's lifetime; the service is root-wide and must not outlive it.
+  const pageDestroyRef = () => createEnvironmentInjector([], TestBed.inject(EnvironmentInjector)).get(DestroyRef);
+
   let service: CharacterFormSocketService;
   let visibleMapsServiceSpy: jasmine.SpyObj<VisibleMapsService>;
   let socketClientSpy: jasmine.SpyObj<SocketClientService>;
@@ -219,6 +223,28 @@ describe('CharacterFormSocketService', () => {
   });
 
   describe('onAllEvents', () => {
+    it('should stop calling a left form and drop its socket listeners', () => {
+      const events: Record<string, Subject<unknown>> = {};
+      const source = (event: string) => (events[event] ??= new Subject<unknown>()).asObservable();
+      (socketClientSpy.onObservable as jasmine.Spy<(event: string) => Observable<unknown>>).and.callFake(source);
+      waitingRoomSocketSpy.onOrganizerQuit.and.callFake(() => source('organizerLeft') as Observable<string>);
+      const handlers = {
+        onAvatars: jasmine.createSpy('onAvatars'),
+        onGameLocked: jasmine.createSpy('onGameLocked'),
+        onOrganizerQuit: jasmine.createSpy('onOrganizerQuit'),
+        onGameUnlocked: jasmine.createSpy('onGameUnlocked'),
+        onMapDeleted: jasmine.createSpy('onMapDeleted'),
+      };
+      const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      service.onAllEvents(injector.get(DestroyRef), handlers);
+
+      injector.destroy();
+      for (const event of Object.values(events)) event.next('late');
+
+      for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
+      for (const event of Object.values(events)) expect(event.observed).toBeFalse();
+    });
+
     it('should subscribe to all events correctly', () => {
       const avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
       const avatars$ = of(avatars);
@@ -236,7 +262,7 @@ describe('CharacterFormSocketService', () => {
       const onOrganizerQuit = jasmine.createSpy('onOrganizerQuit');
       const onGameUnlocked = jasmine.createSpy('onGameUnlocked');
 
-      service.onAllEvents(onAvatars, onGameLocked, onOrganizerQuit, onGameUnlocked);
+      service.onAllEvents(pageDestroyRef(), { onAvatars, onGameLocked, onOrganizerQuit, onGameUnlocked });
 
       expect(onAvatars).toHaveBeenCalledWith(avatars);
       expect(onGameLocked).toHaveBeenCalledWith('locked');
@@ -291,7 +317,7 @@ describe('CharacterFormSocketService', () => {
     const onGameUnlocked = jasmine.createSpy('onGameUnlocked');
 
 
-    service.onAllEvents(onAvatars, onGameLocked, onOrganizerQuit, onGameUnlocked, onMapDeleted);
+    service.onAllEvents(pageDestroyRef(), { onAvatars, onGameLocked, onOrganizerQuit, onGameUnlocked, onMapDeleted });
 
     expect(onAvatars).toHaveBeenCalled();
     expect(onGameLocked).toHaveBeenCalledWith('locked');

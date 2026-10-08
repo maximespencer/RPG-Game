@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { DestroyRef, Injectable } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
@@ -9,6 +10,14 @@ import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { catchError, map, Observable, switchMap, take, tap, throwError } from 'rxjs';
+
+export interface CharacterFormHandlers {
+  onAvatars: (avatars: Avatar[]) => void;
+  onGameLocked: (msg: string | null) => void;
+  onOrganizerQuit: (msg: string | null) => void;
+  onGameUnlocked: () => void;
+  onMapDeleted?: (mapId: string) => void;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -44,25 +53,16 @@ export class CharacterFormSocketService {
     this.socketClientService.send(WaitingRoomEvents.GetAvailableAvatars, roomId);
   }
 
+  // Root-wide service: the listeners live as long as the form ([destroyRef]), not one more set per visit.
   onAllEvents(
-    onAvatars: (avatars: Avatar[]) => void,
-    onGameLocked: (msg: string | null) => void,
-    onOrganizerQuit: (msg: string | null) => void,
-    onGameUnlocked: () => void,
-    onMapDeleted?: (mapId: string) => void
+    destroyRef: DestroyRef,
+    { onAvatars, onGameLocked, onOrganizerQuit, onGameUnlocked, onMapDeleted }: CharacterFormHandlers,
   ): void {
-    this.onAvailableAvatarsList().subscribe(onAvatars);
-
-    this.onGameInaccessible().subscribe((msg) => onGameLocked(msg));
-    this.waitingRoomSocket.onOrganizerQuit().subscribe((msg) => {
-      onOrganizerQuit(msg);
-    });
-
-    this.onGameAccessible().subscribe(() => onGameUnlocked());
-
-    if (onMapDeleted) {
-      this.onMapDeleted().subscribe(onMapDeleted);
-    }
+    this.onAvailableAvatarsList().pipe(takeUntilDestroyed(destroyRef)).subscribe(onAvatars);
+    this.onGameInaccessible().pipe(takeUntilDestroyed(destroyRef)).subscribe((msg) => onGameLocked(msg));
+    this.waitingRoomSocket.onOrganizerQuit().pipe(takeUntilDestroyed(destroyRef)).subscribe((msg) => onOrganizerQuit(msg));
+    this.onGameAccessible().pipe(takeUntilDestroyed(destroyRef)).subscribe(() => onGameUnlocked());
+    if (onMapDeleted) this.onMapDeleted().pipe(takeUntilDestroyed(destroyRef)).subscribe(onMapDeleted);
   }
 
   onAvailableAvatarsList(): Observable<Avatar[]> {

@@ -26,31 +26,6 @@ Future<bool> showPixelConfirmation(
       false;
 }
 
-/// One of [options] (label → value), or null when cancelled.
-Future<T?> showPixelChoice<T>(
-  BuildContext context, {
-  required String message,
-  required Map<String, T> options,
-}) {
-  return showDialog<T>(
-    context: context,
-    builder: (dialogContext) => _PixelDialog(
-      message: message,
-      backgroundColor: AppTheme.lightBlue,
-      textColor: Colors.black,
-      actions: [
-        const _DialogAction(label: 'Annuler', color: Colors.white),
-        for (final option in options.entries)
-          _DialogAction(
-            label: option.key,
-            color: AppTheme.midBlue,
-            result: option.value,
-          ),
-      ],
-    ),
-  );
-}
-
 /// Same four variants as the heavy client's alert modal.
 enum PixelAlertType {
   error(Color(0xFFFFD6D6), Color(0xFF7A0000), Color(0xFFFF4D4D), Colors.white),
@@ -155,9 +130,10 @@ class _PixelDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          minWidth: rounded ? 300 : 0,
-          maxWidth: rounded ? 500 : 550,
-          minHeight: rounded ? 0 : 250,
+          // The heavy alert modal / destructive dialog sizes.
+          minWidth: rounded ? 300 : 350,
+          maxWidth: 500,
+          minHeight: rounded ? 0 : 200,
         ),
         child: Container(
           padding: const EdgeInsets.all(24),
@@ -211,7 +187,17 @@ class _PixelDialog extends StatelessWidget {
     );
   }
 
+  // The destructive dialog's buttons: equal halves, with a hard shadow.
   Widget _actionButton(BuildContext context, _DialogAction action) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+      ),
+      child: _plainActionButton(context, action),
+    );
+  }
+
+  Widget _plainActionButton(BuildContext context, _DialogAction action) {
     return OutlinedButton(
       onPressed: () => Navigator.of(context).pop(action.result),
       style: OutlinedButton.styleFrom(
