@@ -7,6 +7,7 @@ import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socke
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { Session } from '@supabase/supabase-js';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -25,7 +26,7 @@ describe('GeneralChatSessionService', () => {
   let sessionPresenceSpy: jasmine.SpyObj<SessionPresenceService>;
   let routerSpy: jasmine.SpyObj<Router>;
 
-  const user: UserProfile = { id: 'user-1', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true };
+  const user: UserProfile = { id: 'user-1', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true, theme: ThemeEnum.Dark };
   // eslint-disable-next-line @typescript-eslint/naming-convention -- access_token is the Supabase Session field name
   const session = { access_token: 'token-abc' } as Session;
 

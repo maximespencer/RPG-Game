@@ -15,19 +15,34 @@ void main() {
     expect(profile.avatar, 'assets/images/avatar1.webp');
     expect(profile.isOnline, isFalse);
     expect(profile.customAvatarUrl, isNull);
+    // A row predating the theme column (or a select that omits it) defaults
+    // to the same value the DB column does.
+    expect(profile.theme, 'dark');
+  });
+
+  test('reads an explicit theme and lets copyWith change it', () {
+    final profile = UserProfile.fromJson({
+      'id': 'account-id',
+      'username': 'Victor',
+      'avatar': 'assets/images/avatar1.webp',
+      'is_online': false,
+      'theme': 'light',
+    });
+
+    expect(profile.theme, 'light');
+    final reverted = profile.copyWith(theme: 'dark');
+    expect(reverted.theme, 'dark');
+    expect(reverted.id, profile.id);
   });
 
   test('carries a resolved custom avatar URL when the caller supplies one', () {
-    final profile = UserProfile.fromJson(
-      {
-        'id': 'account-id',
-        'username': 'Victor',
-        'avatar': 'assets/images/avatar1.webp',
-        'is_online': false,
-        'custom_avatar_path': 'account-id/avatar.jpg',
-      },
-      customAvatarUrl: 'https://example.test/avatars/account-id/avatar.jpg',
-    );
+    final profile = UserProfile.fromJson({
+      'id': 'account-id',
+      'username': 'Victor',
+      'avatar': 'assets/images/avatar1.webp',
+      'is_online': false,
+      'custom_avatar_path': 'account-id/avatar.jpg',
+    }, customAvatarUrl: 'https://example.test/avatars/account-id/avatar.jpg');
 
     expect(
       profile.customAvatarUrl,

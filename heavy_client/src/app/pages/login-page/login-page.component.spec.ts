@@ -5,6 +5,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { Session } from '@supabase/supabase-js';
 import { LoginPageComponent } from './login-page.component';
@@ -17,7 +18,7 @@ describe('LoginPageComponent', () => {
   let authStateSpy: jasmine.SpyObj<AuthStateService>;
   let sessionPresenceSpy: jasmine.SpyObj<SessionPresenceService>;
 
-  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true };
+  const mockProfile: UserProfile = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, isOnline: true, theme: ThemeEnum.Dark };
   const mockSession = { user: { id: 'user-1' } } as unknown as Session;
 
   beforeEach(async () => {

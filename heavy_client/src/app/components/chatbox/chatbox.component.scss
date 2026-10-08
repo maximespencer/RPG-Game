@@ -5,9 +5,9 @@
   display: flex;
   flex-direction: column;
   font-family: var(--font-text);
-  background: rgba(20, 20, 40, 0.6);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(99, 100, 99, 0.4);
+  background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 2px solid rgba(var(--glass-border-rgb), 0.4);
   border-radius: 10px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
   overflow: hidden;
@@ -23,7 +23,7 @@
 .chatbox-tabs .tab {
   flex: 1;
   padding: 10px 0;
-  color: #ddd;
+  color: var(--on-background-muted);
   background: transparent;
   border: none;
   font-weight: bold;
@@ -33,25 +33,25 @@
 }
 
 .chatbox-tabs .tab:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--on-background-rgb), 0.1);
 }
 
 .chatbox-tabs .tab.active {
-  color: #fff;
+  color: var(--on-background);
   border-bottom: 2px solid var(--mid-blue);
 }
 
 .chatbox-tabs .tab:disabled {
   cursor: not-allowed;
   opacity: 0.4;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(200, 200, 200, 0.3);
+  background: rgba(var(--on-background-rgb), 0.05);
+  color: var(--on-background-muted);
   border-bottom: none;
   pointer-events: none;
 }
 
 .chatbox-tabs .tab:disabled:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--on-background-rgb), 0.05);
 }
 
 .tab-content {
@@ -70,16 +70,16 @@
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
-  color: #ddd;
+  color: var(--on-background-muted);
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-color: rgba(var(--on-background-rgb), 0.2) transparent;
 }
 
 .messages::-webkit-scrollbar, .console-output::-webkit-scrollbar {
   width: 6px;
 }
 .messages::-webkit-scrollbar-thumb, .console-output::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(var(--on-background-rgb), 0.2);
   border-radius: 10px;
 }
 
@@ -100,29 +100,29 @@
     margin-bottom: 2px;
     display: flex;
     gap: 4px;
-    color: #bfc0c0;
+    color: var(--on-background-muted);
     span:first-child {
-      color: #8ad;
+      color: var(--mid-blue);
     }
   }
 
   .content {
-    color: #eee;
+    color: var(--on-background);
     white-space: pre-wrap;
     word-break: break-word;
   }
 }
 
+// Translucent, not an opaque brand fill - its effective color shifts with the glass behind it,
+// so the text color has to follow the theme too instead of staying fixed.
 .message.user {
   align-self: flex-end;
   background: rgba(0, 41, 175, 0.35);
-  color: #fff;
 }
 
 .message:not(.user) {
   align-self: flex-start;
-  background: rgba(255, 255, 255, 0.1);
-  color: #eee;
+  background: rgba(var(--on-background-rgb), 0.1);
 }
 
 .input-area {
@@ -140,12 +140,12 @@
     font-size: 14px;
     outline: none;
     background: transparent;
-    color: #fff;
+    color: var(--on-background);
     font-family: var(--font-text);
   }
 
   input::placeholder {
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(var(--on-background-rgb), 0.4);
     font-family: var(--font-text);
   }
 
@@ -155,7 +155,7 @@
     padding: 6px 12px;
     margin-left: 6px;
     background: var(--mid-blue);
-    color: #fff;
+    color: var(--white);
     font-family: var(--font-text);
     font-weight: bold;
     cursor: pointer;
@@ -177,7 +177,7 @@
   padding: 12px;
   font-family: var(--font-text);
   font-size: 13px;
-  color: #bfc0c0;
+  color: var(--on-background-muted);
   overflow-y: auto;
   background: rgba(0, 0, 0, 0.2);
   white-space: pre-line;
@@ -211,7 +211,7 @@
   padding: 8px;
   height: 40px;
   font-size: 14px;
-  color: #fff;
+  color: var(--on-background);
 
   label {
     display: flex;

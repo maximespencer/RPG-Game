@@ -98,7 +98,7 @@ void main() {
         'Bearer ${fixture.accessToken}',
       );
       expect(fixture.requests[3].url.queryParameters, {
-        'select': 'id,username,avatar,is_online,custom_avatar_path',
+        'select': 'id,username,avatar,is_online,custom_avatar_path,theme',
         'id': 'eq.$_userId',
       });
       expect(fixture.client.auth.currentSession?.user.id, _userId);
@@ -323,17 +323,12 @@ void main() {
         expect(fixture.client.auth.currentSession, isNull);
         expect(fixture.paths.contains(_release), path == _profiles);
         if (path == _profiles) {
-          expect(fixture.paths.take(4), [
-            _resolve,
-            _token,
-            _claim,
-            _profiles,
-          ]);
+          expect(fixture.paths.take(4), [_resolve, _token, _claim, _profiles]);
           // Profile reads may be retried by the SDK before cleanup.
-          expect(
-            fixture.paths.skip(4).skipWhile((path) => path == _profiles),
-            [_release, _logout],
-          );
+          expect(fixture.paths.skip(4).skipWhile((path) => path == _profiles), [
+            _release,
+            _logout,
+          ]);
         }
       },
     );

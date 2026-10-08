@@ -5,6 +5,7 @@ class UserProfile {
     required this.username,
     required this.avatar,
     required this.isOnline,
+    this.theme = 'dark',
     this.customAvatarUrl,
   });
 
@@ -13,12 +14,28 @@ class UserProfile {
   final String avatar;
   final bool isOnline;
 
+  /// One of the predefined theme options ('dark', 'light'). Stored on the
+  /// account (`profiles.theme`) so it follows the user across clients.
+  final String theme;
+
   /// Public Storage URL for a captured photo, resolved by the caller (only
   /// `AuthService` has the Supabase client needed to build it). Null means
   /// [avatar] is the one to render.
   final String? customAvatarUrl;
 
-  factory UserProfile.fromJson(Map<String, dynamic> json, {String? customAvatarUrl}) {
+  UserProfile copyWith({String? theme}) => UserProfile(
+    id: id,
+    username: username,
+    avatar: avatar,
+    isOnline: isOnline,
+    theme: theme ?? this.theme,
+    customAvatarUrl: customAvatarUrl,
+  );
+
+  factory UserProfile.fromJson(
+    Map<String, dynamic> json, {
+    String? customAvatarUrl,
+  }) {
     if (json case {
       'id': final String id,
       'username': final String username,
@@ -30,6 +47,9 @@ class UserProfile {
         username: username,
         avatar: avatar,
         isOnline: isOnline,
+        // Older rows predating the theme column (or a select that omits it
+        // in a test double) default to the same 'dark' the DB column does.
+        theme: json['theme'] as String? ?? 'dark',
         customAvatarUrl: customAvatarUrl,
       );
     }
