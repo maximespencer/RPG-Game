@@ -136,8 +136,10 @@ class _GameHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A minimum, not a fixed height: the two Space Mono lines are ~49 px, more
+    // than the 47 px a fixed 50 px left inside the 3 px border.
     return Container(
-      height: 50,
+      constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: const BoxDecoration(
         color: AppTheme.darkBlue,
