@@ -159,18 +159,48 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       if (widget.session.isOrganizer)
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Démarrer la partie'),
-            style: _actionStyle(),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              OutlinedButton.icon(
+                onPressed: null,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Démarrer la partie'),
+                style: _actionStyle(),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('add-bot'),
+                onPressed: _players.length < widget.session.maxPlayers
+                    ? _addBot
+                    : null,
+                icon: const Icon(Icons.smart_toy),
+                label: const Text('Ajouter joueur virtuel'),
+                style: _actionStyle(),
+              ),
+            ],
           ),
         ),
     ],
   );
 
+  Future<void> _addBot() async {
+    final profile = await showPixelChoice<BotProfile>(
+      context,
+      message: 'Choisis le profil du joueur virtuel',
+      options: {
+        for (final profile in BotProfile.values) profile.label: profile,
+      },
+    );
+    if (profile != null && mounted) {
+      _service.addBot(widget.session.roomId, profile);
+    }
+  }
+
   Widget _playerCard(WaitingPlayer player) {
-    final isMe = player.playerId == widget.session.playerId ||
+    final isMe =
+        player.playerId == widget.session.playerId ||
         player.name == widget.session.playerName;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -244,10 +274,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   );
 
   Widget _sidePanel() => _glassPanel(
-    Image.asset(
-      'assets/background-images/spaceship.gif',
-      fit: BoxFit.contain,
-    ),
+    Image.asset('assets/background-images/spaceship.gif', fit: BoxFit.contain),
   );
 
   Widget _glassPanel(Widget child) => Container(

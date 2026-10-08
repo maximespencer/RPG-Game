@@ -26,6 +26,31 @@ Future<bool> showPixelConfirmation(
       false;
 }
 
+/// One of [options] (label → value), or null when cancelled.
+Future<T?> showPixelChoice<T>(
+  BuildContext context, {
+  required String message,
+  required Map<String, T> options,
+}) {
+  return showDialog<T>(
+    context: context,
+    builder: (dialogContext) => _PixelDialog(
+      message: message,
+      backgroundColor: AppTheme.lightBlue,
+      textColor: Colors.black,
+      actions: [
+        const _DialogAction(label: 'Annuler', color: Colors.white),
+        for (final option in options.entries)
+          _DialogAction(
+            label: option.key,
+            color: AppTheme.midBlue,
+            result: option.value,
+          ),
+      ],
+    ),
+  );
+}
+
 /// Same four variants as the heavy client's alert modal.
 enum PixelAlertType {
   error(Color(0xFFFFD6D6), Color(0xFF7A0000), Color(0xFFFF4D4D), Colors.white),
@@ -183,5 +208,5 @@ class _DialogAction {
   final String label;
   final Color color;
   final Color textColor;
-  final bool? result;
+  final Object? result;
 }

@@ -4,6 +4,7 @@ abstract final class SocketEvents {
   static const newGameCreated = 'newGameCreated';
   static const joinRoom = 'joinRoom';
   static const joinGame = 'joinGame';
+  static const joinBot = 'joinBot';
   static const getPlayers = 'getPlayers';
   static const playersUpdated = 'playersUpdated';
   static const playerQuit = 'playerQuit';
