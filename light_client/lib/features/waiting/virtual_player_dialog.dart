@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../shared/theme/app_theme.dart';
+import 'waiting_room_service.dart';
+
+/// The heavy client's virtual-player popup: pick a profile, then Sauvegarder.
+/// A tap outside (or Back) closes it without a bot: null.
+Future<BotProfile?> showVirtualPlayerForm(BuildContext context) {
+  return showDialog<BotProfile>(
+    context: context,
+    // The popup's backdrop.
+    barrierColor: const Color(0x66000000),
+    builder: (_) => const _VirtualPlayerForm(),
+  );
+}
+
+class _VirtualPlayerForm extends StatefulWidget {
+  const _VirtualPlayerForm();
+
+  @override
+  State<_VirtualPlayerForm> createState() => _VirtualPlayerFormState();
+}
+
+class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
+  BotProfile? _selected;
+
+  static const _shadow = [BoxShadow(color: Colors.black, offset: Offset(3, 3))];
+  static const _pressedShadow = [
+    BoxShadow(color: Colors.black, offset: Offset(1.5, 1.5)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      // The heavy popup is 400px wide.
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 400),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppTheme.lightBlue,
+          border: Border.all(color: Colors.black, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: Color.lerp(AppTheme.lightBlue, Colors.black, 0.35)!,
+              offset: const Offset(9, 9),
+            ),
+          ],
+        ),
+        child: DefaultTextStyle(
+          style: GoogleFonts.spaceMono(color: Colors.black, fontSize: 16),
+          textAlign: TextAlign.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'AJOUT D\'UN JOUEUR VIRTUEL',
+                style: GoogleFonts.pressStart2p(
+                  color: Colors.black,
+                  fontSize: 20,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('Veuillez choisir un profil :'),
+              const SizedBox(height: 24),
+              Wrap(
+                alignment: WrapAlignment.spaceAround,
+                spacing: 32,
+                runSpacing: 16,
+                children: [
+                  for (final profile in BotProfile.values)
+                    _button(
+                      profile.label,
+                      color: _selected == profile
+                          ? AppTheme.midBlue
+                          : AppTheme.white,
+                      pressed: _selected == profile,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      onPressed: () => setState(() => _selected = profile),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 32),
+              _button(
+                'Sauvegarder',
+                color: AppTheme.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 30,
+                  vertical: 10,
+                ),
+                onPressed: _selected == null
+                    ? null
+                    : () => Navigator.of(context).pop(_selected),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _button(
+    String label, {
+    required Color color,
+    required EdgeInsets padding,
+    required VoidCallback? onPressed,
+    bool pressed = false,
+  }) {
+    final enabled = onPressed != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.7,
+      child: Container(
+        decoration: BoxDecoration(
+          boxShadow: pressed ? _pressedShadow : _shadow,
+        ),
+        transform: pressed
+            ? Matrix4.translationValues(1.5, 1.5, 0)
+            : Matrix4.identity(),
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.black,
+            backgroundColor: color,
+            disabledBackgroundColor: Colors.grey,
+            disabledForegroundColor: Colors.black,
+            side: const BorderSide(color: Colors.black, width: 3),
+            shape: const RoundedRectangleBorder(),
+            padding: padding,
+            textStyle: GoogleFonts.spaceMono(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: Text(label),
+        ),
+      ),
+    );
+  }
+}

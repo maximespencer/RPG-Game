@@ -10,20 +10,22 @@ import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_game_service.dart';
 import '../chat/active_room.dart';
+import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
 
 class WaitingRoomPage extends StatefulWidget {
-  const WaitingRoomPage({required this.session, super.key});
+  const WaitingRoomPage({required this.session, this.service, super.key});
 
   final GameSession session;
+  final WaitingRoomService? service;
 
   @override
   State<WaitingRoomPage> createState() => _WaitingRoomPageState();
 }
 
 class _WaitingRoomPageState extends State<WaitingRoomPage> {
-  final _service = WaitingRoomService();
+  late final _service = widget.service ?? WaitingRoomService();
   final _subscriptions = <StreamSubscription<dynamic>>[];
   List<WaitingPlayer> _players = const [];
   String? _alert;
@@ -121,10 +123,17 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     _service.quit(widget.session.roomId);
   }
 
-  // Leave the room while the socket is still open: logging out closes it.
-  void _logout() {
+  // Same question as the heavy wait page. Leave the room while the socket is
+  // still open: logging out closes it.
+  Future<void> _logout() async {
+    final auth = AuthScope.of(context);
+    final confirmed = await showPixelConfirmation(
+      context,
+      message: 'Tu es sur le point de quitter la salle d’attente. Continuer ?',
+    );
+    if (!confirmed || !mounted) return;
     _leave();
-    AuthScope.of(context).logout();
+    auth.logout();
   }
 
   Future<bool> _confirmExit() async {
@@ -188,13 +197,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   );
 
   Future<void> _addBot() async {
-    final profile = await showPixelChoice<BotProfile>(
-      context,
-      message: 'Choisis le profil du joueur virtuel',
-      options: {
-        for (final profile in BotProfile.values) profile.label: profile,
-      },
-    );
+    final profile = await showVirtualPlayerForm(context);
     if (profile != null && mounted) {
       _service.addBot(widget.session.roomId, profile);
     }
