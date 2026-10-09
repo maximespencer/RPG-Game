@@ -159,7 +159,8 @@
         "boardSizeSmallTooltip": "𝗧𝗮𝗶𝗹𝗹𝗲 : 10×10\n𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2\n𝗜𝘁𝗲𝗺𝘀 : 2 \n────────────────────\nComme Pluton, petit mais inoubliable.",
         "boardSizeMediumTooltip": "𝗧𝗮𝗶𝗹𝗹𝗲 : 15x15\n𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2 à 4\n𝗜𝘁𝗲𝗺𝘀 : 4\n────────────────────\nUn jeu lunaire ni \ntrop grand ni trop petit.",
         "boardSizeLargeTooltip": "𝗧𝗮𝗶𝗹𝗹𝗲 : 20x20\n𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2 à 6\n𝗜𝘁𝗲𝗺𝘀 : 6\n────────────────────\nGrand comme l'univers.",
-        "gameTypeClassic": "Classique"
+        "gameTypeClassic": "Classique",
+        "gameTypeCtf": "CTF"
     },
 
     "chat": {

@@ -13,7 +13,7 @@
             </div>
             <div class="map-information">
                 <span class="name">{{ game.name }}</span>
-                <span class="mode">{{ game.mode }}</span>
+                <span class="mode">{{ game.mode | gameTypeLabel | translate }}</span>
             </div>
         </div>
 

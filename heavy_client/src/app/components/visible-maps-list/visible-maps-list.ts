@@ -11,11 +11,12 @@ import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps
 import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-board.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { Map } from '@common/interfaces/map.interface';
+import { GameTypeLabelPipe } from '@app/pipes/game-type-label.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-visible-maps-list',
-    imports: [AlertComponent, TranslatePipe],
+    imports: [AlertComponent, TranslatePipe, GameTypeLabelPipe],
     templateUrl: './visible-maps-list.html',
     styleUrl: './visible-maps-list.scss',
 })

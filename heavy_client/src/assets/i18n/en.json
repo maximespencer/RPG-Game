@@ -23,19 +23,16 @@
         "reset": "Reset",
         "continue": "Continue"
     },
-
     "welcome": {
         "login": "Log in",
         "signup": "Create an account",
         "team": "Team 202"
     },
-
     "home": {
         "joinGame": "Join a game",
         "createGame": "Create a game",
         "adminGames": "Manage games"
     },
-
     "alert": {
         "noMapsAvailable": "No maps available.",
         "mapAlreadyDeleted": "The map has already been deleted.",
@@ -53,19 +50,16 @@
         "noGames": "No games available",
         "mapDeleted": "The map you had chosen was deleted."
     },
-
     "creation": {
         "title": "CREATE A GAME",
         "lastModified": "Modified on {{date}}"
     },
-
     "join": {
         "title": "JOIN A GAME",
         "organizer": "Organizer",
         "players": "Players:",
         "joinButton": "Join"
     },
-
     "wait": {
         "title": "WAITING ROOM",
         "confirmExit": "Are you sure you want to leave the waiting view?",
@@ -80,7 +74,6 @@
         "mePrefix": "(Me)",
         "kickPlayer": "Remove this player"
     },
-
     "character": {
         "title": "CREATE A CHARACTER",
         "reset": "Reset",
@@ -110,12 +103,10 @@
         "defenseLabel": "Defense ({{defense}} + {{die}})",
         "defenseDescription": "Ability to reduce damage and block attacks."
     },
-
     "admin": {
         "title": "SELECT A MAP",
         "confirmDeleteMap": "Are you sure you want to delete the map {{name}}?"
     },
-
     "editor": {
         "title": "EDIT A MAP",
         "confirmLeave": "Are you sure you want to go back? All changes will be lost.",
@@ -159,9 +150,9 @@
         "boardSizeSmallTooltip": "𝗦𝗶𝘇𝗲 : 10×10\n𝗣𝗹𝗮𝘆𝗲𝗿𝘀 : 2\n𝗜𝘁𝗲𝗺𝘀 : 2 \n────────────────────\nLike Pluto, small but unforgettable.",
         "boardSizeMediumTooltip": "𝗦𝗶𝘇𝗲 : 15x15\n𝗣𝗹𝗮𝘆𝗲𝗿𝘀 : 2 to 4\n𝗜𝘁𝗲𝗺𝘀 : 4\n────────────────────\nA lunar game neither \ntoo big nor too small.",
         "boardSizeLargeTooltip": "𝗦𝗶𝘇𝗲 : 20x20\n𝗣𝗹𝗮𝘆𝗲𝗿𝘀 : 2 to 6\n𝗜𝘁𝗲𝗺𝘀 : 6\n────────────────────\nAs big as the universe.",
-        "gameTypeClassic": "Classic"
+        "gameTypeClassic": "Classic",
+        "gameTypeCtf": "CTF"
     },
-
     "chat": {
         "open": "Open chat",
         "close": "Close chat",
@@ -174,14 +165,12 @@
         "filterMentionsOnly": "Show only entries that mention me",
         "messageTooLong": "Message too long (max 200 characters)."
     },
-
     "login": {
         "title": "Log in",
         "identifierHint": "Username or email",
         "inProgress": "Logging in...",
         "newHere": "New here?"
     },
-
     "signup": {
         "createAccount": "Create my account",
         "inProgress": "Creating account...",
@@ -192,7 +181,6 @@
         "passwordInvalid": "The password doesn’t meet the criteria below",
         "passwordsMatch": "Passwords match"
     },
-
     "profilePicture": {
         "chooseAvatar": "Choose an avatar",
         "changeAvatar": "Change avatar",
@@ -200,7 +188,6 @@
         "noAvatarAvailable": "No avatar available.",
         "importPhoto": "Import a photo"
     },
-
     "account": {
         "title": "My account",
         "tabProfile": "Profile",
@@ -226,7 +213,6 @@
         "deleteConfirmKeyword": "DELETE",
         "deletePermanently": "Delete permanently"
     },
-
     "auth": {
         "usernameRequired": "Please enter a username",
         "usernameTooShort": "The username must be at least 3 characters",

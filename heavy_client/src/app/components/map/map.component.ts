@@ -10,12 +10,13 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
 import { Map } from '@common/interfaces/map.interface';
+import { GameTypeLabelPipe } from '@app/pipes/game-type-label.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
 
 @Component({
     selector: 'app-map',
-    imports: [CommonModule, MatIconModule, DestructiveDialogComponent, AlertComponent, TranslatePipe],
+    imports: [CommonModule, MatIconModule, DestructiveDialogComponent, AlertComponent, TranslatePipe, GameTypeLabelPipe],
     templateUrl: './map.component.html',
     styleUrl: './map.component.scss',
 })
