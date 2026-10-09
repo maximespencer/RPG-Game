@@ -130,6 +130,8 @@
   "organizerLabel": "Organizer",
   "playersCountLabel": "Players: {count} / {max}",
   "joinButton": "Join",
+  "gameModeClassic": "Classic",
+  "gameModeCtf": "CTF",
 
   "waitingTitle": "WAITING ROOM",
   "confirmExitWaitingMessage": "Are you sure you want to leave the waiting room?",

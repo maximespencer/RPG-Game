@@ -66,6 +66,11 @@
         "joinButton": "Join"
     },
 
+    "gameMode": {
+        "classic": "Classic",
+        "ctf": "CTF"
+    },
+
     "wait": {
         "title": "WAITING ROOM",
         "confirmExit": "Are you sure you want to leave the waiting view?",

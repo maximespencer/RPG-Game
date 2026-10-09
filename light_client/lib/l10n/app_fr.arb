@@ -142,6 +142,8 @@
     "placeholders": { "count": {"type": "int"}, "max": {"type": "int"} }
   },
   "joinButton": "Joindre",
+  "gameModeClassic": "Classique",
+  "gameModeCtf": "CTF",
 
   "waitingTitle": "PAGE D’ATTENTE",
   "confirmExitWaitingMessage": "Es-tu sûr de vouloir quitter la vue d’attente ?",

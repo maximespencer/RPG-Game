@@ -10,6 +10,7 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
 import { Map } from '@common/interfaces/map.interface';
+import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
 
@@ -48,6 +49,10 @@ export class MapComponent implements OnInit, OnDestroy {
 
     onToggle(): void {
         this.toggle.emit(this.map._id);
+    }
+
+    protected modeLabel(rawMode: string): string {
+        return gameModeLabel(rawMode);
     }
 
     onDelete(): void {

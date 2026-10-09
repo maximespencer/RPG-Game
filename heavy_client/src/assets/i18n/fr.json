@@ -66,6 +66,11 @@
         "joinButton": "Joindre"
     },
 
+    "gameMode": {
+        "classic": "Classique",
+        "ctf": "CTF"
+    },
+
     "wait": {
         "title": "PAGE D’ATTENTE",
         "confirmExit": "Es-tu sûr de vouloir quitter la vue d’attente ?",

@@ -8,6 +8,7 @@ import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
+import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { Game } from '@common/interfaces/game.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -51,5 +52,9 @@ export class JoinGamePageComponent implements OnInit {
 
     joinRoom(game: Game): void {
         this.router.navigate(['/join/form', game.roomId, game.maxPlayers]);
+    }
+
+    protected modeLabel(rawMode: string): string {
+        return gameModeLabel(rawMode);
     }
 }
