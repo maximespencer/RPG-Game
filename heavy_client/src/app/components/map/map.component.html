@@ -1,41 +1,42 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
 
 <div class="map">
-  <div class="header">
-    <span class="size">{{ map.size }}x{{ map.size }}</span>
-    <button class="visibility-button" (click)="onToggle()">
-      <mat-icon class="visibility"> {{ map.isVisible ? 'visibility' : 'visibility_off' }}</mat-icon>
-    </button>
-  </div>
-
-  <div class="content" (click)="onMapClick()">
-    <div class="image-wrapper">
-      <img class="image" [src]="map.image" alt="Image du jeu" />
+    <div class="header">
+        <span class="size">{{ map.size }}x{{ map.size }}</span>
+        <button class="visibility-button" (click)="onToggle()">
+            <mat-icon class="visibility"> {{ map.isVisible ? 'visibility' : 'visibility_off' }}</mat-icon>
+        </button>
     </div>
-    <div class="map-information">
-      <span class="name">{{ map.name }}</span>
-      <span class="mode">{{ map.mode }}</span>
+
+    <div class="content" (click)="onMapClick()">
+        <div class="image-wrapper">
+            <img class="image" [src]="map.image" alt="Image du jeu" />
+        </div>
+        <div class="map-information">
+            <span class="name">{{ map.name }}</span>
+            <span class="mode">{{ map.mode | gameTypeLabel | translate }}</span>
+        </div>
     </div>
-  </div>
 
-  <div class="footer">
-    <span class="modification-date">
-      Modifié le {{ map.lastModified }}
-    </span>
-    <button class="delete-button" (click)="onDelete()">
-      <mat-icon>delete_forever</mat-icon>
-    </button>
-  </div>
+    <div class="footer">
+        <span class="modification-date">
+            {{ 'creation.lastModified' | translate: { date: map.lastModified } }}
+        </span>
+        <button class="delete-button" (click)="onDelete()">
+            <mat-icon>delete_forever</mat-icon>
+        </button>
+    </div>
 
-  <div class="tooltip">
-    {{ map.description }}
-  </div>
+    <div class="tooltip">
+        {{ map.description }}
+    </div>
 </div>
 
 @if (showDialog) {
-  <app-destructive-dialog
-    [message]="'Êtes-vous sûr de vouloir supprimer la carte ' + map.name + ' ?'"
+<app-destructive-dialog
+    [message]="'admin.confirmDeleteMap' | translate: { name: map.name }"
     (okClicked)="handleDialogOk()"
-    (cancelClicked)="handleDialogCancel()">
-  </app-destructive-dialog>
+    (cancelClicked)="handleDialogCancel()"
+>
+</app-destructive-dialog>
 }

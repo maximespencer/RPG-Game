@@ -3,29 +3,35 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import '../auth/auth_scope.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_game_service.dart';
 import '../chat/active_room.dart';
+import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
 
 class WaitingRoomPage extends StatefulWidget {
-  const WaitingRoomPage({required this.session, super.key});
+  const WaitingRoomPage({required this.session, this.service, super.key});
 
   final GameSession session;
+  final WaitingRoomService? service;
 
   @override
   State<WaitingRoomPage> createState() => _WaitingRoomPageState();
 }
 
 class _WaitingRoomPageState extends State<WaitingRoomPage> {
-  final _service = WaitingRoomService();
+  late final _service = widget.service ?? WaitingRoomService();
   final _subscriptions = <StreamSubscription<dynamic>>[];
   List<WaitingPlayer> _players = const [];
   String? _alert;
   bool _showingForcedDeparture = false;
+  bool _left = false;
 
   @override
   void initState() {
@@ -56,12 +62,17 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       }),
     );
     _service.start(widget.session.roomId).catchError((_) {
-      if (mounted) setState(() => _alert = 'Impossible de charger la salle.');
+      if (mounted) {
+        setState(() => _alert = AppLocalizations.of(context).roomLoadError);
+      }
     });
   }
 
   @override
   void dispose() {
+    // Any way out of this page (Retour, Back gesture, logout, a forced
+    // departure) leaves the room; quitting a room already left is harmless.
+    _leave();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -72,17 +83,19 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
     return GameSelectionScaffold(
-      title: 'PAGE D’ATTENTE',
+      title: AppLocalizations.of(context).waitingTitle,
       alertMessage: _alert,
-      onBack: () => _service.quit(widget.session.roomId),
+      onBack: _leave,
       confirmBack: _confirmExit,
       popToRootOnBack: true,
+      onLogout: _logout,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 700;
-          final players = _playersPanel();
-          final side = _sidePanel();
+          final players = _playersPanel(palette);
+          final side = _sidePanel(palette);
           return Padding(
             padding: const EdgeInsets.all(12),
             child: wide
@@ -107,10 +120,29 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     );
   }
 
+  void _leave() {
+    if (_left) return;
+    _left = true;
+    _service.quit(widget.session.roomId);
+  }
+
+  // Same question as the heavy wait page. Leave the room while the socket is
+  // still open: logging out closes it.
+  Future<void> _logout() async {
+    final auth = AuthScope.of(context);
+    final confirmed = await showPixelConfirmation(
+      context,
+      message: AppLocalizations.of(context).confirmLogoutWaitingMessage,
+    );
+    if (!confirmed || !mounted) return;
+    _leave();
+    auth.logout();
+  }
+
   Future<bool> _confirmExit() async {
     return showPixelConfirmation(
       context,
-      message: 'Es-tu sûr de vouloir quitter la vue d’attente ?',
+      message: AppLocalizations.of(context).confirmExitWaitingMessage,
     );
   }
 
@@ -121,38 +153,65 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  Widget _playersPanel() => Column(
-    children: [
-      Expanded(
-        child: GridView.builder(
-          padding: const EdgeInsets.all(10),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 5.5,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-          ),
-          itemCount: widget.session.maxPlayers,
-          itemBuilder: (context, index) => index < _players.length
-              ? _playerCard(_players[index])
-              : _emptyCard(),
-        ),
-      ),
-      if (widget.session.isOrganizer)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Démarrer la partie'),
-            style: _actionStyle(),
+  Widget _playersPanel(AppPalette palette) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.all(10),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 5.5,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: widget.session.maxPlayers,
+            itemBuilder: (context, index) => index < _players.length
+                ? _playerCard(_players[index])
+                : _emptyCard(palette),
           ),
         ),
-    ],
-  );
+        if (widget.session.isOrganizer)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: null,
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(l10n.startGameButton),
+                  style: _actionStyle(),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('add-bot'),
+                  onPressed: _players.length < widget.session.maxPlayers
+                      ? _addBot
+                      : null,
+                  icon: const Icon(Icons.smart_toy),
+                  label: Text(l10n.addVirtualPlayerButton),
+                  style: _actionStyle(),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _addBot() async {
+    final profile = await showVirtualPlayerForm(context);
+    if (profile != null && mounted) {
+      _service.addBot(widget.session.roomId, profile);
+    }
+  }
 
   Widget _playerCard(WaitingPlayer player) {
-    final isMe = player.playerId == widget.session.playerId ||
+    final isMe =
+        player.playerId == widget.session.playerId ||
         player.name == widget.session.playerName;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -177,7 +236,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${isMe ? '(Moi) ' : ''}${player.name}',
+              '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.name}',
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.spaceMono(
                 color: Colors.white,
@@ -192,7 +251,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
             ),
           if (widget.session.isOrganizer && !player.isOrganizer)
             Tooltip(
-              message: 'Exclure ce joueur',
+              message: AppLocalizations.of(context).kickPlayerTooltip,
               child: SizedBox(
                 width: 40,
                 height: 40,
@@ -218,25 +277,29 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     );
   }
 
-  Widget _emptyCard() => Container(
+  Widget _emptyCard(AppPalette palette) => Container(
     decoration: BoxDecoration(
-      color: const Color(0x4D141428),
-      border: Border.all(color: Colors.white70, width: 3),
+      color: palette.glassBase.withValues(alpha: 0.3),
+      border: Border.all(
+        color: palette.glassBorder.withValues(alpha: 0.7),
+        width: 3,
+      ),
     ),
   );
 
-  Widget _sidePanel() => _glassPanel(
-    Image.asset(
-      'assets/background-images/spaceship.gif',
-      fit: BoxFit.contain,
-    ),
+  Widget _sidePanel(AppPalette palette) => _glassPanel(
+    palette,
+    Image.asset('assets/background-images/spaceship.gif', fit: BoxFit.contain),
   );
 
-  Widget _glassPanel(Widget child) => Container(
+  Widget _glassPanel(AppPalette palette, Widget child) => Container(
     width: double.infinity,
     decoration: BoxDecoration(
-      color: const Color(0x99141428),
-      border: Border.all(color: const Color(0x66636463), width: 2),
+      color: palette.glassBase.withValues(alpha: 0.6),
+      border: Border.all(
+        color: palette.glassBorder.withValues(alpha: 0.4),
+        width: 2,
+      ),
       borderRadius: BorderRadius.circular(10),
       boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
     ),

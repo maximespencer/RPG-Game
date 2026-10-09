@@ -1,17 +1,27 @@
-@if (chat.state$ | async; as state) {
-  @if (state.username && !(window.detached$ | async)) {
-    <div class="chat-shell">
-      <div class="chat-drawer" [class.open]="isExpanded">
-        <button type="button" class="chat-tab" [class.active]="isExpanded" (click)="isExpanded = !isExpanded"
-          [attr.aria-expanded]="isExpanded" [attr.aria-label]="isExpanded ? 'Fermer le chat' : 'Ouvrir le chat'">
-          <mat-icon>{{ isExpanded ? 'chevron_right' : 'forum' }}</mat-icon>
+@if (chat.state$ | async; as state) { @if (state.username && !(window.detached$ | async)) {
+<div class="chat-shell">
+    <div class="chat-drawer" [class.open]="isExpanded">
+        <button
+            type="button"
+            class="chat-tab"
+            [class.active]="isExpanded"
+            (click)="isExpanded = !isExpanded"
+            [attr.aria-expanded]="isExpanded"
+            [attr.aria-label]="(isExpanded ? 'chat.close' : 'chat.open') | translate"
+        >
+            <mat-icon>{{ isExpanded ? 'chevron_right' : 'forum' }}</mat-icon>
         </button>
         <div class="chat-panel" [attr.inert]="isExpanded ? null : ''">
-          <app-chat-panel [state]="state" [canDetach]="window.canDetach" (action)="chat.dispatch($event)"
-            (changeMode)="window.detach()"></app-chat-panel>
-          @if (window.error$ | async; as error) { <div class="window-error" role="alert">{{ error }}</div> }
+            <app-chat-panel
+                [state]="state"
+                [canDetach]="window.canDetach"
+                (action)="chat.dispatch($event)"
+                (changeMode)="window.detach()"
+            ></app-chat-panel>
+            @if (window.error$ | async; as error) {
+            <div class="window-error" role="alert">{{ error | translate }}</div>
+            }
         </div>
-      </div>
     </div>
-  }
-}
+</div>
+} }

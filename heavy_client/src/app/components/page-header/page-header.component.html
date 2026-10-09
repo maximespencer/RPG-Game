@@ -1,26 +1,22 @@
 <div class="page-header">
-  @if (buttonMessage !== '') {
-  <button 
-  class="return-button" 
-  (click)="onReturn()"
-  >
-    <mat-icon>arrow_back_ios</mat-icon>
-    {{buttonMessage || 'Retour'}}
-  </button>
-}
-  <span class="page-title">{{ title }}</span>
-  <span class="right-side-content">
-    {{ rightSideContent }}
-    @if (showUserBadge) {
-      <app-user-badge [canLogout]="canLogout"></app-user-badge>
+    @if (buttonMessage !== '') {
+    <button class="return-button" (click)="onReturn()">
+        <mat-icon>arrow_back_ios</mat-icon>
+        {{ buttonMessage | translate }}
+    </button>
     }
-  </span>
+    <span class="page-title">{{ title | translate }}</span>
+    <span class="right-side-content">
+        {{ rightSideContent }}
+        @if (showUserBadge) {
+        <app-user-badge [beforeLeave]="beforeLeave" [leaveWarning]="leaveWarning"></app-user-badge>
+        }
+    </span>
 </div>
 
-@if (showDialog) {
-  <app-destructive-dialog
-    [message]="this.warnMessage"
-    (okClicked)="handleDialogOk()"
-    (cancelClicked)="handleDialogCancel()">
-  </app-destructive-dialog>
+@if (userBadge?.pendingLeave) {
+<app-destructive-dialog [message]="leaveWarning" (okClicked)="userBadge?.confirmLeave()" (cancelClicked)="userBadge?.cancelLeave()">
+</app-destructive-dialog>
+} @if (showDialog) {
+<app-destructive-dialog [message]="this.warnMessage" (okClicked)="handleDialogOk()" (cancelClicked)="handleDialogCancel()"> </app-destructive-dialog>
 }

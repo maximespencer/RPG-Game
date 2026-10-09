@@ -13,280 +13,327 @@ import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { ThemeService } from '@app/services/theme/theme.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { LanguageEnum } from '@common/enums/language.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  selector: 'app-account-page',
-  imports: [
-    FormsModule,
-    ProfilePictureSelectorComponent,
-    AlertModalComponent,
-    DeleteAccountDialogComponent,
-    PageHeaderComponent,
-    PasswordChecklistComponent,
-    NoWhitespaceDirective,
-  ],
-  templateUrl: './account-page.component.html',
-  styleUrl: './account-page.component.scss',
+    selector: 'app-account-page',
+    imports: [
+        FormsModule,
+        ProfilePictureSelectorComponent,
+        AlertModalComponent,
+        DeleteAccountDialogComponent,
+        PageHeaderComponent,
+        PasswordChecklistComponent,
+        NoWhitespaceDirective,
+        TranslatePipe,
+    ],
+    templateUrl: './account-page.component.html',
+    styleUrl: './account-page.component.scss',
 })
 export class AccountPageComponent implements OnInit, OnDestroy {
-  private readonly destroyRef = inject(DestroyRef);
+    private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
-  protected readonly alertType = AlertType;
-  protected readonly accountTab = AccountTab;
+    protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
+    protected readonly alertType = AlertType;
+    protected readonly accountTab = AccountTab;
+    protected readonly themeEnum = ThemeEnum;
+    protected readonly themeOptions: readonly { value: ThemeEnum; label: string }[] = [
+        { value: ThemeEnum.Dark, label: 'account.themeDark' },
+        { value: ThemeEnum.Light, label: 'account.themeLight' },
+    ];
+    protected readonly languageOptions: readonly { value: LanguageEnum; label: string }[] = [
+        { value: LanguageEnum.French, label: 'account.languageFrench' },
+        { value: LanguageEnum.English, label: 'account.languageEnglish' },
+    ];
 
-  activeTab: AccountTab = AccountTab.Profile;
+    activeTab: AccountTab = AccountTab.Profile;
 
-  currentUser: UserProfile | null = null;
+    currentUser: UserProfile | null = null;
 
-  editUsername = '';
-  usernameError: string | null = null;
-  isSavingUsername = false;
-  private usernameAvailable = true;
-  private usernameCheckVersion = 0;
-  // The latest blur check. Clicking "Enregistrer" blurs the field first, so the save has to wait for
-  // this verdict instead of acting on the one from before the edit.
-  private usernameCheck: Promise<void> = Promise.resolve();
+    editUsername = '';
+    usernameError: string | null = null;
+    isSavingUsername = false;
+    private usernameAvailable = true;
+    private usernameCheckVersion = 0;
+    // The latest blur check. Clicking "Enregistrer" blurs the field first, so the save has to wait for
+    // this verdict instead of acting on the one from before the edit.
+    private usernameCheck: Promise<void> = Promise.resolve();
 
-  editAvatar: Avatar | null = null;
-  avatarFile: File | null = null;
-  avatarPreviewUrl: string | null = null;
-  private avatarTouched = false;
+    editAvatar: Avatar | null = null;
+    avatarFile: File | null = null;
+    avatarPreviewUrl: string | null = null;
+    private avatarTouched = false;
 
-  newPassword = '';
-  confirmPassword = '';
-  confirmPasswordError: string | null = null;
-  showPassword = false;
-  showConfirmPassword = false;
+    newPassword = '';
+    confirmPassword = '';
+    confirmPasswordError: string | null = null;
+    showPassword = false;
+    showConfirmPassword = false;
 
-  successMessage: string | null = null;
-  errorMessage: string | null = null;
+    successMessage: string | null = null;
+    errorMessage: string | null = null;
 
-  showDeleteDialog = false;
-  isDeleting = false;
+    showDeleteDialog = false;
+    isDeleting = false;
 
-  constructor(
-    private readonly supabaseService: SupabaseService,
-    private readonly authStateService: AuthStateService,
-    private readonly router: Router,
-  ) {}
-
-  selectTab(tab: AccountTab): void {
-    this.activeTab = tab;
-  }
-
-  ngOnInit(): void {
-    this.authStateService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
-      this.currentUser = user;
-      if (user) {
-        this.editUsername = user.username;
-        this.editAvatar = { avatar: user.avatar, isTaken: false };
-        this.avatarPreviewUrl = user.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(user.customAvatarPath) : null;
-        this.avatarTouched = false;
-      }
-    });
-  }
-
-  onUsernameBlur(): Promise<void> {
-    this.usernameCheck = this.checkUsername();
-    return this.usernameCheck;
-  }
-
-  get isUsernameSaveDisabled(): boolean {
-    return this.isSavingUsername || !this.canSaveUsername;
-  }
-
-  async saveUsername(): Promise<void> {
-    if (this.isSavingUsername || !this.currentUser) return;
-    this.isSavingUsername = true;
-
-    try {
-      await this.usernameCheck;
-      if (!this.canSaveUsername) return;
-
-      const username = normalizeUsername(this.editUsername);
-      await this.supabaseService.updateProfile(this.currentUser.id, { username });
-      this.authStateService.setCurrentUser({ ...this.currentUser, username });
-      this.successMessage = AuthMessages.ProfileUpdateSuccess;
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-    } finally {
-      this.isSavingUsername = false;
-    }
-  }
-
-  private get canSaveUsername(): boolean {
-    return !!this.currentUser && this.usernameAvailable && normalizeUsername(this.editUsername) !== this.currentUser.username;
-  }
-
-  private async checkUsername(): Promise<void> {
-    const version = ++this.usernameCheckVersion;
-    const username = normalizeUsername(this.editUsername);
-    if (!this.currentUser || username === this.currentUser.username) {
-      this.usernameError = null;
-      this.usernameAvailable = true;
-      return;
+    constructor(
+        private readonly supabaseService: SupabaseService,
+        private readonly authStateService: AuthStateService,
+        private readonly themeService: ThemeService,
+        protected readonly languageService: LanguageService,
+        private readonly router: Router,
+    ) {
+        // Only valid during construction - getCurrentNavigation() returns null afterwards, same as
+        // WelcomePageComponent's toast state.
+        const navigationState = this.router.getCurrentNavigation()?.extras.state as { tab?: AccountTab } | undefined;
+        if (navigationState?.tab) this.activeTab = navigationState.tab;
     }
 
-    // usernameAvailable keeps its old value while the lookup runs: flipping it now would disable
-    // "Enregistrer" between the mousedown that blurred the field and the click. saveUsername() waits
-    // for this check anyway.
-    this.usernameError = getUsernameFormatError(username);
-    if (this.usernameError) {
-      this.usernameAvailable = false;
-      return;
-    }
-    // Only re-casing your own name: the one account it would clash with is yours.
-    if (isSameUsername(username, this.currentUser.username)) {
-      this.usernameAvailable = true;
-      return;
+    selectTab(tab: AccountTab): void {
+        this.activeTab = tab;
     }
 
-    const available = await this.supabaseService.checkUsernameAvailable(username);
-    if (version !== this.usernameCheckVersion) return;
-    this.usernameAvailable = available;
-    this.usernameError = available ? null : AuthMessages.UsernameTaken;
-  }
-
-  selectAvatar(avatar: Avatar): void {
-    this.editAvatar = avatar;
-    this.avatarTouched = true;
-    this.clearAvatarFile();
-  }
-
-  onAvatarFileSelected(file: File): void {
-    this.editAvatar = null;
-    this.avatarTouched = true;
-    this.clearAvatarPreview();
-    this.avatarFile = file;
-    this.avatarPreviewUrl = URL.createObjectURL(file);
-  }
-
-  get isAvatarSaveDisabled(): boolean {
-    if (!this.currentUser) return true;
-    if (this.avatarFile) return false;
-    if (!this.avatarTouched || !this.editAvatar) return true;
-    // Picking the same predefined avatar the account already falls back to is still a real change
-    // when a custom photo is currently active: saving must be able to clear it.
-    return this.editAvatar.avatar === this.currentUser.avatar && !this.currentUser.customAvatarPath;
-  }
-
-  async saveAvatar(): Promise<void> {
-    if (this.isAvatarSaveDisabled || !this.currentUser) return;
-
-    const avatar: AvatarSelection | null = this.avatarFile
-      ? { kind: 'uploaded', file: this.avatarFile }
-      : this.editAvatar
-        ? { kind: 'predefined', avatar: this.editAvatar.avatar }
-        : null;
-    if (!avatar) return;
-
-    try {
-      const changes = await this.supabaseService.updateAvatar(this.currentUser.id, avatar, this.currentUser.customAvatarPath);
-      this.avatarFile = null;
-      this.avatarTouched = false;
-      if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
-      this.avatarPreviewUrl = changes.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(changes.customAvatarPath) : null;
-      this.authStateService.setCurrentUser({ ...this.currentUser, ...changes });
-      this.successMessage = AuthMessages.ProfileUpdateSuccess;
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
+    ngOnInit(): void {
+        this.authStateService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
+            this.currentUser = user;
+            if (user) {
+                this.editUsername = user.username;
+                this.editAvatar = { avatar: user.avatar, isTaken: false };
+                this.avatarPreviewUrl = user.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(user.customAvatarPath) : null;
+                this.avatarTouched = false;
+            }
+        });
     }
-  }
 
-  private clearAvatarFile(): void {
-    this.avatarFile = null;
-    this.clearAvatarPreview();
-  }
-
-  private clearAvatarPreview(): void {
-    if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
-    this.avatarPreviewUrl = null;
-  }
-
-  ngOnDestroy(): void {
-    this.clearAvatarPreview();
-  }
-
-  get isNewPasswordFieldValid(): boolean {
-    return !!this.newPassword && isPasswordValid(this.newPassword);
-  }
-
-  get isNewPasswordFieldInvalid(): boolean {
-    return !!this.newPassword && !isPasswordValid(this.newPassword);
-  }
-
-  togglePasswordVisibility(): void {
-    this.showPassword = !this.showPassword;
-  }
-
-  toggleConfirmPasswordVisibility(): void {
-    this.showConfirmPassword = !this.showConfirmPassword;
-  }
-
-  validateConfirmPassword(): void {
-    if (!this.confirmPassword) {
-      this.confirmPasswordError = null;
-      return;
+    onUsernameBlur(): Promise<void> {
+        this.usernameCheck = this.checkUsername();
+        return this.usernameCheck;
     }
-    this.confirmPasswordError = this.confirmPassword === this.newPassword ? null : AuthMessages.PasswordMismatch;
-  }
 
-  get isPasswordSaveDisabled(): boolean {
-    return !this.isNewPasswordFieldValid || this.confirmPassword !== this.newPassword;
-  }
-
-  async savePassword(): Promise<void> {
-    if (this.isPasswordSaveDisabled) return;
-
-    try {
-      await this.supabaseService.updatePassword(this.newPassword);
-      this.newPassword = '';
-      this.confirmPassword = '';
-      this.successMessage = AuthMessages.ProfileUpdateSuccess;
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
+    get isUsernameSaveDisabled(): boolean {
+        return this.isSavingUsername || !this.canSaveUsername;
     }
-  }
 
-  async logout(): Promise<void> {
-    await this.authStateService.logOut();
-    this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
-  }
+    async saveUsername(): Promise<void> {
+        if (this.isSavingUsername || !this.currentUser) return;
+        this.isSavingUsername = true;
 
-  openDeleteDialog(): void {
-    this.showDeleteDialog = true;
-  }
+        try {
+            await this.usernameCheck;
+            if (!this.canSaveUsername) return;
 
-  cancelDelete(): void {
-    this.showDeleteDialog = false;
-  }
-
-  async confirmDelete(): Promise<void> {
-    this.showDeleteDialog = false;
-    this.isDeleting = true;
-
-    try {
-      const session = await this.supabaseService.getSession();
-      await this.supabaseService.softDeleteOwnProfile();
-
-      if (session) {
-        await firstValueFrom(this.supabaseService.finalizeAccountDeletion(session.access_token));
-      }
-
-      await this.supabaseService.signOut();
-      this.authStateService.setCurrentUser(null);
-      this.router.navigate(['/welcome'], { state: { toast: AuthMessages.AccountDeleted } });
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-      this.isDeleting = false;
+            const username = normalizeUsername(this.editUsername);
+            await this.supabaseService.updateProfile(this.currentUser.id, { username });
+            this.authStateService.setCurrentUser({ ...this.currentUser, username });
+            this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+        } finally {
+            this.isSavingUsername = false;
+        }
     }
-  }
+
+    private get canSaveUsername(): boolean {
+        return !!this.currentUser && this.usernameAvailable && normalizeUsername(this.editUsername) !== this.currentUser.username;
+    }
+
+    private async checkUsername(): Promise<void> {
+        const version = ++this.usernameCheckVersion;
+        const username = normalizeUsername(this.editUsername);
+        if (!this.currentUser || username === this.currentUser.username) {
+            this.usernameError = null;
+            this.usernameAvailable = true;
+            return;
+        }
+
+        // usernameAvailable keeps its old value while the lookup runs: flipping it now would disable
+        // "Enregistrer" between the mousedown that blurred the field and the click. saveUsername() waits
+        // for this check anyway.
+        this.usernameError = getUsernameFormatError(username);
+        if (this.usernameError) {
+            this.usernameAvailable = false;
+            return;
+        }
+        // Only re-casing your own name: the one account it would clash with is yours.
+        if (isSameUsername(username, this.currentUser.username)) {
+            this.usernameAvailable = true;
+            return;
+        }
+
+        const available = await this.supabaseService.checkUsernameAvailable(username);
+        if (version !== this.usernameCheckVersion) return;
+        this.usernameAvailable = available;
+        this.usernameError = available ? null : AuthMessages.UsernameTaken;
+    }
+
+    selectAvatar(avatar: Avatar): void {
+        this.editAvatar = avatar;
+        this.avatarTouched = true;
+        this.clearAvatarFile();
+    }
+
+    onAvatarFileSelected(file: File): void {
+        this.editAvatar = null;
+        this.avatarTouched = true;
+        this.clearAvatarPreview();
+        this.avatarFile = file;
+        this.avatarPreviewUrl = URL.createObjectURL(file);
+    }
+
+    get isAvatarSaveDisabled(): boolean {
+        if (!this.currentUser) return true;
+        if (this.avatarFile) return false;
+        if (!this.avatarTouched || !this.editAvatar) return true;
+        // Picking the same predefined avatar the account already falls back to is still a real change
+        // when a custom photo is currently active: saving must be able to clear it.
+        return this.editAvatar.avatar === this.currentUser.avatar && !this.currentUser.customAvatarPath;
+    }
+
+    async saveAvatar(): Promise<void> {
+        if (this.isAvatarSaveDisabled || !this.currentUser) return;
+
+        const avatar: AvatarSelection | null = this.avatarFile
+            ? { kind: 'uploaded', file: this.avatarFile }
+            : this.editAvatar
+            ? { kind: 'predefined', avatar: this.editAvatar.avatar }
+            : null;
+        if (!avatar) return;
+
+        try {
+            const changes = await this.supabaseService.updateAvatar(this.currentUser.id, avatar, this.currentUser.customAvatarPath);
+            this.avatarFile = null;
+            this.avatarTouched = false;
+            if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
+            this.avatarPreviewUrl = changes.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(changes.customAvatarPath) : null;
+            this.authStateService.setCurrentUser({ ...this.currentUser, ...changes });
+            this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+        }
+    }
+
+    async selectTheme(theme: ThemeEnum): Promise<void> {
+        // Re-selecting the already-active theme must stay a no-op: the success modal keeps focus on
+        // this same button, so pressing Enter to dismiss it also re-fires this button's click -
+        // without this guard that reopened the modal every time, looping.
+        if (this.currentUser?.theme === theme) return;
+
+        try {
+            await this.themeService.setTheme(theme);
+            this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+        }
+    }
+
+    async selectLanguage(language: LanguageEnum): Promise<void> {
+        if (this.languageService.current === language) return;
+
+        try {
+            await this.languageService.setLanguage(language);
+            this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+        }
+    }
+
+    private clearAvatarFile(): void {
+        this.avatarFile = null;
+        this.clearAvatarPreview();
+    }
+
+    private clearAvatarPreview(): void {
+        if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
+        this.avatarPreviewUrl = null;
+    }
+
+    ngOnDestroy(): void {
+        this.clearAvatarPreview();
+    }
+
+    get isNewPasswordFieldValid(): boolean {
+        return !!this.newPassword && isPasswordValid(this.newPassword);
+    }
+
+    get isNewPasswordFieldInvalid(): boolean {
+        return !!this.newPassword && !isPasswordValid(this.newPassword);
+    }
+
+    togglePasswordVisibility(): void {
+        this.showPassword = !this.showPassword;
+    }
+
+    toggleConfirmPasswordVisibility(): void {
+        this.showConfirmPassword = !this.showConfirmPassword;
+    }
+
+    validateConfirmPassword(): void {
+        if (!this.confirmPassword) {
+            this.confirmPasswordError = null;
+            return;
+        }
+        this.confirmPasswordError = this.confirmPassword === this.newPassword ? null : AuthMessages.PasswordMismatch;
+    }
+
+    get isPasswordSaveDisabled(): boolean {
+        return !this.isNewPasswordFieldValid || this.confirmPassword !== this.newPassword;
+    }
+
+    async savePassword(): Promise<void> {
+        if (this.isPasswordSaveDisabled) return;
+
+        try {
+            await this.supabaseService.updatePassword(this.newPassword);
+            this.newPassword = '';
+            this.confirmPassword = '';
+            this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+        }
+    }
+
+    async logout(): Promise<void> {
+        await this.authStateService.logOut();
+        this.router.navigate(['/welcome'], { state: { toast: AuthMessages.LoggedOut } });
+    }
+
+    openDeleteDialog(): void {
+        this.showDeleteDialog = true;
+    }
+
+    cancelDelete(): void {
+        this.showDeleteDialog = false;
+    }
+
+    async confirmDelete(): Promise<void> {
+        this.showDeleteDialog = false;
+        this.isDeleting = true;
+
+        try {
+            const session = await this.supabaseService.getSession();
+            await this.supabaseService.softDeleteOwnProfile();
+
+            if (session) {
+                await firstValueFrom(this.supabaseService.finalizeAccountDeletion(session.access_token));
+            }
+
+            await this.supabaseService.signOut();
+            this.authStateService.setCurrentUser(null);
+            this.router.navigate(['/welcome'], { state: { toast: AuthMessages.AccountDeleted } });
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+            this.isDeleting = false;
+        }
+    }
 }

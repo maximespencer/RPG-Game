@@ -1,80 +1,70 @@
 <div class="popup-backdrop" (click)="onExit()">
     <div class="popup-container" (click)="$event.stopPropagation()">
-        <h2>CHOISISSEZ VOTRE JEU!</h2>
+        <h2>{{ 'editor.popupTitle' | translate }}</h2>
 
-        <p>Choisissez la taille de la carte: </p>
+        <p>{{ 'editor.chooseBoardSize' | translate }}</p>
         <div class="board-size-container">
             <button
-                matButton="elevated" 
-                class="board-size" 
+                matButton="elevated"
+                class="board-size"
                 [class.selected]="selectedBoardSize === boardSize.Small"
                 (click)="chooseBoardSize(boardSize.Small)"
-                [matTooltip]="`𝗧𝗮𝗶𝗹𝗹𝗲 : 10×10
-                𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2
-                𝗜𝘁𝗲𝗺𝘀 : 2 
-                ────────────────────
-                Comme Pluton, petit mais inoubliable.`"
+                [matTooltip]="'editor.boardSizeSmallTooltip' | translate"
                 matTooltipClass="multiline-tooltip"
-            > Petit 
+            >
+                {{ 'editor.boardSizeSmall' | translate }}
             </button>
-            <button 
-                matButton="elevated" 
-                class="board-size" 
+            <button
+                matButton="elevated"
+                class="board-size"
                 [class.selected]="selectedBoardSize === boardSize.Medium"
                 (click)="chooseBoardSize(boardSize.Medium)"
-                [matTooltip]="`𝗧𝗮𝗶𝗹𝗹𝗲 : 15x15
-                𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2 à 4
-                𝗜𝘁𝗲𝗺𝘀 : 4
-                ────────────────────
-                Un jeu lunaire ni 
-                trop grand ni trop petit.`"
+                [matTooltip]="'editor.boardSizeMediumTooltip' | translate"
                 matTooltipClass="multiline-tooltip"
-            > Moyen
+            >
+                {{ 'editor.boardSizeMedium' | translate }}
             </button>
-            <button 
-                matButton="elevated" 
+            <button
+                matButton="elevated"
                 class="board-size"
-                [class.selected]="selectedBoardSize === boardSize.Large" 
+                [class.selected]="selectedBoardSize === boardSize.Large"
                 (click)="chooseBoardSize(boardSize.Large)"
-                [matTooltip]="`𝗧𝗮𝗶𝗹𝗹𝗲 : 20x20
-                𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2 à 6
-                𝗜𝘁𝗲𝗺𝘀 : 6
-                ────────────────────
-                Grand comme l'univers.`"
+                [matTooltip]="'editor.boardSizeLargeTooltip' | translate"
                 matTooltipClass="multiline-tooltip"
-            > Grand
+            >
+                {{ 'editor.boardSizeLarge' | translate }}
             </button>
         </div>
 
-        <p> Choisissez le type de jeu: </p>
+        <p>{{ 'editor.chooseGameType' | translate }}</p>
         <div class="game-type-container">
-            <button 
-                matButton="elevated" 
-                id="classic" 
-                class="game-type" 
+            <button
+                matButton="elevated"
+                id="classic"
+                class="game-type"
                 [class.selected]="selectedGameType === gameType.Classic"
                 (click)="chooseGameType(gameType.Classic)"
-            > Classique 
+            >
+                {{ 'editor.gameTypeClassic' | translate }}
             </button>
-            <button 
+            <button
                 matButton="elevated"
-                id="ctf" 
-                class="game-type" 
+                id="ctf"
+                class="game-type"
                 [class.selected]="selectedGameType === gameType.Ctf"
                 (click)="chooseGameType(gameType.Ctf)"
-            > CTF 
+            >
+                CTF
             </button>
         </div>
 
-        <button 
-            matButton="elevated" 
+        <button
+            matButton="elevated"
             class="choice-confirmation"
-            [ngClass]="{ 'active-button': canContinue(), 'inactive-button': !canContinue()}"
+            [ngClass]="{ 'active-button': canContinue(), 'inactive-button': !canContinue() }"
             (click)="saveChoices()"
-        > Continuer
+        >
+            {{ 'common.continue' | translate }}
         </button>
     </div>
 </div>
-
-
-

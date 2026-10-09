@@ -21,31 +21,30 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 20px
-
+    gap: 20px;
 }
 
 .team-name {
     margin-top: 0.25em;
     margin-bottom: 0.25em;
-    color: var(--white);
+    color: var(--on-background);
 }
 
 .header-item {
     justify-content: center;
     text-align: center;
     font-family: 'Press Start 2P', monospace !important;
-    font-weight: 500px;         
-    font-size: 5rem;  
-    color: var(--white);          
-    text-align: center;       
-    letter-spacing: 0.1em;    
-    text-shadow: 
-        0 0 5px var(--mid-blue),     
+    font-weight: 500px;
+    font-size: 5rem;
+    color: var(--on-background);
+    text-align: center;
+    letter-spacing: 0.1em;
+    text-shadow:
+        0 0 5px var(--mid-blue),
         0 0 10px var(--mid-blue),
         0 0 20px var(--mid-blue),
-        0 0 40px var(--mid-blue);   
-    margin: 0.5em 0;  
+        0 0 40px var(--mid-blue);
+    margin: 0.5em 0;
 }
 
 .footer-item {
@@ -53,10 +52,10 @@
 }
 
 .footer-item p :nth-child(even) {
-    color: var(--light-blue);
+    color: var(--footer-accent);
 }
 .footer-item p :nth-child(odd) {
-    color: var(--purple);
+    color: var(--footer-accent-alt);
 }
 
 .server-message {
@@ -77,15 +76,15 @@
     font-family: 'Space Mono', monospace;
     font-weight: 700;
     font-size: 1.5rem;
-    color: var(--light-blue);              
-    
+    color: var(--light-blue);
+
     border: 2px solid var(--mid-blue);
     border-radius: 8px;
     margin: 0.5em;
     cursor: pointer;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    box-shadow: 
+    box-shadow:
         0 0 5px var(--mid-blue),
         0 0 10px var(--mid-blue),
         0 0 20px var(--mid-blue);
@@ -93,7 +92,7 @@
 }
 
 .large-button:hover {
-    box-shadow: 
+    box-shadow:
         0 0 10px var(--mid-blue),
         0 0 20px var(--mid-blue),
         0 0 40px var(--mid-blue),
@@ -103,8 +102,8 @@
 
 .large-button.disabled-button,
 .large-button:disabled {
-    background: #555; 
-    color: #aaa;      
+    background: #555;
+    color: #aaa;
     border: 2px solid #777;
     box-shadow: none;
     cursor: not-allowed;

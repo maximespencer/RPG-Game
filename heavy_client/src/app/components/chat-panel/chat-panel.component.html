@@ -1,32 +1,49 @@
 <div class="panel-header">
-  <div class="channel-tabs">
-    <button type="button" class="channel-tab general-tab" [class.active]="state.activeChannel === 'general'" (click)="select('general')">
-      <mat-icon>public</mat-icon><span>Général</span>
+    <div class="channel-tabs">
+        <button type="button" class="channel-tab general-tab" [class.active]="state.activeChannel === 'general'" (click)="select('general')">
+            <mat-icon>public</mat-icon><span>{{ 'chat.general' | translate }}</span>
+        </button>
+        @if (state.partyRoomId) {
+        <button type="button" class="channel-tab party-tab" [class.active]="state.activeChannel === 'party'" (click)="select('party')">
+            <mat-icon>groups</mat-icon><span>{{ 'chat.party' | translate }}</span>
+        </button>
+        }
+    </div>
+    @if (detached || canDetach) {
+    <button
+        type="button"
+        class="window-button"
+        (click)="changeMode.emit()"
+        [attr.aria-label]="(detached ? 'chat.attachLabel' : 'chat.detachLabel') | translate"
+        [title]="(detached ? 'chat.attachLabel' : 'chat.detachLabel') | translate"
+    >
+        <mat-icon>{{ detached ? 'close_fullscreen' : 'open_in_new' }}</mat-icon>
+        <span>{{ (detached ? 'chat.attach' : 'chat.detach') | translate }}</span>
     </button>
-    @if (state.partyRoomId) {
-      <button type="button" class="channel-tab party-tab" [class.active]="state.activeChannel === 'party'" (click)="select('party')">
-        <mat-icon>groups</mat-icon><span>Partie</span>
-      </button>
     }
-  </div>
-  @if (detached || canDetach) {
-    <button type="button" class="window-button" (click)="changeMode.emit()"
-      [attr.aria-label]="detached ? 'Réintégrer le clavardage' : 'Détacher le clavardage'"
-      [title]="detached ? 'Réintégrer le clavardage' : 'Détacher le clavardage'">
-      <mat-icon>{{ detached ? 'close_fullscreen' : 'open_in_new' }}</mat-icon>
-      <span>{{ detached ? 'Réintégrer' : 'Détacher' }}</span>
-    </button>
-  }
 </div>
 <div class="channel-view" [hidden]="state.activeChannel !== 'general'">
-  <app-chatbox class="general-chat" [playerName]="state.username || ''" [disabled]="!state.generalJoined"
-    [showJournal]="false" [messages]="state.general.messages" [newMessage]="state.general.draft"
-    (draftChange)="edit('draft', 'general', $event)" (messageSent)="edit('send', 'general', $event)"></app-chatbox>
+    <app-chatbox
+        class="general-chat"
+        [playerName]="state.username || ''"
+        [disabled]="!state.generalJoined"
+        [showJournal]="false"
+        [messages]="state.general.messages"
+        [newMessage]="state.general.draft"
+        (draftChange)="edit('draft', 'general', $event)"
+        (messageSent)="edit('send', 'general', $event)"
+    ></app-chatbox>
 </div>
 @if (state.partyRoomId) {
-  <div class="channel-view" [hidden]="state.activeChannel !== 'party'">
-    <app-chatbox class="party-chat" [playerName]="state.playerName" [isJournalActive]="false"
-      [messages]="state.party.messages" [newMessage]="state.party.draft"
-      (draftChange)="edit('draft', 'party', $event)" (messageSent)="edit('send', 'party', $event)"></app-chatbox>
-  </div>
+<div class="channel-view" [hidden]="state.activeChannel !== 'party'">
+    <app-chatbox
+        class="party-chat"
+        [playerName]="state.playerName"
+        [isJournalActive]="false"
+        [messages]="state.party.messages"
+        [newMessage]="state.party.draft"
+        (draftChange)="edit('draft', 'party', $event)"
+        (messageSent)="edit('send', 'party', $event)"
+    ></app-chatbox>
+</div>
 }

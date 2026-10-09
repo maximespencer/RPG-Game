@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { provideTranslateService } from '@ngx-translate/core';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -167,6 +168,7 @@ describe('GamePageComponent', () => {
         await TestBed.configureTestingModule({
             imports: [GamePageComponent],
             providers: [
+        provideTranslateService(),
                 { provide: GameCoordinatorService, useValue: mockGameCoordinator },
                 { provide: CombatSocketService, useValue: mockCombatSocket },
                 { provide: CombatService, useValue: mockCombatService },

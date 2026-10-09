@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'auth_visuals.dart';
 import 'avatar_selection.dart';
 import 'registration_rules.dart';
@@ -70,7 +71,9 @@ class AuthAvatarPicker extends StatelessWidget {
           const SizedBox(width: 12),
           Flexible(
             child: Text(
-              selected == null ? 'Choisir un avatar' : 'Changer d’avatar',
+              selected == null
+                  ? AppLocalizations.of(context).chooseAvatarButton
+                  : AppLocalizations.of(context).changeAvatarButton,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
             ),
           ),
@@ -111,7 +114,7 @@ class _AvatarDialogState extends State<_AvatarDialog> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _captureError = 'Impossible d’accéder à l’appareil photo.',
+          () => _captureError = AppLocalizations.of(context).cameraAccessError,
         );
       }
     } finally {
@@ -120,134 +123,137 @@ class _AvatarDialogState extends State<_AvatarDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: AuthVisuals.theme(context),
-    child: Dialog(
-      backgroundColor: const Color(0xF2141428),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-        side: const BorderSide(color: Color(0x66636463), width: 2),
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 420,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Theme(
+      data: AuthVisuals.theme(context),
+      child: Dialog(
+        backgroundColor: const Color(0xF2141428),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(15),
+          side: const BorderSide(color: Color(0x66636463), width: 2),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Choisissez votre avatar',
-                textAlign: TextAlign.center,
-                style: AuthVisuals.heading.copyWith(fontSize: 16),
-              ),
-              const SizedBox(height: 20),
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 4,
-                mainAxisSpacing: 16,
-                crossAxisSpacing: 16,
-                children: [
-                  for (
-                    var index = 0;
-                    index < RegistrationRules.avatars.length;
-                    index++
-                  )
-                    Semantics(
-                      button: true,
-                      label: 'Avatar ${index + 1}',
-                      selected:
-                          widget.selected ==
-                          PredefinedAvatar(RegistrationRules.avatars[index]),
-                      child: InkWell(
-                        key: ValueKey('signup-avatar-${index + 1}'),
-                        customBorder: const CircleBorder(),
-                        onTap: () => Navigator.of(context).pop(
-                          PredefinedAvatar(RegistrationRules.avatars[index]),
-                        ),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              width: 3,
-                              color:
-                                  widget.selected ==
-                                      PredefinedAvatar(
-                                        RegistrationRules.avatars[index],
-                                      )
-                                  ? const Color(0xFF00AAFF)
-                                  : Colors.transparent,
-                            ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 420,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.chooseYourAvatarTitle,
+                  textAlign: TextAlign.center,
+                  style: AuthVisuals.heading.copyWith(fontSize: 16),
+                ),
+                const SizedBox(height: 20),
+                GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 16,
+                  children: [
+                    for (
+                      var index = 0;
+                      index < RegistrationRules.avatars.length;
+                      index++
+                    )
+                      Semantics(
+                        button: true,
+                        label: l10n.avatarSemanticLabelIndex(index + 1),
+                        selected:
+                            widget.selected ==
+                            PredefinedAvatar(RegistrationRules.avatars[index]),
+                        child: InkWell(
+                          key: ValueKey('signup-avatar-${index + 1}'),
+                          customBorder: const CircleBorder(),
+                          onTap: () => Navigator.of(context).pop(
+                            PredefinedAvatar(RegistrationRules.avatars[index]),
                           ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              'assets/avatars/avatar${index + 1}.webp',
-                              fit: BoxFit.cover,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                width: 3,
+                                color:
+                                    widget.selected ==
+                                        PredefinedAvatar(
+                                          RegistrationRules.avatars[index],
+                                        )
+                                    ? const Color(0xFF00AAFF)
+                                    : Colors.transparent,
+                              ),
+                            ),
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/avatars/avatar${index + 1}.webp',
+                                fit: BoxFit.cover,
+                              ),
                             ),
                           ),
                         ),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  key: const ValueKey('signup-avatar-camera'),
+                  onPressed: _capturing ? null : _takePhoto,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: widget.selected is CapturedAvatar
+                        ? const Color(0x3300AAFF)
+                        : const Color(0x14FFFFFF),
+                    side: const BorderSide(color: Color(0x66636463), width: 2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                key: const ValueKey('signup-avatar-camera'),
-                onPressed: _capturing ? null : _takePhoto,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: widget.selected is CapturedAvatar
-                      ? const Color(0x3300AAFF)
-                      : const Color(0x14FFFFFF),
-                  side: const BorderSide(color: Color(0x66636463), width: 2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                ),
-                icon: _capturing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.camera_alt_outlined),
-                label: Text(
-                  widget.selected is CapturedAvatar
-                      ? 'Reprendre une photo'
-                      : 'Prendre une photo',
-                  style: const TextStyle(fontFamily: 'monospace'),
-                ),
-              ),
-              if (_captureError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _captureError!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                      fontFamily: 'monospace',
-                      fontSize: 12,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
                     ),
                   ),
+                  icon: _capturing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.camera_alt_outlined),
+                  label: Text(
+                    widget.selected is CapturedAvatar
+                        ? l10n.retakePhotoButton
+                        : l10n.takePhotoButton,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
                 ),
-              const SizedBox(height: 20),
-              AuthSubmitButton(
-                buttonKey: const ValueKey('avatar-picker-close'),
-                label: 'Fermer',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+                if (_captureError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _captureError!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                AuthSubmitButton(
+                  buttonKey: const ValueKey('avatar-picker-close'),
+                  label: l10n.closeButton,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

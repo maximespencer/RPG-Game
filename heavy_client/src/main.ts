@@ -1,4 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
+import { LanguageEnum } from '@common/enums/language.enum';
+import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { enableProdMode, enableProfiling } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -48,12 +51,20 @@ const routes: Routes = [
 ];
 
 enableProfiling();
+// Both renderers load only local translation assets. Only the main renderer boots auth/router/socket owners.
+const translationProviders = [
+    provideHttpClient(),
+    provideTranslateService({
+        fallbackLang: LanguageEnum.French,
+        lang: LanguageEnum.French,
+        loader: provideTranslateHttpLoader({ prefix: 'assets/i18n/', suffix: '.json' }),
+    }),
+];
 // The preload, not a user-editable route/query parameter, selects the isolated chat renderer.
-// Bootstrapping AppComponent here would also create Supabase and the session's Socket.IO owner.
 if (window.chatWindowAPI?.role === 'detached') {
-    bootstrapApplication(ChatWindowComponent);
+    bootstrapApplication(ChatWindowComponent, { providers: translationProviders });
 } else {
     bootstrapApplication(AppComponent, {
-        providers: [provideHttpClient(), provideRouter(routes, withHashLocation()), provideAnimations()],
+        providers: [...translationProviders, provideRouter(routes, withHashLocation()), provideAnimations()],
     });
 }

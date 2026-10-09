@@ -1,3 +1,4 @@
+import { MapService } from '@app/services/map/map.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
@@ -12,12 +13,26 @@ import { Socket } from 'socket.io';
 export class CharacterFormService {
     constructor(
         private readonly roomsService: RoomsService,
+        private readonly mapService: MapService,
     ) {}
 
+    // The client's copy of a map decides the player limit and the board: only the stored, visible one is trusted.
+    async findPlayableMap(mapId: string | undefined): Promise<Map | null> {
+        if (typeof mapId !== 'string') return null;
+        try {
+            const map = await this.mapService.getMap(mapId);
+            return map.isVisible ? (map as Map) : null;
+        } catch {
+            // Unknown id, or one that is not even a valid ObjectId.
+            return null;
+        }
+    }
+
     createGame(client: Socket, map: Map, player: Player): { game?: Game, error?: SocketError } {
-        if (!map || !player) {
+        if (!map || !player || !CharacterFormService.hasPlayerId(player)) {
             return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData } };
         }
+        player.isOrganizer = true;
         const game = this.roomsService.createGame(map, player);
 
         player.socketId = client.id;
@@ -31,7 +46,14 @@ export class CharacterFormService {
     }
 
     joinGame(client: Socket, roomId: string, player: Player, game: Game): { updatedGame?: Game, error?: SocketError } {
-        if (!player) return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData } };
+        if (!player || !CharacterFormService.hasPlayerId(player)) {
+            return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData } };
+        }
+        // Kicks target a playerId: two players sharing one would let the organizer kick the wrong one.
+        if (game.players.some((existing) => existing.playerId === player.playerId)) {
+            return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.DuplicatePlayer } };
+        }
+        player.isOrganizer = false;
 
         const requested = player.character?.avatarSelected;
         if (requested) {
@@ -46,5 +68,9 @@ export class CharacterFormService {
         player.socketId = client.id;
 
         return { updatedGame };
+    }
+
+    private static hasPlayerId(player: Player): boolean {
+        return typeof player.playerId === 'string' && player.playerId.trim().length > 0;
     }
 }

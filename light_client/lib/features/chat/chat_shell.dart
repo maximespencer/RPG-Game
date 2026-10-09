@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
@@ -105,6 +107,7 @@ class _ChatShellState extends State<ChatShell> {
       math.max(160.0, visibleHeight),
     );
     const closedFraction = _panelWidth / _totalDrawerWidth;
+    final palette = AppPalette.of(context);
 
     return Material(
       type: MaterialType.transparency,
@@ -125,7 +128,7 @@ class _ChatShellState extends State<ChatShell> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _toggleTab(),
-                _panel(panelHeight, room, activeChannel),
+                _panel(palette, panelHeight, room, activeChannel),
               ],
             ),
           ),
@@ -156,6 +159,7 @@ class _ChatShellState extends State<ChatShell> {
   );
 
   Widget _panel(
+    AppPalette palette,
     double height,
     ActiveRoomInfo? room,
     _ChatChannel activeChannel,
@@ -164,8 +168,11 @@ class _ChatShellState extends State<ChatShell> {
     height: height,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: const Color(0xBF141428),
-      border: Border.all(color: const Color(0x66636463), width: 2),
+      color: palette.glassBase.withValues(alpha: 0.75),
+      border: Border.all(
+        color: palette.glassBorder.withValues(alpha: 0.4),
+        width: 2,
+      ),
       borderRadius: const BorderRadius.only(
         topLeft: Radius.circular(10),
         bottomLeft: Radius.circular(10),
@@ -176,7 +183,7 @@ class _ChatShellState extends State<ChatShell> {
     ),
     child: Column(
       children: [
-        _header(room, activeChannel),
+        _header(palette, room, activeChannel),
         // Selectable "à tout moment" per 2.4 — shown for every channel,
         // not just Partie, since it's not tied to any one chat's content.
         _reactionPicker(),
@@ -185,22 +192,31 @@ class _ChatShellState extends State<ChatShell> {
     ),
   );
 
-  Widget _header(ActiveRoomInfo? room, _ChatChannel activeChannel) {
+  Widget _header(
+    AppPalette palette,
+    ActiveRoomInfo? room,
+    _ChatChannel activeChannel,
+  ) {
+    final l10n = AppLocalizations.of(context);
     if (room == null) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: const BoxDecoration(
-          color: Color(0x40000000),
-          border: Border(bottom: BorderSide(color: Colors.white10)),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.12),
+          border: Border(
+            bottom: BorderSide(
+              color: palette.glassBorder.withValues(alpha: 0.3),
+            ),
+          ),
         ),
         child: Row(
           children: [
             const Icon(Icons.public, color: AppTheme.accentCool, size: 18),
             const SizedBox(width: 6),
             Text(
-              'Général',
+              l10n.generalChannel,
               style: GoogleFonts.spaceMono(
-                color: Colors.white,
+                color: palette.onBackground,
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
               ),
@@ -210,25 +226,29 @@ class _ChatShellState extends State<ChatShell> {
       );
     }
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0x40000000),
-        border: Border(bottom: BorderSide(color: Colors.white10)),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.12),
+        border: Border(
+          bottom: BorderSide(color: palette.glassBorder.withValues(alpha: 0.3)),
+        ),
       ),
       child: Row(
         children: [
           Expanded(
             child: _channelTab(
+              palette,
               _ChatChannel.general,
               Icons.public,
-              'Général',
+              l10n.generalChannel,
               activeChannel,
             ),
           ),
           Expanded(
             child: _channelTab(
+              palette,
               _ChatChannel.party,
               Icons.groups,
-              'Partie',
+              l10n.partyChannel,
               activeChannel,
             ),
           ),
@@ -238,12 +258,14 @@ class _ChatShellState extends State<ChatShell> {
   }
 
   Widget _channelTab(
+    AppPalette palette,
     _ChatChannel channel,
     IconData icon,
     String label,
     _ChatChannel activeChannel,
   ) {
     final active = activeChannel == channel;
+    final color = active ? palette.onBackground : palette.onBackgroundMuted;
     return InkWell(
       onTap: () => setState(() => _activeChannel = channel),
       child: Container(
@@ -259,20 +281,34 @@ class _ChatShellState extends State<ChatShell> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 16, color: active ? Colors.white : Colors.white60),
+            Icon(icon, size: 16, color: color),
             const SizedBox(width: 6),
             Text(
               label,
               style: GoogleFonts.spaceMono(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: active ? Colors.white : Colors.white60,
+                color: color,
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  String _chatErrorMessage(ChatSessionErrorCode code) {
+    final l10n = AppLocalizations.of(context);
+    return switch (code) {
+      ChatSessionErrorCode.sessionUnavailable =>
+        l10n.chatErrorSessionUnavailable,
+      ChatSessionErrorCode.disconnected => l10n.chatErrorDisconnected,
+      ChatSessionErrorCode.connectFailed => l10n.chatErrorConnectFailed,
+      ChatSessionErrorCode.joinRejected => l10n.chatErrorJoinRejected,
+      ChatSessionErrorCode.connectRetryFailed =>
+        l10n.chatErrorConnectRetryFailed,
+      ChatSessionErrorCode.notResponding => l10n.chatErrorNotResponding,
+    };
   }
 
   Widget _channelView(ActiveRoomInfo? room, _ChatChannel activeChannel) {
@@ -289,14 +325,18 @@ class _ChatShellState extends State<ChatShell> {
                     child: Column(
                       children: [
                         Text(
-                          widget.session.error ?? 'Connexion au chat…',
+                          widget.session.error == null
+                              ? AppLocalizations.of(context).connectingToChat
+                              : _chatErrorMessage(widget.session.error!),
                           style: const TextStyle(fontSize: 12),
                           textAlign: TextAlign.center,
                         ),
                         if (widget.session.error != null)
                           TextButton(
                             onPressed: widget.session.retry,
-                            child: const Text('Réessayer'),
+                            child: Text(
+                              AppLocalizations.of(context).retryButton,
+                            ),
                           ),
                       ],
                     ),

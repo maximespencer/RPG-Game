@@ -1,3 +1,4 @@
+import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
@@ -12,11 +13,14 @@ export class ChatboxGateway {
     @WebSocketServer()
     server: Server;
 
-    constructor(private readonly presence: SessionPresenceService) {}
+    constructor(
+        private readonly presence: SessionPresenceService,
+        private readonly roomsService: RoomsService,
+    ) {}
 
     @SubscribeMessage(ChatEvents.SendMessage)
     handleMessage(@ConnectedSocket() client: Socket, @MessageBody() data: ChatBroadcast) {
-        if (!client.rooms.has(data.roomId) || !ChatboxGateway.isValidContent(data.message?.content)) {
+        if (!this.canPostIn(client, data?.roomId) || !ChatboxGateway.isValidContent(data.message?.content)) {
             return;
         }
 
@@ -32,6 +36,17 @@ export class ChatboxGateway {
 
         client.join(GENERAL_CHANNEL_ID);
         client.emit(ChatEvents.GeneralChannelJoined);
+    }
+
+    // A game's channel is also joined by sockets that only opened its character form: being in the
+    // channel is not enough to talk there, the socket must be one of the game's players. A finished
+    // game is already deleted while its players chat on the stats page, so the channel alone decides then.
+    private canPostIn(client: Socket, roomId: string | undefined): boolean {
+        if (!roomId || !client.rooms.has(roomId)) return false;
+        if (roomId === GENERAL_CHANNEL_ID) return true;
+        const game = this.roomsService.findGameByRoomId(roomId);
+        if (!game) return true;
+        return game.players.some((player) => player.socketId === client.id);
     }
 
     private static isValidContent(content: string | undefined): boolean {

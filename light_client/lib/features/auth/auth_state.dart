@@ -63,6 +63,46 @@ class AuthState extends ChangeNotifier {
 
   void consumeLoggedOutNotice() => _loggedOutNotice = false;
 
+  /// Applies the theme locally right away, then persists it on the account so
+  /// it follows the user to any other client. Reverts on failure.
+  Future<bool> updateTheme(String theme) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(theme: theme);
+    notifyListeners();
+    try {
+      await _service.updateTheme(theme);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  /// Applies the language locally right away, then persists it on the account
+  /// so it follows the user to any other client. Reverts on failure. Does not
+  /// touch [AppLocale]: the caller (SettingsPage) applies that itself, since
+  /// AuthState has no notion of it (language must also work pre-auth).
+  Future<bool> updateLanguage(String language) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(language: language);
+    notifyListeners();
+    try {
+      await _service.updateLanguage(language);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
   /// A fresh public form should not inherit errors from a previous attempt.
   void clearError() {
     if (_disposed || isBusy || _error == null) return;

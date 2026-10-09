@@ -1,5 +1,6 @@
 // Real Electron + Angular smoke test using an isolated profile and synthetic chat data.
 // Run after the development build. No login credentials or backend are used.
+/* eslint-disable no-console -- Standalone native test reports its results to the terminal. */
 const { app, BrowserWindow, ipcMain, session } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -41,6 +42,11 @@ async function waitFor(predicate, label) {
     throw new Error(`Timed out: ${label}`);
 }
 async function setFullScreen(value) {
+    main.focus();
+    await waitFor(() => main.isFocused(), 'game focused before fullscreen transition');
+    // Cocoa completes native transitions asynchronously; never toggle from inside a focus/transition callback.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (main.isFullScreen() === value) return;
     const event = value ? 'enter-full-screen' : 'leave-full-screen';
     await new Promise((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error(`Timed out: ${event}`)), 10000);
@@ -74,6 +80,8 @@ async function checkFullScreenPresentation(child) {
     main.focus();
     await waitFor(() => child.isVisible(), 'panel returns outside fullscreen');
     focusProbe.destroy();
+    // Let Mission Control finish returning to the desktop before requesting a new fullscreen Space.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     await setFullScreen(true);
     await waitFor(() => child.isAlwaysOnTop(), 'existing detached chat follows fullscreen entry');
     console.log('PASS: compact native fullscreen companion, focus transfer, fullscreen exit and re-entry.');
@@ -103,6 +111,8 @@ app.whenReady().then(async () => {
         }
         await evaluate(main, `
             window.shell = ng.getComponent(document.querySelector('app-chat-shell'));
+            window.auth = ng.getComponent(document.querySelector('app-root')).authStateService;
+            auth.setCurrentUser({ id: 'smoke-account', username: 'Alice', avatar: 0, isOnline: true, language: 'en', theme: 'light' });
             window.sentMessages = [];
             shell.chat.socket.sendMessage = (room, message) => sentMessages.push({ room, message });
             const state = shell.chat.state$.value;
@@ -115,13 +125,26 @@ app.whenReady().then(async () => {
         await until(main, 'shell.window.detached$.value === true');
         const child = windows[1];
         await until(child, `!!document.querySelector('.party-chat input')`);
+        await until(child, `document.querySelector('.window-button').textContent.includes('Reattach') &&
+            document.documentElement.dataset.theme === 'light'`);
+        assert.equal(await evaluate(child, `document.querySelector('.party-chat input').placeholder`), 'Write a message...');
+        // Changing preferences on the owner must preserve channel, both drafts and the existing window.
+        await evaluate(main, `auth.setCurrentUser({ ...auth.currentUser$.value, language: 'fr', theme: 'dark' });`);
+        await until(child, `document.querySelector('.window-button').textContent.includes('Réintégrer') &&
+            document.documentElement.dataset.theme === 'dark'`);
+        assert.equal(await evaluate(child, `document.querySelector('.party-chat input').placeholder`), 'Écrire un message...');
+        assert.equal(await evaluate(main, `shell.chat.state$.value.general.draft`), 'Brouillon général');
+        assert.equal(await evaluate(main, `shell.chat.state$.value.activeChannel`), 'party');
+        assert.equal(windows.length, 2);
+        console.log('PASS: initial and live language/theme sync, local translation assets, unchanged drafts/channel.');
         if (testFullScreen) await checkFullScreenPresentation(child);
         assert.equal(await evaluate(main, `document.querySelector('.chat-shell') === null`), true);
         assert.equal(await evaluate(child, `document.querySelector('.party-chat input').value`), 'Brouillon partie');
         assert.equal(await evaluate(child, `window.electronAPI === undefined && window.chatWindowAPI.role === 'detached'`), true);
         assert.equal(await evaluate(child, `document.querySelector('.party-chat .tab:disabled').textContent.trim()`), 'Journal');
         fs.writeFileSync(path.join(os.tmpdir(), 'chat-window-smoke.png'), (await child.webContents.capturePage()).toPNG());
-        await evaluate(child, `const input = document.querySelector('.party-chat input'); input.value = 'Dernier caractère'; input.dispatchEvent(new Event('input'));`);
+        await evaluate(child, `const input = document.querySelector('.party-chat input');
+            input.value = 'Dernier caractère'; input.dispatchEvent(new Event('input'));`);
         child.close();
         await until(main, 'shell.window.detached$.value === false');
         assert.equal(await evaluate(main, 'shell.chat.state$.value.party.draft'), 'Dernier caractère');
@@ -151,7 +174,8 @@ app.whenReady().then(async () => {
         main.destroy();
         assert.equal(fourth.isDestroyed(), true);
         assert.equal(detachedRequests.some((url) => /socket\.io|supabase/.test(url)), false);
-        console.log('PASS: native detach, draft flush on close, reopen, single send, context sync, explicit attach, logout, parent close, no detached auth/socket requests.');
+        console.log('PASS: native detach, draft flush on close, reopen, single send, context sync, explicit attach, ' +
+            'logout, parent close, no detached auth/socket requests.');
     } catch (error) {
         console.error(error);
         exitCode = 1;

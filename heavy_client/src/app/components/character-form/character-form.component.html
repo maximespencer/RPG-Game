@@ -1,75 +1,64 @@
 @if (errorMessage){
-  <app-alert-modal
-    [message]="errorMessage"
-    [type]="alertType.Error"
-    [buttons]="[{ label: 'OK', action: 'close' }]"
-    (action)="errorMessage = null">
-  </app-alert-modal>
+<app-alert-modal [message]="errorMessage" [type]="alertType.Error" [buttons]="[{ label: 'OK', action: 'close' }]" (action)="errorMessage = null">
+</app-alert-modal>
+} @if (mapDeletedMessage) {
+<app-alert-modal [message]="mapDeletedMessage" [type]="alertType.Error" [buttons]="[{ label: 'OK', action: 'close' }]" (action)="goBackToMaps()">
+</app-alert-modal>
+} @if (gameLockedMessage) {
+<app-alert-modal [message]="gameLockedMessage" [type]="alertType.Warning" [buttons]="gameLockedButtons" (action)="handleGameLockedAction($event)">
+</app-alert-modal>
 }
 
-@if (mapDeletedMessage) {
-  <app-alert-modal
-    [message]="mapDeletedMessage"
-    [type]="alertType.Error"
-    [buttons]="[{ label: 'OK', action: 'close' }]"
-    (action)="goBackToMaps()">
-  </app-alert-modal>
-}
-
-@if (gameLockedMessage) {
-  <app-alert-modal
-    [message]="gameLockedMessage"
-    [type]="alertType.Warning"
-    [buttons]="[
-      { label: 'Réessayer', action: 'retry' },
-      { label: 'Quitter', action: 'quit' }
-    ]"
-    (action)="handleGameLockedAction($event)">
-  </app-alert-modal>
-}
-
-<app-page-header
-  [title]="'CREER UN PERSONNAGE'"
-  (click)="goBackToMaps()"
-  [warnMessage]="'test'">
-</app-page-header>
+<app-page-header [title]="'character.title'" [returnPath]="backPath"> </app-page-header>
 
 <div class="form-container">
-  <div class="form-left">
-    <app-avatar-selector [avatars]="avatars" [selectedAvatar]="character.avatarSelected" (avatarSelected)="selectAvatar($event)"></app-avatar-selector>
-  </div>
-
-  <div class="form-right">
-    <div class="misc-buttons-container">
-      <button class="delete-button" (click)="deleteCharacter()">
-        <mat-icon>restart_alt</mat-icon> Réinitialiser
-      </button>
-
-      <button class="random-button" (click)="generateRandomCharacter()" >
-        <mat-icon>casino</mat-icon> Aléatoire
-      </button>
+    <div class="form-left">
+        <app-avatar-selector
+            [avatars]="avatars"
+            [selectedAvatar]="character.avatarSelected"
+            (avatarSelected)="selectAvatar($event)"
+        ></app-avatar-selector>
     </div>
 
-    <div class="avatar-frame">
-      @if (character.avatarSelected && !isAvatarTaken(character)) {
-        <img [src]="character.avatarSelected.avatar" />
-      }
-    </div>
+    <div class="form-right">
+        <div class="misc-buttons-container">
+            <button class="delete-button" (click)="deleteCharacter()"><mat-icon>restart_alt</mat-icon> {{ 'character.reset' | translate }}</button>
 
-    <div class="input-section">
-      <input type="text" placeholder="Nom du personnage..." maxlength="15" appTrimOnPaste [(ngModel)]="character.characterName" (ngModelChange)="validateName()"/>
-      @if (nameError){ 
-        <p class="field-error">{{ nameError }}</p>
-      }
-    </div>
-    
-    <app-attribute [(bonusPlus2)]="character.bonusPlus2" [(diceBonus)]="character.diceBonus"></app-attribute>
+            <button class="random-button" (click)="generateRandomCharacter()">
+                <mat-icon>casino</mat-icon> {{ 'character.random' | translate }}
+            </button>
+        </div>
 
-    <div class="form-button">
-      <button (click)="submit()" class="submit-button">
-        <mat-icon >save</mat-icon>
-         Enregistrer
-      </button>
-    </div>
+        <div class="avatar-frame">
+            @if (character.avatarSelected && !character.avatarSelected.isTaken) {
+            <img [src]="character.avatarSelected.avatar" />
+            }
+        </div>
 
-  </div>
+        <div class="input-section">
+            <input
+                type="text"
+                [placeholder]="'character.nameHint' | translate"
+                maxlength="15"
+                appTrimOnPaste
+                [(ngModel)]="character.characterName"
+                (ngModelChange)="validateName()"
+            />
+            @if (nameError){
+            <p class="field-error">{{ nameError | translate }}</p>
+            }
+        </div>
+
+        <app-attribute [(bonusPlus2)]="character.bonusPlus2" [(diceBonus)]="character.diceBonus"></app-attribute>
+
+        <div class="form-button">
+            @if (missingField) {
+            <p class="submit-error">{{ missingField | translate }}</p>
+            }
+            <button (click)="submit()" class="submit-button" [disabled]="!canSubmit">
+                <mat-icon>save</mat-icon>
+                {{ 'common.save' | translate }}
+            </button>
+        </div>
+    </div>
+</div>

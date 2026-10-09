@@ -48,6 +48,11 @@ export class SocketManagerService {
         return socket ?? null;
     }
 
+    emitToRoomExcept<T>(roomId: string, excludedSocketIds: string[], event: string, data: T) {
+        if (!this.server) return;
+        this.server.to(roomId).except(excludedSocketIds).emit(event, data);
+    }
+
     broadcastExcept<T>(excludedSocketId: string, event: string, data: T) {
         if (!this.server) return;
         this.server.except(excludedSocketId).emit(event, data);

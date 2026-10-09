@@ -1,54 +1,56 @@
-import { Component, inject, Input } from '@angular/core';
+import { Component, inject, Input, ViewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
 import { UserBadgeComponent } from '@app/components/user-badge/user-badge.component';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'app-page-header',
-  imports: [DestructiveDialogComponent, MatIconModule, UserBadgeComponent],
-  templateUrl: './page-header.component.html',
-  styleUrls: ['./page-header.component.scss'],
+    selector: 'app-page-header',
+    imports: [DestructiveDialogComponent, MatIconModule, UserBadgeComponent, TranslatePipe],
+    templateUrl: './page-header.component.html',
+    styleUrls: ['./page-header.component.scss'],
 })
 export class PageHeaderComponent {
-  private router = inject(Router);
+    private router = inject(Router);
 
-  @Input() title: string = '';
-  @Input() returnPath: string = '/';
-  @Input() returnFn?: () => void;
-  @Input() warnMessage: string = '';
-  @Input() buttonMessage?: string = 'Retour';
-  @Input() rightSideContent: string = '';
-  @Input() showUserBadge: boolean = false;
-  @Input() canLogout: boolean = true;
+    @Input() title: string = '';
+    @Input() returnPath: string = '/';
+    @Input() returnFn?: () => void;
+    @Input() warnMessage: string = '';
+    @Input() buttonMessage?: string = 'common.back';
+    @Input() rightSideContent: string = '';
+    @Input() showUserBadge: boolean = false;
+    @Input() beforeLeave?: () => void;
+    @Input() leaveWarning = '';
 
-  showDialog = false;
+    @ViewChild(UserBadgeComponent) userBadge?: UserBadgeComponent;
 
-  onReturn(): void {
-    if (this.warnMessage) {
-      this.showDialog = true;
-    } else {
-      this.executeReturn();
+    showDialog = false;
+
+    onReturn(): void {
+        if (this.warnMessage) {
+            this.showDialog = true;
+        } else {
+            this.executeReturn();
+        }
     }
-  }
 
-  handleDialogOk(): void {
-    this.showDialog = false;
-    sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
-    this.executeReturn();
-  }
-
-  handleDialogCancel(): void {
-    this.showDialog = false;
-  }
-
-  private executeReturn(): void {
-    if (this.returnFn) {
-      this.returnFn();
+    handleDialogOk(): void {
+        this.showDialog = false;
+        sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+        this.executeReturn();
     }
-    this.router.navigate([this.returnPath]);
-  }
+
+    handleDialogCancel(): void {
+        this.showDialog = false;
+    }
+
+    private executeReturn(): void {
+        if (this.returnFn) {
+            this.returnFn();
+        }
+        this.router.navigate([this.returnPath]);
+    }
 }
-
-

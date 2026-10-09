@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_scope.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
 import '../creation/creation_page.dart';
 import '../join/join_game_page.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/space_background.dart';
+import '../settings/settings_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -50,13 +53,18 @@ class _AccountActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
     final user = auth.user;
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Flexible(
-            child: Text(user?.username ?? '', overflow: TextOverflow.ellipsis),
+            child: Text(
+              user?.username ?? '',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppPalette.of(context).onBackground),
+            ),
           ),
           const SizedBox(width: 8),
           if (user != null) ...[
@@ -64,8 +72,16 @@ class _AccountActions extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           IconButton(
+            key: const ValueKey('settings-button'),
+            tooltip: l10n.settingsTooltip,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+            ),
+            icon: const Icon(Icons.settings),
+          ),
+          IconButton(
             key: const ValueKey('logout-button'),
-            tooltip: 'Se déconnecter',
+            tooltip: l10n.logoutTooltip,
             onPressed: auth.logout,
             icon: const Icon(Icons.exit_to_app),
           ),
@@ -96,7 +112,8 @@ class _AccountAvatar extends StatelessWidget {
     return Semantics(
       key: const ValueKey('account-avatar'),
       image: true,
-      label: 'Avatar de ${profile.username}',
+      label: AppLocalizations.of(context)
+          .avatarSemanticLabelOf(profile.username),
       child: ExcludeSemantics(
         child: Container(
           width: 48,
@@ -136,7 +153,7 @@ class _Title extends StatelessWidget {
         'INVASION',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.displayLarge?.copyWith(
-          color: AppTheme.white,
+          color: AppPalette.of(context).onBackground,
           fontFamily: 'monospace',
           fontWeight: FontWeight.w900,
           fontSize: 60,
@@ -177,6 +194,7 @@ class _MainActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Flex(
@@ -188,7 +206,7 @@ class _MainActions extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: _MainButton(
               key: const ValueKey('join-game-button'),
-              label: 'Joindre une partie',
+              label: l10n.joinGameButton,
               onPressed: () => _openPage(context, const JoinGamePage()),
             ),
           ),
@@ -196,7 +214,7 @@ class _MainActions extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: _MainButton(
               key: const ValueKey('create-game-button'),
-              label: 'Créer une partie',
+              label: l10n.createGameButton,
               onPressed: () => _openPage(context, const CreationPage()),
             ),
           ),
@@ -273,10 +291,10 @@ class _Footer extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 20, left: 16, right: 16),
       child: Column(
         children: [
-          const Text(
-            'Équipe 202',
+          Text(
+            AppLocalizations.of(context).teamLabel,
             style: TextStyle(
-              color: AppTheme.white,
+              color: AppPalette.of(context).onBackground,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -288,11 +306,18 @@ class _Footer extends StatelessWidget {
                 Text(
                   name,
                   style: TextStyle(
-                    color: index.isEven ? AppTheme.purple : AppTheme.lightBlue,
+                    color: index.isEven
+                        ? AppPalette.of(context).footerAccentAlt
+                        : AppPalette.of(context).footerAccent,
                   ),
                 ),
                 if (index < _memberNames.length - 1)
-                  const Text(', ', style: TextStyle(color: AppTheme.white)),
+                  Text(
+                    ', ',
+                    style: TextStyle(
+                      color: AppPalette.of(context).onBackground,
+                    ),
+                  ),
               ],
             ],
           ),

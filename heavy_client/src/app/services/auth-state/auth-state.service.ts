@@ -14,6 +14,7 @@ export class AuthStateService {
 
   private initialized = false;
   private refreshVersion = 0;
+  private latestRefresh: Promise<void> = Promise.resolve();
   // Why a stored session was not let back in, kept until the welcome page shows it: without it the
   // user lands on the public page with no idea they were ever signed in.
   private restoreFailure: AuthMessages | null = null;
@@ -46,6 +47,7 @@ export class AuthStateService {
     try {
       const session = await this.supabaseService.getSession();
       await this.refreshFromSession(session);
+      await this.latestRefreshSettled();
     } catch {
       this.handleUnavailable();
     }
@@ -80,7 +82,23 @@ export class AuthStateService {
     return failure;
   }
 
-  private async refreshFromSession(session: Session | null): Promise<void> {
+  // On F5, INITIAL_SESSION starts a refresh while initialize()'s is still running; the newer one makes
+  // the older return without publishing. Guards await initialize(), so it must wait for the newest
+  // one, or it resolves "not authenticated" a moment before the user is published.
+  private async latestRefreshSettled(): Promise<void> {
+    let awaited: Promise<void>;
+    do {
+      awaited = this.latestRefresh;
+      await awaited;
+    } while (awaited !== this.latestRefresh);
+  }
+
+  private refreshFromSession(session: Session | null): Promise<void> {
+    this.latestRefresh = this.loadSession(session);
+    return this.latestRefresh;
+  }
+
+  private async loadSession(session: Session | null): Promise<void> {
     const version = ++this.refreshVersion;
     if (!session) {
       this.currentUser$.next(null);

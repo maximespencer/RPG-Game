@@ -8,6 +8,7 @@ import { TILE_IMAGES_PATH } from '@app/utils/tile-image-paths';
 import { objectDescriptions } from '@common/constants/object-descriptions.consts';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { TileType } from '@common/enums/tile-type.enum';
+import { provideTranslateService } from '@ngx-translate/core';
 import { TileComponent } from './tile.component';
 import SpyObj = jasmine.SpyObj;
 
@@ -28,8 +29,9 @@ describe('TileComponent', () => {
                 provideHttpClient(withInterceptorsFromDi()),
                 provideHttpClientTesting(),
                 { provide: TileApplicationService, useValue: tileApplicationServiceSpy },
-                { provide: ObjectItemService, useValue: objectItemServiceSpy }
-            ]
+                { provide: ObjectItemService, useValue: objectItemServiceSpy },
+                provideTranslateService(),
+            ],
         }).compileComponents();
 
         httpMock = TestBed.inject(HttpTestingController);
@@ -53,7 +55,7 @@ describe('TileComponent', () => {
             const sanctuaryPath = OBJECT_IMAGES_PATHS.HealingSanctuary;
             component.tile.item = {
                 type: ObjectType.HealingSanctuary,
-                imagePathSanctuary: sanctuaryPath
+                imagePathSanctuary: sanctuaryPath,
             };
 
             const result = component.getItemImage();

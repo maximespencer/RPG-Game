@@ -1,35 +1,27 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
 
 <div class="game-list">
-  @for (game of gameList; track game._id) {
-    @if (game.isVisible) {
-      <div class="map" (click)="goToForm(game._id, game.size)">
+    @for (game of gameList; track game._id) { @if (game.isVisible) {
+    <div class="map" (click)="goToForm(game._id, game.size)">
         <div class="header">
-          <span class="size">{{ game.size }}x{{ game.size }}</span>
+            <span class="size">{{ game.size }}x{{ game.size }}</span>
         </div>
 
         <div class="content">
-          <div class="image-wrapper">
-            <img class="image" [src]="game.image" alt="Image du jeu" />
-          </div>
-          <div class="map-information">
-            <span class="name">{{ game.name }}</span>
-            <span class="mode">{{ game.mode }}</span>
-          </div>
+            <div class="image-wrapper">
+                <img class="image" [src]="game.image" alt="Image du jeu" />
+            </div>
+            <div class="map-information">
+                <span class="name">{{ game.name }}</span>
+                <span class="mode">{{ game.mode | gameTypeLabel | translate }}</span>
+            </div>
         </div>
 
         <div class="footer">
-          <span class="modification-date">
-            Modifié le {{ game.lastModified }}
-          </span>
+            <span class="modification-date"> {{ 'creation.lastModified' | translate: { date: game.lastModified } }} </span>
         </div>
 
-        <div class="tooltip">
-          {{ game.description }}
-        </div>
-      </div>
-    }
-  }
+        <div class="tooltip">{{ game.description }}</div>
+    </div>
+    } }
 </div>
-
-

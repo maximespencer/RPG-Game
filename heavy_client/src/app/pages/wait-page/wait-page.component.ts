@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
@@ -14,124 +14,140 @@ import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/wai
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { Subject } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'app-wait-page',
-  imports: [PageHeaderComponent, PlayerCardComponent, MatIconModule, AlertModalComponent, CommonModule, VirtualPlayerFormComponent, ModalDirective],
-  templateUrl: './wait-page.component.html',
-  styleUrls: ['./wait-page.component.scss']
+    selector: 'app-wait-page',
+    imports: [
+        PageHeaderComponent,
+        PlayerCardComponent,
+        MatIconModule,
+        AlertModalComponent,
+        CommonModule,
+        VirtualPlayerFormComponent,
+        ModalDirective,
+        TranslatePipe,
+    ],
+    templateUrl: './wait-page.component.html',
+    styleUrls: ['./wait-page.component.scss'],
 })
-export class WaitPageComponent implements OnInit, OnDestroy {
+export class WaitPageComponent implements OnInit {
+    // A translation key (see assets/i18n/*.json): rendered via AlertModalComponent's `translate` pipe.
+    static readonly reloadMessage = 'wait.leftOnReload';
 
-  players: Player[] = [];
-  protected organizerSocketId: string | null = null;
-  protected isCurrentOrganizer = false;
-  protected kickingMessage: string | null = null;
-  protected alertType = AlertType;
+    players: Player[] = [];
+    protected organizerSocketId: string | null = null;
+    protected isCurrentOrganizer = false;
+    protected kickingMessage: string | null = null;
+    protected alertType = AlertType;
 
-  protected isVirtualFormOpen = false;
+    protected isVirtualFormOpen = false;
 
-  private roomId: string | null = null;
-  private nMaxPlayers: number = 0;
-  private destroy$ = new Subject<void>();
+    private roomId: string | null = null;
+    private nMaxPlayers: number = 0;
+    private readonly destroyRef = inject(DestroyRef);
+    // A reload is the app's first navigation. beforeunload has already taken the player out of the room
+    // (and closed it, for an organizer), so there is no room left to show.
+    private readonly isPageReload: boolean;
 
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly router: Router,
-    private readonly waitingRoomService: WaitingRoomSocketService,
-    private readonly gameCoordinator: GameCoordinatorService,
-  ) {}
+    constructor(
+        private readonly route: ActivatedRoute,
+        private readonly router: Router,
+        private readonly waitingRoomService: WaitingRoomSocketService,
+        private readonly gameCoordinator: GameCoordinatorService,
+    ) {
+        // Read here: the current navigation is gone by the time ngOnInit runs.
+        this.isPageReload = !this.router.getCurrentNavigation()?.previousNavigation;
+    }
 
-  ngOnInit(): void {
-    this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
-    this.nMaxPlayers = Number(this.route.snapshot.paramMap.get('maxPlayers'));
-    this.organizerSocketId = sessionStorage.getItem(SessionStorageKeys.OrganiserSocketId);
-    this.initializeSockets();
-  }
+    ngOnInit(): void {
+        if (this.isPageReload) {
+            sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
+            sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+            this.kickingMessage = WaitPageComponent.reloadMessage;
+            return;
+        }
+        this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
+        this.nMaxPlayers = Number(this.route.snapshot.paramMap.get('maxPlayers'));
+        this.organizerSocketId = sessionStorage.getItem(SessionStorageKeys.OrganiserSocketId);
+        this.initializeSockets();
+    }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+    @HostListener('window:beforeunload')
+    handleDeconnexion() {
+        this.quit();
+    }
 
+    @HostListener('window:popstate')
+    handleBrowserBack() {
+        this.quit();
+    }
 
-  @HostListener('window:beforeunload')
-  handleDeconnexion() {
-    this.quit();
-  }
+    removePlayer(targetPlayerId: string): void {
+        this.waitingRoomService.emitKickPlayer(this.roomId, targetPlayerId);
+    }
 
-  @HostListener('window:popstate')
-  handleBrowserBack() {
-    this.quit();
-  }
+    protected startGame(): void {
+        if (!this.isCurrentOrganizer || !this.roomId) return;
+        this.waitingRoomService.emitStartGame(this.roomId);
+    }
 
-  removePlayer(targetPlayerId: string): void {
-    this.waitingRoomService.emitKickPlayer(this.roomId, targetPlayerId);
-  }
+    quit(): void {
+        sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
+        sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+        this.waitingRoomService.emitPlayerQuit(this.roomId);
+    }
 
-  protected startGame(): void {
-    if (!this.isCurrentOrganizer || !this.roomId) return;
-    this.waitingRoomService.emitStartGame(this.roomId);
-  }
+    returnToHome(): void {
+        this.kickingMessage = null;
+        this.router.navigate(['/']);
+    }
 
-  quit(): void {
-    sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
-    sessionStorage.removeItem(SessionStorageKeys.PlayerName);
-    this.waitingRoomService.emitPlayerQuit(this.roomId);
-  }
+    initializeSockets(): void {
+        if (!this.roomId) return;
+        this.waitingRoomService.setupRoom(this.roomId, this.destroyRef, {
+            onPlayers: this.handlePlayersUpdate.bind(this),
+            onKicked: this.handleMessage.bind(this),
+            onOrganizerLeft: this.handleMessage.bind(this),
+            onGameInit: this.handleGameInit.bind(this),
+        });
+    }
 
-  returnToHome(): void {
-    this.kickingMessage = null;
-    this.router.navigate(['/']);
-  }
+    protected get nEmptySlots(): number[] {
+        const emptyCount = this.nMaxPlayers - this.players.length;
+        return Array(Math.max(0, emptyCount)).fill(0);
+    }
 
-  initializeSockets(): void {
-    if (!this.roomId) return;
-    this.waitingRoomService.setupRoom(
-      this.roomId,
-      this.handlePlayersUpdate.bind(this),
-      this.handleMessage.bind(this),
-      this.handleMessage.bind(this),
-      this.handleGameInit.bind(this)
-    );
-  }
+    private handlePlayersUpdate(players: Player[]): void {
+        this.players = players;
+        const playerName = sessionStorage.getItem(SessionStorageKeys.PlayerName);
+        this.isCurrentOrganizer = !!players[0] && players[0].character.characterName === playerName;
+    }
 
-  protected get nEmptySlots(): number[] {
-    const emptyCount = this.nMaxPlayers - this.players.length;
-    return Array(Math.max(0, emptyCount)).fill(0);
-  }
+    private handleMessage(msg: string): void {
+        this.kickingMessage = msg;
+    }
 
-  private handlePlayersUpdate(players: Player[]): void {
-    this.players = players;
-    const playerName = sessionStorage.getItem(SessionStorageKeys.PlayerName);
-    this.isCurrentOrganizer = !!players[0] && players[0].character.characterName === playerName;
-  }
+    private handleGameInit(game: Game): void {
+        this.gameCoordinator.initGame(game);
+        this.router.navigate(['/game', game.roomId, game.mapId]);
+    }
 
-  private handleMessage(msg: string): void {
-    this.kickingMessage = msg;
-  }
+    protected isMyPlayer(player: Player): boolean {
+        return player.playerId === this.gameCoordinator.myPlayer.playerId;
+    }
 
-  private handleGameInit(game: Game): void {
-    this.gameCoordinator.initGame(game);
-    this.router.navigate(['/game', game.roomId, game.mapId]);
-  }
+    protected handleAddVirtualPlayer(profile: ProfileType) {
+        if (!this.roomId) return;
+        this.waitingRoomService.emitAddBot(this.roomId, { profile });
+        this.closeVirtualPlayerForm();
+    }
 
-  protected isMyPlayer(player: Player): boolean {
-    return player.playerId === this.gameCoordinator.myPlayer.playerId;
-  }
+    protected openVirtualPlayerForm() {
+        this.isVirtualFormOpen = true;
+    }
 
-  protected handleAddVirtualPlayer(profile: ProfileType) {
-    if (!this.roomId) return;
-    this.waitingRoomService.emitAddBot(this.roomId, { profile });
-    this.closeVirtualPlayerForm();
-  }
-
-  protected openVirtualPlayerForm() {
-    this.isVirtualFormOpen = true;
-  }
-
-  protected closeVirtualPlayerForm() {
-    this.isVirtualFormOpen = false;
-  }
+    protected closeVirtualPlayerForm() {
+        this.isVirtualFormOpen = false;
+    }
 }

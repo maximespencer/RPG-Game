@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'auth_feedback.dart';
 import 'auth_page_scaffold.dart';
 import 'auth_scope.dart';
@@ -37,22 +38,19 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
     final registration = ModalRoute.of(context)?.settings.arguments;
     return AuthPageScaffold(
-      title: 'Se connecter',
+      title: l10n.loginTitle,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (registration is RegistrationResult) ...[
-              const Text(
-                'Compte créé ! Vous pouvez maintenant vous connecter.',
-              ),
+              Text(l10n.accountCreatedMessage),
               if (registration.cleanupCode != null)
-                const Text(
-                  'La fermeture de la session temporaire n’a pas pu être confirmée. Le compte est bien créé.',
-                ),
+                Text(l10n.sessionCleanupWarning),
               const SizedBox(height: 16),
             ],
             TextField(
@@ -66,8 +64,8 @@ class _LoginPageState extends State<LoginPage> {
               textInputAction: TextInputAction.next,
               maxLength: 254,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'Pseudonyme ou courriel',
+              decoration: InputDecoration(
+                hintText: l10n.usernameOrEmailHint,
                 counterText: '',
               ),
             ),
@@ -87,12 +85,12 @@ class _LoginPageState extends State<LoginPage> {
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
-                hintText: 'Mot de passe',
+                hintText: l10n.passwordHint,
                 counterText: '',
                 suffixIcon: IconButton(
                   tooltip: _showPassword
-                      ? 'Masquer le mot de passe'
-                      : 'Afficher le mot de passe',
+                      ? l10n.hidePasswordTooltip
+                      : l10n.showPasswordTooltip,
                   onPressed: auth.isBusy
                       ? null
                       : () => setState(() => _showPassword = !_showPassword),
@@ -112,14 +110,14 @@ class _LoginPageState extends State<LoginPage> {
                       _password.text.isEmpty
                   ? null
                   : _submit,
-              label: 'Se connecter',
+              label: l10n.loginTitle,
             ),
             const SizedBox(height: 12),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('Nouveau ici ?'),
+                Text(l10n.newHereQuestion),
                 TextButton(
                   key: const ValueKey('login-signup-link'),
                   onPressed: auth.isBusy
@@ -128,7 +126,7 @@ class _LoginPageState extends State<LoginPage> {
                           auth.clearError();
                           Navigator.of(context).pushReplacementNamed('/signup');
                         },
-                  child: const Text('Créer un compte'),
+                  child: Text(l10n.welcomeSignup),
                 ),
               ],
             ),

@@ -1,79 +1,61 @@
 <div class="chatbox">
-  @if (showJournal) {
+    @if (showJournal) {
     <div class="chatbox-tabs">
-      <button
-        class="tab"
-        [class.active]="activeTab === chatboxTabs.Chat"
-        (click)="switchTab(chatboxTabs.Chat)"
-      >
-        Chat
-      </button>
-      <button
-        class="tab"
-        [class.active]="activeTab === chatboxTabs.Journal"
-        [disabled]="!isJournalActive"
-        (click)="switchTab(chatboxTabs.Journal)"
-      >
-        Journal
-      </button>
-    </div>
-  }
-
-  @if (activeTab === chatboxTabs.Chat) {
-    <div class="tab-content chat">
-      <div class="messages" #messagesContainer>
-        @for (message of messages; track $index) {
-          <div class="message" [ngClass]="{ user: message.sender === playerName }">
-            <div class="message-header">
-              <span>{{ message.sender }}</span>
-              <span>[{{ message.time }}]</span>:
-            </div>
-            <span class="content">{{ message.content }}</span>
-          </div>
-        }
-      </div>
-
-      <div class="input-area">
-        <input
-          #messageInput
-          type="text"
-          [ngModel]="newMessage"
-          (ngModelChange)="updateDraft($event)"
-          [disabled]="disabled"
-          maxlength="200"
-          placeholder="Écrire un message..."
-          (keydown.enter)="!$any($event).isComposing && sendMessage()"
-          (keydown)="stopGameShortcuts($event)"
-          (keyup)="stopGameShortcuts($event)"
-        />
-        <button
-          type="button"
-          class="send-button"
-          [disabled]="disabled || isDraftBlank"
-          (click)="sendMessage()"
-        >
-          Envoyer
+        <button class="tab" [class.active]="activeTab === chatboxTabs.Chat" (click)="switchTab(chatboxTabs.Chat)">
+            {{ 'chat.chatTab' | translate }}
         </button>
-      </div>
+        <button class="tab" [class.active]="activeTab === chatboxTabs.Journal" [disabled]="!isJournalActive" (click)="switchTab(chatboxTabs.Journal)">
+            {{ 'chat.journalTab' | translate }}
+        </button>
     </div>
-  }
+    } @if (activeTab === chatboxTabs.Chat) {
+    <div class="tab-content chat">
+        <div class="messages" #messagesContainer>
+            @for (message of messages; track $index) {
+            <div class="message" [ngClass]="{ user: message.sender === playerName }">
+                <div class="message-header">
+                    <span>{{ message.sender }}</span>
+                    <span>[{{ message.time }}]</span>:
+                </div>
+                <span class="content">{{ message.content }}</span>
+            </div>
+            }
+        </div>
 
-  @if (activeTab === chatboxTabs.Journal && isJournalActive) {
-    <div class="tab-content console">
-      <div class="console-output" #logsContainer>
-        @for (journalLog of visibleLogs; track $index) {
-          <div class="log">
-            <span>> [{{ journalLog.time }}] </span>
-            <span [ngClass]="journalLog.messageType">{{ journalLog.content }}</span>
-          </div>
-        }
-      </div>
-      <div class="filter-area">
-        <label>
-          <input type="checkbox" [(ngModel)]="filterByMentionOnly" />
-          Afficher les entrées qui me mentionnent seulement
-        </label>
-      </div>
+        <div class="input-area">
+            <input
+                #messageInput
+                type="text"
+                [ngModel]="newMessage"
+                (ngModelChange)="updateDraft($event)"
+                [disabled]="disabled"
+                maxlength="200"
+                [placeholder]="'chat.writeMessage' | translate"
+                (keydown.enter)="!$any($event).isComposing && sendMessage()"
+                (keydown)="stopGameShortcuts($event)"
+                (keyup)="stopGameShortcuts($event)"
+            />
+            <button type="button" class="send-button" [disabled]="disabled || isDraftBlank" (click)="sendMessage()">
+                {{ 'chat.send' | translate }}
+            </button>
+        </div>
     </div>
-  }
+    } @if (activeTab === chatboxTabs.Journal && isJournalActive) {
+    <div class="tab-content console">
+        <div class="console-output" #logsContainer>
+            @for (journalLog of visibleLogs; track $index) {
+            <div class="log">
+                <span>> [{{ journalLog.time }}] </span>
+                <span [ngClass]="journalLog.messageType">{{ journalLog.content }}</span>
+            </div>
+            }
+        </div>
+        <div class="filter-area">
+            <label>
+                <input type="checkbox" [(ngModel)]="filterByMentionOnly" />
+                {{ 'chat.filterMentionsOnly' | translate }}
+            </label>
+        </div>
+    </div>
+    }
 </div>

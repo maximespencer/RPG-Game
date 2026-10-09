@@ -25,6 +25,19 @@ class GameSession {
   final bool isOrganizer;
 }
 
+/// The server refused a create or join; [message] can be shown as is.
+class GameRequestException implements Exception {
+  const GameRequestException(this.message, {this.locked = false});
+
+  final String message;
+
+  /// Refused because the game is locked (gameInaccessible), which [CharacterGameService.gameLocks] also reports.
+  final bool locked;
+
+  @override
+  String toString() => message;
+}
+
 class CharacterGameService {
   CharacterGameService({AppSocket? appSocket, http.Client? client})
     : _appSocket = appSocket ?? AppSocket.instance,
@@ -33,14 +46,46 @@ class CharacterGameService {
   final AppSocket _appSocket;
   final http.Client _client;
   final _availableAvatars = StreamController<List<int>>.broadcast();
-  void Function(dynamic)? _avatarsHandler;
+  final _organizerDepartures = StreamController<String>.broadcast();
+  final _gameLocks = StreamController<String>.broadcast();
+  final _gameUnlocks = StreamController<void>.broadcast();
+  final _deletedMaps = StreamController<String>.broadcast();
+  final _handlers = <String, void Function(dynamic)>{};
+  bool _disposed = false;
 
   Stream<List<int>> get availableAvatars => _availableAvatars.stream;
 
+  // What the heavy character form reacts to while a player fills it in.
+  Stream<String> get organizerDepartures => _organizerDepartures.stream;
+  Stream<String> get gameLocks => _gameLocks.stream;
+  Stream<void> get gameUnlocks => _gameUnlocks.stream;
+  Stream<String> get deletedMaps => _deletedMaps.stream;
+
+  Future<void> watch() async {
+    await _appSocket.connect();
+    _listen(
+      SocketEvents.organizerLeft,
+      (message) => _organizerDepartures.add(
+        message?.toString() ?? 'L’organisateur a quitté la salle.',
+      ),
+    );
+    _listen(
+      SocketEvents.gameInaccessible,
+      (data) => _gameLocks.add(
+        (data is Map ? data['message'] : data)?.toString() ??
+            'La partie est verrouillée.',
+      ),
+    );
+    _listen(SocketEvents.gameAccessible, (_) => _gameUnlocks.add(null));
+    _listen(SocketEvents.mapDeleted, (mapId) {
+      if (mapId != null) _deletedMaps.add(mapId.toString());
+    });
+  }
+
   Future<void> prepareJoin(String roomId) async {
     await _appSocket.connect();
-    _avatarsHandler = (dynamic data) {
-      if (_availableAvatars.isClosed || data is! List) return;
+    void onAvatars(dynamic data) {
+      if (data is! List) return;
       final available = <int>[];
       for (final value in data.whereType<Map>()) {
         if (value['isTaken'] == true) continue;
@@ -50,12 +95,23 @@ class CharacterGameService {
         if (avatar != null) available.add(avatar);
       }
       _availableAvatars.add(available);
-    };
+    }
+
+    _listen(SocketEvents.availableAvatarsList, onAvatars);
+    _listen(SocketEvents.availableAvatarsUpdated, onAvatars);
     _appSocket
-      ..on(SocketEvents.availableAvatarsList, _avatarsHandler!)
-      ..on(SocketEvents.availableAvatarsUpdated, _avatarsHandler!)
       ..emit(SocketEvents.joinRoom, roomId)
       ..emit(SocketEvents.getAvailableAvatars, roomId);
+  }
+
+  // Events can still arrive between dispose and the socket dropping them.
+  void _listen(String event, void Function(dynamic) handler) {
+    void guarded(dynamic data) {
+      if (!_disposed) handler(data);
+    }
+
+    _handlers[event] = guarded;
+    _appSocket.on(event, guarded);
   }
 
   Future<GameSession> save({
@@ -69,10 +125,21 @@ class CharacterGameService {
     final player = _playerJson(draft, playerId, isOrganizer: roomId == null);
 
     if (roomId != null) {
-      _appSocket.emit(SocketEvents.joinGame, {
-        'roomId': roomId,
-        'player': player,
-      });
+      // Only open the waiting room once the server lists this player: a join
+      // can still be refused (avatar just taken, room full or cancelled).
+      await _exchange<bool>(
+        send: () => _appSocket.emit(SocketEvents.joinGame, {
+          'roomId': roomId,
+          'player': player,
+        }),
+        settledBy: SocketEvents.playersUpdated,
+        result: (data) =>
+            data is List &&
+                data.whereType<Map>().any((p) => p['playerId'] == playerId)
+            ? true
+            : null,
+        failedBy: const [SocketEvents.error, SocketEvents.gameInaccessible],
+      );
       return GameSession(
         roomId: roomId,
         maxPlayers: maxPlayers ?? 0,
@@ -105,34 +172,68 @@ class CharacterGameService {
   Future<Map<String, dynamic>> _createGame(
     Map<String, dynamic> selectedMap,
     Map<String, dynamic> player,
-  ) async {
-    final completer = Completer<Map<String, dynamic>>();
+  ) => _exchange(
+    send: () => _appSocket.emit(SocketEvents.createGame, {
+      'selectedMap': selectedMap,
+      'player': player,
+    }),
+    settledBy: SocketEvents.newGameCreated,
+    result: (data) => data is Map ? data.cast<String, dynamic>() : null,
+    failedBy: const [SocketEvents.error],
+  );
 
-    void onCreated(dynamic data) {
-      if (!completer.isCompleted) {
-        completer.complete((data as Map).cast<String, dynamic>());
-      }
+  /// Sends a request and waits for the server's answer: the first
+  /// [settledBy] event that [result] maps to a value (null = not ours yet,
+  /// keep waiting), or the first [failedBy] event, which fails with the
+  /// server's message.
+  Future<T> _exchange<T>({
+    required void Function() send,
+    required String settledBy,
+    required T? Function(dynamic data) result,
+    required List<String> failedBy,
+  }) async {
+    final completer = Completer<T>();
+    void onSettled(dynamic data) {
+      final value = result(data);
+      if (value != null && !completer.isCompleted) completer.complete(value);
     }
 
-    void onError(dynamic error) {
-      if (!completer.isCompleted) completer.completeError(error);
-    }
+    final onFailed = {
+      for (final event in failedBy)
+        event: (dynamic data) {
+          if (completer.isCompleted) return;
+          completer.completeError(
+            GameRequestException(
+              _readableError(data),
+              locked: event == SocketEvents.gameInaccessible,
+            ),
+          );
+        },
+    };
 
-    _appSocket
-      ..on(SocketEvents.newGameCreated, onCreated)
-      ..on(SocketEvents.error, onError)
-      ..emit(SocketEvents.createGame, {
-        'selectedMap': selectedMap,
-        'player': player,
-      });
-
+    _appSocket.on(settledBy, onSettled);
+    onFailed.forEach(_appSocket.on);
+    send();
     try {
       return await completer.future.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      throw const GameRequestException('Le serveur ne répond pas.');
     } finally {
-      _appSocket
-        ..off(SocketEvents.newGameCreated, onCreated)
-        ..off(SocketEvents.error, onError);
+      _appSocket.off(settledBy, onSettled);
+      onFailed.forEach(_appSocket.off);
     }
+  }
+
+  // Some server errors are codes rather than sentences.
+  static const _errorTexts = {
+    'AvatarNotFound': 'Cet avatar a déjà été choisi.',
+    'PlayerNotFound': 'Joueur introuvable.',
+  };
+
+  static String _readableError(dynamic data) {
+    final message = (data is Map ? data['message'] : data)?.toString();
+    if (message == null || message.isEmpty) return 'Erreur du serveur.';
+    return _errorTexts[message] ?? message;
   }
 
   Map<String, dynamic> _playerJson(
@@ -165,13 +266,14 @@ class CharacterGameService {
   }
 
   void dispose() {
-    final handler = _avatarsHandler;
-    if (handler != null) {
-      _appSocket
-        ..off(SocketEvents.availableAvatarsList, handler)
-        ..off(SocketEvents.availableAvatarsUpdated, handler);
-    }
+    _disposed = true;
+    _handlers.forEach(_appSocket.off);
+    _handlers.clear();
     _availableAvatars.close();
+    _organizerDepartures.close();
+    _gameLocks.close();
+    _gameUnlocks.close();
+    _deletedMaps.close();
     _client.close();
   }
 }

@@ -51,7 +51,7 @@ void main() {
     await login();
     socket.receive(SocketEvents.generalChannelJoinRejected);
     expect(chat.canSend, isFalse);
-    expect(chat.error, contains('refusé'));
+    expect(chat.error, ChatSessionErrorCode.joinRejected);
     service.accessToken = 'refreshed-token';
     await chat.retry();
     expect(socket.sent.last.data, {'accessToken': 'refreshed-token'});
@@ -124,7 +124,7 @@ void main() {
   ) async {
     await login();
     await tester.pump(const Duration(seconds: 11));
-    expect(chat.error, contains('ne répond pas'));
+    expect(chat.error, ChatSessionErrorCode.notResponding);
     socket.receive(SocketEvents.generalChannelJoined);
     expect(chat.canSend, isFalse);
   });

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'auth_feedback.dart';
 import 'auth_avatar_picker.dart';
 import 'auth_field_status.dart';
@@ -50,6 +51,7 @@ class _SignupPageState extends State<SignupPage> {
 
   void _scheduleCheck(String value, {required bool email}) {
     final auth = AuthScope.of(context);
+    final l10n = AppLocalizations.of(context);
     if (email) {
       _emailTimer?.cancel();
       _emailCheck++;
@@ -61,8 +63,8 @@ class _SignupPageState extends State<SignupPage> {
         () => RegistrationRules.isEmailValid(value)
             ? _checkAvailability(auth, value, email: true, version: version)
             : setState(
-                () => _emailFeedback = const FieldStatus.invalid(
-                  'Ce courriel ne semble pas valide.',
+                () => _emailFeedback = FieldStatus.invalid(
+                  l10n.invalidEmailFeedback,
                 ),
               ),
       );
@@ -77,8 +79,8 @@ class _SignupPageState extends State<SignupPage> {
         () => RegistrationRules.isUsernameValid(value)
             ? _checkAvailability(auth, value, email: false, version: version)
             : setState(
-                () => _usernameFeedback = const FieldStatus.invalid(
-                  'Le pseudonyme doit contenir de 3 à 15 caractères.',
+                () => _usernameFeedback = FieldStatus.invalid(
+                  l10n.invalidUsernameFeedback,
                 ),
               ),
       );
@@ -92,6 +94,7 @@ class _SignupPageState extends State<SignupPage> {
     required int version,
   }) async {
     if (!mounted || auth.isBusy) return;
+    final l10n = AppLocalizations.of(context);
     void publish(FieldStatus? status) {
       if (!mounted || version != (email ? _emailCheck : _usernameCheck)) return;
       setState(() {
@@ -110,20 +113,16 @@ class _SignupPageState extends State<SignupPage> {
       publish(
         available
             ? FieldStatus.valid(
-                email ? 'Courriel disponible' : 'Pseudonyme disponible',
+                email
+                    ? l10n.emailAvailableFeedback
+                    : l10n.usernameAvailableFeedback,
               )
             : FieldStatus.invalid(
-                email
-                    ? 'Un compte existe déjà avec ce courriel.'
-                    : 'Ce pseudonyme est déjà utilisé.',
+                email ? l10n.emailTakenFeedback : l10n.usernameTakenFeedback,
               ),
       );
     } catch (_) {
-      publish(
-        const FieldStatus.unknown(
-          'Vérification indisponible. Elle sera réessayée à la soumission.',
-        ),
-      );
+      publish(FieldStatus.unknown(l10n.checkUnavailableFeedback));
     }
   }
 
@@ -149,9 +148,10 @@ class _SignupPageState extends State<SignupPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
     return AuthPageScaffold(
-      title: 'Créer un compte',
+      title: l10n.signupTitle,
       maxWidth: 500,
       child: Form(
         key: _form,
@@ -159,7 +159,7 @@ class _SignupPageState extends State<SignupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AuthFieldLabel('Courriel'),
+              AuthFieldLabel(l10n.emailLabel),
               TextFormField(
                 key: const ValueKey('signup-email'),
                 inputFormatters: RegistrationRules.noWhitespaceInput,
@@ -175,9 +175,9 @@ class _SignupPageState extends State<SignupPage> {
                 validator: (value) =>
                     RegistrationRules.isEmailValid(value ?? '')
                     ? null
-                    : 'Entrez un courriel valide.',
+                    : l10n.emailValidatorError,
                 decoration: InputDecoration(
-                  hintText: 'nom@domaine.com',
+                  hintText: l10n.emailHint,
                   counterText: '',
                   suffixIcon: FieldStatusIcon(
                     _emailFeedback,
@@ -191,7 +191,7 @@ class _SignupPageState extends State<SignupPage> {
               ))
                 Text(message),
               const SizedBox(height: 24),
-              const AuthFieldLabel('Pseudonyme'),
+              AuthFieldLabel(l10n.usernameLabel),
               TextFormField(
                 key: const ValueKey('signup-username'),
                 controller: _username,
@@ -206,9 +206,9 @@ class _SignupPageState extends State<SignupPage> {
                 validator: (value) =>
                     RegistrationRules.isUsernameValid(value ?? '')
                     ? null
-                    : 'Utilisez de 3 à 15 caractères.',
+                    : l10n.usernameValidatorError,
                 decoration: InputDecoration(
-                  hintText: '3 à 15 caractères',
+                  hintText: l10n.usernameHint,
                   counterText: '',
                   suffixIcon: FieldStatusIcon(
                     _usernameFeedback,
@@ -222,7 +222,7 @@ class _SignupPageState extends State<SignupPage> {
               ))
                 Text(message),
               const SizedBox(height: 24),
-              const AuthFieldLabel('Mot de passe'),
+              AuthFieldLabel(l10n.passwordLabel),
               TextFormField(
                 key: const ValueKey('signup-password'),
                 inputFormatters: RegistrationRules.noWhitespaceInput,
@@ -239,9 +239,9 @@ class _SignupPageState extends State<SignupPage> {
                 validator: (value) =>
                     RegistrationRules.isPasswordValid(value ?? '')
                     ? null
-                    : 'Respectez toutes les règles du mot de passe.',
+                    : l10n.passwordValidatorError,
                 decoration: InputDecoration(
-                  hintText: 'Mot de passe',
+                  hintText: l10n.passwordHint,
                   counterText: '',
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -250,16 +250,14 @@ class _SignupPageState extends State<SignupPage> {
                         _password.text.isEmpty
                             ? null
                             : RegistrationRules.isPasswordValid(_password.text)
-                            ? const FieldStatus.valid('Mot de passe valide')
-                            : const FieldStatus.invalid(
-                                'Le mot de passe ne respecte pas les critères ci-dessous.',
-                              ),
+                            ? FieldStatus.valid(l10n.passwordValidStatus)
+                            : FieldStatus.invalid(l10n.passwordInvalidStatus),
                         key: const ValueKey('password-status'),
                       ),
                       IconButton(
                         tooltip: _showPassword
-                            ? 'Masquer le mot de passe'
-                            : 'Afficher le mot de passe',
+                            ? l10n.hidePasswordTooltip
+                            : l10n.showPasswordTooltip,
                         onPressed: auth.isBusy
                             ? null
                             : () => setState(
@@ -278,7 +276,7 @@ class _SignupPageState extends State<SignupPage> {
               const SizedBox(height: 8),
               AuthPasswordRules(password: _password.text),
               const SizedBox(height: 24),
-              const AuthFieldLabel('Confirmer le mot de passe'),
+              AuthFieldLabel(l10n.confirmPasswordLabel),
               TextFormField(
                 key: const ValueKey('signup-confirmation'),
                 inputFormatters: RegistrationRules.noWhitespaceInput,
@@ -295,9 +293,9 @@ class _SignupPageState extends State<SignupPage> {
                 validator: (value) =>
                     value == _password.text && value!.isNotEmpty
                     ? null
-                    : 'Les mots de passe ne correspondent pas.',
+                    : l10n.confirmPasswordValidatorError,
                 decoration: InputDecoration(
-                  hintText: 'Confirmer le mot de passe',
+                  hintText: l10n.confirmPasswordHint,
                   counterText: '',
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -306,18 +304,14 @@ class _SignupPageState extends State<SignupPage> {
                         _confirmation.text.isEmpty
                             ? null
                             : _confirmation.text == _password.text
-                            ? const FieldStatus.valid(
-                                'Les mots de passe correspondent',
-                              )
-                            : const FieldStatus.invalid(
-                                'Les mots de passe ne correspondent pas.',
-                              ),
+                            ? FieldStatus.valid(l10n.passwordsMatchStatus)
+                            : FieldStatus.invalid(l10n.passwordsMismatchStatus),
                         key: const ValueKey('confirmation-status'),
                       ),
                       IconButton(
                         tooltip: _showConfirmation
-                            ? 'Masquer la confirmation'
-                            : 'Afficher la confirmation',
+                            ? l10n.hideConfirmationTooltip
+                            : l10n.showConfirmationTooltip,
                         onPressed: auth.isBusy
                             ? null
                             : () => setState(
@@ -334,7 +328,7 @@ class _SignupPageState extends State<SignupPage> {
                 ),
               ),
               const SizedBox(height: 20),
-              const AuthFieldLabel('Avatar'),
+              AuthFieldLabel(l10n.avatarLabel),
               AuthAvatarPicker(
                 value: _avatar,
                 enabled: !auth.isBusy,
@@ -342,7 +336,7 @@ class _SignupPageState extends State<SignupPage> {
               ),
               if (_submitted && _avatar == null)
                 Text(
-                  'Choisissez un avatar.',
+                  l10n.chooseAvatarValidation,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               const SizedBox(height: 20),
@@ -358,14 +352,14 @@ class _SignupPageState extends State<SignupPage> {
                         _avatar == null
                     ? null
                     : _submit,
-                label: 'Créer mon compte',
+                label: l10n.createAccountButton,
               ),
               const SizedBox(height: 24),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('Déjà un compte ?'),
+                  Text(l10n.alreadyHaveAccountQuestion),
                   TextButton(
                     key: const ValueKey('signup-login-link'),
                     onPressed: auth.isBusy
@@ -375,7 +369,7 @@ class _SignupPageState extends State<SignupPage> {
                             Navigator.of(context)
                                 .pushReplacementNamed('/login');
                           },
-                    child: const Text('Se connecter'),
+                    child: Text(l10n.loginTitle),
                   ),
                 ],
               ),

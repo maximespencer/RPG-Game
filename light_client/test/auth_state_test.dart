@@ -183,4 +183,39 @@ void main() {
     expect(await operation, isFalse);
     expect(other.user, isNull);
   });
+
+  test(
+    'updateTheme applies locally first, then persists on the account',
+    () async {
+      await login();
+      expect(auth.user?.theme, 'dark');
+      final pending = Completer<void>();
+      service.onUpdateTheme = (_) => pending.future;
+      final operation = auth.updateTheme('light');
+      // Applied immediately, before the account write resolves — so every
+      // themed screen updates without waiting on the network.
+      expect(auth.user?.theme, 'light');
+      pending.complete();
+      expect(await operation, isTrue);
+      expect(service.lastTheme, 'light');
+      expect(auth.user?.theme, 'light');
+    },
+  );
+
+  test(
+    'updateTheme reverts the local choice if the account write fails',
+    () async {
+      await login();
+      service.onUpdateTheme = (_) async =>
+          throw const AuthServiceException(AuthErrorCode.networkError);
+      final result = await auth.updateTheme('light');
+      expect(result, isFalse);
+      expect(auth.user?.theme, 'dark');
+    },
+  );
+
+  test('updateTheme is a no-op while signed out', () async {
+    expect(await auth.updateTheme('light'), isFalse);
+    expect(service.updateThemeCalls, 0);
+  });
 }

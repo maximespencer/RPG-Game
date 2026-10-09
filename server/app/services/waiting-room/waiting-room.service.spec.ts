@@ -78,6 +78,18 @@ describe('WaitingRoomService', () => {
       });
     });
 
+    it('should refuse to kick the organizer', () => {
+      const mockGame = {
+        players: [{ socketId: mockClientSocket.id, playerId: 'organizer', isOrganizer: true }],
+      };
+      mockRoomService.findGameByRoomId?.mockReturnValueOnce(mockGame as unknown as Game);
+
+      const result = service.kickPlayer(mockClientSocket, roomId, 'organizer');
+
+      expect(result).toEqual({ error: { code: SocketErrorCode.INVALID_DATA, message: Messages.CannotKickOrganizer } });
+      expect(mockRoomService.removePlayer).not.toHaveBeenCalled();
+    });
+
     it('should remove player and return updatedGame and targetPlayer if valid', () => {
       const targetPlayer = { socketId: 'targetSocket', playerId: 'target', isVirtual: false };
       const mockGame = {
