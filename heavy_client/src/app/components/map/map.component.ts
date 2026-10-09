@@ -13,6 +13,7 @@ import { Map } from '@common/interfaces/map.interface';
 import { GameTypeLabelPipe } from '@app/pipes/game-type-label.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
+import { gameModeLabel } from '@app/utils/game-mode-label.util';
 
 @Component({
     selector: 'app-map',
