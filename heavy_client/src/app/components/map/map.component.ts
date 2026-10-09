@@ -51,6 +51,10 @@ export class MapComponent implements OnInit, OnDestroy {
         this.toggle.emit(this.map._id);
     }
 
+    protected modeLabel(rawMode: string): string {
+        return gameModeLabel(rawMode);
+    }
+
     onDelete(): void {
         this.showDialog = true;
     }

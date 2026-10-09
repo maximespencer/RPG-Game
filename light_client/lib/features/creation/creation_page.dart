@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/game_mode_label.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import 'data/visible_maps_service.dart';
@@ -159,7 +160,7 @@ class _MapCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            map.mode,
+                            gameModeLabel(context, map.mode),
                             style: const TextStyle(
                               color: AppTheme.textMuted,
                               fontWeight: FontWeight.w600,

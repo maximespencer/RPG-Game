@@ -73,7 +73,7 @@ describe('MapComponent', () => {
 
         expect(name.textContent).toContain(component.map.name);
         expect(size.textContent).toContain(component.map.size);
-        expect(mode.textContent).toContain(component.map.mode);
+        expect(mode.textContent).toContain('gameMode.classic');
 
         expect(date.textContent.trim()).toBe('creation.lastModified');
     });

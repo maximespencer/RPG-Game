@@ -8,6 +8,7 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapSocketService } from '@app/services/map-sockets/map-socket.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
+import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-board.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { Map } from '@common/interfaces/map.interface';
@@ -55,6 +56,10 @@ export class VisibleMapsComponent implements OnInit, OnDestroy {
         sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
         const maxPlayers = MAX_PLAYERS_PER_BOARD_SIZE[size as BoardSize];
         this.router.navigate(['/creation/form', gameId, maxPlayers]);
+    }
+
+    protected modeLabel(rawMode: string): string {
+        return gameModeLabel(rawMode);
     }
 
     private onFetchVisibleMaps() {
