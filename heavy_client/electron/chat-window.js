@@ -1,5 +1,6 @@
 // Window lifecycle and a narrow, authenticated IPC relay. No Socket.IO or account tokens live here.
 const { pathToFileURL } = require('node:url');
+const { configureChatWindowPresentation } = require('./chat-window-presentation');
 
 const CLOSE_TIMEOUT_MS = 2000;
 const LOAD_TIMEOUT_MS = 15000;
@@ -23,6 +24,7 @@ function createChatWindowController({ BrowserWindow, ipcMain, getMainWindow, ind
     let loadTimer;
     let ready = false;
     let closing = false;
+    let updatePresentation;
     const indexUrl = pathToFileURL(indexPath).href;
 
     function from(event, window) {
@@ -65,6 +67,11 @@ function createChatWindowController({ BrowserWindow, ipcMain, getMainWindow, ind
             height: 660,
             minWidth: 380,
             minHeight: 360,
+            fullscreen: false,
+            fullscreenable: false,
+            maximizable: false,
+            resizable: true,
+            ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
             show: false,
             autoHideMenuBar: true,
             webPreferences: {
@@ -78,6 +85,7 @@ function createChatWindowController({ BrowserWindow, ipcMain, getMainWindow, ind
             },
         });
         chatWindow = window;
+        updatePresentation = configureChatWindowPresentation(window, getMainWindow());
         const closeThisWindow = () => { if (chatWindow === window) close(); };
         window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         window.webContents.on('will-navigate', (navigation) => navigation.preventDefault());
@@ -95,6 +103,7 @@ function createChatWindowController({ BrowserWindow, ipcMain, getMainWindow, ind
             clearTimeout(closeTimer);
             clearTimeout(loadTimer);
             chatWindow = null;
+            updatePresentation = undefined;
             ready = false;
             closing = false;
             tellMain('chat:mode', false);
@@ -111,6 +120,7 @@ function createChatWindowController({ BrowserWindow, ipcMain, getMainWindow, ind
         chatWindow.webContents.send('chat:snapshot', snapshot);
         tellMain('chat:mode', true);
         chatWindow.show();
+        updatePresentation();
     });
     ipcMain.on('chat:command', (event, command) => {
         if (!from(event, chatWindow) || !ready || !isCommand(command)) return;

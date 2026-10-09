@@ -12,28 +12,71 @@ app.setPath('userData', profile);
 const indexPath = path.join(__dirname, '..', 'dist', 'client', 'index.html');
 const preloadPath = path.join(__dirname, '..', 'preload.js');
 const windows = [];
+const testFullScreen = process.argv.includes('--fullscreen');
 let main;
 let controller;
+let focusProbe;
 
 class HiddenWindow extends BrowserWindow {
     constructor(options) {
         super({ ...options, show: false });
         windows.push(this);
     }
-    show() { /* Native rendering is exercised without stealing the user's focus. */ }
-    focus() { /* No focus change during an automated test. */ }
+    show() { if (testFullScreen) super.show(); }
+    focus() { if (testFullScreen) super.focus(); }
 }
 
 async function evaluate(window, code) {
     return window.webContents.executeJavaScript(code);
 }
 async function until(window, expression) {
+    return waitFor(() => evaluate(window, expression), expression);
+}
+async function waitFor(predicate, label) {
     const deadline = Date.now() + 10000;
     while (Date.now() < deadline) {
-        if (await evaluate(window, expression)) return;
+        if (await predicate()) return;
         await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw new Error(`Timed out: ${expression}`);
+    throw new Error(`Timed out: ${label}`);
+}
+async function setFullScreen(value) {
+    const event = value ? 'enter-full-screen' : 'leave-full-screen';
+    await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error(`Timed out: ${event}`)), 10000);
+        main.once(event, () => { clearTimeout(timeout); resolve(); });
+        main.setFullScreen(value);
+    });
+}
+
+async function checkFullScreenPresentation(child) {
+    await waitFor(() => child.isAlwaysOnTop(), 'chat floats above fullscreen game');
+    assert.equal(child.isFullScreen(), false);
+    assert.equal(child.isFullScreenable(), false);
+    assert.equal(child.isMaximized(), false);
+    assert.equal(child.isResizable(), true);
+    assert.ok(child.getBounds().width < main.getBounds().width);
+    if (process.platform === 'darwin') assert.equal(child.isVisibleOnAllWorkspaces(), true);
+
+    // An unrelated native window exercises actual OS focus transfer without operating another app.
+    focusProbe = new BrowserWindow({ title: 'Test de changement de fenêtre', width: 400, height: 300, show: false });
+    await focusProbe.loadURL('data:text/html,<p>Test de focus Electron</p>');
+    focusProbe.show();
+    focusProbe.focus();
+    await waitFor(() => !child.isAlwaysOnTop(), 'chat stops floating when another window gains focus');
+    if (process.platform === 'darwin') await waitFor(() => !child.isVisible(), 'chat hidden on other Space');
+    main.focus();
+    await waitFor(() => child.isAlwaysOnTop() && child.isVisible(), 'chat returns with the game');
+    await setFullScreen(false);
+    await waitFor(() => !child.isAlwaysOnTop(), 'normal window after leaving fullscreen');
+    focusProbe.focus();
+    if (process.platform === 'darwin') await waitFor(() => !child.isVisible(), 'panel hidden outside fullscreen when another window gains focus');
+    main.focus();
+    await waitFor(() => child.isVisible(), 'panel returns outside fullscreen');
+    focusProbe.destroy();
+    await setFullScreen(true);
+    await waitFor(() => child.isAlwaysOnTop(), 'existing detached chat follows fullscreen entry');
+    console.log('PASS: compact native fullscreen companion, focus transfer, fullscreen exit and re-entry.');
 }
 function blockNetwork(browserSession, requests) {
     browserSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
@@ -53,6 +96,11 @@ app.whenReady().then(async () => {
         main.on('closed', () => controller.reset());
         await main.loadFile(indexPath);
         await until(main, `!!document.querySelector('app-chat-shell') && !!window.ng`);
+        if (testFullScreen) {
+            main.show();
+            main.focus();
+            await setFullScreen(true);
+        }
         await evaluate(main, `
             window.shell = ng.getComponent(document.querySelector('app-chat-shell'));
             window.sentMessages = [];
@@ -67,6 +115,7 @@ app.whenReady().then(async () => {
         await until(main, 'shell.window.detached$.value === true');
         const child = windows[1];
         await until(child, `!!document.querySelector('.party-chat input')`);
+        if (testFullScreen) await checkFullScreenPresentation(child);
         assert.equal(await evaluate(main, `document.querySelector('.chat-shell') === null`), true);
         assert.equal(await evaluate(child, `document.querySelector('.party-chat input').value`), 'Brouillon partie');
         assert.equal(await evaluate(child, `window.electronAPI === undefined && window.chatWindowAPI.role === 'detached'`), true);
@@ -107,6 +156,7 @@ app.whenReady().then(async () => {
         console.error(error);
         exitCode = 1;
     } finally {
+        if (focusProbe && !focusProbe.isDestroyed()) focusProbe.destroy();
         controller?.reset();
         for (const window of windows) if (!window.isDestroyed()) window.destroy();
         app.exit(exitCode);

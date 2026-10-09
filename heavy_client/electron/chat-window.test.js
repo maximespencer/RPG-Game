@@ -23,8 +23,15 @@ function setup() {
         loadFile() { return Promise.resolve(); }
         isDestroyed() { return this.destroyed; }
         isMinimized() { return false; }
+        isFullScreen() { return false; }
+        isSimpleFullScreen() { return false; }
+        isFocused() { return !!this.focused; }
+        isVisible() { return !!this.shown; }
+        setAlwaysOnTop(value) { this.floating = value; }
         focus() { this.focused = true; }
         show() { this.shown = true; }
+        hide() { this.shown = false; }
+        showInactive() { this.shown = true; }
         destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
     }
     const main = new FakeWindow();
@@ -49,6 +56,11 @@ test('only one independent, isolated window opens; the drawer hides after render
         assert.equal(child.options.webPreferences.contextIsolation, true);
         assert.equal(child.options.webPreferences.sandbox, true);
         assert.equal(child.options.webPreferences.partition, 'chat-window');
+        assert.equal(child.options.fullscreen, false);
+        assert.equal(child.options.fullscreenable, false);
+        assert.equal(child.options.maximizable, false);
+        assert.equal(child.options.resizable, true);
+        assert.equal(child.options.type, process.platform === 'darwin' ? 'panel' : undefined);
         assert.deepEqual(child.openHandler(), { action: 'deny' });
         assert.equal(f.main.sent.length, 0);
         f.ipcMain.emit('chat:ready', f.event(child));

@@ -17,6 +17,15 @@ Une sortie de la salle/discussion, une expulsion ou une terminaison de partie pa
 
 La fermeture native attend l'action de réintégration après les dernières frappes ; après 2 secondes sans réponse, elle ferme quand même la fenêtre. Après un plantage du renderer, seules les données déjà relayées à la fenêtre principale peuvent être conservées.
 
+### Plein écran de la fenêtre principale
+
+Le chat détaché reste une fenêtre de 440 × 660 au départ, déplaçable et redimensionnable, sans maximisation ni plein écran propre. `electron/chat-window-presentation.js` gère uniquement sa présentation native et retire ses écouteurs à la fermeture. Aucun changement aux connexions, à l'authentification ou au relais IPC n'est nécessaire.
+
+- **Windows :** fenêtre classique, au-dessus du jeu pendant le plein écran uniquement si le jeu ou le chat a le focus. Passer à une autre application retire cette priorité ; revenir au jeu la rétablit.
+- **macOS :** panneau Electron indépendant (`type: 'panel'`), capable de rester dans l'espace du jeu en plein écran sans transformer le processus de l'application ni retirer son icône du Dock. Electron impose à ces panneaux tous les espaces ; le panneau est donc masqué quand ni le jeu ni le chat n'a le focus, même hors plein écran, puis réaffiché sans voler le focus au retour. Voir le [comportement natif du panneau dans Electron 44](https://github.com/electron/electron/blob/v44.3.0/shell/browser/ui/cocoa/electron_ns_panel.mm).
+
+Une brève temporisation à la perte du focus évite de masquer le panneau pendant un clic entre le jeu et le chat. Une minimisation manuelle du chat est respectée. Le détachement fonctionne avant comme après l'entrée en plein écran.
+
 ## Vérifications automatisées
 
 Depuis `heavy_client` :
@@ -28,11 +37,30 @@ npm run build -- --configuration=development --base-href ./index.html
 npm run test:electron:smoke
 ```
 
+Pour vérifier également les transitions natives de plein écran et de focus, avec des fenêtres **visibles** :
+
+```sh
+npm run test:electron:smoke -- --fullscreen
+```
+
+Ce test entre en plein écran, détache le chat, vérifie sa taille et sa priorité, active une troisième fenêtre Electron, revient au jeu, quitte puis réactive le plein écran. Il poursuit ensuite les vérifications de clavardage habituelles. Il ne remplace pas un essai de Cmd+Tab/Alt+Tab vers une autre application ni une validation sur un autre système.
+
 Si l'environnement définit `ELECTRON_RUN_AS_NODE`, le retirer avant le test natif (macOS/Linux : `env -u ELECTRON_RUN_AS_NODE npm run test:electron:smoke`).
 
 Les tests Angular couvrent les brouillons, les canaux, le nettoyage, les actions obsolètes, les acquittements, le repli intégré et Journal. Les tests Node utilisent des fenêtres simulées pour vérifier les permissions IPC et le cycle de vie. Le test natif utilise réellement Electron et le bundle Angular de développement avec un profil temporaire, des fenêtres cachées, des messages fictifs et les requêtes réseau bloquées. Il vérifie détachement, réception de l'état, saisie suivie d'une fermeture native, réouverture, envoi unique via le propriétaire, changements de contexte, réintégration explicite, déconnexion, fermeture du parent et absence de requêtes Supabase/Socket.IO de la fenêtre détachée.
 
 Ces tests ne constituent pas une partie complète avec deux comptes ni une validation du paquet Windows.
+
+## Vérifier le plein écran dans l'application Electron
+
+1. Quitter complètement l'ancienne instance (Cmd+Q sur Mac), puis lancer `npm run start:electron` depuis `heavy_client`. Les changements du processus Electron nécessitent ce redémarrage.
+2. Se connecter, ouvrir le tiroir et écrire un brouillon. Mettre **la fenêtre principale** en plein écran : bouton vert sur macOS ; F11 ou le menu View/Affichage → Toggle Full Screen/Plein écran sur Windows.
+3. Cliquer sur **Détacher**. Le jeu doit rester en plein écran, le tiroir disparaître et le chat apparaître dans une petite fenêtre. Vérifier qu'il est possible de la déplacer/redimensionner et de saisir un message.
+4. Cliquer dans le jeu puis dans le chat : le chat doit rester visible et utilisable au-dessus du jeu. Vérifier les messages dans les deux sens avec un deuxième client connecté.
+5. Passer à une autre application avec Cmd+Tab/Alt+Tab. Sur Mac, le chat se masque ; sur Windows, il ne doit plus rester imposé au-dessus de l'autre application. Revenir au jeu : le chat redevient visible au-dessus du jeu, avec le brouillon conservé. Vérifier aussi un changement d'espace macOS et un second écran si disponible.
+6. Quitter le plein écran de la principale, puis y revenir avec le chat déjà détaché. En mode normal, le chat n'est plus forcé au premier plan ; sur Mac, il se masque toujours lors du passage à une autre application. Minimiser volontairement le chat puis cliquer dans le jeu : il ne doit pas se restaurer tout seul.
+7. Fermer le chat avec sa croix : le tiroir revient, sans déconnexion ni perte du brouillon. Détacher à nouveau et utiliser **Réintégrer**. Vérifier également la déconnexion et la fermeture de la principale avec le chat détaché.
+8. Refaire ces étapes sur **Windows 11**, idéalement avec le paquet produit par `npm run build:electron`. Les simulations Node de Windows et l'exécution native macOS ne valident pas le comportement réel de Windows.
 
 ## Procédure manuelle avec deux clients
 
