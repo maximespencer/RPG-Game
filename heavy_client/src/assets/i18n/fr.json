@@ -1,0 +1,272 @@
+{
+    "common": {
+        "back": "Retour",
+        "cancel": "Annuler",
+        "confirm": "Confirmer",
+        "close": "Fermer",
+        "save": "Enregistrer",
+        "settings": "Paramètres",
+        "logout": "Se déconnecter",
+        "avatar": "Avatar",
+        "username": "Pseudonyme",
+        "usernameHint": "3 à 15 caractères",
+        "email": "Courriel",
+        "emailHint": "nom@domaine.com",
+        "password": "Mot de passe",
+        "passwordHint": "Mot de passe",
+        "confirmPassword": "Confirmer le mot de passe",
+        "confirmPasswordHint": "Confirmer le mot de passe",
+        "showPassword": "Afficher le mot de passe",
+        "hidePassword": "Masquer le mot de passe",
+        "requiredFlag": "* obligatoire",
+        "retry": "Réessayer",
+        "reset": "Réinitialiser",
+        "continue": "Continuer"
+    },
+
+    "welcome": {
+        "login": "Se connecter",
+        "signup": "Créer un compte",
+        "team": "Équipe 202"
+    },
+
+    "home": {
+        "joinGame": "Joindre une partie",
+        "createGame": "Créer une partie",
+        "adminGames": "Administrer les jeux"
+    },
+
+    "alert": {
+        "noMapsAvailable": "Aucune carte disponible.",
+        "mapAlreadyDeleted": "La carte a déjà été supprimée.",
+        "mapDeletedSuccess": "La carte a été supprimée avec succès.",
+        "mapDeleteError": "Une erreur est survenue lors de la suppression de la carte.",
+        "mapNotFound": "La carte demandée est introuvable.",
+        "mapVisibilityUpdated": "La visibilité a été mise à jour.",
+        "mapVisibilityError": "Une erreur est survenue lors du changement de visibilité de la carte.",
+        "mapFetchError": "Impossible de récupérer les cartes depuis le serveur.",
+        "mapCreateSuccess": "La carte a été créée avec succès.",
+        "mapSaveSuccess": "La carte a été enregistrée avec succès.",
+        "mapNameUnavailable": "Le nom de la carte est déjà utilisé. Choisir un autre.",
+        "mapSaveError": "Impossible d'enregistrer la carte.",
+        "unknownError": "Une erreur inconnue est survenue.",
+        "noGames": "Aucune partie disponible",
+        "mapDeleted": "La carte que vous aviez choisie a été supprimée."
+    },
+
+    "creation": {
+        "title": "CREER UNE PARTIE",
+        "lastModified": "Modifié le {{date}}"
+    },
+
+    "join": {
+        "title": "JOINDRE UNE PARTIE",
+        "organizer": "Organisateur",
+        "players": "Joueurs :",
+        "joinButton": "Joindre"
+    },
+
+    "gameMode": {
+        "classic": "Classique",
+        "ctf": "CTF"
+    },
+
+    "wait": {
+        "title": "PAGE D’ATTENTE",
+        "confirmExit": "Es-tu sûr de vouloir quitter la vue d’attente ?",
+        "confirmLogout": "Tu es sur le point de quitter la salle d’attente. Continuer ?",
+        "startGame": "Démarrer la partie",
+        "addVirtualPlayer": "Ajouter joueur virtuel",
+        "leftOnReload": "Tu as quitté la salle d’attente en rechargeant la page.",
+        "virtualPlayerTitle": "AJOUT D'UN JOUEUR VIRTUEL",
+        "chooseProfile": "Veuillez choisir un profil :",
+        "profileAggressive": "Agressif",
+        "profileDefensive": "Défensif",
+        "mePrefix": "(Moi)",
+        "kickPlayer": "Exclure ce joueur"
+    },
+
+    "character": {
+        "title": "CREER UN PERSONNAGE",
+        "reset": "Réinitialiser",
+        "random": "Aléatoire",
+        "nameHint": "Nom du personnage...",
+        "quit": "Quitter",
+        "nameRequired": "Veuillez entrer le nom du personnage",
+        "attributesRequired": "Veuillez choisir les attributs",
+        "avatarRequired": "Veuillez choisir votre avatar",
+        "avatarTaken": "Cet avatar est déjà choisi",
+        "missingGameId": "Identifiant de partie introuvable",
+        "savingSuccess": "Enregistrement réussi !",
+        "nameTooShort": "Le nom doit contenir au moins 3 caractères",
+        "nameTooLong": "Le nom ne peut pas dépasser 15 caractères",
+        "nameInvalidChars": "Le nom ne peut contenir que des lettres et des chiffres",
+        "nameOnlyNumbers": "Le nom ne peut pas être uniquement composé de chiffres",
+        "nameInvalidKeyword": "Le nom ne peut pas être \"null\" ou \"undefined\"",
+        "creationInProgress": "Création déjà en cours",
+        "chooseBonus": "Choisissez votre bonus d'attribut (+2):",
+        "lifeLabel": "Vie ({{value}})",
+        "lifeDescription": "Points de vie du personnage, détermine combien de dégâts il peut encaisser.",
+        "speedLabel": "Rapidité ({{value}})",
+        "speedDescription": "Vitesse du personnage, influence le mouvement par tour ainsi que l'ordre des joueurs.",
+        "chooseCombat": "Choisissez votre maitrise en combat (D6):",
+        "attackLabel": "Attaque ({{attack}} + {{die}})",
+        "attackDescription": "Force d'attaque, influence les dégâts infligés aux ennemis.",
+        "defenseLabel": "Défense ({{defense}} + {{die}})",
+        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques."
+    },
+
+    "admin": {
+        "title": "SELECTIONNER UNE CARTE",
+        "confirmDeleteMap": "Êtes-vous sûr de vouloir supprimer la carte {{name}} ?"
+    },
+
+    "editor": {
+        "title": "MODIFIER UNE CARTE",
+        "confirmLeave": "Êtes-vous sûr de vouloir retourner en arrière ? Toutes les modifications seront perdues.",
+        "fixBeforeSaving": "⚠️ Corrigez ces points avant d'enregistrer :",
+        "violationMissingDescription": "Description manquante",
+        "violationMissingGameName": "Nom manquant",
+        "violationTerrainCoverageBelow50": "Au moins 50% de la map doit être du terrain.",
+        "violationInaccessibleTerrain": "Certaines tuiles de terrains ne sont pas accessibles.",
+        "violationMissingStartPoints": "Tous les points de départ doivent être placés.",
+        "violationDoorNotBetweenWalls": "Chaque porte doit être placée entre deux murs sur un même axe,\n\tles deux autres tuiles dans l'autre axe ne peuvent pas être des murs ou des portes.",
+        "violationDoorOnEdge": "Une porte ne peut pas être placée sur les bords de la map.",
+        "violationTeleportationTileEvenCount": "Le nombre de tuiles de type téléportation doit être pair.",
+        "violationMissingFlag": "Le drapeau doit être placé sur une tuile de terrain pour les jeux en mode CTF.",
+        "tilesTitle": "Tuiles",
+        "noTileAvailable": "Aucune tuile disponible",
+        "objectsTitle": "Objets",
+        "noObjectAvailable": "Aucun objet disponible",
+        "titleAndDescription": "Titre et description",
+        "universeNameLabel": "Entrez le nom de votre univers :",
+        "universeNameTooltip": "Le titre de votre univers est limité à 50 caractères !",
+        "universeDescriptionLabel": "Description de votre univers :",
+        "universeDescriptionTooltip": "Le description de votre univers est limité à 100 caractères !",
+        "tileDescriptionMoon": "Surface lunaire : c'est la tuile de base. (Coût de mouvement: 1)",
+        "tileDescriptionIce": "Glace intergalactique : attention ça glisse! (Aucun coût de mouvement)",
+        "tileDescriptionTeleportation": "Un trou noir : il en faut 2 pour se téléporter. (Coût de mouvement: 0)",
+        "tileDescriptionOpenedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer. (Coût de mouvement: 1)",
+        "tileDescriptionClosedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer.(Si ouverte, coût de mouvement: 1)",
+        "tileDescriptionWall": "Asteroide : infranchissable, il bloque le passage comme un mur.",
+        "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)",
+        "objectDescriptionFightSanctuary": "Sanctuaire de combat: zone spéciale pour les affrontements dans l'espace.",
+        "objectDescriptionHealingSanctuary": "Sanctuaire de soin: zone spéciale pour restaurer la vie.",
+        "objectDescriptionFlag": "Drapeau spatial: objectif à capturer.",
+        "objectDescriptionStartingPoint": "Point de départ: lieu d'apparition des joueurs.",
+        "objectDescriptionShuttle": "Vaisseau spatiale : utilisez le sur la tuile d'espace seulement pour vous déplacer au coût de 1 au lieu de 2.",
+        "popupTitle": "CHOISISSEZ VOTRE JEU!",
+        "chooseBoardSize": "Choisissez la taille de la carte: ",
+        "chooseGameType": "Choisissez le type de jeu: ",
+        "boardSizeSmall": "Petit",
+        "boardSizeMedium": "Moyen",
+        "boardSizeLarge": "Grand",
+        "boardSizeSmallTooltip": "𝗧𝗮𝗶𝗹𝗹𝗲 : 10×10\n𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2\n𝗜𝘁𝗲𝗺𝘀 : 2 \n────────────────────\nComme Pluton, petit mais inoubliable.",
+        "boardSizeMediumTooltip": "𝗧𝗮𝗶𝗹𝗹𝗲 : 15x15\n𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2 à 4\n𝗜𝘁𝗲𝗺𝘀 : 4\n────────────────────\nUn jeu lunaire ni \ntrop grand ni trop petit.",
+        "boardSizeLargeTooltip": "𝗧𝗮𝗶𝗹𝗹𝗲 : 20x20\n𝗝𝗼𝘂𝗲𝘂𝗿𝘀 : 2 à 6\n𝗜𝘁𝗲𝗺𝘀 : 6\n────────────────────\nGrand comme l'univers.",
+        "gameTypeClassic": "Classique",
+        "gameTypeCtf": "CTF"
+    },
+
+    "chat": {
+        "open": "Ouvrir le chat",
+        "close": "Fermer le chat",
+        "general": "Général",
+        "party": "Partie",
+        "chatTab": "Chat",
+        "journalTab": "Journal",
+        "writeMessage": "Écrire un message...",
+        "send": "Envoyer",
+        "filterMentionsOnly": "Afficher les entrées qui me mentionnent seulement",
+        "messageTooLong": "Message trop long (max 200 caractères)."
+    },
+
+    "login": {
+        "title": "Se connecter",
+        "identifierHint": "Pseudonyme ou courriel",
+        "inProgress": "Connexion en cours...",
+        "newHere": "Nouveau ici ?"
+    },
+
+    "signup": {
+        "createAccount": "Créer mon compte",
+        "inProgress": "Création en cours...",
+        "alreadyHaveAccount": "Déjà un compte ?",
+        "emailAvailable": "Courriel disponible",
+        "usernameAvailable": "Pseudonyme disponible",
+        "passwordValid": "Mot de passe valide",
+        "passwordInvalid": "Le mot de passe ne respecte pas les critères ci-dessous",
+        "passwordsMatch": "Les mots de passe correspondent"
+    },
+
+    "profilePicture": {
+        "chooseAvatar": "Choisir un avatar",
+        "changeAvatar": "Changer d’avatar",
+        "chooseAvatarTitle": "Choisissez votre avatar",
+        "noAvatarAvailable": "Aucun avatar disponible.",
+        "importPhoto": "Importer une photo"
+    },
+
+    "account": {
+        "title": "Mon compte",
+        "tabProfile": "Profil",
+        "tabSecurity": "Sécurité",
+        "tabPreferences": "Préférences",
+        "tabAccount": "Compte",
+        "newPassword": "Mot de passe",
+        "newPasswordHint": "Nouveau mot de passe",
+        "confirmNewPasswordHint": "Confirmer le nouveau mot de passe",
+        "themeSection": "Thème visuel",
+        "themeDark": "Sombre",
+        "themeLight": "Clair",
+        "languageSection": "Langue",
+        "languageFrench": "Français",
+        "languageEnglish": "English",
+        "dangerZone": "Zone de danger",
+        "deleteIrreversible": "La suppression de votre compte est irréversible.",
+        "deleteAccount": "Supprimer mon compte",
+        "deleteTitle": "Supprimer votre compte",
+        "deleteWarning": "Cette action est <strong>irréversible</strong>. Vous perdrez l'accès à vos données, serez retiré de vos listes d'amis, et votre pseudonyme sera remplacé par « [supprimé] » dans l'historique conservé.",
+        "deleteConfirmInstructions": "Pour confirmer, tapez",
+        "deleteConfirmInstructionsSuffix": "ci-dessous :",
+        "deleteConfirmKeyword": "SUPPRIMER",
+        "deletePermanently": "Supprimer définitivement"
+    },
+
+    "auth": {
+        "usernameRequired": "Veuillez entrer un pseudonyme",
+        "usernameTooShort": "Le pseudonyme doit contenir au moins 3 caractères",
+        "usernameTooLong": "Le pseudonyme ne peut pas dépasser 15 caractères",
+        "usernameTaken": "Ce pseudonyme est déjà utilisé.",
+        "usernameHasWhitespace": "Le pseudonyme ne peut pas contenir d'espaces",
+        "emailRequired": "Veuillez entrer un courriel",
+        "emailTooLong": "Le courriel ne peut pas dépasser 254 caractères",
+        "emailInvalid": "Ce courriel ne semble pas valide",
+        "emailTaken": "Un compte existe déjà avec ce courriel.",
+        "passwordRequired": "Veuillez entrer un mot de passe",
+        "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
+        "passwordTooLong": "Le mot de passe ne peut pas dépasser 72 caractères",
+        "passwordMismatch": "Les mots de passe ne correspondent pas",
+        "avatarRequired": "Veuillez choisir votre avatar",
+        "invalidCredentials": "Pseudonyme ou mot de passe incorrect.",
+        "alreadyConnectedElsewhere": "Ce compte est déjà connecté sur un autre appareil. Déconnectez-le avant de continuer.",
+        "sessionRevoked": "Votre session a été reprise sur un autre appareil.",
+        "signupGenericError": "Impossible de créer le compte. Veuillez réessayer.",
+        "loggedOut": "Vous avez été déconnecté.",
+        "accountDeleted": "Votre compte a été supprimé.",
+        "deleteGenericError": "Impossible de supprimer le compte. Veuillez réessayer.",
+        "profileUpdateSuccess": "Profil mis à jour",
+        "profileUpdateError": "Impossible de mettre à jour le profil.",
+        "avatarUploadError": "La photo n'a pas pu être envoyée.",
+        "serverUnreachable": "Le serveur est injoignable. Veuillez réessayer plus tard.",
+        "connectionLost": "La connexion au serveur a été perdue. Veuillez vous reconnecter.",
+        "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+        "sessionNotConfirmed": "Le serveur n'a pas pu confirmer votre session. Veuillez vous reconnecter.",
+        "serviceUnavailable": "Le service d'authentification est temporairement indisponible. Veuillez réessayer plus tard.",
+        "passwordRuleLength": "8 à 72 caractères",
+        "passwordRuleUppercase": "Une lettre majuscule (A-Z)",
+        "passwordRuleLowercase": "Une lettre minuscule (a-z)",
+        "passwordRuleDigit": "Un chiffre (0-9)",
+        "passwordRuleSpecial": "Un caractère spécial (!@#$...)"
+    }
+}

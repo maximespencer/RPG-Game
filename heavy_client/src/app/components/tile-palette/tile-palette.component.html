@@ -1,20 +1,17 @@
-<app-toolbox-title>Tuiles</app-toolbox-title>
-<div 
-    class="tile-tool-container" 
-    id="tile-tool-list"
->
+<app-toolbox-title>{{ 'editor.tilesTitle' | translate }}</app-toolbox-title>
+<div class="tile-tool-container" id="tile-tool-list">
     @for (tile of toolTiles; track tile.type) {
-        <app-tile
-            class="tile-tool"
-            id="tile-tool-drag"
-            [class.desactived]="tile.type === tileType.Teleportation && !canPlaceTeleportation()"            
-            [tile]="tile"
-            [isActive]="tile.type === activeTile"
-            [matTooltip]="getTileDescription(tile)"
-            matTooltipPosition="below"
-            (click)="selectTile(tile.type)"
-        ></app-tile>
+    <app-tile
+        class="tile-tool"
+        id="tile-tool-drag"
+        [class.desactived]="tile.type === tileType.Teleportation && !canPlaceTeleportation()"
+        [tile]="tile"
+        [isActive]="tile.type === activeTile"
+        [matTooltip]="getTileDescription(tile) | translate"
+        matTooltipPosition="below"
+        (click)="selectTile(tile.type)"
+    ></app-tile>
     } @empty {
-        <p> Aucune tuile disponible </p>
+    <p>{{ 'editor.noTileAvailable' | translate }}</p>
     }
 </div>

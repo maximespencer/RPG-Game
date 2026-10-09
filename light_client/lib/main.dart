@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
 import 'shared/background/session_keep_alive.dart';
 import 'shared/config/supabase_config.dart';
+import 'shared/locale/app_locale.dart';
 
 export 'app/app.dart';
 
@@ -23,8 +24,11 @@ Future<void> main() async {
       detectSessionInUri: false,
     ),
   );
+  final appLocale = AppLocale();
+  await appLocale.load();
   runApp(
     InvasionApp(
+      appLocale: appLocale,
       keepAlive: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
           ? AndroidSessionKeepAlive()
           : const NoSessionKeepAlive(),

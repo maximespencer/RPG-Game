@@ -3,24 +3,25 @@ import { Component, Input } from '@angular/core';
 import { TileService } from '@app/services/tile-service/tile.service';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { Tile } from '@common/interfaces/tile.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'app-tile-info-menu',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './tile-info-menu.component.html',
-  styleUrl: './tile-info-menu.component.scss'
+    selector: 'app-tile-info-menu',
+    standalone: true,
+    imports: [CommonModule, TranslatePipe],
+    templateUrl: './tile-info-menu.component.html',
+    styleUrl: './tile-info-menu.component.scss',
 })
 export class TileInfoMenuComponent {
-  @Input() tile!: GameTile;
+    @Input() tile!: GameTile;
 
-  constructor(private tileService: TileService) {}
+    constructor(private tileService: TileService) {}
 
-  protected getAvatarUrl(tile: GameTile) {
-    return this.tileService.getAvatarUrl(tile);
-  }
+    protected getAvatarUrl(tile: GameTile) {
+        return this.tileService.getAvatarUrl(tile);
+    }
 
-  protected getTileDescription(tile: GameTile | Tile) {
-    return this.tileService.getTileDescription(tile);
-  }
+    protected getTileDescription(tile: GameTile | Tile) {
+        return this.tileService.getTileDescription(tile);
+    }
 }

@@ -1,76 +1,76 @@
 .player-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 93%;
-  height: 55px;
-  padding: 5px 10px;
-  border: 3px solid var(--black);
-  box-shadow: 3px 3px 0 var(--black);
-  background: var(--mid-blue);
-  color: var(--white);
-  font-family: var(--font-text);
-  font-size: 16px;
-  font-weight: 750;
-  gap: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 93%;
+    height: 55px;
+    padding: 5px 10px;
+    border: 3px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    background: var(--mid-blue);
+    color: var(--white);
+    font-family: var(--font-text);
+    font-size: 16px;
+    font-weight: 750;
+    gap: 10px;
 }
 
 .my-player {
-  background: var(--dark-blue);
+    background: var(--dark-blue);
 }
 
 .bot-badge {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: white;
-  border-radius: 6px;
-  padding: 2px 6px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: white;
+    border-radius: 6px;
+    padding: 2px 6px;
 
-  mat-icon {
-    font-size: 18px;
-  }
+    mat-icon {
+        font-size: 18px;
+    }
 }
 
 .player-card img {
-  width: 20%;
-  height: 100%;
-  border: 2px solid var(--black);
-  background: var(--white);
-  object-fit: cover;
+    width: 20%;
+    height: 100%;
+    border: 2px solid var(--black);
+    background: var(--white);
+    object-fit: cover;
 }
 
 .player-card span {
-  font-family: var(--font-text);
-  flex-grow: 1;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    font-family: var(--font-text);
+    flex-grow: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .player-card button {
-  font-size: 18px;
-  font-weight: 800;
-  background: var(--warning-pink);
-  color: var(--white);
-  border: 3px solid var(--black);
-  box-shadow: 2px 2px 0 var(--black);
-  width: 40px;
-  height: 40px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+    font-size: 18px;
+    font-weight: 800;
+    background: var(--warning-pink);
+    color: var(--white);
+    border: 3px solid var(--black);
+    box-shadow: 2px 2px 0 var(--black);
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    transition: all 0.2s ease;
 }
 
 .player-card button:hover {
-  translate: 1px 1px;
-  box-shadow: 1px 1px 0 var(--black);
+    translate: 1px 1px;
+    box-shadow: 1px 1px 0 var(--black);
 }
 
 .admin-badge {
-  padding-right: 10px;
+    padding-right: 10px;
 }
 
 :host(.currPlayer) .player-card {
@@ -79,37 +79,37 @@
 }
 
 .flag-icon {
-  color: #ffd700; 
-  font-size: 22px;
-  margin-left: 6px;
-  vertical-align: middle;
-  filter: drop-shadow(0 0 3px rgba(255, 255, 150, 0.9));
-  animation: flag-glow 1.5s ease-in-out infinite alternate;
+    color: #ffd700;
+    font-size: 22px;
+    margin-left: 6px;
+    vertical-align: middle;
+    filter: drop-shadow(0 0 3px rgba(255, 255, 150, 0.9));
+    animation: flag-glow 1.5s ease-in-out infinite alternate;
 }
 
 @keyframes flag-glow {
-  from {
-    filter: drop-shadow(0 0 2px rgba(255, 215, 0, 0.6));
-    transform: scale(1);
-  }
-  to {
-    filter: drop-shadow(0 0 8px rgba(255, 255, 200, 1));
-    transform: scale(1.2);
-  }
+    from {
+        filter: drop-shadow(0 0 2px rgba(255, 215, 0, 0.6));
+        transform: scale(1);
+    }
+    to {
+        filter: drop-shadow(0 0 8px rgba(255, 255, 200, 1));
+        transform: scale(1.2);
+    }
 }
 
 :host(.team-a) .player-name {
-  color: #0eebc2;
+    color: #0eebc2;
 }
 
 :host(.team-b) .player-name {
-  color: #ee893b;
+    color: #ee893b;
 }
 
 .defensive-icon {
-  color: lightblue;
+    color: lightblue;
 }
 
 .agressive-icon {
-  color: red
+    color: red;
 }

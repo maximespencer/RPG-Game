@@ -4,6 +4,15 @@ enum AttributeBonus { life, speed }
 
 enum CombatBonus { attack, defense }
 
+enum CharacterNameErrorCode {
+  empty,
+  invalidCharacters,
+  reserved,
+  tooShort,
+  tooLong,
+  digitsOnly,
+}
+
 class CharacterDraft {
   String name = '';
   int? avatar;
@@ -23,27 +32,27 @@ class CharacterDraft {
       ? 'D6'
       : 'D4';
 
-  String? get nameError {
-    if (name.trim().isEmpty) return 'Veuillez entrer le nom du personnage';
+  CharacterNameErrorCode? get nameError {
+    if (name.trim().isEmpty) return CharacterNameErrorCode.empty;
     if (name != name.trim() || RegExp(r'\s{2,}').hasMatch(name)) {
-      return 'Le nom ne peut contenir que des lettres et des chiffres';
+      return CharacterNameErrorCode.invalidCharacters;
     }
     final normalized = name.replaceAll(RegExp(r'\s+'), '').toLowerCase();
     if (normalized == 'null' || normalized == 'undefined') {
-      return 'Le nom ne peut pas être "null" ou "undefined"';
+      return CharacterNameErrorCode.reserved;
     }
     if (normalized.length < 3) {
-      return 'Le nom doit contenir au moins 3 caractères';
+      return CharacterNameErrorCode.tooShort;
     }
     // Same boundary as validateCharacterName in the heavy client.
     if (normalized.length >= 15) {
-      return 'Le nom ne peut pas dépasser 15 caractères';
+      return CharacterNameErrorCode.tooLong;
     }
     if (!RegExp(r'^[a-zA-Z0-9 ]+$').hasMatch(name)) {
-      return 'Le nom ne peut contenir que des lettres et des chiffres';
+      return CharacterNameErrorCode.invalidCharacters;
     }
     if (RegExp(r'^\d+$').hasMatch(normalized)) {
-      return 'Le nom ne peut pas être uniquement composé de chiffres';
+      return CharacterNameErrorCode.digitsOnly;
     }
     return null;
   }

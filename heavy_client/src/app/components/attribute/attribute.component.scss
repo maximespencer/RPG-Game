@@ -1,111 +1,111 @@
 .attributes-container {
-  display: flex;
-  flex-direction: row;  
-  gap: 30px;
-  width: 100%;
-  align-items: flex-start;
+    display: flex;
+    flex-direction: row;
+    gap: 30px;
+    width: 100%;
+    align-items: flex-start;
 }
 
-.attributes-bonus, .attributes-dice {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  font-family: var(--font-text);
+.attributes-bonus,
+.attributes-dice {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-family: var(--font-text);
 }
 
 .attributes-bonus > p,
 .attributes-dice > p {
-  white-space: nowrap;
+    white-space: nowrap;
 }
 
-
 .attribute-option {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  cursor: pointer;
-
-  input[type="radio"] {
-    display: none; 
-  }
-
-  .custom-radio {
-    display: inline-block;
-    padding: 12px 16px;
-    user-select: none;
-    text-align: center;
-    font-family: var(--font-text);
-    font-size: 16px;
-    color: var(--black);
-    border: 3px solid var(--black);
-    box-shadow: 3px 3px 0 var(--black);
-    font-weight: 750;
-    background: var(--white);
-    transition: all 0.3s ease;
+    position: relative;
+    display: flex;
+    flex-direction: column;
     cursor: pointer;
-  }
 
-  .custom-radio:hover {
-    translate: 1.5px 1.5px;
-    box-shadow: 1.5px 1.5px 0 var(--black);
-  }
+    input[type='radio'] {
+        display: none;
+    }
 
-  input[type="radio"]:checked + .custom-radio {
-    translate: 1.5px 1.5px;
-    box-shadow: 1.5px 1.5px 0 var(--black);
-    background: var(--mid-blue);
-  }
+    .custom-radio {
+        display: inline-block;
+        padding: 12px 16px;
+        user-select: none;
+        text-align: center;
+        font-family: var(--font-text);
+        font-size: 16px;
+        color: var(--black);
+        border: 3px solid var(--black);
+        box-shadow: 3px 3px 0 var(--black);
+        font-weight: 750;
+        background: var(--white);
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
 
-  .tooltip {
-    position: absolute;
-    bottom: 110%;
-    left: 50%;
-    transform: translateX(-50%);
-    white-space: normal;
+    .custom-radio:hover {
+        translate: 1.5px 1.5px;
+        box-shadow: 1.5px 1.5px 0 var(--black);
+    }
 
-    width: 250px;
-    padding: 6px 12px;
-    font-family: var(--font-text);
-    font-size: 14px;
-    font-weight: 700;
-    
-    background: var(--purple);
-    color: var(--white);
-    border: 3px solid var(--black);
-    border-radius: 4px;
+    input[type='radio']:checked + .custom-radio {
+        translate: 1.5px 1.5px;
+        box-shadow: 1.5px 1.5px 0 var(--black);
+        background: var(--mid-blue);
+    }
 
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-    z-index: 9999;
-  }
+    .tooltip {
+        position: absolute;
+        bottom: 110%;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: normal;
 
-  .tooltip::before {
-    content: '';
-    position: absolute;
-    top: calc(100% - 3px);
-    left: 50%;
-    transform: translateX(-50%);
+        width: 250px;
+        padding: 6px 12px;
+        font-family: var(--font-text);
+        font-size: 14px;
+        font-weight: 700;
 
-    border-left: 5px solid transparent;
-    border-right: 5px solid transparent;
-    border-top: 5px solid var(--warning-pink);
-  }
+        background: var(--purple);
+        color: var(--white);
+        border: 3px solid var(--black);
+        border-radius: 4px;
 
-  .tooltip::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-    border-top: 6px solid var(--warning-pink);
-  }
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+        z-index: 9999;
+    }
 
-  &:hover .tooltip {
-    opacity: 1;
-  }
+    .tooltip::before {
+        content: '';
+        position: absolute;
+        top: calc(100% - 3px);
+        left: 50%;
+        transform: translateX(-50%);
+
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 5px solid var(--warning-pink);
+    }
+
+    .tooltip::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-top: 6px solid var(--warning-pink);
+    }
+
+    &:hover .tooltip {
+        opacity: 1;
+    }
 }

@@ -6,6 +6,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ElectronBridgeService } from '@app/services/electron-bridge/electron-bridge.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { provideTranslateService } from '@ngx-translate/core';
 
 describe('AppComponent', () => {
     let fixtureMock: ComponentFixture<AppComponent>;
@@ -24,7 +25,7 @@ describe('AppComponent', () => {
 
         await TestBed.configureTestingModule({
             imports: [AppComponent],
-            providers: [provideHttpClient(), provideRouter([]), { provide: ElectronBridgeService, useValue: electronBridgeSpy }],
+            providers: [provideHttpClient(), provideRouter([]), provideTranslateService(), { provide: ElectronBridgeService, useValue: electronBridgeSpy }],
         }).compileComponents();
 
         fixtureMock = TestBed.createComponent(AppComponent);

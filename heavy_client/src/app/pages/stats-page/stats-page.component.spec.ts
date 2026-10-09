@@ -15,6 +15,7 @@ import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { StatsPageComponent } from './stats-page.component';
+import { provideTranslateService } from '@ngx-translate/core';
 
 describe('StatsPageComponent', () => {
   let component: StatsPageComponent;
@@ -71,6 +72,7 @@ describe('StatsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [StatsPageComponent],
       providers: [
+        provideTranslateService(),
         { provide: StatsService, useValue: mockStatsService },
         { provide: Router, useValue: routerSpy },
         { provide: ActivatedRoute, useValue: routeStub },

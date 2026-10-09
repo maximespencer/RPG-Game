@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EditorService } from '@app/services/editor-service/editor.service';
+import { provideTranslateService } from '@ngx-translate/core';
 import { GameSettingsComponent } from './game-settings.component';
 import SpyObj = jasmine.SpyObj;
 
@@ -12,17 +13,18 @@ describe('GameSettingsComponent', () => {
     let editorServiceSpy: SpyObj<EditorService>;
 
     beforeEach(async () => {
-
         editorServiceSpy = jasmine.createSpyObj('EditorService', ['initializeMap']);
         editorServiceSpy.updatedName = 'a name';
         editorServiceSpy.updatedDescription = 'a description';
 
         await TestBed.configureTestingModule({
             imports: [GameSettingsComponent],
-            providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting(),
-            { provide: EditorService, useValue: editorServiceSpy }
-            ]
-
+            providers: [
+                provideHttpClient(withInterceptorsFromDi()),
+                provideHttpClientTesting(),
+                { provide: EditorService, useValue: editorServiceSpy },
+                provideTranslateService(),
+            ],
         }).compileComponents();
 
         httpMock = TestBed.inject(HttpTestingController);

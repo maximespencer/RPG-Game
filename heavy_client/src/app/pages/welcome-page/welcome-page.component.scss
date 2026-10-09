@@ -3,6 +3,35 @@
     height: auto;
 }
 
+// position: fixed takes it out of flow entirely, so it cannot affect .container's layout the way
+// an absolutely-positioned sibling inside a constrained parent sometimes can.
+.language-toggle {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    display: flex;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(99, 100, 99, 0.4);
+    border-radius: 8px;
+    overflow: hidden;
+    z-index: 10;
+}
+
+.language-option {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--gray, #adadad);
+    background: none;
+    border: none;
+    padding: 6px 10px;
+    cursor: pointer;
+
+    &.selected {
+        color: var(--mid-blue);
+        font-weight: 700;
+    }
+}
+
 .justified {
     display: flex;
     flex-direction: column;

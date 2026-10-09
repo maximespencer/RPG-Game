@@ -1,9 +1,11 @@
 import { ObjectType } from '@common/enums/object-type.enum';
 
+// Values are translation keys (see heavy_client/src/assets/i18n/*.json), not display text -
+// consumers apply the `translate` pipe at the display site (e.g. a matTooltip binding).
 export const objectDescriptions = {
-    [ObjectType.FightSanctuary]: 'Sanctuaire de combat: zone spéciale pour les affrontements dans l’espace.',
-    [ObjectType.HealingSanctuary]: 'Sanctuaire de soin: zone spéciale pour restaurer la vie.',
-    [ObjectType.Flag]: 'Drapeau spatial: objectif à capturer.',
-    [ObjectType.StartingPoint]: 'Point de départ: lieu d’apparition des joueurs.',
-    [ObjectType.Shuttle]: 'Vaisseau spatiale : utilisez le sur la tuile d’espace seulement pour vous déplacer au coût de 1 au lieu de 2.',
+    [ObjectType.FightSanctuary]: 'editor.objectDescriptionFightSanctuary',
+    [ObjectType.HealingSanctuary]: 'editor.objectDescriptionHealingSanctuary',
+    [ObjectType.Flag]: 'editor.objectDescriptionFlag',
+    [ObjectType.StartingPoint]: 'editor.objectDescriptionStartingPoint',
+    [ObjectType.Shuttle]: 'editor.objectDescriptionShuttle',
 };
