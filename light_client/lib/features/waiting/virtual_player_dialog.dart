@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_theme.dart';
 import 'waiting_room_service.dart';
 
@@ -32,6 +33,7 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Dialog(
       backgroundColor: Colors.transparent,
       // The heavy popup is 400px wide.
@@ -55,14 +57,14 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'AJOUT D\'UN JOUEUR VIRTUEL',
+                l10n.virtualPlayerTitle,
                 style: GoogleFonts.pressStart2p(
                   color: Colors.black,
                   fontSize: 20,
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Veuillez choisir un profil :'),
+              Text(l10n.chooseProfileLabel),
               const SizedBox(height: 24),
               Wrap(
                 alignment: WrapAlignment.spaceAround,
@@ -71,7 +73,10 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
                 children: [
                   for (final profile in BotProfile.values)
                     _button(
-                      profile.label,
+                      switch (profile) {
+                        BotProfile.aggressive => l10n.botProfileAggressive,
+                        BotProfile.defensive => l10n.botProfileDefensive,
+                      },
                       color: _selected == profile
                           ? AppTheme.midBlue
                           : AppTheme.white,
@@ -86,7 +91,7 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
               ),
               const SizedBox(height: 32),
               _button(
-                'Sauvegarder',
+                l10n.saveVirtualPlayerButton,
                 color: AppTheme.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 30,

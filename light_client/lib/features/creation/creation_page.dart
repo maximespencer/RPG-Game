@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import 'data/visible_maps_service.dart';
@@ -49,15 +50,16 @@ class _CreationPageState extends State<CreationPage> {
       setState(() {
         _maps = maps;
         _loading = false;
-        _alertMessage = maps.isEmpty ? 'Aucune carte disponible.' : null;
+        _alertMessage = maps.isEmpty
+            ? AppLocalizations.of(context).noMapsAvailable
+            : null;
       });
     } catch (_) {
       if (mounted) {
         setState(() {
           _loading = false;
           _failed = true;
-          _alertMessage =
-              'Impossible de récupérer les cartes depuis le serveur.';
+          _alertMessage = AppLocalizations.of(context).mapsFetchError;
         });
       }
     } finally {
@@ -68,7 +70,7 @@ class _CreationPageState extends State<CreationPage> {
   @override
   Widget build(BuildContext context) {
     return GameSelectionScaffold(
-      title: 'CREER UNE PARTIE',
+      title: AppLocalizations.of(context).creationTitle,
       alertMessage: _alertMessage,
       child: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -76,7 +78,7 @@ class _CreationPageState extends State<CreationPage> {
           ? Center(
               child: TextButton(
                 onPressed: _loadMaps,
-                child: const Text('Réessayer'),
+                child: Text(AppLocalizations.of(context).retryButton),
               ),
             )
           : RefreshIndicator(
@@ -220,7 +222,7 @@ class _CardFooter extends StatelessWidget {
         border: Border(top: BorderSide(color: Colors.black, width: 3)),
       ),
       child: Text(
-        'Modifié le $lastModified',
+        AppLocalizations.of(context).lastModifiedLabel(lastModified),
         style: const TextStyle(color: AppTheme.white, fontSize: 16),
       ),
     );

@@ -50,31 +50,31 @@ class ShakeDetector {
     _subscription =
         accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
             .listen((event) {
-      final now = DateTime.now();
-      _xWindow.addLast(_Sample(now, event.x));
-      _yWindow.addLast(_Sample(now, event.y));
-      _trim(_xWindow, now);
-      _trim(_yWindow, now);
+              final now = DateTime.now();
+              _xWindow.addLast(_Sample(now, event.x));
+              _yWindow.addLast(_Sample(now, event.y));
+              _trim(_xWindow, now);
+              _trim(_yWindow, now);
 
-      final xRange = _peakToPeak(_xWindow);
-      final yRange = _peakToPeak(_yWindow);
+              final xRange = _peakToPeak(_xWindow);
+              final yRange = _peakToPeak(_yWindow);
 
-      final last = _lastShake;
-      if (last != null && now.difference(last) < cooldown) return;
+              final last = _lastShake;
+              if (last != null && now.difference(last) < cooldown) return;
 
-      final verticalRange = xIsVertical ? xRange : yRange;
-      final horizontalRange = xIsVertical ? yRange : xRange;
+              final verticalRange = xIsVertical ? xRange : yRange;
+              final horizontalRange = xIsVertical ? yRange : xRange;
 
-      if (verticalRange > threshold &&
-          verticalRange > horizontalRange * dominanceRatio) {
-        _lastShake = now;
-        onShake(ShakeDirection.vertical);
-      } else if (horizontalRange > threshold &&
-          horizontalRange > verticalRange * dominanceRatio) {
-        _lastShake = now;
-        onShake(ShakeDirection.horizontal);
-      }
-    });
+              if (verticalRange > threshold &&
+                  verticalRange > horizontalRange * dominanceRatio) {
+                _lastShake = now;
+                onShake(ShakeDirection.vertical);
+              } else if (horizontalRange > threshold &&
+                  horizontalRange > verticalRange * dominanceRatio) {
+                _lastShake = now;
+                onShake(ShakeDirection.horizontal);
+              }
+            });
   }
 
   void _trim(Queue<_Sample> window, DateTime now) {

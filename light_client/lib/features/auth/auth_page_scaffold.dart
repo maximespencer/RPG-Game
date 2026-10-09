@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/space_background.dart';
 import 'auth_scope.dart';
 import 'auth_visuals.dart';
@@ -122,7 +123,7 @@ class AuthPageScaffold extends StatelessWidget {
                         ),
                       ),
                       icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-                      label: const Text('Retour'),
+                      label: Text(AppLocalizations.of(context).backButton),
                     ),
                   ),
                 ],

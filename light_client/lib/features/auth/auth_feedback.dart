@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import 'auth_scope.dart';
 import 'auth_service_exception.dart';
@@ -41,7 +42,11 @@ class _AuthFeedbackState extends State<AuthFeedback> {
       );
     } else if (auth.hasLoggedOutNotice) {
       auth.consumeLoggedOutNotice();
-      _open('Vous avez été déconnecté.', PixelAlertType.success, () {});
+      _open(
+        AppLocalizations.of(context).loggedOutMessage,
+        PixelAlertType.success,
+        () {},
+      );
     }
   }
 
@@ -61,6 +66,7 @@ class _AuthFeedbackState extends State<AuthFeedback> {
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
+    final l10n = AppLocalizations.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingAlert());
     if (!auth.isBusy) return const SizedBox.shrink();
     return Column(
@@ -70,10 +76,10 @@ class _AuthFeedbackState extends State<AuthFeedback> {
         const SizedBox(height: 12),
         Text(
           auth.isSigningOut
-              ? 'Déconnexion en cours…'
+              ? l10n.signingOutProgress
               : auth.isRegistering
-              ? 'Création du compte en cours…'
-              : 'Connexion en cours…',
+              ? l10n.registeringProgress
+              : l10n.loggingInProgress,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
@@ -87,43 +93,32 @@ class _AuthFeedbackState extends State<AuthFeedback> {
       code == AuthErrorCode.sessionExpired;
 
   String _message(AuthServiceException error) {
+    final l10n = AppLocalizations.of(context);
     final message = switch (error.code) {
-      AuthErrorCode.sessionInterrupted =>
-        'Session interrompue. Reconnectez-vous lorsque le réseau est disponible. '
-            'La libération du compte peut prendre environ 50 secondes.',
-      AuthErrorCode.sessionRevoked =>
-        'Votre session a été reprise sur un autre appareil.',
-      AuthErrorCode.sessionExpired =>
-        'Votre session a expiré. Veuillez vous reconnecter.',
-      AuthErrorCode.invalidCredentials =>
-        'Pseudonyme, courriel ou mot de passe incorrect.',
-      AuthErrorCode.alreadyLoggedIn =>
-        'Ce compte est déjà connecté sur un autre appareil. Déconnectez-le avant de continuer.',
-      AuthErrorCode.emailNotConfirmed =>
-        'Confirmez votre courriel avant de vous connecter.',
-      AuthErrorCode.profileUnavailable =>
-        'Le profil de ce compte est indisponible.',
-      AuthErrorCode.networkError =>
-        'Impossible de joindre le service. Vérifiez votre connexion.',
-      AuthErrorCode.invalidEmail => 'Le courriel est invalide.',
-      AuthErrorCode.invalidUsername =>
-        'Le pseudonyme doit contenir de 3 à 15 caractères.',
-      AuthErrorCode.invalidPassword =>
-        'Le mot de passe ne respecte pas les règles demandées.',
-      AuthErrorCode.passwordMismatch =>
-        'Les mots de passe ne correspondent pas.',
-      AuthErrorCode.invalidAvatar => 'Choisissez un avatar.',
-      AuthErrorCode.emailAlreadyUsed => 'Ce courriel est déjà utilisé.',
-      AuthErrorCode.usernameAlreadyUsed => 'Ce pseudonyme est déjà utilisé.',
-      AuthErrorCode.profileCreationFailed => 'Le profil n’a pas pu être créé.',
-      AuthErrorCode.avatarUploadFailed => 'La photo n’a pas pu être envoyée.',
-      _ => 'L’opération n’a pas pu être terminée. Veuillez réessayer.',
+      AuthErrorCode.sessionInterrupted => l10n.errorSessionInterrupted,
+      AuthErrorCode.sessionRevoked => l10n.errorSessionRevoked,
+      AuthErrorCode.sessionExpired => l10n.errorSessionExpired,
+      AuthErrorCode.invalidCredentials => l10n.errorInvalidCredentials,
+      AuthErrorCode.alreadyLoggedIn => l10n.errorAlreadyLoggedIn,
+      AuthErrorCode.emailNotConfirmed => l10n.errorEmailNotConfirmed,
+      AuthErrorCode.profileUnavailable => l10n.errorProfileUnavailable,
+      AuthErrorCode.networkError => l10n.errorNetworkError,
+      AuthErrorCode.invalidEmail => l10n.errorInvalidEmail,
+      AuthErrorCode.invalidUsername => l10n.errorInvalidUsername,
+      AuthErrorCode.invalidPassword => l10n.errorInvalidPassword,
+      AuthErrorCode.passwordMismatch => l10n.errorPasswordMismatch,
+      AuthErrorCode.invalidAvatar => l10n.errorInvalidAvatar,
+      AuthErrorCode.emailAlreadyUsed => l10n.errorEmailAlreadyUsed,
+      AuthErrorCode.usernameAlreadyUsed => l10n.errorUsernameAlreadyUsed,
+      AuthErrorCode.profileCreationFailed => l10n.errorProfileCreationFailed,
+      AuthErrorCode.avatarUploadFailed => l10n.errorAvatarUploadFailed,
+      _ => l10n.errorGeneric,
     };
     if (error is RegistrationException && error.accountMayExist) {
-      return '$message Un compte incomplet peut subsister. Contactez l’équipe avant de réessayer l’inscription.';
+      return '$message${l10n.accountMayExistSuffix}';
     }
     return error.cleanupCode == null
         ? message
-        : '$message La fermeture de la session n’a pas pu être confirmée.';
+        : '$message${l10n.cleanupFailedSuffix}';
   }
 }

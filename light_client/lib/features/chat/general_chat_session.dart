@@ -10,6 +10,17 @@ import 'chat_service.dart';
 
 const generalChannelId = 'general';
 
+/// Presentation and translated messages belong to the UI — see
+/// chat_shell.dart's mapping to AppLocalizations.
+enum ChatSessionErrorCode {
+  sessionUnavailable,
+  disconnected,
+  connectFailed,
+  joinRejected,
+  connectRetryFailed,
+  notResponding,
+}
+
 /// Mirrors the heavy client's authenticated general-channel subscription.
 /// The game socket is shared with party chat; presence monitoring remains separate.
 class GeneralChatSession extends ChangeNotifier {
@@ -27,7 +38,7 @@ class GeneralChatSession extends ChangeNotifier {
   String? username;
   ChatService? chat;
   bool joined = false;
-  String? error;
+  ChatSessionErrorCode? error;
   int _generation = 0;
   bool _disposed = false;
 
@@ -56,17 +67,17 @@ class GeneralChatSession extends ChangeNotifier {
 
       // Do not open a connection if the local SDK no longer has a token.
       if (_auth.accessToken == null) {
-        error = 'Session indisponible. Reconnectez-vous.';
+        error = ChatSessionErrorCode.sessionUnavailable;
       } else {
         chat!.start(generalChannelId);
         listen('connect', (_) => _join());
         listen(
           'disconnect',
-          (_) => _unavailable('Connexion au chat interrompue.'),
+          (_) => _unavailable(ChatSessionErrorCode.disconnected),
         );
         listen(
           'connect_error',
-          (_) => _unavailable('Impossible de joindre le chat.'),
+          (_) => _unavailable(ChatSessionErrorCode.connectFailed),
         );
         listen(SocketEvents.generalChannelJoined, (_) {
           if (_joinTimeout == null || !_socket.connected) return;
@@ -78,7 +89,7 @@ class GeneralChatSession extends ChangeNotifier {
         });
         listen(
           SocketEvents.generalChannelJoinRejected,
-          (_) => _unavailable('Accès au chat refusé. Reconnectez-vous.'),
+          (_) => _unavailable(ChatSessionErrorCode.joinRejected),
         );
         unawaited(retry());
       }
@@ -98,7 +109,7 @@ class GeneralChatSession extends ChangeNotifier {
       await _socket.connect();
     } catch (_) {
       if (!_disposed && generation == _generation) {
-        _unavailable('Impossible de joindre le chat. Réessayez.');
+        _unavailable(ChatSessionErrorCode.connectRetryFailed);
       }
     }
   }
@@ -110,17 +121,17 @@ class GeneralChatSession extends ChangeNotifier {
     error = null;
     _joinTimeout?.cancel();
     _joinTimeout = Timer(const Duration(seconds: 10), () {
-      _unavailable('Le chat ne répond pas. Réessayez.');
+      _unavailable(ChatSessionErrorCode.notResponding);
     });
     _socket.emit(SocketEvents.joinGeneralChannel, {'accessToken': token});
     notifyListeners();
   }
 
-  void _unavailable(String message) {
+  void _unavailable(ChatSessionErrorCode code) {
     _joinTimeout?.cancel();
     _joinTimeout = null;
     joined = false;
-    error = message;
+    error = code;
     notifyListeners();
   }
 
