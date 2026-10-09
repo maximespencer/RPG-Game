@@ -1,209 +1,213 @@
 .profile-picture-field {
-  width: 100%;
-  text-align: left;
+    width: 100%;
+    text-align: left;
 }
 
 .profile-picture-field-label {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--light-gray);
-  margin-bottom: 8px;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--light-gray);
+    margin-bottom: 8px;
 }
 
 .required-flag {
-  color: var(--warning-pink);
-  font-weight: 700;
-  font-size: 0.78rem;
+    color: var(--warning-pink);
+    font-weight: 700;
+    font-size: 0.78rem;
 }
 
 .profile-picture-trigger {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 2px solid rgba(99, 100, 99, 0.4);
-  border-radius: 10px;
-  color: var(--white);
-  font-family: var(--font-text);
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: border-color 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(99, 100, 99, 0.4);
+    border-radius: 10px;
+    color: var(--white);
+    font-family: var(--font-text);
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
 
-  &:hover,
-  &:focus-visible {
-    border-color: var(--mid-blue);
-  }
+    &:hover,
+    &:focus-visible {
+        border-color: var(--mid-blue);
+    }
 }
 
 .profile-picture-preview {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
 }
 
 .profile-picture-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--light-gray);
-  font-family: var(--font-pixel);
-  font-size: 0.9rem;
-  flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--light-gray);
+    font-family: var(--font-pixel);
+    font-size: 0.9rem;
+    flex-shrink: 0;
 }
 
 .profile-picture-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
 }
 
 .profile-picture-modal {
-  width: 100%;
-  max-width: 420px;
-  max-height: 85vh;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 24px;
-  background: rgba(20, 20, 40, 0.95);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(99, 100, 99, 0.4);
-  border-radius: 15px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  text-align: center;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 24px;
+    background: rgba(20, 20, 40, 0.95);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(99, 100, 99, 0.4);
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    text-align: center;
 }
 
 .profile-picture-title {
-  font-family: var(--font-pixel);
-  font-size: 1rem;
-  color: var(--white);
-  margin: 0 0 20px;
+    font-family: var(--font-pixel);
+    font-size: 1rem;
+    color: var(--white);
+    margin: 0 0 20px;
 }
 
 .gallery {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  justify-items: center;
-  margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    justify-items: center;
+    margin-bottom: 20px;
 }
 
 .picture-item {
-  padding: 0;
-  background: none;
-  font: inherit;
+    padding: 0;
+    background: none;
+    font: inherit;
 
-  &:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 2px;
-  }
-
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  overflow: hidden;
-  cursor: pointer;
-  position: relative;
-  border: 3px solid transparent;
-  transition: all 0.2s ease;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.2s ease;
-  }
-
-  &:hover img { transform: scale(1.1); }
-
-  &.is-selected {
-    border-color: #00aaff;
-    box-shadow: 0 0 10px 2px #00aaff;
-    transform: scale(1.05);
-  }
-
-  &.taken {
-    pointer-events: none;
-    img {
-      filter: grayscale(100%) brightness(0.6);
-      opacity: 0.5;
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
     }
-  }
 
-  &.is-selected.taken {
-    filter: none;
-    opacity: 1;
-    border-color: #00aaff;
-    box-shadow: 0 0 10px 2px #00aaff;
-  }
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    border: 3px solid transparent;
+    transition: all 0.2s ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.2s ease;
+    }
+
+    &:hover img {
+        transform: scale(1.1);
+    }
+
+    &.is-selected {
+        border-color: #00aaff;
+        box-shadow: 0 0 10px 2px #00aaff;
+        transform: scale(1.05);
+    }
+
+    &.taken {
+        pointer-events: none;
+        img {
+            filter: grayscale(100%) brightness(0.6);
+            opacity: 0.5;
+        }
+    }
+
+    &.is-selected.taken {
+        filter: none;
+        opacity: 1;
+        border-color: #00aaff;
+        box-shadow: 0 0 10px 2px #00aaff;
+    }
 }
 
 .profile-picture-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .profile-picture-import-button {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  font-family: var(--font-text);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--white);
-  padding: 10px 20px;
-  border: 2px solid rgba(99, 100, 99, 0.4);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  cursor: pointer;
-  transition: border-color 0.2s ease;
-  margin-bottom: 12px;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: var(--font-text);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--white);
+    padding: 10px 20px;
+    border: 2px solid rgba(99, 100, 99, 0.4);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+    margin-bottom: 12px;
 
-  &:hover,
-  &:focus-visible {
-    border-color: var(--mid-blue);
-  }
+    &:hover,
+    &:focus-visible {
+        border-color: var(--mid-blue);
+    }
 }
 
 .profile-picture-modal-close {
-  font-family: var(--font-text);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--light-blue);
-  padding: 8px 20px;
-  border: 2px solid var(--mid-blue);
-  border-radius: 8px;
-  background: rgba(67, 97, 238, 0.15);
-  cursor: pointer;
-  transition: all 0.2s ease;
+    font-family: var(--font-text);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--light-blue);
+    padding: 8px 20px;
+    border: 2px solid var(--mid-blue);
+    border-radius: 8px;
+    background: rgba(67, 97, 238, 0.15);
+    cursor: pointer;
+    transition: all 0.2s ease;
 
-  &:hover {
-    box-shadow: 0 0 10px var(--mid-blue), 0 0 20px var(--mid-blue);
-  }
+    &:hover {
+        box-shadow:
+            0 0 10px var(--mid-blue),
+            0 0 20px var(--mid-blue);
+    }
 }

@@ -1,69 +1,60 @@
 @if (username$ | async; as username) {
-  <div class="chat-shell">
+<div class="chat-shell">
     <div class="chat-drawer" [class.open]="isExpanded">
-      <button
-        type="button"
-        class="chat-tab"
-        [class.active]="isExpanded"
-        (click)="toggleExpanded()"
-        [attr.aria-label]="isExpanded ? 'Fermer le chat' : 'Ouvrir le chat'"
-      >
-        <mat-icon>{{ isExpanded ? 'chevron_right' : 'forum' }}</mat-icon>
-      </button>
+        <button
+            type="button"
+            class="chat-tab"
+            [class.active]="isExpanded"
+            (click)="toggleExpanded()"
+            [attr.aria-label]="(isExpanded ? 'chat.close' : 'chat.open') | translate"
+        >
+            <mat-icon>{{ isExpanded ? 'chevron_right' : 'forum' }}</mat-icon>
+        </button>
 
-      <div class="chat-panel">
-        <div class="panel-header">
-          @if (partyRoomId) {
-            <div class="channel-tabs">
-              <button
-                type="button"
-                class="channel-tab general-tab"
-                [class.active]="activeChannel === 'general'"
-                (click)="selectChannel('general')"
-              >
-                <mat-icon>public</mat-icon>
-                <span>Général</span>
-              </button>
-              <button
-                type="button"
-                class="channel-tab party-tab"
-                [class.active]="activeChannel === 'party'"
-                (click)="selectChannel('party')"
-              >
-                <mat-icon>groups</mat-icon>
-                <span>Partie</span>
-              </button>
+        <div class="chat-panel">
+            <div class="panel-header">
+                @if (partyRoomId) {
+                <div class="channel-tabs">
+                    <button
+                        type="button"
+                        class="channel-tab general-tab"
+                        [class.active]="activeChannel === 'general'"
+                        (click)="selectChannel('general')"
+                    >
+                        <mat-icon>public</mat-icon>
+                        <span>{{ 'chat.general' | translate }}</span>
+                    </button>
+                    <button type="button" class="channel-tab party-tab" [class.active]="activeChannel === 'party'" (click)="selectChannel('party')">
+                        <mat-icon>groups</mat-icon>
+                        <span>{{ 'chat.party' | translate }}</span>
+                    </button>
+                </div>
+                } @else {
+                <div class="channel-tabs channel-tabs--single">
+                    <span class="single-channel-label">
+                        <mat-icon>public</mat-icon>
+                        {{ 'chat.general' | translate }}
+                    </span>
+                </div>
+                }
             </div>
-          } @else {
-            <div class="channel-tabs channel-tabs--single">
-              <span class="single-channel-label">
-                <mat-icon>public</mat-icon>
-                Général
-              </span>
+
+            <div class="channel-view" [hidden]="partyRoomId !== null && activeChannel !== 'general'">
+                <app-chatbox
+                    class="general-chat"
+                    [roomId]="generalChannelId"
+                    [playerName]="username"
+                    [disabled]="!(isJoined$ | async)"
+                    [showJournal]="false"
+                ></app-chatbox>
             </div>
-          }
-        </div>
 
-        <div class="channel-view" [hidden]="partyRoomId !== null && activeChannel !== 'general'">
-          <app-chatbox
-            class="general-chat"
-            [roomId]="generalChannelId"
-            [playerName]="username"
-            [disabled]="!(isJoined$ | async)"
-            [showJournal]="false"
-          ></app-chatbox>
+            @if (partyRoomId) {
+            <div class="channel-view" [hidden]="activeChannel !== 'party'">
+                <app-chatbox class="party-chat" [roomId]="partyRoomId" [isJournalActive]="!!(isInGame$ | async)"></app-chatbox>
+            </div>
+            }
         </div>
-
-        @if (partyRoomId) {
-          <div class="channel-view" [hidden]="activeChannel !== 'party'">
-            <app-chatbox
-              class="party-chat"
-              [roomId]="partyRoomId"
-              [isJournalActive]="!!(isInGame$ | async)"
-            ></app-chatbox>
-          </div>
-        }
-      </div>
     </div>
-  </div>
+</div>
 }

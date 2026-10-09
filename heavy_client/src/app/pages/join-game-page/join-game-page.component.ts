@@ -9,49 +9,47 @@ import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { Game } from '@common/interfaces/game.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'app-join-game-page',
-  imports: [PageHeaderComponent, CommonModule, AlertComponent],
-  templateUrl: './join-game-page.component.html',
-  styleUrl: './join-game-page.component.scss'
+    selector: 'app-join-game-page',
+    imports: [PageHeaderComponent, CommonModule, AlertComponent, TranslatePipe],
+    templateUrl: './join-game-page.component.html',
+    styleUrl: './join-game-page.component.scss',
 })
 export class JoinGamePageComponent implements OnInit {
-  availableGames: Game[] = [];
-  private destroyRef = inject(DestroyRef);
+    availableGames: Game[] = [];
+    private destroyRef = inject(DestroyRef);
 
-  protected alertMessage: AlertMessage | null = null;
-  protected alertType: AlertType = AlertType.Info;
+    protected alertMessage: AlertMessage | null = null;
+    protected alertType: AlertType = AlertType.Info;
 
-  constructor(
-    private readonly router: Router,
-    private readonly joinGameSocketService: JoinGameSocketService,
-    private readonly alertService: AlertService,
-  ) {}
+    constructor(
+        private readonly router: Router,
+        private readonly joinGameSocketService: JoinGameSocketService,
+        private readonly alertService: AlertService,
+    ) {}
 
-  ngOnInit(): void {
-    this.alertService.alertMessage$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(msg => (this.alertMessage = msg));
+    ngOnInit(): void {
+        this.alertService.alertMessage$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((msg) => (this.alertMessage = msg));
 
-    this.alertService.alertType$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(type => (this.alertType = type));
+        this.alertService.alertType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((type) => (this.alertType = type));
 
-    this.joinGameSocketService.getUnlockedGames()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (games) => {
-          this.availableGames = games;
-          if (games.length === 0) {
-            this.alertService.showAlert(AlertMessage.NoGames, AlertType.Info);
-          }
-        },
-        error: (err) => this.alertService.showAlert(err.message, AlertType.Error),
-      });
-  }
+        this.joinGameSocketService
+            .getUnlockedGames()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (games) => {
+                    this.availableGames = games;
+                    if (games.length === 0) {
+                        this.alertService.showAlert(AlertMessage.NoGames, AlertType.Info);
+                    }
+                },
+                error: (err) => this.alertService.showAlert(err.message, AlertType.Error),
+            });
+    }
 
-  joinRoom(game: Game): void {
-    this.router.navigate(['/join/form', game.roomId, game.maxPlayers]);
-  }
+    joinRoom(game: Game): void {
+        this.router.navigate(['/join/form', game.roomId, game.maxPlayers]);
+    }
 }

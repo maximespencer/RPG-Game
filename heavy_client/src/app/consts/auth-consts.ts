@@ -5,4 +5,3 @@ export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 // RFC 5321 max length of an email address.
 export const EMAIL_MAX_LENGTH = 254;
-export const DELETE_CONFIRMATION_KEYWORD = 'SUPPRIMER';

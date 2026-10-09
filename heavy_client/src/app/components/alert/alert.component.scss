@@ -1,69 +1,69 @@
 @import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap');
 
 .alert {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 500px;
-  max-width: 700px;
-  padding: 14px 20px;
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 500px;
+    max-width: 700px;
+    padding: 14px 20px;
 
-  font-family: 'Pixelify Sans', sans-serif;
-  font-size: 16px;
-  font-weight: 700;
-  text-align: center;
+    font-family: 'Pixelify Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
 
-  border: 3px solid var(--black);
-  box-shadow: 6px 6px 0 var(--black);
-  border-radius: 0;
+    border: 3px solid var(--black);
+    box-shadow: 6px 6px 0 var(--black);
+    border-radius: 0;
 
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 
-  z-index: 9999;
-  transition: all 0.2s ease;
+    z-index: 9999;
+    transition: all 0.2s ease;
 }
 
 .alert:hover {
-  transform: translateX(-50%) translateY(-2px);
-  box-shadow: 4px 4px 0 var(--black);
+    transform: translateX(-50%) translateY(-2px);
+    box-shadow: 4px 4px 0 var(--black);
 }
 
 .alert.error {
-  background-color: #a71100;
-  color: #e7e7e7;
+    background-color: #a71100;
+    color: #e7e7e7;
 }
 
 .alert.success {
-  background-color: var(--mid-blue);
-  color: var(--white);
+    background-color: var(--mid-blue);
+    color: var(--white);
 }
 
 .alert.info {
-  background-color: var(--purple);
-  color: var(--white);
+    background-color: var(--purple);
+    color: var(--white);
 }
 
 .alert.warning {
-  background-color: var(--yellow);
-  color: var(--black);
+    background-color: var(--yellow);
+    color: var(--black);
 }
 
 .close-btn {
-  background: transparent;
-  border: 3px solid var(--black);
-  box-shadow: 3px 3px 0 var(--black);
-  font-family: 'Pixelify Sans', sans-serif;
-  font-weight: 700;
-  font-size: 18px;
-  padding: 2px 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+    background: transparent;
+    border: 3px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    font-family: 'Pixelify Sans', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    padding: 2px 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
 }
 
 .close-btn:hover {
-  transform: translate(1.5px, 1.5px);
-  box-shadow: 0 0 0 var(--black);
+    transform: translate(1.5px, 1.5px);
+    box-shadow: 0 0 0 var(--black);
 }

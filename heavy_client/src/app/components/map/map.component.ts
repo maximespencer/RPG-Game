@@ -10,67 +10,68 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
 import { Map } from '@common/interfaces/map.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
 
 @Component({
-  selector: 'app-map',
-  imports: [CommonModule, MatIconModule, DestructiveDialogComponent, AlertComponent],
-  templateUrl: './map.component.html',
-  styleUrl: './map.component.scss'
+    selector: 'app-map',
+    imports: [CommonModule, MatIconModule, DestructiveDialogComponent, AlertComponent, TranslatePipe],
+    templateUrl: './map.component.html',
+    styleUrl: './map.component.scss',
 })
 export class MapComponent implements OnInit, OnDestroy {
-  @Input() map!: Map;
-  @Output() toggle = new EventEmitter<string>();
-  @Output() delete = new EventEmitter<string>();
+    @Input() map!: Map;
+    @Output() toggle = new EventEmitter<string>();
+    @Output() delete = new EventEmitter<string>();
 
-  showDialog = false;
-  alertMessage: AlertMessage | null = null;
-  alertType: AlertType = AlertType.Error;
+    showDialog = false;
+    alertMessage: AlertMessage | null = null;
+    alertType: AlertType = AlertType.Error;
 
-  private destroy$ = new Subject<void>();
+    private destroy$ = new Subject<void>();
 
-  constructor(
-    private mapStorageService: MapStorageService,
-    private router: Router,
-    private alertService: AlertService
-  ) {}
+    constructor(
+        private mapStorageService: MapStorageService,
+        private router: Router,
+        private alertService: AlertService,
+    ) {}
 
-  ngOnInit(): void {
-    this.alertService.alertMessage$.pipe(takeUntil(this.destroy$)).subscribe((msg) => (this.alertMessage = msg));
-    this.alertService.alertType$.pipe(takeUntil(this.destroy$)).subscribe((type) => (this.alertType = type));
-  }
+    ngOnInit(): void {
+        this.alertService.alertMessage$.pipe(takeUntil(this.destroy$)).subscribe((msg) => (this.alertMessage = msg));
+        this.alertService.alertType$.pipe(takeUntil(this.destroy$)).subscribe((type) => (this.alertType = type));
+    }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+    }
 
-  onToggle(): void {
-    this.toggle.emit(this.map._id);
-  }
+    onToggle(): void {
+        this.toggle.emit(this.map._id);
+    }
 
-  onDelete(): void {
-    this.showDialog = true;
-  }
+    onDelete(): void {
+        this.showDialog = true;
+    }
 
-  handleDialogOk() {
-    this.showDialog = false;
-    this.delete.emit(this.map._id);
-  }
+    handleDialogOk() {
+        this.showDialog = false;
+        this.delete.emit(this.map._id);
+    }
 
-  handleDialogCancel() {
-    this.showDialog = false;
-  }
+    handleDialogCancel() {
+        this.showDialog = false;
+    }
 
-  onMapClick() {
-    this.mapStorageService.fetchMap(this.map._id).subscribe({
-      next: () => {
-        sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
-        this.router.navigate([`/edition/${this.map._id}`]);
-      },
-      error: () => {
-        this.alertService.showAlert(AlertMessage.MapNotFound, AlertType.Error);
-      }
-    });
-  }
+    onMapClick() {
+        this.mapStorageService.fetchMap(this.map._id).subscribe({
+            next: () => {
+                sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+                this.router.navigate([`/edition/${this.map._id}`]);
+            },
+            error: () => {
+                this.alertService.showAlert(AlertMessage.MapNotFound, AlertType.Error);
+            },
+        });
+    }
 }

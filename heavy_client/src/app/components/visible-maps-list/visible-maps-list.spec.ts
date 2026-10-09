@@ -10,101 +10,101 @@ import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps
 import { BoardSize } from '@common/enums/board-size.enum';
 import { Map } from '@common/interfaces/map.interface';
 import { mockMaps } from '@common/mocks/map-mocks';
+import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
 import { VisibleMapsComponent } from './visible-maps-list';
 
 describe('VisibleMapsComponent', () => {
-  let component: VisibleMapsComponent;
-  let fixture: ComponentFixture<VisibleMapsComponent>;
-  let mockGameListService: jasmine.SpyObj<VisibleMapsService>;
-  let mockSocketService: jasmine.SpyObj<MapSocketService>;
-  let mockAlertService: jasmine.SpyObj<AlertService>;
-  let mapsUpdated$: Subject<Map[]>;
+    let component: VisibleMapsComponent;
+    let fixture: ComponentFixture<VisibleMapsComponent>;
+    let mockGameListService: jasmine.SpyObj<VisibleMapsService>;
+    let mockSocketService: jasmine.SpyObj<MapSocketService>;
+    let mockAlertService: jasmine.SpyObj<AlertService>;
+    let mapsUpdated$: Subject<Map[]>;
 
-  beforeEach(async () => {
-    mockGameListService = jasmine.createSpyObj('GameListService', ['fetchVisibleMaps']);
-    mapsUpdated$ = new Subject<Map[]>();
-    mockSocketService = jasmine.createSpyObj('MapSocketService', ['listenMapsUpdated', 'disconnect']);
-    mockSocketService.listenMapsUpdated.and.returnValue(mapsUpdated$.asObservable());
-    mockAlertService = jasmine.createSpyObj('AlertService', ['showAlert'], {
-      alertMessage$: of(null),
-      alertType$: of(AlertType.Info)
+    beforeEach(async () => {
+        mockGameListService = jasmine.createSpyObj('GameListService', ['fetchVisibleMaps']);
+        mapsUpdated$ = new Subject<Map[]>();
+        mockSocketService = jasmine.createSpyObj('MapSocketService', ['listenMapsUpdated', 'disconnect']);
+        mockSocketService.listenMapsUpdated.and.returnValue(mapsUpdated$.asObservable());
+        mockAlertService = jasmine.createSpyObj('AlertService', ['showAlert'], {
+            alertMessage$: of(null),
+            alertType$: of(AlertType.Info),
+        });
+
+        await TestBed.configureTestingModule({
+            imports: [VisibleMapsComponent, CommonModule],
+            providers: [
+                { provide: VisibleMapsService, useValue: mockGameListService },
+                { provide: MapSocketService, useValue: mockSocketService },
+                { provide: AlertService, useValue: mockAlertService },
+                provideTranslateService(),
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(VisibleMapsComponent);
+        component = fixture.componentInstance;
     });
 
-    await TestBed.configureTestingModule({
-      imports: [VisibleMapsComponent, CommonModule],
-      providers: [
-        { provide: VisibleMapsService, useValue: mockGameListService },
-        { provide: MapSocketService, useValue: mockSocketService },
-        { provide: AlertService, useValue: mockAlertService }
-      ]
-    }).compileComponents();
+    it('should create', () => {
+        expect(component).toBeTruthy();
+    });
 
-    fixture = TestBed.createComponent(VisibleMapsComponent);
-    component = fixture.componentInstance;
-  });
+    it('should fetch maps on init', () => {
+        mockGameListService.fetchVisibleMaps.and.returnValue(of(mockMaps));
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+        component.ngOnInit();
 
-  it('should fetch maps on init', () => {
-    mockGameListService.fetchVisibleMaps.and.returnValue(of(mockMaps));
+        expect(mockGameListService.fetchVisibleMaps).toHaveBeenCalled();
+        expect(component.gameList).toEqual(mockMaps);
+    });
 
-    component.ngOnInit();
+    it('should show alert when no maps available', () => {
+        mockGameListService.fetchVisibleMaps.and.returnValue(of([]));
 
-    expect(mockGameListService.fetchVisibleMaps).toHaveBeenCalled();
-    expect(component.gameList).toEqual(mockMaps);
-  });
+        component.ngOnInit();
 
-  it('should show alert when no maps available', () => {
-    mockGameListService.fetchVisibleMaps.and.returnValue(of([]));
+        expect(mockAlertService.showAlert).toHaveBeenCalledWith(AlertMessage.NoMapsAvailable, AlertType.Info);
+    });
 
-    component.ngOnInit();
+    it('should handle error when fetching maps', () => {
+        mockGameListService.fetchVisibleMaps.and.returnValue(throwError(() => new Error(MapErrorResponses.ServerProblem)));
 
-    expect(mockAlertService.showAlert)
-      .toHaveBeenCalledWith(AlertMessage.NoMapsAvailable, AlertType.Info);
-  });
+        component.ngOnInit();
 
-  it('should handle error when fetching maps', () => {
-    mockGameListService.fetchVisibleMaps.and.returnValue(throwError(() => new Error(MapErrorResponses.ServerProblem)));
+        expect(mockGameListService.fetchVisibleMaps).toHaveBeenCalled();
+        expect(mockAlertService.showAlert).toHaveBeenCalledWith(AlertMessage.MapFetchError, AlertType.Error);
+    });
 
-    component.ngOnInit();
+    it('should update gameList when socket emits new maps', () => {
+        mockGameListService.fetchVisibleMaps.and.returnValue(of([]));
 
-    expect(mockGameListService.fetchVisibleMaps).toHaveBeenCalled();
-    expect(mockAlertService.showAlert)
-      .toHaveBeenCalledWith(AlertMessage.MapFetchError, AlertType.Error);
-  });
+        component.ngOnInit();
+        mapsUpdated$.next(mockMaps);
 
-  it('should update gameList when socket emits new maps', () => {
-    mockGameListService.fetchVisibleMaps.and.returnValue(of([]));
+        const expected = mockMaps.filter((map) => map.isVisible);
+        expect(component.gameList).toEqual(expected);
+    });
 
-    component.ngOnInit();
-    mapsUpdated$.next(mockMaps);
+    it('should call disconnect on ngOnDestroy', () => {
+        component.ngOnDestroy();
+        expect(mockSocketService.disconnect).toHaveBeenCalled();
+    });
 
-    const expected = mockMaps.filter(map => map.isVisible);
-    expect(component.gameList).toEqual(expected);
-  });
+    it('should set sessionStorage and navigate to form when goToForm is called', () => {
+        const setItemSpy = spyOn(sessionStorage, 'setItem');
 
-  it('should call disconnect on ngOnDestroy', () => {
-    component.ngOnDestroy();
-    expect(mockSocketService.disconnect).toHaveBeenCalled();
-  });
+        // Accessing a private Router instance for testing purposes.
+        // Type `any` is used intentionally here to bypass TypeScript’s visibility restrictions
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const navigateSpy = spyOn((component as any).router, 'navigate');
 
-  it('should set sessionStorage and navigate to form when goToForm is called', () => {
-    const setItemSpy = spyOn(sessionStorage, 'setItem');
+        const gameId = '1';
+        const size = BoardSize.Small;
+        const maxPlayers = 2;
+        component.goToForm(gameId, size);
 
-    // Accessing a private Router instance for testing purposes.
-    // Type `any` is used intentionally here to bypass TypeScript’s visibility restrictions
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const navigateSpy = spyOn((component as any).router, 'navigate');
-
-    const gameId = '1';
-    const size = BoardSize.Small;
-    const maxPlayers = 2;
-    component.goToForm(gameId, size);
-
-    expect(setItemSpy).toHaveBeenCalledWith(SessionStorageKeys.FromInitialPage, 'true');
-    expect(navigateSpy).toHaveBeenCalledWith(['/creation/form', gameId, maxPlayers]);
-  });
+        expect(setItemSpy).toHaveBeenCalledWith(SessionStorageKeys.FromInitialPage, 'true');
+        expect(navigateSpy).toHaveBeenCalledWith(['/creation/form', gameId, maxPlayers]);
+    });
 });

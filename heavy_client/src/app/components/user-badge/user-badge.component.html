@@ -1,14 +1,19 @@
 @if (currentUser$ | async; as user) {
-  <div class="user-badge">
+<div class="user-badge">
     <button class="user-identity" (click)="goToAccount()">
-      <img [src]="avatarUrl(user)" alt="Avatar" class="user-avatar" />
-      <span class="user-name">{{ user.username }}</span>
+        <img [src]="avatarUrl(user)" alt="Avatar" class="user-avatar" />
+        <span class="user-name">{{ user.username }}</span>
     </button>
-    <button class="settings-button" (click)="goToPreferences()" title="Paramètres" aria-label="Paramètres">
-      <mat-icon>settings</mat-icon>
+    <button
+        class="settings-button"
+        (click)="goToPreferences()"
+        [title]="'common.settings' | translate"
+        [attr.aria-label]="'common.settings' | translate"
+    >
+        <mat-icon>settings</mat-icon>
     </button>
-    <button class="logout-button" (click)="logout()" title="Se déconnecter">
-      <mat-icon>logout</mat-icon>
+    <button class="logout-button" (click)="logout()" [title]="'common.logout' | translate">
+        <mat-icon>logout</mat-icon>
     </button>
-  </div>
+</div>
 }

@@ -9,53 +9,45 @@ import { ObjectItemService } from '@app/services/object-item-services/object-ite
 import { objectItems } from '@common/constants/object-items.consts';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { ObjectItem } from '@common/interfaces/object.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 @Component({
-  selector: 'app-object-palette',
-  standalone: true,
-  imports: [
-    ToolboxTitleComponent,
-    MatTooltipModule,
-    DragDropModule,
-    ObjectItemComponent,
-    MatBadgeModule
-  ],
-  templateUrl: './object-palette.component.html',
-  styleUrl: './object-palette.component.scss'
+    selector: 'app-object-palette',
+    standalone: true,
+    imports: [ToolboxTitleComponent, MatTooltipModule, DragDropModule, ObjectItemComponent, MatBadgeModule, TranslatePipe],
+    templateUrl: './object-palette.component.html',
+    styleUrl: './object-palette.component.scss',
 })
 export class ObjectPaletteComponent implements OnInit, OnDestroy {
+    protected objectCounter: Map<ObjectType, number>;
+    protected objectItemList = objectItems;
+    protected objectType = ObjectType;
+    private objectCountSub: Subscription;
 
-  protected objectCounter: Map<ObjectType, number>;
-  protected objectItemList = objectItems;
-  protected objectType = ObjectType;
-  private objectCountSub: Subscription;
+    constructor(
+        private objectItemService: ObjectItemService,
+        private advancedEditorService: AdvancedEditorService,
+    ) {}
 
+    ngOnInit() {
+        this.objectCountSub = this.objectItemService.objectCounter$.subscribe((objectCounter) => {
+            this.objectCounter = objectCounter;
+        });
+    }
 
-  constructor(
-    private objectItemService: ObjectItemService,
-    private advancedEditorService: AdvancedEditorService) {}
+    ngOnDestroy() {
+        this.objectCountSub.unsubscribe();
+    }
 
-  ngOnInit() {
-    this.objectCountSub = this.objectItemService.objectCounter$.subscribe(objectCounter => {
-      this.objectCounter = objectCounter;
-    });
-  }
+    getObjectDescription(type: ObjectType): string {
+        return this.objectItemService.getObjectDescription(type);
+    }
 
-  ngOnDestroy() {
-    this.objectCountSub.unsubscribe();
-  }
-
-  getObjectDescription(type: ObjectType): string {
-    return this.objectItemService.getObjectDescription(type);
-  }
-
-  /**
-   * Handles item drop into toolbox from tile
-   */
-  protected onDrop(event: CdkDragDrop<ObjectItem[]>) {
-    this.advancedEditorService.handleDropBackInToolbox(event);
-  }
-
+    /**
+     * Handles item drop into toolbox from tile
+     */
+    protected onDrop(event: CdkDragDrop<ObjectItem[]>) {
+        this.advancedEditorService.handleDropBackInToolbox(event);
+    }
 }
-

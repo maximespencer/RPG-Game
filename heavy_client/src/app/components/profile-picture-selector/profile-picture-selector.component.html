@@ -1,59 +1,72 @@
 <div class="profile-picture-field">
-  <div class="profile-picture-field-label">
-    Avatar
-    @if (required && !selectedAvatar) {
-      <span class="required-flag">* obligatoire</span>
-    }
-  </div>
+    <div class="profile-picture-field-label">
+        {{ 'common.avatar' | translate }}
+        @if (required && !selectedAvatar) {
+        <span class="required-flag">{{ 'common.requiredFlag' | translate }}</span>
+        }
+    </div>
 
-  <button
-    type="button"
-    class="profile-picture-trigger"
-    (click)="openPicker()"
-    [attr.aria-label]="selectedAvatar || customPreviewUrl ? 'Changer d\'avatar' : 'Choisir un avatar'">
-    @if (customPreviewUrl) {
-      <img [src]="customPreviewUrl" alt="" class="profile-picture-preview" />
-    } @else if (selectedAvatar) {
-      <img [src]="selectedAvatar.avatar" alt="" class="profile-picture-preview" />
-    } @else {
-      <span class="profile-picture-placeholder" aria-hidden="true">?</span>
-    }
-    <span class="profile-picture-trigger-text">{{ selectedAvatar || customPreviewUrl ? "Changer d'avatar" : 'Choisir un avatar' }}</span>
-  </button>
+    <button
+        type="button"
+        class="profile-picture-trigger"
+        (click)="openPicker()"
+        [attr.aria-label]="(selectedAvatar || customPreviewUrl ? 'profilePicture.changeAvatar' : 'profilePicture.chooseAvatar') | translate"
+    >
+        @if (customPreviewUrl) {
+        <img [src]="customPreviewUrl" alt="" class="profile-picture-preview" />
+        } @else if (selectedAvatar) {
+        <img [src]="selectedAvatar.avatar" alt="" class="profile-picture-preview" />
+        } @else {
+        <span class="profile-picture-placeholder" aria-hidden="true">?</span>
+        }
+        <span class="profile-picture-trigger-text">{{
+            (selectedAvatar || customPreviewUrl ? 'profilePicture.changeAvatar' : 'profilePicture.chooseAvatar') | translate
+        }}</span>
+    </button>
 </div>
 
 <ng-template #pickerTemplate>
-  <div class="profile-picture-modal-overlay" (click)="closePicker()">
-    <div class="profile-picture-modal" appModal aria-label="Choisissez votre avatar" (modalEscape)="closePicker()" (click)="$event.stopPropagation()">
-      <h2 class="profile-picture-title">Choisissez votre avatar</h2>
+    <div class="profile-picture-modal-overlay" (click)="closePicker()">
+        <div
+            class="profile-picture-modal"
+            appModal
+            [attr.aria-label]="'profilePicture.chooseAvatarTitle' | translate"
+            (modalEscape)="closePicker()"
+            (click)="$event.stopPropagation()"
+        >
+            <h2 class="profile-picture-title">{{ 'profilePicture.chooseAvatarTitle' | translate }}</h2>
 
-      <div class="gallery">
-        @for (avatar of avatars; track avatar.avatar) {
-          <button
-            type="button"
-            class="picture-item"
-            [class.is-selected]="canBeSelected(avatar)"
-            [class.taken]="avatar.isTaken"
-            [disabled]="avatar.isTaken"
-            [attr.aria-pressed]="canBeSelected(avatar)"
-            aria-label="avatar"
-            (click)="selectAvatar(avatar)">
-            <img [src]="avatar.avatar" alt="" />
-          </button>
-        } @empty {
-          <p>Aucun avatar disponible.</p>
-        }
-      </div>
+            <div class="gallery">
+                @for (avatar of avatars; track avatar.avatar) {
+                <button
+                    type="button"
+                    class="picture-item"
+                    [class.is-selected]="canBeSelected(avatar)"
+                    [class.taken]="avatar.isTaken"
+                    [disabled]="avatar.isTaken"
+                    [attr.aria-pressed]="canBeSelected(avatar)"
+                    aria-label="avatar"
+                    (click)="selectAvatar(avatar)"
+                >
+                    <img [src]="avatar.avatar" alt="" />
+                </button>
+                } @empty {
+                <p>{{ 'profilePicture.noAvatarAvailable' | translate }}</p>
+                }
+            </div>
 
-      <input
-        #fileInput
-        type="file"
-        accept="image/png, image/jpeg, image/webp"
-        class="profile-picture-file-input"
-        (change)="onFileChange($event)" />
-      <button type="button" class="profile-picture-import-button" (click)="triggerFilePicker()">Importer une photo</button>
+            <input
+                #fileInput
+                type="file"
+                accept="image/png, image/jpeg, image/webp"
+                class="profile-picture-file-input"
+                (change)="onFileChange($event)"
+            />
+            <button type="button" class="profile-picture-import-button" (click)="triggerFilePicker()">
+                {{ 'profilePicture.importPhoto' | translate }}
+            </button>
 
-      <button type="button" class="profile-picture-modal-close" (click)="closePicker()">Fermer</button>
+            <button type="button" class="profile-picture-modal-close" (click)="closePicker()">{{ 'common.close' | translate }}</button>
+        </div>
     </div>
-  </div>
 </ng-template>

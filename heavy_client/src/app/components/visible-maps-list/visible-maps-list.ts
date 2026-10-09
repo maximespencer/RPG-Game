@@ -11,66 +11,64 @@ import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps
 import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-board.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { Map } from '@common/interfaces/map.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
-  selector: 'app-visible-maps-list',
-  imports: [AlertComponent],
-  templateUrl: './visible-maps-list.html',
-  styleUrl: './visible-maps-list.scss'
+    selector: 'app-visible-maps-list',
+    imports: [AlertComponent, TranslatePipe],
+    templateUrl: './visible-maps-list.html',
+    styleUrl: './visible-maps-list.scss',
 })
 export class VisibleMapsComponent implements OnInit, OnDestroy {
+    private readonly destroyRef = inject(DestroyRef);
+    gameList: Map[] = [];
+    alertMessage: AlertMessage | null = null;
+    alertType: AlertType = AlertType.Info;
 
-  private readonly destroyRef = inject(DestroyRef);
-  gameList: Map[] = [];
-  alertMessage: AlertMessage | null = null;
-  alertType: AlertType = AlertType.Info;
+    constructor(
+        private readonly gameListService: VisibleMapsService,
+        private readonly socketService: MapSocketService,
+        private readonly alertService: AlertService,
+        private router: Router,
+    ) {}
 
-  constructor(
-    private readonly gameListService: VisibleMapsService,
-    private readonly socketService: MapSocketService,
-    private readonly alertService: AlertService,
-    private router: Router
-  ) {}
+    ngOnInit(): void {
+        this.alertService.alertMessage$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((msg) => (this.alertMessage = msg));
+        this.alertService.alertType$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((type) => (this.alertType = type));
 
-  ngOnInit(): void {
-    this.alertService.alertMessage$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(msg => (this.alertMessage = msg));
-    this.alertService.alertType$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(type => (this.alertType = type));
+        this.onFetchVisibleMaps();
 
-    this.onFetchVisibleMaps();
+        this.socketService
+            .listenMapsUpdated()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((maps) => {
+                this.gameList = maps.filter((map) => map.isVisible);
+            });
+    }
 
-    this.socketService.listenMapsUpdated()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(maps => {
-        this.gameList = maps.filter(map => map.isVisible);
-      });
-  }
+    ngOnDestroy(): void {
+        this.socketService.disconnect();
+    }
 
-  ngOnDestroy(): void {
-    this.socketService.disconnect();
-  }
+    goToForm(gameId: string, size: number) {
+        sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+        const maxPlayers = MAX_PLAYERS_PER_BOARD_SIZE[size as BoardSize];
+        this.router.navigate(['/creation/form', gameId, maxPlayers]);
+    }
 
-  goToForm(gameId: string, size: number) {
-    sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
-    const maxPlayers = MAX_PLAYERS_PER_BOARD_SIZE[size as BoardSize];
-    this.router.navigate(['/creation/form', gameId, maxPlayers]);
-  }
+    private onFetchVisibleMaps() {
+        this.gameListService
+            .fetchVisibleMaps()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (maps) => {
+                    this.gameList = maps;
 
-  private onFetchVisibleMaps() {
-    this.gameListService.fetchVisibleMaps()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (maps) => {
-          this.gameList = maps;
-
-          if (maps.length === 0) {
-            this.alertService.showAlert(AlertMessage.NoMapsAvailable, AlertType.Info);
-          }
-        },
-        error: () => this.alertService.showAlert(AlertMessage.MapFetchError, AlertType.Error),
-      });
-  }
+                    if (maps.length === 0) {
+                        this.alertService.showAlert(AlertMessage.NoMapsAvailable, AlertType.Info);
+                    }
+                },
+                error: () => this.alertService.showAlert(AlertMessage.MapFetchError, AlertType.Error),
+            });
+    }
 }

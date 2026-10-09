@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TileApplicationService } from '@app/services/tile-application/tile-application.service';
 import { TileType } from '@common/enums/tile-type.enum';
+import { provideTranslateService } from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
 import { TilePaletteComponent } from './tile-palette.component';
 import SpyObj = jasmine.SpyObj;
@@ -13,13 +14,9 @@ describe('TilePaletteComponent', () => {
     let tileApplicationServiceSpy: SpyObj<TileApplicationService>;
     let httpMock: HttpTestingController;
 
-
     beforeEach(async () => {
-
         const activeTileSubject = new BehaviorSubject<TileType | null>(null);
-        tileApplicationServiceSpy = jasmine.createSpyObj('TileApplicationService', [
-            'setActiveTile'
-        ], {
+        tileApplicationServiceSpy = jasmine.createSpyObj('TileApplicationService', ['setActiveTile'], {
             selectedTileType$: activeTileSubject.asObservable(),
         });
 
@@ -30,13 +27,13 @@ describe('TilePaletteComponent', () => {
         await TestBed.configureTestingModule({
             imports: [TilePaletteComponent],
             providers: [
-                provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting(),
-                { provide: TileApplicationService, useValue: tileApplicationServiceSpy }
-            ]
-        })
-            .compileComponents();
+                provideHttpClient(withInterceptorsFromDi()),
+                provideHttpClientTesting(),
+                { provide: TileApplicationService, useValue: tileApplicationServiceSpy },
+                provideTranslateService(),
+            ],
+        }).compileComponents();
         httpMock = TestBed.inject(HttpTestingController);
-
 
         fixture = TestBed.createComponent(TilePaletteComponent);
         component = fixture.componentInstance;

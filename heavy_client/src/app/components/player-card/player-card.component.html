@@ -1,48 +1,40 @@
 <div
-  class="player-card"
-  [ngClass]="{
-    'admin-card': player.isOrganizer,
-    'abandoned': !player.isActive,
-    'my-player': isMe,
-    'virtual-card': player.isVirtual
-  }"
+    class="player-card"
+    [ngClass]="{
+        'admin-card': player.isOrganizer,
+        abandoned: !player.isActive,
+        'my-player': isMe,
+        'virtual-card': player.isVirtual
+    }"
 >
-  <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
-  <span class="player-name" [class.admin-name]="player.isOrganizer">
-    @if(isMe) { <strong>(Moi) </strong> }
-    {{ player.character.characterName }}
-    @if(player.hasFlag){
-      <mat-icon class="flag-icon">flag</mat-icon>
-    }
-    
-  </span>
+    <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
+    <span class="player-name" [class.admin-name]="player.isOrganizer">
+        @if(isMe) { <strong>{{ 'wait.mePrefix' | translate }} </strong> }
+        {{ player.character.characterName }}
+        @if(player.hasFlag){
+        <mat-icon class="flag-icon">flag</mat-icon>
+        }
+    </span>
 
-@if (isVirtualPlayer(player) && player.profile === botType.Defensive) {
-  <div class="bot-badge defensive-icon">
-    <mat-icon>smart_toy</mat-icon>
-  </div>
-}
-@else if (isVirtualPlayer(player) && player.profile === botType.Aggressive) {
-  <div class="bot-badge agressive-icon">
-    <mat-icon>smart_toy</mat-icon>
-  </div>
-}
-
-  @if (player.isOrganizer) {
-    <div class="admin-badge">
-      <mat-icon>star</mat-icon>
+    @if (isVirtualPlayer(player) && player.profile === botType.Defensive) {
+    <div class="bot-badge defensive-icon">
+        <mat-icon>smart_toy</mat-icon>
     </div>
-  }
+    } @else if (isVirtualPlayer(player) && player.profile === botType.Aggressive) {
+    <div class="bot-badge agressive-icon">
+        <mat-icon>smart_toy</mat-icon>
+    </div>
+    } @if (player.isOrganizer) {
+    <div class="admin-badge">
+        <mat-icon>star</mat-icon>
+    </div>
+    }
 
-  <div>{{ rightSideContent }}</div>
+    <div>{{ rightSideContent }}</div>
 
-  @if (!player.isOrganizer && isAdminView) {
-    <button
-      class="kick-button"
-      (click)="onRemoveClick()"
-      title="Exclure ce joueur"
-    >
-      <mat-icon>close</mat-icon>
+    @if (!player.isOrganizer && isAdminView) {
+    <button class="kick-button" (click)="onRemoveClick()" [title]="'wait.kickPlayer' | translate">
+        <mat-icon>close</mat-icon>
     </button>
-  }
+    }
 </div>

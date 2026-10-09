@@ -1,13 +1,16 @@
+// Values are translation keys (see assets/i18n/*.json), not display text - resolved via the
+// `translate` pipe at the display site, same principle as AuthMessages/AlertMessage.
 export enum CharacterFormMessages {
-  NameRequired = 'Veuillez entrer le nom du personnage',
-  AttributesRequired = 'Veuillez choisir les attributs',
-  AvatarRequired = 'Veuillez choisir votre avatar',
-  AvatarTaken = 'Cet avatar est déjà choisi',
-  MissingGameId = 'Identifiant de partie introuvable',
-  SavingSucess = 'Enregistrement réussi !',
-  NameTooShort = 'Le nom doit contenir au moins 3 caractères',
-  NameTooLong = 'Le nom ne peut pas dépasser 15 caractères',
-  NameInvalidChars = 'Le nom ne peut contenir que des lettres et des chiffres',
-  NameOnlyNumbers = 'Le nom ne peut pas être uniquement composé de chiffres',
-  NameInvalidKeyword = 'Le nom ne peut pas être "null" ou "undefined"',
+    NameRequired = 'character.nameRequired',
+    AttributesRequired = 'character.attributesRequired',
+    AvatarRequired = 'character.avatarRequired',
+    AvatarTaken = 'character.avatarTaken',
+    MissingGameId = 'character.missingGameId',
+    SavingSucess = 'character.savingSuccess',
+    NameTooShort = 'character.nameTooShort',
+    NameTooLong = 'character.nameTooLong',
+    NameInvalidChars = 'character.nameInvalidChars',
+    NameOnlyNumbers = 'character.nameOnlyNumbers',
+    NameInvalidKeyword = 'character.nameInvalidKeyword',
+    CreationInProgress = 'character.creationInProgress',
 }

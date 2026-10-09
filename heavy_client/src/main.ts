@@ -3,6 +3,9 @@ import { enableProdMode, enableProfiling } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { Routes, provideRouter, withHashLocation } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
+import { LanguageEnum } from '@common/enums/language.enum';
 import { authGuard } from '@app/classes-and-functions/guards/auth.guard';
 import { guestOnlyGuard } from '@app/classes-and-functions/guards/guest-only.guard';
 import { sessionGuard } from '@app/classes-and-functions/guards/session.guard';
@@ -48,5 +51,14 @@ const routes: Routes = [
 
 enableProfiling();
 bootstrapApplication(AppComponent, {
-    providers: [provideHttpClient(), provideRouter(routes, withHashLocation()), provideAnimations()],
+    providers: [
+        provideHttpClient(),
+        provideRouter(routes, withHashLocation()),
+        provideAnimations(),
+        provideTranslateService({
+            fallbackLang: LanguageEnum.French,
+            lang: LanguageEnum.French,
+            loader: provideTranslateHttpLoader({ prefix: 'assets/i18n/', suffix: '.json' }),
+        }),
+    ],
 });

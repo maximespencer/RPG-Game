@@ -1,73 +1,66 @@
 @if (kickingMessage) {
-  <app-alert-modal
-    [message]="kickingMessage"
-    [type]="alertType.Error"
-    (action)="returnToHome()">
-  </app-alert-modal>
+<app-alert-modal [message]="kickingMessage" [type]="alertType.Error" (action)="returnToHome()"> </app-alert-modal>
 }
 
 <app-page-header
-  [title]="'PAGE D’ATTENTE'"
-  [returnPath]="'/home'"
-  [returnFn]="quit.bind(this)"
-  [warnMessage]="'Es-tu sûr de vouloir quitter la vue d’attente ?'"
-  [showUserBadge]="true"
-  [beforeLeave]="quit.bind(this)"
-  [leaveWarning]="'Tu es sur le point de quitter la salle d’attente. Continuer ?'">
+    [title]="'wait.title'"
+    [returnPath]="'/home'"
+    [returnFn]="quit.bind(this)"
+    [warnMessage]="'wait.confirmExit'"
+    [showUserBadge]="true"
+    [beforeLeave]="quit.bind(this)"
+    [leaveWarning]="'wait.confirmLogout'"
+>
 </app-page-header>
 
 <div class="box-container">
-  <div class="box box-left">
+    <div class="box box-left">
+        <div class="player-list">
+            @for (player of players; track player.character.characterName) {
+            <app-player-card
+                [player]="player"
+                [isAdminView]="player.isOrganizer === false && isCurrentOrganizer"
+                (removePlayer)="removePlayer($event)"
+                [isMe]="isMyPlayer(player)"
+            >
+            </app-player-card>
+            } @for(slot of nEmptySlots; track $index) {
+            <div class="empty-player-card">
+                <div class="empty-card-content"></div>
+            </div>
+            }
+        </div>
 
-    <div class="player-list">
-      @for (player of players; track player.character.characterName) {
-        <app-player-card
-          [player]="player"
-          [isAdminView]="player.isOrganizer === false && isCurrentOrganizer"
-          (removePlayer)="removePlayer($event)"
-          [isMe]="isMyPlayer(player)">
-        </app-player-card>
-      }
-      @for(slot of nEmptySlots; track $index) {
-        <div class="empty-player-card">
-          <div class="empty-card-content">
+        <div class="start-game">
+            @if (isCurrentOrganizer) {
+            <div class="start-actions">
+                <button class="start-button" disabled>{{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon></button>
+
+                <button class="add-virtual-button" (click)="openVirtualPlayerForm()">
+                    {{ 'wait.addVirtualPlayer' | translate }} <mat-icon>smart_toy</mat-icon>
+                </button>
+            </div>
+            }
         </div>
     </div>
-      }
-    </div>
 
-    <div class="start-game">
-      @if (isCurrentOrganizer) {
-        <div class="start-actions">
-          <button 
-            class="start-button" 
-            disabled
-          >
-            Démarrer la partie <mat-icon>play_arrow</mat-icon>
-          </button>
-
-          <button 
-            class="add-virtual-button" 
-            (click)="openVirtualPlayerForm()"
-          >
-            Ajouter joueur virtuel <mat-icon>smart_toy</mat-icon>
-          </button>
+    <div class="box-right">
+        <div class="box-top">
+            <img class="spaceship-img" src="assets/background-images/spaceship.gif" alt="Logo Projet" />
         </div>
-      }
     </div>
-  </div>
-
-  <div class="box-right">
-    <div class="box-top">
-      <img class="spaceship-img" src="assets/background-images/spaceship.gif" alt="Logo Projet" />
-    </div>
-  </div>
 </div>
 
 @if (isVirtualFormOpen) {
-  <div class="popup-backdrop" (click)="closeVirtualPlayerForm()">
-    <div class="popup-container" appModal aria-label="Ajouter un joueur virtuel" (modalEscape)="closeVirtualPlayerForm()" (click)="$event.stopPropagation()">
-      <app-virtual-player-form (addVirtualPlayerEvent)="handleAddVirtualPlayer($event)"></app-virtual-player-form>
+<div class="popup-backdrop" (click)="closeVirtualPlayerForm()">
+    <div
+        class="popup-container"
+        appModal
+        [attr.aria-label]="'wait.addVirtualPlayer' | translate"
+        (modalEscape)="closeVirtualPlayerForm()"
+        (click)="$event.stopPropagation()"
+    >
+        <app-virtual-player-form (addVirtualPlayerEvent)="handleAddVirtualPlayer($event)"></app-virtual-player-form>
     </div>
-  </div>
+</div>
 }
