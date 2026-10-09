@@ -41,7 +41,8 @@
         <div class="start-actions">
           <button 
             class="start-button" 
-            disabled
+            [disabled]="players.length < 2"
+            (click)="startGame()"
           >
             Démarrer la partie <mat-icon>play_arrow</mat-icon>
           </button>

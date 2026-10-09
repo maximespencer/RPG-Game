@@ -32,6 +32,7 @@ describe('WaitPageComponent', () => {
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
             'emitPlayerQuit',
+            'emitStartGame',
             'setupRoom',
             'initializeConnection'
         ]);
@@ -108,13 +109,28 @@ describe('WaitPageComponent', () => {
         expect(mockWaitingRoomService.emitPlayerQuit).toHaveBeenCalledWith('r1');
     });
 
-    it('should keep the start game button disabled for the organizer', () => {
+    it('should disable start until two players are present', () => {
         component['isCurrentOrganizer'] = true;
+        component.players = [mockPlayers[0]];
         fixture.detectChanges();
 
         const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
         expect(startButton).not.toBeNull();
         expect(startButton.disabled).toBeTrue();
+    });
+
+    it('should let the organizer start when two players are present', () => {
+        component['roomId'] = 'r1';
+        component['isCurrentOrganizer'] = true;
+        component.players = [mockPlayers[0], mockPlayers[1]];
+        fixture.detectChanges();
+
+        const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
+        expect(startButton.disabled).toBeFalse();
+
+        startButton.click();
+
+        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledOnceWith('r1');
     });
 
     it('should return to home and clear kicking message', () => {

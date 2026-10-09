@@ -106,6 +106,10 @@ export class WaitPageComponent implements OnInit {
     return Array(Math.max(0, emptyCount)).fill(0);
   }
 
+  protected startGame(): void {
+    this.waitingRoomService.emitStartGame(this.roomId);
+  }
+
   private handlePlayersUpdate(players: Player[]): void {
     this.players = players;
     const playerName = sessionStorage.getItem(SessionStorageKeys.PlayerName);
