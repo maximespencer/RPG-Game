@@ -141,6 +141,34 @@
   background: var(--warning-pink);
 }
 
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.duplicate-button {
+  font-family: var(--font-text);
+  font-size: 16px;
+  color: var(--white);
+  background: var(--mid-blue);
+  padding: 5px 10px;
+  border: 3px solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
+  font-weight: 750;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.duplicate-button:hover {
+  translate: 1.5px 1.5px;
+  box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.duplicate-button:active {
+  translate: 3px 3px;
+  box-shadow: 0 0 0 var(--black);
+}
+
 .delete-button:hover {
   translate: 1.5px 1.5px;
   box-shadow: 1.5px 1.5px 0 var(--black);

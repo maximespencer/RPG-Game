@@ -29,6 +29,14 @@ export class AdminService {
     );
   }
 
+  // 3.6.1.15–19: the server names, owns and privatizes the copy; a taken « _copie » name is a 409.
+  duplicateMap(id: string): Observable<Map> {
+    return this.http.post<Map>(`${environment.serverUrl}${MAP_ROUTES.duplicate(id)}`, null).pipe(
+      catchError((error: HttpErrorResponse) =>
+        throwError(() => new Error(AdminService.toMessage(error, MapErrorResponses.MapNotFound)))),
+    );
+  }
+
   deleteMap(id: string) {
     return this.http.delete(`${environment.serverUrl}${MAP_ROUTES.delete(id)}`).pipe(
       catchError((error: HttpErrorResponse) =>
@@ -39,6 +47,7 @@ export class AdminService {
   private static toMessage(error: HttpErrorResponse, notFoundMessage: MapErrorResponses): MapErrorResponses {
     if (error.status === HttpStatusCode.Forbidden) return MapErrorResponses.Forbidden;
     if (error.status === HttpStatusCode.NotFound) return notFoundMessage;
+    if (error.status === HttpStatusCode.Conflict) return MapErrorResponses.CopyAlreadyExists;
     return MapErrorResponses.ServerProblem;
   }
 }

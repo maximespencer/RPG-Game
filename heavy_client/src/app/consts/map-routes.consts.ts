@@ -7,4 +7,5 @@ export const MAP_ROUTES = {
     saveExisting: (id: string) => `/api/maps/${id}/edit`,
     delete: (id: string) => `/api/maps/${id}`,
     state: (id: string) => `/api/maps/${id}/state`,
+    duplicate: (id: string) => `/api/maps/${id}/duplicate`,
 };

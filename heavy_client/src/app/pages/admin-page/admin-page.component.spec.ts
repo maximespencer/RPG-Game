@@ -27,7 +27,7 @@ describe('AdminPageComponent', () => {
   let mapsChanged$: Subject<void>;
 
   beforeEach(async () => {
-    mockAdminServiceSpy = jasmine.createSpyObj('AdminService', ['fetchManageableMaps', 'deleteMap', 'setMapState']);
+    mockAdminServiceSpy = jasmine.createSpyObj('AdminService', ['fetchManageableMaps', 'deleteMap', 'setMapState', 'duplicateMap']);
 
     mockEditorPopupSpy = jasmine.createSpyObj('EditorPopupService', ['openDialog']);
     mockAdminServiceSpy.fetchManageableMaps.and.returnValue(of([]));
@@ -184,6 +184,51 @@ describe('AdminPageComponent', () => {
       component.onStateChange({ id: '2', state: MapState.Shared });
 
       expect(component['alertMessage']).toBe(AlertMessage.MapStateError);
+      tick(TIMEOUT_DURATION);
+    }));
+  });
+
+  describe('onDuplicateMap', () => {
+    it('should duplicate, confirm and refetch the list so the copy appears', fakeAsync(() => {
+      mockAdminServiceSpy.fetchManageableMaps.calls.reset();
+      mockAdminServiceSpy.duplicateMap.and.returnValue(of({ ...mockMaps[0], _id: 'copy', name: `${mockMaps[0].name}_copie` }));
+
+      component.onDuplicateMap('1');
+
+      expect(mockAdminServiceSpy.duplicateMap).toHaveBeenCalledWith('1');
+      expect(component['alertMessage']).toBe(AlertMessage.MapDuplicated);
+      expect(component['alertType']).toBe(AlertType.Success);
+      expect(mockAdminServiceSpy.fetchManageableMaps).toHaveBeenCalled();
+      tick(TIMEOUT_DURATION);
+    }));
+
+    it('should explain that a copy already exists', fakeAsync(() => {
+      mockAdminServiceSpy.duplicateMap.and.returnValue(throwError(() => new Error(MapErrorResponses.CopyAlreadyExists)));
+
+      component.onDuplicateMap('1');
+
+      expect(component['alertMessage']).toBe(AlertMessage.MapCopyAlreadyExists);
+      expect(component['alertType']).toBe(AlertType.Error);
+      tick(TIMEOUT_DURATION);
+    }));
+
+    it('should alert and refetch when the map is no longer public', fakeAsync(() => {
+      mockAdminServiceSpy.fetchManageableMaps.calls.reset();
+      mockAdminServiceSpy.duplicateMap.and.returnValue(throwError(() => new Error(MapErrorResponses.Forbidden)));
+
+      component.onDuplicateMap('4');
+
+      expect(component['alertMessage']).toBe(AlertMessage.MapForbidden);
+      expect(mockAdminServiceSpy.fetchManageableMaps).toHaveBeenCalled();
+      tick(TIMEOUT_DURATION);
+    }));
+
+    it('should report any other failure as a duplication error', fakeAsync(() => {
+      mockAdminServiceSpy.duplicateMap.and.returnValue(throwError(() => new Error(MapErrorResponses.ServerProblem)));
+
+      component.onDuplicateMap('1');
+
+      expect(component['alertMessage']).toBe(AlertMessage.MapDuplicateError);
       tick(TIMEOUT_DURATION);
     }));
   });

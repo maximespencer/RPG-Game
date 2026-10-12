@@ -129,6 +129,37 @@ describe('MapComponent', () => {
     expect(emitted).toEqual([{ id: '2', state: MapState.Shared }]);
   });
 
+  it('should offer duplication on a public map, owned or not (3.6.1.15)', () => {
+    component.map = mockMaps[0]; // public, ownerless
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.duplicate-button')).not.toBeNull();
+
+    component.map = mockMaps[3]; // public, someone else's
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.duplicate-button')).not.toBeNull();
+  });
+
+  it('should not offer duplication on a private or privé-partagé map', () => {
+    component.isOwner = true;
+    component.map = mockMaps[1]; // private
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.duplicate-button')).toBeNull();
+
+    component.map = mockMaps[2]; // shared
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.duplicate-button')).toBeNull();
+  });
+
+  it('should emit duplicate with the map id when the button is clicked', () => {
+    component.map = mockMaps[0];
+    fixture.detectChanges();
+    spyOn(component.duplicate, 'emit');
+
+    fixture.nativeElement.querySelector('.duplicate-button').click();
+
+    expect(component.duplicate.emit).toHaveBeenCalledWith(mockMaps[0]._id);
+  });
+
   it('should open destructive dialog on delete', () => {
     const deleteButton = fixture.debugElement.query(By.css('.delete-button'));
     deleteButton.nativeElement.click();

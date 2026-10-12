@@ -115,6 +115,19 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       });
   }
 
+  // The copy is private and ours, so it shows up in our list on the refetch.
+  onDuplicateMap(id: string) {
+    this.adminService.duplicateMap(id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.alertService.showAlert(AlertMessage.MapDuplicated, AlertType.Success);
+          this.refreshMaps();
+        },
+        error: (error: Error) => this.handleActionError(error, AlertMessage.MapDuplicateError),
+      });
+  }
+
   deleteMapById(id: string) {
     this.maps = this.maps.filter((map) => map._id !== id);
   }
@@ -134,6 +147,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
       [MapErrorResponses.Forbidden]: AlertMessage.MapForbidden,
       [MapErrorResponses.MapNotFound]: AlertMessage.MapNotFound,
       [MapErrorResponses.MapAlreadyDeleted]: AlertMessage.MapAlreadyDeleted,
+      [MapErrorResponses.CopyAlreadyExists]: AlertMessage.MapCopyAlreadyExists,
     };
     this.alertService.showAlert(messages[error.message] ?? fallback, AlertType.Error);
     this.refreshMaps();

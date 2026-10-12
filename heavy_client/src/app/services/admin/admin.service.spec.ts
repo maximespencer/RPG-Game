@@ -100,6 +100,55 @@ describe('AdminService', () => {
     });
   });
 
+  describe('duplicateMap', () => {
+    it('should post to the duplicate route and return the copy', () => {
+      service.duplicateMap('id-1').subscribe({
+        next: (map) => expect(map).toEqual(mockMaps[0]),
+        error: fail,
+      });
+
+      const req = httpMock.expectOne(`${mapsUrl}/id-1/duplicate`);
+      expect(req.request.method).toBe('POST');
+      req.flush(mockMaps[0]);
+    });
+
+    it('should report a copy name that is already taken', () => {
+      service.duplicateMap('id-1').subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.CopyAlreadyExists),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/duplicate`).flush(null, { status: 409, statusText: 'Conflict' });
+    });
+
+    it('should report a map that is no longer public', () => {
+      service.duplicateMap('id-1').subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.Forbidden),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/duplicate`).flush(null, { status: 403, statusText: 'Forbidden' });
+    });
+
+    it('should report a map that is gone', () => {
+      service.duplicateMap('id-1').subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.MapNotFound),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/duplicate`).flush(null, { status: 404, statusText: 'Not Found' });
+    });
+
+    it('should handle server problem', () => {
+      service.duplicateMap('id-1').subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.ServerProblem),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/duplicate`).error(new ProgressEvent('Network error'));
+    });
+  });
+
   describe('deleteMap', () => {
     const id = '1';
 

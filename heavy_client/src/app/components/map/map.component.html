@@ -37,9 +37,17 @@
     <span class="modification-date">
       Modifié le {{ map.lastModified }}
     </span>
-    <button class="delete-button" (click)="onDelete()">
-      <mat-icon>delete_forever</mat-icon>
-    </button>
+    <div class="actions">
+      <!-- 3.6.1.15: only public maps may be duplicated. -->
+      @if (map.state === publicState) {
+        <button class="duplicate-button" (click)="onDuplicate()" title="Dupliquer" aria-label="Dupliquer la carte">
+          <mat-icon>content_copy</mat-icon>
+        </button>
+      }
+      <button class="delete-button" (click)="onDelete()" title="Supprimer" aria-label="Supprimer la carte">
+        <mat-icon>delete_forever</mat-icon>
+      </button>
+    </div>
   </div>
 
   <div class="tooltip">

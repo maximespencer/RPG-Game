@@ -28,9 +28,11 @@ export class MapComponent implements OnInit, OnDestroy {
   @Input() isOwner = false;
   @Output() stateChange = new EventEmitter<{ id: string; state: MapState }>();
   @Output() delete = new EventEmitter<string>();
+  @Output() duplicate = new EventEmitter<string>();
 
   readonly stateOptions = MAP_STATE_OPTIONS;
   readonly stateDisplay = MAP_STATE_DISPLAY;
+  readonly publicState = MapState.Public;
 
   showDialog = false;
   alertMessage: AlertMessage | null = null;
@@ -57,6 +59,10 @@ export class MapComponent implements OnInit, OnDestroy {
   onStateSelected(state: MapState): void {
     if (state === this.map.state) return;
     this.stateChange.emit({ id: this.map._id, state });
+  }
+
+  onDuplicate(): void {
+    this.duplicate.emit(this.map._id);
   }
 
   onDelete(): void {
