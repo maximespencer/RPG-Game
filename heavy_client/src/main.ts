@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { enableProdMode, enableProfiling } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -6,6 +6,7 @@ import { Routes, provideRouter, withHashLocation } from '@angular/router';
 import { authGuard } from '@app/classes-and-functions/guards/auth.guard';
 import { guestOnlyGuard } from '@app/classes-and-functions/guards/guest-only.guard';
 import { sessionGuard } from '@app/classes-and-functions/guards/session.guard';
+import { authTokenInterceptor } from '@app/classes-and-functions/interceptors/auth-token.interceptor';
 import { CharacterFormComponent } from '@app/components/character-form/character-form.component';
 import { AccountPageComponent } from '@app/pages/account-page/account-page.component';
 import { AdminPageComponent } from '@app/pages/admin-page/admin-page.component';
@@ -48,5 +49,5 @@ const routes: Routes = [
 
 enableProfiling();
 bootstrapApplication(AppComponent, {
-    providers: [provideHttpClient(), provideRouter(routes, withHashLocation()), provideAnimations()],
+    providers: [provideHttpClient(withInterceptors([authTokenInterceptor])), provideRouter(routes, withHashLocation()), provideAnimations()],
 });
