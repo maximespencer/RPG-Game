@@ -2,7 +2,7 @@ import { SupabaseAuthGuard } from '@app/guards/supabase-auth.guard';
 import { MapService } from '@app/services/map/map.service';
 import { MapState } from '@common/enums/map-state.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
-import { ForbiddenException, HttpStatus } from '@nestjs/common';
+import { ConflictException, ForbiddenException, HttpStatus } from '@nestjs/common';
 import { GUARDS_METADATA, HTTP_CODE_METADATA } from '@nestjs/common/constants';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Response } from 'express';
@@ -66,6 +66,18 @@ describe('MapController', () => {
     mapService.setMapState.resolves(mockMaps[1] as never);
     await expect(controller.setMapState('id-1', { state: MapState.Shared }, USER)).resolves.toEqual(mockMaps[1]);
     expect(mapService.setMapState.calledWith('id-1', MapState.Shared, USER)).toBe(true);
+  });
+
+  it('duplicates for the caller and returns the copy with 201', async () => {
+    mapService.duplicateMap.resolves(mockMaps[0] as never);
+    await expect(controller.duplicateMap('id-1', USER)).resolves.toEqual(mockMaps[0]);
+    expect(mapService.duplicateMap.calledWith('id-1', USER)).toBe(true);
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, controller.duplicateMap)).toBe(HttpStatus.CREATED);
+  });
+
+  it('propagates the 409 of a taken copy name', async () => {
+    mapService.duplicateMap.rejects(new ConflictException());
+    await expect(controller.duplicateMap('id-1', USER)).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('deletes for the caller with 204', async () => {

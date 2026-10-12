@@ -6,7 +6,7 @@ import { mockMapDocs, mockMapModel } from '@app/utils/mocks';
 import { MapState } from '@common/enums/map-state.enum';
 import { MapEvents } from '@common/enums/socket-events/map-events.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -305,6 +305,69 @@ describe('MapService', () => {
       mockExecReturn(model.deleteOne as jest.Mock, { deletedCount: 0 });
 
       await expect(service.deleteMap(VALID_ID, OWNER)).rejects.toThrow(NotFoundException);
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('duplicateMap', () => {
+    const original = { ...contentDto, name: 'Forest', state: MapState.Public, ownerId: OWNER, lastModified: '01/01/2020' };
+    const takenNames = (...names: string[]) => (model.find as jest.Mock).mockReturnValue(mockChainedQuery(names.map((name) => ({ name }))));
+
+    beforeEach(() => {
+      mockExecReturn(model.findOne as jest.Mock, docOf(original));
+      takenNames('Forest');
+      (model.create as jest.Mock).mockImplementation(async (fields: object) => docOf(fields));
+    });
+
+    it('copies the content under « _copie », private and owned by the duplicator, and emits Created (3.6.1.15–19)', async () => {
+      const result = await service.duplicateMap(VALID_ID, OTHER);
+
+      const created = (model.create as jest.Mock).mock.calls[0][0];
+      expect(created).toEqual(expect.objectContaining({
+        name: 'Forest_copie',
+        description: contentDto.description,
+        size: contentDto.size,
+        mode: contentDto.mode,
+        image: contentDto.image,
+        board: contentDto.board,
+        state: MapState.Private,
+        ownerId: OTHER,
+      }));
+      expect(created.lastModified).not.toBe(original.lastModified);
+      expect(result).toMatchObject({ name: 'Forest_copie', state: MapState.Private, ownerId: OTHER });
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Created);
+    });
+
+    it('duplicates an ownerless legacy public map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ ...original, ownerId: null }));
+
+      await expect(service.duplicateMap(VALID_ID, OTHER)).resolves.toMatchObject({ ownerId: OTHER });
+    });
+
+    it.each([
+      { what: 'its own privé-partagé map', state: MapState.Shared, userId: OWNER, error: ForbiddenException },
+      { what: 'another user\'s private map, hidden as missing', state: MapState.Private, userId: OTHER, error: NotFoundException },
+    ])('refuses to duplicate $what', async ({ state, userId, error }) => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ ...original, state }));
+
+      await expect(service.duplicateMap(VALID_ID, userId)).rejects.toBeInstanceOf(error);
+      expect(model.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses with a conflict when the copy name is already taken, in any case or spacing', async () => {
+      takenNames('Forest', 'forest _COPIE');
+
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ConflictException);
+      expect(model.create).not.toHaveBeenCalled();
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('turns a duplicate-key race on the unique name into a conflict, and lets other write failures through', async () => {
+      (model.create as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ConflictException);
+
+      (model.create as jest.Mock).mockRejectedValueOnce(new Error('mongo down'));
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toThrow('mongo down');
       expect(eventEmitter.emit).not.toHaveBeenCalled();
     });
   });

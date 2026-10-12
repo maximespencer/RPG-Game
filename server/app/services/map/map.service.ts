@@ -4,13 +4,16 @@ import { MapDto } from '@app/model/dto/map/map.dto';
 import { UpdateMapDto } from '@app/model/dto/map/update-map.dto';
 import { Map, MapDocument } from '@app/model/schema/map.schema';
 import { AuthService } from '@app/services/auth/auth.service';
-import { canChangeState, canManage, canRead, manageableFilter, playableFilter } from '@app/services/map/map-access';
+import { canChangeState, canDuplicate, canManage, canRead, manageableFilter, playableFilter } from '@app/services/map/map-access';
 import { MapState } from '@common/enums/map-state.enum';
 import { MapEvents } from '@common/enums/socket-events/map-events.enum';
-import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, isValidObjectId, Model } from 'mongoose';
+
+const COPY_SUFFIX = '_copie';
+const DUPLICATE_KEY_ERROR = 11000;
 
 
 @Injectable()
@@ -108,6 +111,34 @@ export class MapService implements OnModuleInit {
         return this.toDto(updated);
     }
 
+    // 3.6.1.15–19. The SRS fixes the copy's name, so a taken one is refused rather than renamed (3.6.1.20).
+    async duplicateMap(mapId: string, userId: string): Promise<MapDto> {
+        const original = await this.findAuthorized(mapId, userId, canDuplicate);
+        const name = `${original.name}${COPY_SUFFIX}`;
+        if (!(await this.isNameAvailable(name))) throw this.copyNameTaken(name);
+
+        let copy: MapDocument;
+        try {
+            copy = await this.mapModel.create({
+                name,
+                description: original.description,
+                size: original.size,
+                mode: original.mode,
+                image: original.image,
+                board: original.board,
+                state: MapState.Private,
+                ownerId: userId,
+                lastModified: this.generateDate(),
+            });
+        } catch (error) {
+            // Two duplications racing past the name check: the unique index rejects the second one.
+            if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) throw this.copyNameTaken(name);
+            throw error;
+        }
+        this.eventEmitter.emit(MapEvents.Created);
+        return this.toDto(copy);
+    }
+
     async deleteMap(mapId: string, userId: string): Promise<void> {
         await this.findAuthorized(mapId, userId, canManage);
         const result = await this.mapModel.deleteOne({ _id: mapId, ...manageableFilter(userId) }).exec();
@@ -196,6 +227,10 @@ export class MapService implements OnModuleInit {
 
     private toDto(map: MapDocument): MapDto {
         return { ...map.toJSON<Map>(), _id: map._id.toString() } as MapDto;
+    }
+
+    private copyNameTaken(name: string): ConflictException {
+        return new ConflictException(`Map name "${name}" is already taken`);
     }
 
     private notFound(mapId: string): NotFoundException {

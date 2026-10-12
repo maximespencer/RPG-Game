@@ -1,5 +1,5 @@
 import { MapState } from '@common/enums/map-state.enum';
-import { canChangeState, canManage, canPlay, canRead, manageableFilter, playableFilter } from './map-access';
+import { canChangeState, canDuplicate, canManage, canPlay, canRead, manageableFilter, playableFilter } from './map-access';
 
 const OWNER = 'owner-1';
 const OTHER = 'other-1';
@@ -35,6 +35,15 @@ describe('map-access', () => {
 
     it('never lets anyone change the state of an ownerless map, even with an empty user id', () => {
         expect(canChangeState(map(MapState.Public, null), '')).toBe(false);
+    });
+
+    it.each([
+        { state: MapState.Public, duplicate: true },
+        { state: MapState.Private, duplicate: false },
+        { state: MapState.Shared, duplicate: false },
+    ])('lets anyone duplicate a $state map: $duplicate (3.6.1.15)', ({ state, duplicate }) => {
+        expect(canDuplicate(map(state, OWNER))).toBe(duplicate);
+        expect(canDuplicate(map(state, null))).toBe(duplicate);
     });
 
     it('builds the management filter: public or owned', () => {

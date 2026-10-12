@@ -7,7 +7,14 @@ import { UpdateMapStateDto } from '@app/model/dto/map/update-map-state.dto';
 import { Map } from '@app/model/schema/map.schema';
 import { MapService } from '@app/services/map/map.service';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
-import { ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import {
+    ApiConflictResponse,
+    ApiCreatedResponse,
+    ApiForbiddenResponse,
+    ApiNotFoundResponse,
+    ApiOkResponse,
+    ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { Response } from 'express';
 
 // Every route needs the caller: SRS 3.6.2 filters and permissions depend on ownership.
@@ -64,6 +71,15 @@ export class MapController {
     @Patch('/:id/state')
     async setMapState(@Param('id') id: string, @Body() dto: UpdateMapStateDto, @UserId() userId: string): Promise<MapDto> {
         return this.mapService.setMapState(id, dto.state, userId);
+    }
+
+    @ApiCreatedResponse({ type: Map, description: 'Private copy « <name>_copie » owned by the caller (3.6.1.15–19)' })
+    @ApiForbiddenResponse({ description: 'Only public maps may be duplicated' })
+    @ApiConflictResponse({ description: 'A map named « <name>_copie » already exists' })
+    @Post('/:id/duplicate')
+    @HttpCode(HttpStatus.CREATED)
+    async duplicateMap(@Param('id') id: string, @UserId() userId: string): Promise<MapDto> {
+        return this.mapService.duplicateMap(id, userId);
     }
 
     @ApiForbiddenResponse({ description: 'Privé / privé-partagé map of another user' })

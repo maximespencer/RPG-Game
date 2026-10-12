@@ -1,4 +1,5 @@
 import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH } from '@app/constants/length';
+import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
 import { MapState } from '@common/enums/map-state.enum';
 import { Board } from '@common/interfaces/board.interface';
@@ -20,6 +21,9 @@ export class MapDto {
     @IsNotEmpty()
     @MaxLength(MAX_DESCRIPTION_LENGTH)
     description: string;
+
+    @ApiProperty({ enum: BoardSize })
+    size: BoardSize;
 
     @ApiProperty({ enum: GameType, required: true })
     @IsEnum(GameType)

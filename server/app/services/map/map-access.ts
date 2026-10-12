@@ -16,7 +16,10 @@ export const canChangeState = (map: MapAccessFields, userId: string): boolean =>
 
 export const canPlay = (map: MapAccessFields, userId: string): boolean => map.state !== MapState.Private || isOwner(map, userId);
 
-export const canRead = (map: MapAccessFields, userId: string): boolean => canManage(map, userId) || canPlay(map, userId);
+// 3.6.1.15: only public maps, whoever owns them (the owner of a private map can still edit it directly).
+export const canDuplicate = (map: MapAccessFields): boolean => map.state === MapState.Public;
+
+export const canRead =(map: MapAccessFields, userId: string): boolean => canManage(map, userId) || canPlay(map, userId);
 
 export const manageableFilter = (userId: string): FilterQuery<MapDocument> => ({
     $or: [{ state: MapState.Public }, { ownerId: userId }],
