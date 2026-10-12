@@ -2,29 +2,39 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../shared/network/app_socket.dart';
+import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
 import '../character/character_form_page.dart';
+import 'map_state_badge.dart';
 
 class CreationPage extends StatefulWidget {
-  const CreationPage({super.key});
+  const CreationPage({super.key, this.mapsService, this.appSocket});
+
+  final VisibleMapsService? mapsService;
+  final AppSocket? appSocket;
 
   @override
   State<CreationPage> createState() => _CreationPageState();
 }
 
 class _CreationPageState extends State<CreationPage> {
-  final _visibleMapsService = VisibleMapsService();
+  late final _visibleMapsService = widget.mapsService ?? VisibleMapsService();
+  late final AppSocket _socket = widget.appSocket ?? AppSocket.instance;
   List<VisibleMap> _maps = [];
   String? _alertMessage;
   bool _loading = true;
   bool _failed = false;
   bool _requestInProgress = false;
+  // A change announced while a fetch runs may not be in that fetch's result.
+  bool _reloadPending = false;
 
   @override
   void dispose() {
+    _socket.off(SocketEvents.mapsChanged, _onMapsChanged);
     _visibleMapsService.dispose();
     super.dispose();
   }
@@ -32,7 +42,42 @@ class _CreationPageState extends State<CreationPage> {
   @override
   void initState() {
     super.initState();
+    _socket.on(SocketEvents.mapsChanged, _onMapsChanged);
+    // Live updates are best-effort; pull-to-refresh still works without them.
+    _socket.connect().catchError((Object _) {});
     _loadMaps();
+  }
+
+  void _onMapsChanged(dynamic _) => _reloadSilently();
+
+  void _runPendingReload() {
+    if (!_reloadPending || !mounted) return;
+    _reloadPending = false;
+    _reloadSilently();
+  }
+
+  // 3.6.2.26. Keeps the current grid on screen while refetching: no spinner
+  // flash on every remote change.
+  Future<void> _reloadSilently() async {
+    if (_requestInProgress) {
+      _reloadPending = true;
+      return;
+    }
+    _requestInProgress = true;
+    try {
+      final maps = await _visibleMapsService.fetchPlayableMaps();
+      if (!mounted) return;
+      setState(() {
+        _maps = maps;
+        _failed = false;
+        _alertMessage = maps.isEmpty ? 'Aucune carte disponible.' : null;
+      });
+    } catch (_) {
+      // Keep what is shown; the next change or a pull-to-refresh retries.
+    } finally {
+      _requestInProgress = false;
+      _runPendingReload();
+    }
   }
 
   Future<void> _loadMaps() async {
@@ -44,24 +89,26 @@ class _CreationPageState extends State<CreationPage> {
       _alertMessage = null;
     });
     try {
-      final maps = await _visibleMapsService.fetchVisibleMaps();
+      final maps = await _visibleMapsService.fetchPlayableMaps();
       if (!mounted) return;
       setState(() {
         _maps = maps;
         _loading = false;
         _alertMessage = maps.isEmpty ? 'Aucune carte disponible.' : null;
       });
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _loading = false;
           _failed = true;
-          _alertMessage =
-              'Impossible de récupérer les cartes depuis le serveur.';
+          _alertMessage = error is VisibleMapsException && error.sessionExpired
+              ? 'Session expirée. Veuillez vous reconnecter.'
+              : 'Impossible de récupérer les cartes depuis le serveur.';
         });
       }
     } finally {
       _requestInProgress = false;
+      _runPendingReload();
     }
   }
 
@@ -137,7 +184,7 @@ class _MapCard extends StatelessWidget {
           ),
           child: Column(
             children: [
-              _CardHeader(size: map.size),
+              _CardHeader(size: map.size, state: map.state),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,9 +226,10 @@ class _MapCard extends StatelessWidget {
 }
 
 class _CardHeader extends StatelessWidget {
-  const _CardHeader({required this.size});
+  const _CardHeader({required this.size, required this.state});
 
   final int size;
+  final String state;
 
   @override
   Widget build(BuildContext context) {
@@ -194,12 +242,26 @@ class _CardHeader extends StatelessWidget {
         color: AppTheme.darkBlue,
         border: Border(bottom: BorderSide(color: Colors.black, width: 3)),
       ),
-      child: Text(
-        '${size}x$size',
-        style: const TextStyle(
-          color: AppTheme.white,
-          fontWeight: FontWeight.w900,
-        ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '${size}x$size',
+            style: const TextStyle(
+              color: AppTheme.white,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Grid cards are narrow on phones: shrink the badge rather than overflow.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: MapStateBadge(state: state),
+            ),
+          ),
+        ],
       ),
     );
   }

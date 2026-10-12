@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../shared/config/server_config.dart';
 import '../../shared/network/app_socket.dart';
+import '../../shared/network/auth_headers.dart';
 import '../../shared/network/socket_events.dart';
 import 'character_draft.dart';
 
@@ -39,12 +40,17 @@ class GameRequestException implements Exception {
 }
 
 class CharacterGameService {
-  CharacterGameService({AppSocket? appSocket, http.Client? client})
-    : _appSocket = appSocket ?? AppSocket.instance,
-      _client = client ?? http.Client();
+  CharacterGameService({
+    AppSocket? appSocket,
+    http.Client? client,
+    AccessTokenProvider? accessToken,
+  }) : _appSocket = appSocket ?? AppSocket.instance,
+       _client = client ?? http.Client(),
+       _accessToken = accessToken ?? currentAccessToken;
 
   final AppSocket _appSocket;
   final http.Client _client;
+  final AccessTokenProvider _accessToken;
   final _availableAvatars = StreamController<List<int>>.broadcast();
   final _organizerDepartures = StreamController<String>.broadcast();
   final _gameLocks = StreamController<String>.broadcast();
@@ -163,7 +169,11 @@ class CharacterGameService {
 
   Future<Map<String, dynamic>> _fetchMap(String mapId) async {
     final response = await _client
-        .get(Uri.parse('$serverUrl/api/maps/$mapId'))
+        .get(
+          Uri.parse('$serverUrl/api/maps/$mapId'),
+          // The map API is authenticated: a map we may not play is a 404.
+          headers: bearerHeaders(_accessToken()),
+        )
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) throw StateError('Carte introuvable');
     return jsonDecode(response.body) as Map<String, dynamic>;
