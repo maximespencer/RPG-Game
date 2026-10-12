@@ -1,27 +1,36 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { AlertComponent } from '@app/components/alert/alert.component';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
+import { MapStateBadgeComponent } from '@app/components/map-state-badge/map-state-badge.component';
+import { MAP_STATE_DISPLAY, MAP_STATE_OPTIONS } from '@app/consts/map-state.consts';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
+import { MapState } from '@common/enums/map-state.enum';
 import { Map } from '@common/interfaces/map.interface';
 import { Subject, takeUntil } from 'rxjs';
 
 @Component({
   selector: 'app-map',
-  imports: [CommonModule, MatIconModule, DestructiveDialogComponent, AlertComponent],
+  imports: [CommonModule, MatIconModule, MatSelectModule, DestructiveDialogComponent, AlertComponent, MapStateBadgeComponent],
   templateUrl: './map.component.html',
   styleUrl: './map.component.scss'
 })
 export class MapComponent implements OnInit, OnDestroy {
   @Input() map!: Map;
-  @Output() toggle = new EventEmitter<string>();
+  // Only the owner may change the state (3.6.2.1–4); everyone else sees a read-only badge.
+  @Input() isOwner = false;
+  @Output() stateChange = new EventEmitter<{ id: string; state: MapState }>();
   @Output() delete = new EventEmitter<string>();
+
+  readonly stateOptions = MAP_STATE_OPTIONS;
+  readonly stateDisplay = MAP_STATE_DISPLAY;
 
   showDialog = false;
   alertMessage: AlertMessage | null = null;
@@ -45,8 +54,9 @@ export class MapComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  onToggle(): void {
-    this.toggle.emit(this.map._id);
+  onStateSelected(state: MapState): void {
+    if (state === this.map.state) return;
+    this.stateChange.emit({ id: this.map._id, state });
   }
 
   onDelete(): void {

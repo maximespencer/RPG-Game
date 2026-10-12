@@ -1,4 +1,5 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Routes } from '@angular/router';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
@@ -9,7 +10,8 @@ import { EditorPopupService } from '@app/services/editor-popup/editor-popup.serv
 import { MapSocketService } from '@app/services/map-sockets/map-socket.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { TIMEOUT_DURATION } from '@common/constants/consts';
-import { Map } from '@common/interfaces/map.interface';
+import { MapState } from '@common/enums/map-state.enum';
+import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { mockMaps } from '@common/mocks/map-mocks';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AdminPageComponent } from './admin-page.component';
@@ -22,29 +24,26 @@ describe('AdminPageComponent', () => {
   let mockAdminServiceSpy: SpyObj<AdminService>;
   let mockEditorPopupSpy: SpyObj<EditorPopupService>;
   let mockSocketService: jasmine.SpyObj<MapSocketService>;
-  let mapsUpdated$: Subject<Map[]>;
+  let mapsChanged$: Subject<void>;
 
   beforeEach(async () => {
-    mockAdminServiceSpy = jasmine.createSpyObj('AdminService', [
-      'fetchMaps',
-      'deleteMap',
-      'toggleMapVisibility',
-    ]);
+    mockAdminServiceSpy = jasmine.createSpyObj('AdminService', ['fetchManageableMaps', 'deleteMap', 'setMapState']);
 
     mockEditorPopupSpy = jasmine.createSpyObj('EditorPopupService', ['openDialog']);
-    mockAdminServiceSpy.fetchMaps.and.returnValue(of([]));
-    mapsUpdated$ = new Subject<Map[]>();
-    mockSocketService = jasmine.createSpyObj('MapSocketService', ['listenMapsUpdated', 'disconnect']);
-    mockSocketService.listenMapsUpdated.and.returnValue(mapsUpdated$.asObservable());
+    mockAdminServiceSpy.fetchManageableMaps.and.returnValue(of([]));
+    mapsChanged$ = new Subject<void>();
+    mockSocketService = jasmine.createSpyObj('MapSocketService', ['onMapsChanged']);
+    mockSocketService.onMapsChanged.and.returnValue(mapsChanged$.asObservable());
 
     await TestBed.configureTestingModule({
       imports: [AdminPageComponent],
       providers: [
         provideRouter(routes),
+        provideNoopAnimations(),
         { provide: AdminService, useValue: mockAdminServiceSpy },
         { provide: EditorPopupService, useValue: mockEditorPopupSpy },
         { provide: MapSocketService, useValue: mockSocketService },
-        { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+        { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject({ id: 'owner-1' } as UserProfile) } },
         { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
       ],
     }).compileComponents();
@@ -60,11 +59,11 @@ describe('AdminPageComponent', () => {
 
   describe('onFetchMaps', () => {
     it('should fetch maps successfully', fakeAsync(() => {
-      mockAdminServiceSpy.fetchMaps.and.returnValue(of(mockMaps));
+      mockAdminServiceSpy.fetchManageableMaps.and.returnValue(of(mockMaps));
 
       component.onFetchMaps();
 
-      expect(mockAdminServiceSpy.fetchMaps).toHaveBeenCalled();
+      expect(mockAdminServiceSpy.fetchManageableMaps).toHaveBeenCalled();
       expect(component.maps).toEqual(mockMaps);
 
       tick(TIMEOUT_DURATION);
@@ -72,11 +71,10 @@ describe('AdminPageComponent', () => {
     }));
 
     it('should set info alert if no maps available', fakeAsync(() => {
-      mockAdminServiceSpy.fetchMaps.and.returnValue(of([]));
+      mockAdminServiceSpy.fetchManageableMaps.and.returnValue(of([]));
 
       component.onFetchMaps();
 
-      expect(mockAdminServiceSpy.fetchMaps).toHaveBeenCalled();
       expect(component.maps).toEqual([]);
       expect(component['alertMessage']).toBe(AlertMessage.NoMapsAvailable);
       expect(component['alertType']).toBe(AlertType.Info);
@@ -86,29 +84,108 @@ describe('AdminPageComponent', () => {
     }));
 
     it('should set error alert on fetch error', fakeAsync(() => {
-      mockAdminServiceSpy.fetchMaps.and.returnValue(
+      mockAdminServiceSpy.fetchManageableMaps.and.returnValue(
         throwError(() => new Error(MapErrorResponses.ServerProblem))
       );
 
       component.onFetchMaps();
 
-      expect(mockAdminServiceSpy.fetchMaps).toHaveBeenCalled();
       expect(component['alertMessage']).toBe(AlertMessage.MapFetchError);
       expect(component['alertType']).toBe(AlertType.Error);
 
       tick(TIMEOUT_DURATION);
       expect(component['alertMessage']).toBeNull();
     }));
+  });
 
-    it('should update maps when socket emits new maps', () => {
-      mockAdminServiceSpy.fetchMaps.and.returnValue(of([]));
+  describe('live updates (3.6.2.23–25)', () => {
+    it('should refetch the manageable list on maps.changed', () => {
+      mockAdminServiceSpy.fetchManageableMaps.calls.reset();
+      mockAdminServiceSpy.fetchManageableMaps.and.returnValue(of(mockMaps));
 
-      component.ngOnInit();
-      mapsUpdated$.next(mockMaps);
+      mapsChanged$.next();
 
-      const expected = mockMaps;
-      expect(component.maps).toEqual(expected);
+      expect(mockAdminServiceSpy.fetchManageableMaps).toHaveBeenCalledTimes(1);
+      expect(component.maps).toEqual(mockMaps);
     });
+
+    it('should keep the newest list when an older refetch answers last', () => {
+      const older$ = new Subject<typeof mockMaps>();
+      const newer$ = new Subject<typeof mockMaps>();
+      mockAdminServiceSpy.fetchManageableMaps.and.returnValues(older$, newer$);
+
+      mapsChanged$.next();
+      mapsChanged$.next();
+      newer$.next([mockMaps[0]]);
+      older$.next(mockMaps);
+
+      expect(component.maps).toEqual([mockMaps[0]]);
+    });
+
+    it('should keep the current list when a live refresh fails', () => {
+      component.maps = [...mockMaps];
+      mockAdminServiceSpy.fetchManageableMaps.and.returnValue(throwError(() => new Error(MapErrorResponses.ServerProblem)));
+
+      mapsChanged$.next();
+
+      expect(component.maps).toEqual(mockMaps);
+    });
+  });
+
+  describe('isOwner', () => {
+    it('should only mark the current user\'s maps as owned', () => {
+      expect(component.isOwner(mockMaps[1])).toBeTrue(); // owner-1
+      expect(component.isOwner(mockMaps[3])).toBeFalse(); // owner-2
+      expect(component.isOwner(mockMaps[0])).toBeFalse(); // ownerless
+    });
+  });
+
+  describe('onStateChange', () => {
+    beforeEach(() => {
+      component.maps = mockMaps.map((map) => ({ ...map }));
+    });
+
+    it('should send the state change and confirm it', fakeAsync(() => {
+      mockAdminServiceSpy.setMapState.and.returnValue(of({ ...mockMaps[1], state: MapState.Public }));
+
+      component.onStateChange({ id: '2', state: MapState.Public });
+
+      expect(mockAdminServiceSpy.setMapState).toHaveBeenCalledWith('2', MapState.Public);
+      expect(component.maps.find((map) => map._id === '2')?.state).toBe(MapState.Public);
+      expect(component['alertMessage']).toBe(AlertMessage.MapStateUpdated);
+      expect(component['alertType']).toBe(AlertType.Success);
+      tick(TIMEOUT_DURATION);
+    }));
+
+    it('should alert and refetch when the server forbids the change', fakeAsync(() => {
+      mockAdminServiceSpy.fetchManageableMaps.calls.reset();
+      mockAdminServiceSpy.setMapState.and.returnValue(throwError(() => new Error(MapErrorResponses.Forbidden)));
+
+      component.onStateChange({ id: '4', state: MapState.Private });
+
+      expect(component['alertMessage']).toBe(AlertMessage.MapForbidden);
+      expect(component['alertType']).toBe(AlertType.Error);
+      expect(mockAdminServiceSpy.fetchManageableMaps).toHaveBeenCalled();
+      tick(TIMEOUT_DURATION);
+    }));
+
+    it('should report a map that is gone', fakeAsync(() => {
+      mockAdminServiceSpy.setMapState.and.returnValue(throwError(() => new Error(MapErrorResponses.MapNotFound)));
+
+      component.onStateChange({ id: '2', state: MapState.Shared });
+
+      expect(component['alertMessage']).toBe(AlertMessage.MapNotFound);
+      tick(TIMEOUT_DURATION);
+    }));
+
+    it('should report any other failure as a state error', fakeAsync(() => {
+      mockAdminServiceSpy.setMapState.and.returnValue(throwError(() => new Error(MapErrorResponses.ServerProblem)));
+
+      component.onStateChange({ id: '2', state: MapState.Shared });
+
+      expect(component['alertMessage']).toBe(AlertMessage.MapStateError);
+      tick(TIMEOUT_DURATION);
+    }));
   });
 
   describe('onDeleteMap', () => {
@@ -141,7 +218,6 @@ describe('AdminPageComponent', () => {
 
     it('should handle delete error (generic)', fakeAsync(() => {
       const id = mockMaps[0]._id;
-      spyOn(component, 'onFetchMaps').and.stub();
       mockAdminServiceSpy.deleteMap.and.returnValue(
         throwError(() => new Error(MapErrorResponses.ServerProblem))
       );
@@ -158,9 +234,8 @@ describe('AdminPageComponent', () => {
 
     it('should handle MapAlreadyDeleted error', fakeAsync(() => {
       const id = mockMaps[0]._id;
-      spyOn(component, 'onFetchMaps').and.stub();
       mockAdminServiceSpy.deleteMap.and.returnValue(
-        throwError(() => ({ message: MapErrorResponses.MapAlreadyDeleted }))
+        throwError(() => new Error(MapErrorResponses.MapAlreadyDeleted))
       );
 
       component.onDeleteMap(id);
@@ -171,71 +246,16 @@ describe('AdminPageComponent', () => {
       tick(TIMEOUT_DURATION);
       expect(component['alertMessage']).toBeNull();
     }));
-  });
 
-  describe('onToggleVisibility', () => {
-    beforeEach(() => {
-      component.maps = mockMaps.map(m => ({ ...m }));
-    });
+    it('should alert and refetch when the server forbids the delete', fakeAsync(() => {
+      mockAdminServiceSpy.fetchManageableMaps.calls.reset();
+      mockAdminServiceSpy.deleteMap.and.returnValue(throwError(() => new Error(MapErrorResponses.Forbidden)));
 
-    it('should toggle visibility successfully and show success alert', fakeAsync(() => {
-      const id = component.maps[0]._id;
-      const initial = component.maps[0].isVisible;
+      component.onDeleteMap(mockMaps[2]._id);
 
-      mockAdminServiceSpy.toggleMapVisibility.and.returnValue(
-        of({ ...component.maps[0], isVisible: !initial })
-      );
-
-      component.onToggleVisibility(id);
-
-      expect(mockAdminServiceSpy.toggleMapVisibility).toHaveBeenCalled();
-      const toggled = component.maps.find(m => m._id === id);
-      expect(toggled?.isVisible).toBe(!initial);
-      expect(component['alertMessage']).toBe(AlertMessage.MapVisibilityUpdated);
-      expect(component['alertType']).toBe(AlertType.Success);
-
+      expect(component['alertMessage']).toBe(AlertMessage.MapForbidden);
+      expect(mockAdminServiceSpy.fetchManageableMaps).toHaveBeenCalled();
       tick(TIMEOUT_DURATION);
-      expect(component['alertMessage']).toBeNull();
-    }));
-
-    it('should set error alert if map not found', () => {
-      component.onToggleVisibility('unknown');
-
-      expect(component['alertMessage']).toBe(AlertMessage.MapVisibilityError);
-      expect(component['alertType']).toBe(AlertType.Error);
-      expect(mockAdminServiceSpy.toggleMapVisibility).not.toHaveBeenCalled();
-    });
-
-    it('should handle toggle error (generic)', fakeAsync(() => {
-      const id = component.maps[0]._id;
-      spyOn(component, 'onFetchMaps').and.stub();
-      mockAdminServiceSpy.toggleMapVisibility.and.returnValue(
-        throwError(() => new Error(MapErrorResponses.ServerProblem))
-      );
-
-      component.onToggleVisibility(id);
-
-      expect(component['alertMessage']).toBe(AlertMessage.MapVisibilityError);
-      expect(component['alertType']).toBe(AlertType.Error);
-
-      tick(TIMEOUT_DURATION);
-      expect(component['alertMessage']).toBeNull();
-    }));
-
-    it('should handle MapNotFound error', fakeAsync(() => {
-      const id = component.maps[0]._id;
-      spyOn(component, 'onFetchMaps').and.stub();
-      mockAdminServiceSpy.toggleMapVisibility.and.returnValue(
-        throwError(() => ({ message: MapErrorResponses.MapNotFound }))
-      );
-
-      component.onToggleVisibility(id);
-
-      expect(component['alertMessage']).toBe(AlertMessage.MapNotFound);
-      expect(component['alertType']).toBe(AlertType.Error);
-
-      tick(TIMEOUT_DURATION);
-      expect(component['alertMessage']).toBeNull();
     }));
   });
 
@@ -247,19 +267,6 @@ describe('AdminPageComponent', () => {
       component.deleteMapById(id);
 
       expect(component.maps.some(m => m._id === id)).toBeFalse();
-    });
-  });
-
-  describe('toggleById', () => {
-    it('should toggle visibility of a map', () => {
-      component.maps = [...mockMaps];
-      const id = mockMaps[0]._id;
-      const initial = mockMaps[0].isVisible;
-
-      component.toggleById(id);
-
-      const updated = component.maps.find(m => m._id === id);
-      expect(updated?.isVisible).toBe(!initial);
     });
   });
 

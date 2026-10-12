@@ -3,9 +3,23 @@
 <div class="map">
   <div class="header">
     <span class="size">{{ map.size }}x{{ map.size }}</span>
-    <button class="visibility-button" (click)="onToggle()">
-      <mat-icon class="visibility"> {{ map.isVisible ? 'visibility' : 'visibility_off' }}</mat-icon>
-    </button>
+    @if (isOwner) {
+      <mat-select class="state-select" [value]="map.state" (selectionChange)="onStateSelected($event.value)"
+                  aria-label="État de la carte">
+        <mat-select-trigger>
+          <span class="state-trigger">
+            <mat-icon>{{ stateDisplay[map.state].icon }}</mat-icon>{{ stateDisplay[map.state].label }}
+          </span>
+        </mat-select-trigger>
+        @for (state of stateOptions; track state) {
+          <mat-option [value]="state">
+            <mat-icon>{{ stateDisplay[state].icon }}</mat-icon>{{ stateDisplay[state].label }}
+          </mat-option>
+        }
+      </mat-select>
+    } @else {
+      <app-map-state-badge [state]="map.state"></app-map-state-badge>
+    }
   </div>
 
   <div class="content" (click)="onMapClick()">
@@ -15,6 +29,7 @@
     <div class="map-information">
       <span class="name">{{ map.name }}</span>
       <span class="mode">{{ map.mode }}</span>
+      <span class="owner">Par {{ map.ownerUsername ?? '—' }}</span>
     </div>
   </div>
 

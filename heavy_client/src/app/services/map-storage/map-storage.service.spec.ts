@@ -1,4 +1,4 @@
-import { HttpClient, HttpResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse, HttpStatusCode } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { MAP_ROUTES } from '@app/consts/map-routes.consts';
@@ -7,6 +7,7 @@ import { MapDto } from '@app/interfaces/map-dto.interface';
 import { BoardService } from '@app/services/board-services/board.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { MapState } from '@common/enums/map-state.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { Board } from '@common/interfaces/board.interface';
 import { Map as GameMap, Map } from '@common/interfaces/map.interface';
@@ -33,7 +34,8 @@ describe('MapStorageService', () => {
     board: mockBoard,
     mode: GameType.Classic,
     image: 'test-image',
-    isVisible: false,
+    state: MapState.Private,
+    ownerId: null,
     lastModified: 'test-date'
   };
 
@@ -95,7 +97,8 @@ describe('MapStorageService', () => {
       mode: GameType.Classic,
       image: '',
       lastModified: '',
-      isVisible: false,
+      state: MapState.Private,
+      ownerId: null,
       board: { tiles: [] }
     };
 
@@ -130,6 +133,23 @@ describe('MapStorageService', () => {
         error: (err) => {
           expect(err.message).toBe(AlertMessage.MapSaveError);
         }
+      });
+    });
+    it('should report a forbidden save distinctly', () => {
+      httpClientSpy.patch.and.returnValue(throwError(() => new HttpErrorResponse({ status: HttpStatusCode.Forbidden })));
+
+      service.saveExistingMap(mockMap._id, mockMapDto).subscribe({
+        next: () => fail('Expected error, but got success'),
+        error: (err) => expect(err.message).toBe(AlertMessage.MapForbidden),
+      });
+    });
+
+    it('should report a vanished map distinctly', () => {
+      httpClientSpy.patch.and.returnValue(throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })));
+
+      service.saveExistingMap(mockMap._id, mockMapDto).subscribe({
+        next: () => fail('Expected error, but got success'),
+        error: (err) => expect(err.message).toBe(AlertMessage.MapNotFound),
       });
     });
   });
@@ -174,7 +194,8 @@ describe('MapStorageService', () => {
         board: mockBoard,
         mode: 'Classique',
         image: 'test-image',
-        isVisible: false,
+        state: MapState.Private,
+        ownerId: null,
         lastModified: 'test-date'
       };
       httpClientSpy.get.and.returnValue(of(mockFetchMap));

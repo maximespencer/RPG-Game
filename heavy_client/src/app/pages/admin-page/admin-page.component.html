@@ -9,7 +9,7 @@
         <span class="plus" >+</span>
     </div>
     @for (map of maps; track map._id) {
-        <app-map [map]="map" (delete)="onDeleteMap(map._id)" (toggle)="onToggleVisibility(map._id)"></app-map>
+        <app-map [map]="map" [isOwner]="isOwner(map)" (delete)="onDeleteMap(map._id)" (stateChange)="onStateChange($event)"></app-map>
     }
 </div>
 

@@ -1,8 +1,8 @@
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MAP_ROUTES } from '@app/consts/map-routes.consts';
 import { MapErrorResponses } from '@app/enums/map-error-reponses.enum';
+import { MapState } from '@common/enums/map-state.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
 import { environment } from 'src/environments/environment';
 import { AdminService } from './admin.service';
@@ -10,7 +10,7 @@ import { AdminService } from './admin.service';
 describe('AdminService', () => {
   let service: AdminService;
   let httpMock: HttpTestingController;
-  let baseUrl: string;
+  const mapsUrl = `${environment.serverUrl}/api/maps`;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -18,7 +18,6 @@ describe('AdminService', () => {
     });
     service = TestBed.inject(AdminService);
     httpMock = TestBed.inject(HttpTestingController);
-    baseUrl = `${environment.serverUrl}${MAP_ROUTES.getAll}`;
   });
 
   afterEach(() => {
@@ -29,41 +28,80 @@ describe('AdminService', () => {
     expect(service).toBeTruthy();
   });
 
-  describe('fetchMaps', () => {
-    it('should fetch maps successfully', () => {
-      service.fetchMaps().subscribe({
+  describe('fetchManageableMaps', () => {
+    it('should fetch the manageable maps', () => {
+      service.fetchManageableMaps().subscribe({
         next: (maps) => expect(maps).toEqual(mockMaps),
         error: fail,
       });
 
-      const req = httpMock.expectOne(baseUrl);
+      const req = httpMock.expectOne(`${mapsUrl}/manageable`);
       expect(req.request.method).toBe('GET');
       req.flush(mockMaps);
     });
 
-    it('should return empty array if no maps available', () => {
-      service.fetchMaps().subscribe({
+    it('should treat an empty body as no maps', () => {
+      service.fetchManageableMaps().subscribe({
         next: (maps) => expect(maps).toEqual([]),
         error: fail,
       });
 
-      const req = httpMock.expectOne(baseUrl);
-      req.flush(null, { status: 204, statusText: 'No Content' });
+      httpMock.expectOne(`${mapsUrl}/manageable`).flush(null);
     });
 
     it('should handle server problem', () => {
-      service.fetchMaps().subscribe({
+      service.fetchManageableMaps().subscribe({
         next: fail,
         error: (err) => expect(err.message).toBe(MapErrorResponses.ServerProblem),
       });
 
-      const req = httpMock.expectOne(baseUrl);
-      req.error(new ProgressEvent('Fetch failed'));
+      httpMock.expectOne(`${mapsUrl}/manageable`).error(new ProgressEvent('Network error'));
+    });
+  });
+
+  describe('setMapState', () => {
+    it('should patch the new state and return the updated map', () => {
+      service.setMapState('id-1', MapState.Shared).subscribe({
+        next: (map) => expect(map).toEqual(mockMaps[2]),
+        error: fail,
+      });
+
+      const req = httpMock.expectOne(`${mapsUrl}/id-1/state`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ state: MapState.Shared });
+      req.flush(mockMaps[2]);
+    });
+
+    it('should report a forbidden state change', () => {
+      service.setMapState('id-1', MapState.Public).subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.Forbidden),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/state`).flush(null, { status: 403, statusText: 'Forbidden' });
+    });
+
+    it('should report a map that is gone', () => {
+      service.setMapState('id-1', MapState.Public).subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.MapNotFound),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/state`).flush(null, { status: 404, statusText: 'Not Found' });
+    });
+
+    it('should handle server problem', () => {
+      service.setMapState('id-1', MapState.Public).subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.ServerProblem),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/id-1/state`).error(new ProgressEvent('Network error'));
     });
   });
 
   describe('deleteMap', () => {
-    const id = mockMaps[0]._id;
+    const id = '1';
 
     it('should delete map successfully', () => {
       service.deleteMap(id).subscribe({
@@ -71,7 +109,7 @@ describe('AdminService', () => {
         error: fail,
       });
 
-      const req = httpMock.expectOne(`${baseUrl}${id}`);
+      const req = httpMock.expectOne(`${mapsUrl}/${id}`);
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
     });
@@ -82,8 +120,16 @@ describe('AdminService', () => {
         error: (err) => expect(err.message).toBe(MapErrorResponses.MapAlreadyDeleted),
       });
 
-      const req = httpMock.expectOne(`${baseUrl}${id}`);
-      req.flush(null, { status: 404, statusText: 'Not Found' });
+      httpMock.expectOne(`${mapsUrl}/${id}`).flush(null, { status: 404, statusText: 'Not Found' });
+    });
+
+    it('should report a forbidden delete', () => {
+      service.deleteMap(id).subscribe({
+        next: fail,
+        error: (err) => expect(err.message).toBe(MapErrorResponses.Forbidden),
+      });
+
+      httpMock.expectOne(`${mapsUrl}/${id}`).flush(null, { status: 403, statusText: 'Forbidden' });
     });
 
     it('should handle server problem', () => {
@@ -92,44 +138,7 @@ describe('AdminService', () => {
         error: (err) => expect(err.message).toBe(MapErrorResponses.ServerProblem),
       });
 
-      const req = httpMock.expectOne(`${baseUrl}${id}`);
-      req.error(new ProgressEvent('Delete failed'));
-    });
-  });
-
-  describe('toggleMapVisibility', () => {
-    const map = mockMaps[1];
-
-    it('should toggle visibility successfully', () => {
-      service.toggleMapVisibility(map).subscribe({
-        next: (res) => expect(res).toEqual(map),
-        error: fail,
-      });
-
-      const req = httpMock.expectOne(`${baseUrl}${map._id}/visibility`);
-      expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual(map);
-      req.flush(map);
-    });
-
-    it('should handle map not found error', () => {
-      service.toggleMapVisibility(map).subscribe({
-        next: fail,
-        error: (err) => expect(err.message).toBe(MapErrorResponses.MapNotFound),
-      });
-
-      const req = httpMock.expectOne(`${baseUrl}${map._id}/visibility`);
-      req.flush(null, { status: 404, statusText: 'Not Found' });
-    });
-
-    it('should handle server problem', () => {
-      service.toggleMapVisibility(map).subscribe({
-        next: fail,
-        error: (err) => expect(err.message).toBe(MapErrorResponses.ServerProblem),
-      });
-
-      const req = httpMock.expectOne(`${baseUrl}${map._id}/visibility`);
-      req.error(new ProgressEvent('Toggle failed'));
+      httpMock.expectOne(`${mapsUrl}/${id}`).error(new ProgressEvent('Delete failed'));
     });
   });
 });

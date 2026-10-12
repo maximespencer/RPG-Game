@@ -2,8 +2,9 @@ import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/h
 import { Injectable } from '@angular/core';
 import { MAP_ROUTES } from '@app/consts/map-routes.consts';
 import { MapErrorResponses } from '@app/enums/map-error-reponses.enum';
-import { Map, MapVisibilityData } from '@common/interfaces/map.interface';
-import { catchError, map, throwError } from 'rxjs';
+import { MapState } from '@common/enums/map-state.enum';
+import { Map } from '@common/interfaces/map.interface';
+import { catchError, map, Observable, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
 @Injectable({
@@ -13,40 +14,31 @@ export class AdminService {
 
   constructor(private http: HttpClient) {}
 
+  // Public maps and the caller's own maps (3.6.2.15–16): the server filters by the session token.
+  fetchManageableMaps(): Observable<Map[]> {
+    return this.http.get<Map[] | null>(`${environment.serverUrl}${MAP_ROUTES.manageable}`).pipe(
+      map((maps) => maps ?? []),
+      catchError(() => throwError(() => new Error(MapErrorResponses.ServerProblem))),
+    );
+  }
+
+  setMapState(id: string, state: MapState): Observable<Map> {
+    return this.http.patch<Map>(`${environment.serverUrl}${MAP_ROUTES.state(id)}`, { state }).pipe(
+      catchError((error: HttpErrorResponse) =>
+        throwError(() => new Error(AdminService.toMessage(error, MapErrorResponses.MapNotFound)))),
+    );
+  }
+
   deleteMap(id: string) {
-    return this.http.delete(`${environment.serverUrl}${MAP_ROUTES.deleteExisting(id)}`).pipe(
-      catchError((error: HttpErrorResponse) => {
-        let message = MapErrorResponses.ServerProblem;
-
-        if (error.status === HttpStatusCode.NotFound) {
-          message = MapErrorResponses.MapAlreadyDeleted;
-        }
-
-        return throwError(() => new Error(message));
-      }),
+    return this.http.delete(`${environment.serverUrl}${MAP_ROUTES.delete(id)}`).pipe(
+      catchError((error: HttpErrorResponse) =>
+        throwError(() => new Error(AdminService.toMessage(error, MapErrorResponses.MapAlreadyDeleted)))),
     );
   }
 
-  toggleMapVisibility(data: MapVisibilityData) {
-    return this.http.patch(`${environment.serverUrl}${MAP_ROUTES.toggleVisibility(data._id)}`, data).pipe(
-      catchError((error: HttpErrorResponse) => {
-        let message = MapErrorResponses.ServerProblem;
-
-        if (error.status === HttpStatusCode.NotFound) {
-          message = MapErrorResponses.MapNotFound;
-        }
-
-        return throwError(() => new Error(message));
-      }),
-    );
-  }
-
-  fetchMaps() {
-    return this.http.get<Map[]>(`${environment.serverUrl}${MAP_ROUTES.getAll}`).pipe(
-      map(maps => maps || []),
-      catchError(() => {
-        return throwError(() => new Error(MapErrorResponses.ServerProblem));
-      }),
-    );
+  private static toMessage(error: HttpErrorResponse, notFoundMessage: MapErrorResponses): MapErrorResponses {
+    if (error.status === HttpStatusCode.Forbidden) return MapErrorResponses.Forbidden;
+    if (error.status === HttpStatusCode.NotFound) return notFoundMessage;
+    return MapErrorResponses.ServerProblem;
   }
 }

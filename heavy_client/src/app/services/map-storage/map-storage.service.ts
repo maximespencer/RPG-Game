@@ -1,4 +1,4 @@
-import { HttpClient, HttpResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpResponse, HttpStatusCode } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { MAP_ROUTES } from '@app/consts/map-routes.consts';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
@@ -6,6 +6,7 @@ import { MapDto } from '@app/interfaces/map-dto.interface';
 import { BoardService } from '@app/services/board-services/board.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { MapState } from '@common/enums/map-state.enum';
 import { Map } from '@common/interfaces/map.interface';
 import { catchError, map, Observable, of, tap, throwError } from 'rxjs';
 import { environment } from 'src/environments/environment';
@@ -23,7 +24,8 @@ export class MapStorageService {
     mode: GameType.Classic,
     image: '',
     lastModified: '',
-    isVisible: false,
+    state: MapState.Private,
+    ownerId: null,
     board: { tiles: [] }
   };
 
@@ -63,7 +65,8 @@ export class MapStorageService {
       mode: GameType.Classic,
       image: '',
       lastModified: '',
-      isVisible: false,
+      state: MapState.Private,
+      ownerId: null,
       board: { tiles: [] }
     };
   }
@@ -74,8 +77,13 @@ export class MapStorageService {
   saveExistingMap(id: string, updatedMap: MapDto): Observable<HttpResponse<string>> {
     return this.http.patch(`${environment.serverUrl}${MAP_ROUTES.saveExisting(id)}`,
       updatedMap, { observe: 'response', responseType: 'text' }).pipe(
-        catchError(() => {
-          return throwError(() => new Error(AlertMessage.MapSaveError));
+        catchError((error: HttpErrorResponse) => {
+          // 403: the map went private-to-us meanwhile; 404: it was deleted. Both end the edit.
+          const message =
+            error.status === HttpStatusCode.Forbidden ? AlertMessage.MapForbidden
+            : error.status === HttpStatusCode.NotFound ? AlertMessage.MapNotFound
+            : AlertMessage.MapSaveError;
+          return throwError(() => new Error(message));
         }));
   }
 

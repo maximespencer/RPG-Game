@@ -1,7 +1,8 @@
-import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { AlertComponent } from '@app/components/alert/alert.component';
+import { MapStateBadgeComponent } from '@app/components/map-state-badge/map-state-badge.component';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
@@ -11,14 +12,15 @@ import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps
 import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-board.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { Map } from '@common/interfaces/map.interface';
+import { catchError, EMPTY, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-visible-maps-list',
-  imports: [AlertComponent],
+  imports: [AlertComponent, MapStateBadgeComponent],
   templateUrl: './visible-maps-list.html',
   styleUrl: './visible-maps-list.scss'
 })
-export class VisibleMapsComponent implements OnInit, OnDestroy {
+export class VisibleMapsComponent implements OnInit {
 
   private readonly destroyRef = inject(DestroyRef);
   gameList: Map[] = [];
@@ -42,15 +44,14 @@ export class VisibleMapsComponent implements OnInit, OnDestroy {
 
     this.onFetchVisibleMaps();
 
-    this.socketService.listenMapsUpdated()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(maps => {
-        this.gameList = maps.filter(map => map.isVisible);
-      });
-  }
-
-  ngOnDestroy(): void {
-    this.socketService.disconnect();
+    // 3.6.2.26. No disconnect on destroy: the socket is shared with chat and presence.
+    // switchMap: only the latest refetch may update the list; a failed one keeps the current list, silently.
+    this.socketService.onMapsChanged()
+      .pipe(
+        switchMap(() => this.gameListService.fetchPlayableMaps().pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((maps) => (this.gameList = maps));
   }
 
   goToForm(gameId: string, size: number) {
@@ -60,7 +61,7 @@ export class VisibleMapsComponent implements OnInit, OnDestroy {
   }
 
   private onFetchVisibleMaps() {
-    this.gameListService.fetchVisibleMaps()
+    this.gameListService.fetchPlayableMaps()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (maps) => {
