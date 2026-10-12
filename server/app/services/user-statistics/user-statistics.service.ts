@@ -1,0 +1,139 @@
+import { GameParticipantIdentity } from '@app/interfaces/game-participant-identity.interface';
+import { UserGameModeStatisticsDto, UserStatisticsGameMode } from '@app/model/dto/user-statistics/user-statistics.dto';
+import { UserStatisticsRepository } from '@app/services/user-statistics/user-statistics.repository';
+import { GameType } from '@common/enums/game-type.enum';
+import { Game } from '@common/interfaces/game.interface';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
+
+const MILLISECONDS_PER_SECOND = 1000;
+
+export const mapGameTypeToStatisticsMode = (gameType: GameType): UserStatisticsGameMode => {
+    switch (gameType) {
+        case GameType.Classic:
+            return 'classic';
+        case GameType.Ctf:
+            return 'ctf';
+        default:
+            throw new BadRequestException('Mode de jeu non pris en charge');
+    }
+};
+
+@Injectable()
+export class UserStatisticsService {
+    private readonly logger = new Logger(UserStatisticsService.name);
+    private readonly participantRegistry = new Map<string, Map<string, GameParticipantIdentity>>();
+    private readonly startedParticipants = new Map<string, Map<string, GameParticipantIdentity>>();
+    private readonly startedAt = new Map<string, Date>();
+    private readonly inFlightCompletions = new Map<string, Promise<void>>();
+
+    constructor(private readonly repository: UserStatisticsRepository) {}
+
+    registerParticipant(roomId: string, userId: string, playerId: string, socketId: string): void {
+        const participants = this.participantRegistry.get(roomId) ?? new Map<string, GameParticipantIdentity>();
+
+        if (participants.has(userId)) {
+            throw new ConflictException('Ce compte participe déjà à cette partie');
+        }
+
+        if ([...participants.values()].some((participant) => participant.playerId === playerId)) {
+            throw new ConflictException('Cet identifiant de joueur est déjà utilisé dans cette partie');
+        }
+
+        participants.set(userId, {
+            userId,
+            playerId,
+            currentSocketId: socketId,
+            isConnected: true,
+            hasAbandoned: false,
+        });
+        this.participantRegistry.set(roomId, participants);
+    }
+
+    markParticipantAbandoned(roomId: string, userId: string): void {
+        const participant = this.participantRegistry.get(roomId)?.get(userId);
+        if (participant) {
+            participant.hasAbandoned = true;
+        }
+    }
+
+    startGame(game: Game): void {
+        if (this.startedAt.has(game.roomId)) {
+            throw new ConflictException('Le suivi de cette partie a déjà commencé');
+        }
+
+        const playerIdsAtStart = new Set(game.players.filter((player) => !player.isVirtual).map((player) => player.playerId));
+        const eligibleParticipants = new Map(
+            [...(this.participantRegistry.get(game.roomId)?.entries() ?? [])].filter(
+                ([, participant]) => playerIdsAtStart.has(participant.playerId) && !participant.hasAbandoned,
+            ),
+        );
+
+        this.startedParticipants.set(game.roomId, eligibleParticipants);
+        this.startedAt.set(game.roomId, new Date());
+    }
+
+    completeGame(game: Game, winnerPlayerIds: string[], endedAt: Date = new Date()): Promise<void> {
+        const existingCompletion = this.inFlightCompletions.get(game.roomId);
+        if (existingCompletion) {
+            return existingCompletion;
+        }
+
+        const completion = this.persistCompletedGame(game, winnerPlayerIds, endedAt).finally(() => {
+            this.inFlightCompletions.delete(game.roomId);
+        });
+        this.inFlightCompletions.set(game.roomId, completion);
+        return completion;
+    }
+
+    cancelGame(roomId: string): void {
+        if (this.inFlightCompletions.has(roomId)) {
+            return;
+        }
+        this.clearTracking(roomId);
+    }
+
+    getStatistics(userId: string): Promise<UserGameModeStatisticsDto[]> {
+        return this.repository.getStatistics(userId);
+    }
+
+    private async persistCompletedGame(game: Game, winnerPlayerIds: string[], endedAt: Date): Promise<void> {
+        const participants = this.startedParticipants.get(game.roomId);
+        const startTime = this.startedAt.get(game.roomId);
+        if (!participants || !startTime) {
+            throw new BadRequestException('Le suivi de cette partie n’a pas été démarré');
+        }
+
+        const durationSeconds = Math.floor((endedAt.getTime() - startTime.getTime()) / MILLISECONDS_PER_SECOND);
+        if (!Number.isFinite(durationSeconds) || durationSeconds < 0) {
+            throw new BadRequestException('La durée de la partie est invalide');
+        }
+
+        const winnerPlayerIdSet = new Set(winnerPlayerIds);
+        const participantUserIds = [...participants.keys()];
+        const winnerUserIds = [...participants.values()]
+            .filter((participant) => !participant.hasAbandoned && winnerPlayerIdSet.has(participant.playerId))
+            .map((participant) => participant.userId);
+
+        try {
+            await this.repository.recordCompletedGame(
+                mapGameTypeToStatisticsMode(game.gameMode),
+                durationSeconds,
+                participantUserIds,
+                winnerUserIds,
+            );
+            this.clearTracking(game.roomId);
+        } catch (error) {
+            this.logger.error(
+                `Failed to persist completed game statistics for room ${game.roomId}; retrying after an ambiguous database response may double-count`,
+                error instanceof Error ? error.stack : String(error),
+            );
+            throw error;
+        }
+    }
+
+    private clearTracking(roomId: string): void {
+        this.participantRegistry.delete(roomId);
+        this.startedParticipants.delete(roomId);
+        this.startedAt.delete(roomId);
+    }
+}
