@@ -1,3 +1,4 @@
+import { canPlay } from '@app/services/map/map-access';
 import { MapService } from '@app/services/map/map.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
@@ -16,12 +17,13 @@ export class CharacterFormService {
         private readonly mapService: MapService,
     ) {}
 
-    // The client's copy of a map decides the player limit and the board: only the stored, visible one is trusted.
-    async findPlayableMap(mapId: string | undefined): Promise<Map | null> {
+    // The client's copy of a map decides the player limit and the board: only the stored one the caller
+    // may play (3.6.2.7 / 10 / 14) is trusted.
+    async findPlayableMap(mapId: string | undefined, userId: string): Promise<Map | null> {
         if (typeof mapId !== 'string') return null;
         try {
             const map = await this.mapService.getMap(mapId);
-            return map.isVisible ? (map as Map) : null;
+            return canPlay(map, userId) ? (map as Map) : null;
         } catch {
             // Unknown id, or one that is not even a valid ObjectId.
             return null;

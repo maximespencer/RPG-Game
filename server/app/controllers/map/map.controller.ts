@@ -1,120 +1,75 @@
-import {
-    Body,
-    Controller,
-    Delete,
-    Get,
-    HttpStatus,
-    Param,
-    Patch,
-    Post,
-    Res
-} from '@nestjs/common';
-import { ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse } from '@nestjs/swagger';
-import { Response } from 'express';
-
+import { UserId } from '@app/decorators/user-id.decorator';
+import { SupabaseAuthGuard } from '@app/guards/supabase-auth.guard';
 import { CreateMapDto } from '@app/model/dto/map/create-map.dto';
 import { MapDto } from '@app/model/dto/map/map.dto';
-import { ToggleVisibilityMapDto } from '@app/model/dto/map/toggle-visibility-map.dto';
 import { UpdateMapDto } from '@app/model/dto/map/update-map.dto';
+import { UpdateMapStateDto } from '@app/model/dto/map/update-map-state.dto';
 import { Map } from '@app/model/schema/map.schema';
 import { MapService } from '@app/services/map/map.service';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { Response } from 'express';
 
+// Every route needs the caller: SRS 3.6.2 filters and permissions depend on ownership.
+@ApiUnauthorizedResponse({ description: 'Jeton de session Supabase manquant ou invalide' })
+@UseGuards(SupabaseAuthGuard)
 @Controller('maps')
 export class MapController {
     constructor(private readonly mapService: MapService) {}
 
-    @ApiOkResponse({ description: 'Successfully retrieved all maps', type: Map, isArray: true })
-    @ApiNoContentResponse({ description: 'No maps available in the database' })
-    @Get('/')
-    async getAllMaps(@Res() res: Response) {
-        const maps = await this.mapService.getAllMaps();
-        if (!maps || maps.length === 0) {
-            return res.sendStatus(HttpStatus.NO_CONTENT);
-        }
-        return res.status(HttpStatus.OK).json(maps);
+    @ApiOkResponse({ description: 'Public maps and maps owned by the caller (3.6.2.15–16)', type: Map, isArray: true })
+    @Get('/manageable')
+    async getManageableMaps(@UserId() userId: string): Promise<MapDto[]> {
+        return this.mapService.getManageableMaps(userId);
     }
 
-    @ApiOkResponse({ description: 'Successfully retrieved all maps', type: Map, isArray: true })
-    @ApiNoContentResponse({ description: 'No maps available in the database' })
-    @Get('/visible')
-    async getVisibleMaps(@Res() res: Response) {
-        const maps = await this.mapService.getVisibleMaps();
-        if (!maps || maps.length === 0) {
-            return res.sendStatus(HttpStatus.NO_CONTENT);
-        }
-        return res.status(HttpStatus.OK).json(maps);
-    }
-
-    @ApiOkResponse({ description: 'Successfully retrieved the map', type: Map })
-    @ApiNotFoundResponse({ description: 'Map with the given ID was not found' })
-    @Get('/:id')
-    async getMap(@Param('id') id: string, @Res() res: Response) {
-        try {
-            const map: MapDto = await this.mapService.getMap(id);
-            return res.status(HttpStatus.OK).json(map);
-        } catch {
-            return res.sendStatus(HttpStatus.NOT_FOUND);
-        }
+    @ApiOkResponse({ description: 'Public, privé-partagé and owned maps (3.6.2.17–19)', type: Map, isArray: true })
+    @Get('/playable')
+    async getPlayableMaps(@UserId() userId: string): Promise<MapDto[]> {
+        return this.mapService.getPlayableMaps(userId);
     }
 
     @Get('/:mapName/name-validation')
     async isNameAvailable(@Param('mapName') mapName: string, @Res() res: Response) {
         try {
             const isValid = await this.mapService.isNameAvailable(mapName);
-            if (isValid) {
-                res.status(HttpStatus.OK).send();
-            } else {
-                res.status(HttpStatus.CONFLICT).send();
-            }
+            res.status(isValid ? HttpStatus.OK : HttpStatus.CONFLICT).send();
         } catch (error) {
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).send(error);
         }
     }
 
+    @ApiOkResponse({ type: Map })
+    @ApiNotFoundResponse({ description: 'Missing, or not readable by the caller' })
+    @Get('/:id')
+    async getMap(@Param('id') id: string, @UserId() userId: string): Promise<MapDto> {
+        return this.mapService.getReadableMap(id, userId);
+    }
+
     @Post('/new')
-    async saveNewMap(@Body() dto: CreateMapDto, @Res() res: Response) {
-        try {
-            await this.mapService.saveNewMap(dto);
-            return res.sendStatus(HttpStatus.CREATED);
-        } catch (error: unknown) {
-            return res.status(HttpStatus.INTERNAL_SERVER_ERROR).send(error);
-        }
+    @HttpCode(HttpStatus.CREATED)
+    async saveNewMap(@Body() dto: CreateMapDto, @UserId() userId: string): Promise<void> {
+        await this.mapService.saveNewMap(dto, userId);
     }
 
-    @ApiOkResponse({ description: 'Successfully updated map visibility', type: Map })
-    @ApiNotFoundResponse({ description: 'Map with the given ID was not found' })
-    @Patch('/:id/visibility')
-    async toggleMapVisibility(@Param('id') id: string, @Body() dto: ToggleVisibilityMapDto, @Res() res: Response) {
-        if (id !== dto._id) {
-            return res.sendStatus(HttpStatus.BAD_REQUEST);
-        }
-        try {
-            const updatedMap = await this.mapService.toggleMapVisibility(dto);
-            return res.status(HttpStatus.OK).json(updatedMap);
-        } catch {
-            return res.sendStatus(HttpStatus.NOT_FOUND);
-        }
-    }
-
+    @ApiForbiddenResponse({ description: 'Privé / privé-partagé map of another user' })
     @Patch('/:id/edit')
-    async editMap(@Param('id') id: string, @Body() dto: UpdateMapDto, @Res() res: Response) {
-        try {
-            await this.mapService.editMap(id, dto);
-            return res.sendStatus(HttpStatus.OK);
-        } catch (error) {
-            return res.status(HttpStatus.NOT_MODIFIED).send(error);
-        }
+    @HttpCode(HttpStatus.OK)
+    async editMap(@Param('id') id: string, @Body() dto: UpdateMapDto, @UserId() userId: string): Promise<void> {
+        await this.mapService.editMap(id, dto, userId);
     }
 
-    @ApiNoContentResponse({ description: 'Map successfully deleted' })
-    @ApiNotFoundResponse({ description: 'Map with the given ID was not found' })
+    @ApiOkResponse({ type: Map })
+    @ApiForbiddenResponse({ description: 'Only the owner may change the state (3.6.2.1–4)' })
+    @Patch('/:id/state')
+    async setMapState(@Param('id') id: string, @Body() dto: UpdateMapStateDto, @UserId() userId: string): Promise<MapDto> {
+        return this.mapService.setMapState(id, dto.state, userId);
+    }
+
+    @ApiForbiddenResponse({ description: 'Privé / privé-partagé map of another user' })
     @Delete('/:id')
-    async deleteMap(@Param('id') id: string, @Res() res: Response) {
-        try {
-            await this.mapService.deleteMap(id);
-            return res.sendStatus(HttpStatus.NO_CONTENT);
-        } catch {
-            return res.sendStatus(HttpStatus.NOT_FOUND);
-        }
+    @HttpCode(HttpStatus.NO_CONTENT)
+    async deleteMap(@Param('id') id: string, @UserId() userId: string): Promise<void> {
+        await this.mapService.deleteMap(id, userId);
     }
 }

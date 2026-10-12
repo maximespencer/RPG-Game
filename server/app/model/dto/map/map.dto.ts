@@ -1,8 +1,9 @@
 import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH } from '@app/constants/length';
 import { GameType } from '@common/enums/game-type.enum';
+import { MapState } from '@common/enums/map-state.enum';
 import { Board } from '@common/interfaces/board.interface';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString, IsUrl, MaxLength } from 'class-validator';
 
 export class MapDto {
 
@@ -29,10 +30,11 @@ export class MapDto {
     @IsUrl()
     image: string;
 
-    @ApiProperty({ required: false, default: false })
-    @IsBoolean()
-    @IsOptional()
-    isVisible?: boolean;
+    state: MapState;
+
+    ownerId: string | null;
+
+    ownerUsername?: string | null;
 
     @ApiProperty({ required: true })
     @IsString()
