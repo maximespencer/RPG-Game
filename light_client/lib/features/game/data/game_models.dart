@@ -86,6 +86,7 @@ class GamePlayer {
     this.initialPosition,
     this.hasFlag = false,
     this.isVirtual = false,
+    this.profile,
     this.isFrozen = false,
   });
 
@@ -107,6 +108,7 @@ class GamePlayer {
           : Position.fromJson(map['initPosition']),
       hasFlag: map['hasFlag'] == true,
       isVirtual: map['isVirtual'] == true,
+      profile: map['profile']?.toString(),
       isFrozen: map['isFrozen'] == true,
     );
   }
@@ -122,6 +124,7 @@ class GamePlayer {
   final Position? initialPosition;
   final bool hasFlag;
   final bool isVirtual;
+  final String? profile;
   final bool isFrozen;
 }
 

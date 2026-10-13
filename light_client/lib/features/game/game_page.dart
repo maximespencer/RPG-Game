@@ -1009,58 +1009,100 @@ class _PlayerPanel extends StatelessWidget {
   const _PlayerPanel({required this.controller});
   final GameSessionController controller;
 
+  Color _nameColor(GamePlayer player) {
+    if (controller.mode != GameMode.ctf) return Colors.white;
+    for (var index = 0; index < controller.teams.length; index++) {
+      if (controller.teams[index].members.any(
+        (member) => member.playerId == player.playerId,
+      )) {
+        return index == 0 ? const Color(0xFF0EEBC2) : const Color(0xFFEE893B);
+      }
+    }
+    return Colors.white;
+  }
+
+  Color _botColor(GamePlayer player) =>
+      player.profile == 'aggressive' ? Colors.red : const Color(0xFFADD8E6);
+
   @override
   Widget build(BuildContext context) => Container(
     decoration: _panelDecoration(),
     padding: const EdgeInsets.all(8),
     child: ListView.separated(
       itemCount: controller.players.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 7),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final player = controller.players[index];
         final isMe = player.playerId == controller.playerId;
         final current = player.playerId == controller.currentPlayer?.playerId;
-        return Container(
-          height: 66,
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: isMe ? const Color(0xFF2600A6) : _blue,
-            border: Border.all(
-              color: current ? _currentPlayer : Colors.black,
-              width: current ? 2 : 3,
+        return Opacity(
+          opacity: player.isActive ? 1 : .6,
+          child: Container(
+            height: 66,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: isMe ? const Color(0xFF2600A6) : _blue,
+              border: Border.all(
+                color: current ? _currentPlayer : Colors.black,
+                width: current ? 2 : 3,
+              ),
+              boxShadow: current
+                  ? const [BoxShadow(color: _currentPlayer, blurRadius: 15)]
+                  : const [
+                      BoxShadow(color: Colors.black, offset: Offset(3, 3)),
+                    ],
             ),
-            boxShadow: current
-                ? const [BoxShadow(color: _currentPlayer, blurRadius: 8)]
-                : null,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: Colors.black, width: 2),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: Colors.black, width: 2),
+                  ),
+                  child: Image.asset(
+                    _localAvatar(player.character.avatar),
+                    fit: BoxFit.contain,
+                  ),
                 ),
-                child: Image.asset(
-                  _localAvatar(player.character.avatar),
-                  fit: BoxFit.contain,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${isMe ? '(Moi) ' : ''}${player.character.name ?? 'Sans nom'}',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: _pixelStyle(16).copyWith(
+                      color: _nameColor(player),
+                      decoration: player.isActive
+                          ? TextDecoration.none
+                          : TextDecoration.lineThrough,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '${isMe ? '(Moi) ' : ''}${player.character.name ?? 'Sans nom'}',
-                  overflow: TextOverflow.ellipsis,
-                  style: _pixelStyle(16),
-                ),
-              ),
-              if (player.isOrganizer)
-                const Icon(Icons.star, color: Colors.white),
-              if (player.hasFlag) const Icon(Icons.flag, color: Colors.amber),
-              const SizedBox(width: 5),
-              const Icon(Icons.emoji_events, size: 16, color: Colors.amber),
-              Text(' : ${player.wins}', style: _pixelStyle(14)),
-            ],
+                if (player.hasFlag)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(Icons.flag, color: Color(0xFFFFD700), size: 22),
+                  ),
+                if (player.isVirtual)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      Icons.smart_toy,
+                      color: _botColor(player),
+                      size: 20,
+                    ),
+                  ),
+                if (player.isOrganizer)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 10),
+                    child: Icon(Icons.star, color: Colors.white, size: 25),
+                  ),
+                const Icon(Icons.emoji_events, size: 17, color: Colors.amber),
+                Text(' : ${player.wins}', style: _pixelStyle(14)),
+              ],
+            ),
           ),
         );
       },
