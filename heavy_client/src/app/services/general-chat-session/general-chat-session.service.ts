@@ -19,6 +19,7 @@ export class GeneralChatSessionService {
   private readonly usernameSubject = new BehaviorSubject<string | null>(null);
   private readonly isJoinedSubject = new BehaviorSubject<boolean>(false);
   private channelSubscriptions?: Subscription;
+  private authVersion = 0;
 
   constructor(
     private readonly authStateService: AuthStateService,
@@ -33,6 +34,7 @@ export class GeneralChatSessionService {
   }
 
   private handleAuthChange(user: UserProfile | null): void {
+    this.authVersion++;
     this.channelSubscriptions?.unsubscribe();
     this.channelSubscriptions = undefined;
 
@@ -68,9 +70,14 @@ export class GeneralChatSessionService {
   }
 
   private async joinGeneralChannel(): Promise<void> {
-    const session = await this.supabaseService.getSession();
-    if (!session) return;
-
-    this.chatboxSocketService.joinGeneralChannel(session.access_token);
+    const version = this.authVersion;
+    try {
+      const session = await this.supabaseService.getSession();
+      // A delayed token read must not recreate the socket after logout or speak for a new account.
+      if (!session || version !== this.authVersion || !this.usernameSubject.value) return;
+      this.chatboxSocketService.joinGeneralChannel(session.access_token);
+    } catch {
+      if (version === this.authVersion) this.isJoinedSubject.next(false);
+    }
   }
 }

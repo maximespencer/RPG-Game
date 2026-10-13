@@ -169,6 +169,13 @@
     },
 
     "chat": {
+        "detach": "Détacher",
+        "attach": "Réintégrer",
+        "detachLabel": "Détacher le clavardage",
+        "attachLabel": "Réintégrer le clavardage",
+        "loading": "Chargement du clavardage…",
+        "windowError": "Impossible d’ouvrir la fenêtre de clavardage. Réessaie.",
+
         "open": "Ouvrir le chat",
         "close": "Fermer le chat",
         "general": "Général",
