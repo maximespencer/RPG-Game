@@ -1,0 +1,1314 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../shared/network/app_socket.dart';
+import '../../shared/network/socket_events.dart';
+import '../../shared/widgets/pixel_dialog.dart';
+import '../chat/active_room.dart';
+import '../home/home_page.dart';
+import '../stats/stats_page.dart';
+import 'data/game_models.dart';
+import 'game_session_controller.dart';
+
+const _pageBackground = Color(0xFF070713);
+const _panelBackground = Color(0xE6141428);
+const _panelBorder = Color(0xFF3E3E52);
+const _purple = Color(0xFF7900BF);
+const _blue = Color(0xFF4867E8);
+const _currentPlayer = Color(0xFFFFD900);
+
+class GamePage extends StatefulWidget {
+  const GamePage({
+    required this.game,
+    required this.playerId,
+    this.socket,
+    this.controller,
+    super.key,
+  });
+
+  final GameStateSnapshot game;
+  final String playerId;
+  final AppSocket? socket;
+  final GameSessionController? controller;
+
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> {
+  late final GameSessionController _controller;
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+  bool _leavingGame = false;
+  Map<String, dynamic>? _combat;
+  int? _combatSeconds;
+  bool _combatChoiceSubmitted = false;
+  bool _combatActionsDisabled = false;
+  String? _selectedCombatChoice;
+  final _combatLog = <String>[];
+  String? _combatResultMessage;
+  Timer? _combatResultTimer;
+
+  TextStyle get _pixel => GoogleFonts.pixelifySans(
+    color: Colors.white,
+    fontWeight: FontWeight.w700,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller =
+        widget.controller ??
+        GameSessionController(
+          initialGame: widget.game,
+          playerId: widget.playerId,
+          socket: widget.socket,
+        );
+    final player = _controller.me;
+    ActiveRoom.instance.current.value = ActiveRoomInfo(
+      roomId: widget.game.roomId,
+      playerName: player?.character.name ?? '',
+    );
+    _subscriptions
+      ..add(_controller.gameTerminations.listen(_handleGameTerminated))
+      ..add(_controller.gameAbandons.listen((_) => _returnHome()))
+      ..add(_controller.sanctuaryChoices.listen(_chooseSanctuaryMode))
+      ..add(_controller.flagTransferRequests.listen(_answerFlagTransfer))
+      ..add(_controller.flagTransferErrors.listen(_showFlagTransferError))
+      ..add(_controller.combatEvents.listen(_handleCombatEvent));
+    unawaited(_controller.start());
+  }
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
+    _combatResultTimer?.cancel();
+    _controller.dispose();
+    ActiveRoom.instance.current.value = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _controller,
+    builder: (context, _) => Scaffold(
+      backgroundColor: _pageBackground,
+      body: Stack(
+        children: [
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage(
+                  'assets/background-images/space-background.gif',
+                ),
+                fit: BoxFit.cover,
+                opacity: .16,
+              ),
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  children: [
+                    _header(),
+                    const SizedBox(height: 6),
+                    Expanded(child: _desktopGameLayout()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_controller.actionPending) _waitingOverlay(),
+          if (_combat != null) _combatOverlay(),
+          if (_combatResultMessage case final result?) _combatResult(result),
+        ],
+      ),
+    ),
+  );
+
+  void _handleCombatEvent(({String event, dynamic payload}) message) {
+    if (!mounted) return;
+    final payload = message.payload;
+    if (!_combatEventBelongsToCurrentRoom(message.event, payload)) return;
+    switch (message.event) {
+      case SocketEvents.combatStarted:
+        if (!_isMyCombat(payload)) return;
+        setState(() {
+          _combat = _asMap(payload);
+          _combatChoiceSubmitted = false;
+          _combatActionsDisabled = false;
+          _selectedCombatChoice = null;
+          _combatLog
+            ..clear()
+            ..add(
+              '${_combatPlayerName(_combat!['attacker'])} défie ${_combatPlayerName(_combat!['defender'])} en combat !',
+            );
+        });
+      case SocketEvents.combatRoundReport:
+        if (payload is! Map || !_isMyCombat(payload['combat'])) return;
+        final report = _asMap(payload['report']);
+        setState(() {
+          _combat = _asMap(payload['combat']);
+          _combatChoiceSubmitted = false;
+          _combatActionsDisabled = false;
+          _selectedCombatChoice = null;
+          _combatLog.add(
+            '${report['attackerName']} inflige ${report['damageToDefender']} dégâts à ${report['defenderName']}',
+          );
+          _combatLog.add(
+            '${report['defenderName']} inflige ${report['damageToAttacker']} dégâts à ${report['attackerName']}',
+          );
+        });
+      case SocketEvents.newRound:
+        if (!_isMyCombat(payload)) return;
+        setState(() {
+          _combat = _asMap(payload);
+          _combatChoiceSubmitted = false;
+          _combatActionsDisabled = false;
+          _selectedCombatChoice = null;
+          _combatLog
+            ..add('------------------------------------------')
+            ..add('Choisissez votre posture');
+        });
+      case SocketEvents.combatTimerTick:
+        if (_combat == null || payload is! Map) return;
+        setState(() {
+          _combatSeconds = (payload['remaining'] as num?)?.toInt();
+          if ((_combatSeconds ?? 0) <= 0) {
+            _combatActionsDisabled = true;
+            _combatChoiceSubmitted = true;
+          }
+        });
+      case SocketEvents.combatEnded:
+        if (payload is! Map) return;
+        _controller.applyCombatResult(payload);
+        if (!_isMyCombat(payload['combat'])) return;
+        final winner = payload['winner'];
+        final winnerName = winner is Map
+            ? _asMap(winner['character'])['characterName']?.toString()
+            : null;
+        // The result notification replaces the combat interface; they must
+        // never remain visible at the same time.
+        setState(() => _combat = null);
+        _showCombatResult(winnerName);
+      case SocketEvents.gameOver:
+        final gameOverPayload = payload is Map
+            ? _asMap(payload)
+            : <String, dynamic>{};
+        final gameWinner = gameOverPayload['winner']?.toString() ?? '';
+        setState(() {
+          _combatLog
+            ..add('=== FIN DE LA PARTIE ===')
+            ..add('$gameWinner a remporté la partie avec 3 victoires !');
+        });
+        Future<void>.delayed(const Duration(seconds: 3), () {
+          if (!mounted) return;
+          setState(() => _combat = null);
+          unawaited(_handleGameOver(payload, isCtf: false));
+        });
+      case SocketEvents.gameOverCtf:
+        setState(() => _combat = null);
+        unawaited(_handleGameOver(payload, isCtf: true));
+    }
+  }
+
+  bool _combatEventBelongsToCurrentRoom(String event, dynamic payload) {
+    if (event == SocketEvents.gameOverCtf) return true;
+    if (payload is! Map) return false;
+    final map = _asMap(payload);
+    String? eventRoomId = map['roomId']?.toString();
+    if (eventRoomId == null && map['combat'] is Map) {
+      eventRoomId = _asMap(map['combat'])['roomId']?.toString();
+    }
+    return eventRoomId == _controller.roomId;
+  }
+
+  bool _isMyCombat(dynamic value) {
+    if (value is! Map) return false;
+    final combat = _asMap(value);
+    final attacker = _combatPlayerName(combat['attacker']);
+    final defender = _combatPlayerName(combat['defender']);
+    final mine = _controller.me?.character.name;
+    return mine != null && (attacker == mine || defender == mine);
+  }
+
+  String? _combatPlayerName(dynamic value) {
+    if (value is! Map) return null;
+    final player = _asMap(value['player']);
+    return _asMap(player['character'])['characterName']?.toString();
+  }
+
+  Future<void> _handleGameOver(dynamic payload, {required bool isCtf}) async {
+    if (_leavingGame || !mounted) return;
+    final map = payload is Map ? _asMap(payload) : <String, dynamic>{};
+    final rawWinner = map['winner'];
+    final winner = rawWinner is Map
+        ? _asMap(rawWinner['character'])['characterName']?.toString()
+        : rawWinner?.toString();
+    final message = isCtf
+        ? _ctfVictoryMessage(rawWinner)
+        : winner == _controller.me?.character.name
+        ? 'Tu as gagné la partie ! Félicitations !'
+        : 'Fin de la partie ! ${winner ?? 'Un joueur'} a remporté la victoire.';
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = pixelAlertRoute<void>(
+      context,
+      message: message,
+      type: PixelAlertType.success,
+      buttons: const <String, void>{},
+    );
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        if (route.isActive) navigator.pop();
+      }),
+    );
+    await navigator.push(route);
+    if (!mounted) return;
+    _leavingGame = true;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => StatsPage(roomId: _controller.roomId),
+      ),
+    );
+  }
+
+  String _ctfVictoryMessage(dynamic rawWinner) {
+    if (rawWinner is! Map) return 'Fin de la partie !';
+    final winner = GamePlayer.fromJson(rawWinner);
+    GameTeam? winnerTeam;
+    GameTeam? myTeam;
+    for (final team in _controller.teams) {
+      if (team.members.any((player) => player.playerId == winner.playerId)) {
+        winnerTeam = team;
+      }
+      if (team.members.any(
+        (player) => player.playerId == _controller.playerId,
+      )) {
+        myTeam = team;
+      }
+    }
+    final name = winner.character.name ?? '';
+    return winnerTeam?.name == myTeam?.name
+        ? '$name a récupéré le drapeau. 🎉 Félicitations ! Votre équipe a gagné !'
+        : '$name a récupéré le drapeau. L’équipe ${winnerTeam?.name ?? ''} a remporté la victoire !';
+  }
+
+  Widget _combatOverlay() {
+    final combat = _combat!;
+    final attacker = _asMap(_asMap(combat['attacker'])['player']);
+    final defender = _asMap(_asMap(combat['defender'])['player']);
+    return ColoredBox(
+      color: Colors.black54,
+      child: SafeArea(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              width: 648,
+              height: 750,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: const Color(0xFFBEC5FF),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black45,
+                    blurRadius: 20,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    height: 60,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black38, blurRadius: 8),
+                      ],
+                    ),
+                    child: Text(
+                      'Temps combat : ${_combatSeconds ?? 0}s',
+                      style: _combatPixel(16, Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    '${_playerName(attacker)} challenge ${_playerName(defender)}'
+                        .toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: _combatPixel(30, const Color(0xFF3A0CA3)),
+                  ),
+                  const SizedBox(height: 26),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _combatant(attacker),
+                      Image.asset(
+                        'assets/objects/swords.png',
+                        width: 100,
+                        height: 100,
+                        fit: BoxFit.contain,
+                      ),
+                      _combatant(defender),
+                    ],
+                  ),
+                  const SizedBox(height: 30),
+                  Text('Choisissez votre posture :', style: _combatText(16)),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _combatButton('Offensive', 'Attack'),
+                      const SizedBox(width: 10),
+                      _combatButton('Défensive', 'Defense'),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: Colors.black, width: 2),
+                      ),
+                      child: ListView(
+                        children: _combatLog
+                            .map(
+                              (line) => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                child: Text(line, style: _combatText(14)),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _combatant(Map<String, dynamic> player) {
+    final parsed = GamePlayer.fromJson(player);
+    final maxLife = parsed.character.attributeBonus == 'life' ? 6 : 4;
+    final life = parsed.lifePoints.clamp(0, maxLife);
+    return SizedBox(
+      width: 200,
+      child: Column(
+        children: [
+          Container(
+            width: 150,
+            height: 150,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.black, width: 2),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              _localAvatar(parsed.character.avatar),
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: 200,
+            height: 24,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: const Color(0xFF333333),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: maxLife == 0 ? 0 : life / maxLife,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFF72585), Color(0xFF4361EE)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Text(
+                    '$life/$maxLife',
+                    style: _combatPixel(14, Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _combatButton(String label, String choice) {
+    final selected = _selectedCombatChoice == choice;
+    return SizedBox(
+      width: 250,
+      height: 52,
+      child: OutlinedButton(
+        onPressed:
+            _combatActionsDisabled || (_combatChoiceSubmitted && !selected)
+            ? null
+            : () => _chooseCombat(choice),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white54,
+          backgroundColor: selected
+              ? const Color(0xFFF72585)
+              : const Color(0xFF3A0CA3),
+          disabledBackgroundColor: selected
+              ? const Color(0xFFF72585)
+              : const Color(0xFF3A0CA3),
+          side: const BorderSide(color: Colors.black, width: 3),
+          shape: const RoundedRectangleBorder(),
+          shadowColor: selected ? const Color(0xFFF72585) : Colors.black,
+          elevation: selected ? 12 : 5,
+          textStyle: GoogleFonts.pixelifySans(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: Text(label),
+      ),
+    );
+  }
+
+  String _playerName(Map<String, dynamic> player) =>
+      _asMap(player['character'])['characterName']?.toString() ?? '';
+
+  TextStyle _combatPixel(double size, Color color) => GoogleFonts.pixelifySans(
+    color: color,
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+  );
+
+  TextStyle _combatText(double size) =>
+      TextStyle(color: Colors.black, fontFamily: 'monospace', fontSize: size);
+
+  void _chooseCombat(String choice) {
+    if (_combatChoiceSubmitted) return;
+    final room = _combat?['combatRoomId']?.toString();
+    final name = _controller.me?.character.name;
+    if (room == null || name == null) return;
+    setState(() {
+      _combatChoiceSubmitted = true;
+      _selectedCombatChoice = choice;
+      _combatLog.add("En attente de l'adversaire...");
+    });
+    _controller.makeCombatChoice(room, name, choice);
+  }
+
+  void _showCombatResult(String? winnerName) {
+    final mine = _controller.me?.character.name;
+    final message = winnerName == null
+        ? 'Match nul !'
+        : winnerName == mine
+        ? 'Vous avez gagné !'
+        : '$winnerName a gagné.';
+    setState(() => _combatResultMessage = message);
+    _combatResultTimer?.cancel();
+    _combatResultTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      setState(() {
+        _combatResultMessage = null;
+      });
+      _controller.finishCombat(winnerName);
+    });
+  }
+
+  void _closeCombatResult() {
+    if (!mounted) return;
+    setState(() => _combatResultMessage = null);
+  }
+
+  Widget _waitingOverlay() => const ColoredBox(
+    color: Colors.black54,
+    child: Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color(0xFF141428),
+          border: Border.fromBorderSide(
+            BorderSide(color: Color(0xFF3E3E52), width: 2),
+          ),
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 40, vertical: 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'En attente de la réponse du joueur...',
+                style: TextStyle(color: Colors.white, fontSize: 18),
+              ),
+              SizedBox(height: 20),
+              CircularProgressIndicator(color: Color(0xFF7900BF)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _combatResult(String message) => Positioned(
+    top: 20,
+    left: 0,
+    right: 0,
+    child: Center(
+      child: Container(
+        width: 528,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFF4361EE),
+          border: Border.all(color: Colors.black, width: 3),
+          boxShadow: const [
+            BoxShadow(color: Colors.black, offset: Offset(6, 6)),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                child: Text(message, style: _combatPixel(18, Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            GestureDetector(
+              onTap: _closeCombatResult,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4361EE),
+                  border: Border.all(color: Colors.black, width: 3),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black, offset: Offset(3, 3)),
+                  ],
+                ),
+                child: Text('x', style: _combatPixel(18, Colors.black)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _showFlagTransferError(String message) async {
+    if (!mounted) return;
+    await showPixelAlert<void>(
+      context,
+      message: message,
+      type: PixelAlertType.error,
+      buttons: const {'OK': null},
+    );
+  }
+
+  Widget _header() => Container(
+    height: 58,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: _panelDecoration(),
+    child: Row(
+      children: [
+        OutlinedButton.icon(
+          onPressed: _abandonGame,
+          icon: const Icon(Icons.chevron_left),
+          label: const Text('Abandonner la partie'),
+          style: _buttonStyle(),
+        ),
+        Expanded(
+          child: Text(
+            _statusText,
+            textAlign: TextAlign.center,
+            style: _pixel.copyWith(fontSize: 28),
+          ),
+        ),
+        SizedBox(
+          width: 105,
+          child: Text(
+            '${_controller.boardSize}X${_controller.boardSize}',
+            textAlign: TextAlign.end,
+            style: _pixel.copyWith(fontSize: 22),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _abandonGame() async {
+    final confirmed = await showPixelConfirmation(
+      context,
+      message: 'Êtes-vous sûr de vouloir abandonner la partie en cours ? Vous ne pourrez pas revenir en arrière.',
+    );
+    if (!confirmed || !mounted) return;
+    _controller.abandonGame();
+  }
+
+  Future<void> _handleGameTerminated(String message) async {
+    if (_leavingGame || !mounted) return;
+    _leavingGame = true;
+    await showPixelError(context, message: message);
+    if (mounted) _returnHome();
+  }
+
+  void _returnHome() {
+    if (!mounted) return;
+    _leavingGame = true;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HomePage()),
+      (_) => false,
+    );
+  }
+
+  Future<void> _chooseSanctuaryMode(Position position) async {
+    if (!mounted) return;
+    final choice = await showPixelAlert<String>(
+      context,
+      message: 'Veuillez choisir entre le mode normal ou double ou rien',
+      type: PixelAlertType.info,
+      buttons: const {'Normal': 'normal', 'Double ou rien': 'gamble'},
+    );
+    if (!mounted || choice == null) return;
+    final tile = _controller.board.tiles.cast<GameTile?>().firstWhere(
+      (tile) =>
+          tile?.position.x == position.x && tile?.position.y == position.y,
+      orElse: () => null,
+    );
+    if (tile != null) {
+      _controller.requestInteraction(tile, sanctuaryMode: choice);
+    }
+  }
+
+  Future<void> _answerFlagTransfer(Map<String, dynamic> request) async {
+    if (!mounted) return;
+    final message = request['message']?.toString();
+    if (message == null || message.isEmpty) return;
+    final accepted = await showPixelAlert<bool>(
+      context,
+      message: message,
+      type: PixelAlertType.info,
+      buttons: const {'Refuser': false, 'Accepter': true},
+    );
+    if (accepted != null) _controller.respondFlagTransfer(request, accepted);
+  }
+
+  Widget _desktopGameLayout() => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(
+        flex: 25,
+        child: Column(
+          children: [
+            Expanded(child: _turnPanel()),
+            const SizedBox(height: 6),
+            Expanded(flex: 2, child: _CharacterPanel(controller: _controller)),
+          ],
+        ),
+      ),
+      const SizedBox(width: 6),
+      Expanded(flex: 48, child: _BoardPanel(controller: _controller)),
+      const SizedBox(width: 6),
+      Expanded(flex: 25, child: _PlayerPanel(controller: _controller)),
+    ],
+  );
+
+  Widget _turnPanel() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: _panelDecoration(),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        Container(
+          width: 210,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF687DE5), Color(0xFF7D50AC)],
+            ),
+            border: Border.all(color: Colors.white, width: 2),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '${_controller.turnPhase == TurnPhase.transition ? 'Prochain tour' : 'Temps'} : ${_controller.secondsRemaining ?? 0}s',
+            textAlign: TextAlign.center,
+            style: _pixel.copyWith(fontSize: 18),
+          ),
+        ),
+        SizedBox(
+          width: 210,
+          child: OutlinedButton(
+            onPressed: _controller.isMyTurn ? _controller.endTurn : null,
+            style: _buttonStyle(),
+            child: const Text('Fin du tour'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  String get _statusText {
+    if (_controller.turnPhase == TurnPhase.transition) {
+      final name = _controller.nextPlayer?.character.name;
+      return name == null ? 'Jeu en cours...' : 'Prochain joueur : $name';
+    }
+    if (_controller.isMyTurn) return "C'est ton tour !";
+    return 'Tour de : ${_controller.currentPlayer?.character.name ?? '...'}';
+  }
+}
+
+class _BoardPanel extends StatelessWidget {
+  const _BoardPanel({required this.controller});
+  final GameSessionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = controller.board.tiles;
+    GamePlayer? flagHolder;
+    for (final player in controller.players) {
+      if (player.hasFlag) {
+        flagHolder = player;
+        break;
+      }
+    }
+    final flagStart = flagHolder?.initialPosition;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanEnd:
+          controller.isMyTurn &&
+              !controller.movePending &&
+              !controller.actionMode
+          ? (details) => _handleSwipe(details.velocity.pixelsPerSecond)
+          : null,
+      child: Container(
+        decoration: _panelDecoration(),
+        padding: const EdgeInsets.all(10),
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: controller.boardSize,
+              ),
+              itemCount: tiles.length,
+              itemBuilder: (context, index) => _GameTileView(
+                tile: tiles[index],
+                accessible: controller.isAccessible(tiles[index]),
+                actionable:
+                    controller.actionMode &&
+                    controller.isActionable(tiles[index]),
+                highlightStartingPoint:
+                    flagStart != null &&
+                    tiles[index].position.x == flagStart.x &&
+                    tiles[index].position.y == flagStart.y,
+                onTap: () => controller.requestInteraction(tiles[index]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _handleSwipe(Offset velocity) {
+    const minimumVelocity = 120.0;
+    if (velocity.distance < minimumVelocity) return;
+    if (velocity.dx.abs() > velocity.dy.abs()) {
+      controller.requestMove(x: velocity.dx > 0 ? 1 : -1, y: 0);
+    } else {
+      controller.requestMove(x: 0, y: velocity.dy > 0 ? 1 : -1);
+    }
+  }
+}
+
+class _GameTileView extends StatelessWidget {
+  const _GameTileView({
+    required this.tile,
+    required this.accessible,
+    required this.actionable,
+    required this.highlightStartingPoint,
+    required this.onTap,
+  });
+  final GameTile tile;
+  final bool accessible;
+  final bool actionable;
+  final bool highlightStartingPoint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: actionable ? onTap : null,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: actionable
+            ? Border.all(color: const Color(0xFF40FFC9), width: 2)
+            : accessible
+            ? Border.all(color: _currentPlayer, width: 2)
+            : null,
+        image: DecorationImage(
+          image: AssetImage(_tileImage(tile.type)),
+          fit: BoxFit.cover,
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final item in tile.items)
+            Positioned.fill(
+              child: _BoardItemImage(
+                path: _itemImage(item),
+                highlighted:
+                    highlightStartingPoint && item.type == 'StartingPoint',
+              ),
+            ),
+          if (tile.player case final player?)
+            Positioned.fill(
+              child: Image.asset(
+                _localAvatar(player.character.avatar),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(Icons.person),
+              ),
+            ),
+          if (tile.teleportationPairIndex case final pair?)
+            Positioned(
+              top: 1,
+              right: 1,
+              child: CircleAvatar(
+                radius: 8,
+                backgroundColor: const Color(0xFA81B3D4),
+                child: Text('$pair', style: const TextStyle(fontSize: 9)),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BoardItemImage extends StatefulWidget {
+  const _BoardItemImage({required this.path, required this.highlighted});
+
+  final String path;
+  final bool highlighted;
+
+  @override
+  State<_BoardItemImage> createState() => _BoardItemImageState();
+}
+
+class _BoardItemImageState extends State<_BoardItemImage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glowController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.highlighted) _glowController.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _BoardItemImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.highlighted == oldWidget.highlighted) return;
+    if (widget.highlighted) {
+      _glowController.repeat(reverse: true);
+    } else {
+      _glowController
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _glowController.dispose();
+    super.dispose();
+  }
+
+  Widget _image() => Image.asset(
+    widget.path,
+    fit: BoxFit.contain,
+    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.highlighted) return _image();
+    return AnimatedBuilder(
+      animation: _glowController,
+      builder: (context, child) {
+        final progress = _glowController.value;
+        return Transform.scale(
+          scale: 1 + .07 * progress,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 5 + 7 * progress,
+                  sigmaY: 5 + 7 * progress,
+                ),
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.mode(
+                    Color.lerp(
+                      const Color(0xE6FFFF78),
+                      const Color(0xFFFFE63C),
+                      progress,
+                    )!,
+                    BlendMode.srcIn,
+                  ),
+                  child: _image(),
+                ),
+              ),
+              _image(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PlayerPanel extends StatelessWidget {
+  const _PlayerPanel({required this.controller});
+  final GameSessionController controller;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: _panelDecoration(),
+    padding: const EdgeInsets.all(8),
+    child: ListView.separated(
+      itemCount: controller.players.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 7),
+      itemBuilder: (context, index) {
+        final player = controller.players[index];
+        final isMe = player.playerId == controller.playerId;
+        final current = player.playerId == controller.currentPlayer?.playerId;
+        return Container(
+          height: 66,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: isMe ? const Color(0xFF2600A6) : _blue,
+            border: Border.all(
+              color: current ? _currentPlayer : Colors.black,
+              width: current ? 2 : 3,
+            ),
+            boxShadow: current
+                ? const [BoxShadow(color: _currentPlayer, blurRadius: 8)]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: Colors.black, width: 2),
+                ),
+                child: Image.asset(
+                  _localAvatar(player.character.avatar),
+                  fit: BoxFit.contain,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${isMe ? '(Moi) ' : ''}${player.character.name ?? 'Sans nom'}',
+                  overflow: TextOverflow.ellipsis,
+                  style: _pixelStyle(16),
+                ),
+              ),
+              if (player.isOrganizer)
+                const Icon(Icons.star, color: Colors.white),
+              if (player.hasFlag) const Icon(Icons.flag, color: Colors.amber),
+              const SizedBox(width: 5),
+              const Icon(Icons.emoji_events, size: 16, color: Colors.amber),
+              Text(' : ${player.wins}', style: _pixelStyle(14)),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _CharacterPanel extends StatelessWidget {
+  const _CharacterPanel({required this.controller});
+  final GameSessionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = controller.me;
+    final maxLife = player?.character.attributeBonus == 'life' ? 6 : 4;
+    final maxMovement = player?.character.attributeBonus == 'speed' ? 6 : 4;
+    final position = player?.position;
+    final isOnIce =
+        position != null &&
+        controller.board.tiles.any(
+          (tile) =>
+              tile.position.x == position.x &&
+              tile.position.y == position.y &&
+              tile.type == TileType.ice,
+        );
+    final combatAttribute = isOnIce ? 2 : 4;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: _panelDecoration(),
+      child: player == null
+          ? const Center(child: Text('Joueur introuvable'))
+          : SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 40,
+                        child: Image.asset(
+                          _localAvatar(player.character.avatar),
+                          height: 120,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 60,
+                        child: Column(
+                          children: [
+                            Text(
+                              player.character.name ?? '',
+                              textAlign: TextAlign.center,
+                              style: _pixelStyle(22),
+                            ),
+                            const SizedBox(height: 14),
+                            _StatBar(
+                              icon: Icons.favorite,
+                              value: player.lifePoints,
+                              maximum: maxLife,
+                              colors: const [Color(0xFFE32691), _blue],
+                            ),
+                            const SizedBox(height: 8),
+                            _StatBar(
+                              icon: Icons.bolt,
+                              value: controller.movesRemaining,
+                              maximum: maxMovement,
+                              colors: const [_purple, Color(0xFF42E8C4)],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatBox(
+                          icon: Icons.sports_mma,
+                          value: combatAttribute,
+                          text: player.character.diceBonus == 'attack'
+                              ? 'D6'
+                              : 'D4',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatBox(
+                          icon: Icons.shield,
+                          value: combatAttribute,
+                          text: player.character.diceBonus == 'defense'
+                              ? 'D6'
+                              : 'D4',
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '🏆  Victoires : ${player.wins}',
+                    style: _pixelStyle(17),
+                  ),
+                  Text(
+                    '⚡  Actions restantes : ${controller.actionsRemaining}',
+                    style: _pixelStyle(16),
+                  ),
+                  OutlinedButton(
+                    onPressed:
+                        controller.isMyTurn &&
+                            controller.actionsRemaining > 0 &&
+                            !controller.actionPending
+                        ? controller.toggleActionMode
+                        : null,
+                    style: _buttonStyle(),
+                    child: Text(
+                      controller.actionMode
+                          ? 'Annuler action'
+                          : 'Effectuer une action',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _StatBar extends StatelessWidget {
+  const _StatBar({
+    required this.icon,
+    required this.value,
+    required this.maximum,
+    required this.colors,
+  });
+  final IconData icon;
+  final int value;
+  final int maximum;
+  final List<Color> colors;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 30,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: const Color(0xFF333333),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: maximum == 0 ? 0 : (value / maximum).clamp(0, 1),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: colors),
+              ),
+            ),
+          ),
+        ),
+        Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: Colors.white),
+              const SizedBox(width: 5),
+              Text('$value/$maximum', style: _pixelStyle(14)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _StatBox extends StatelessWidget {
+  const _StatBox({required this.icon, required this.value, required this.text});
+  final IconData icon;
+  final int value;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    color: Colors.white10,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 6),
+        Text('$value + $text'),
+      ],
+    ),
+  );
+}
+
+BoxDecoration _panelDecoration() => BoxDecoration(
+  color: _panelBackground,
+  border: Border.all(color: _panelBorder, width: 2),
+  borderRadius: BorderRadius.circular(8),
+  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
+);
+
+ButtonStyle _buttonStyle() => OutlinedButton.styleFrom(
+  foregroundColor: Colors.white,
+  disabledForegroundColor: Colors.white54,
+  backgroundColor: _purple,
+  disabledBackgroundColor: _purple.withValues(alpha: .45),
+  side: const BorderSide(color: Colors.black, width: 3),
+  shape: const RoundedRectangleBorder(),
+  textStyle: GoogleFonts.pixelifySans(
+    fontWeight: FontWeight.bold,
+    fontSize: 16,
+  ),
+);
+
+TextStyle _pixelStyle(double size) => GoogleFonts.pixelifySans(
+  color: Colors.white,
+  fontSize: size,
+  fontWeight: FontWeight.w700,
+);
+
+String _tileImage(TileType type) => switch (type) {
+  TileType.sky => 'assets/tile-images/space-tile.jpg',
+  TileType.ice => 'assets/tile-images/ice-tile.jpg',
+  TileType.teleportation => 'assets/tile-images/galaxy-tile-1.jpg',
+  TileType.openedDoor => 'assets/tile-images/opened-airlock-tile.png',
+  TileType.closedDoor => 'assets/tile-images/closed-airloc-tile.png',
+  TileType.wall => 'assets/tile-images/wall-tile.jpg',
+  TileType.moon => 'assets/tile-images/ground-tile.jpg',
+};
+
+String _itemImage(BoardItem item) {
+  final custom = item.imagePath;
+  if (custom != null && custom.isNotEmpty) {
+    return 'assets/objects/${custom.replaceAll('\\', '/').split('/').last}';
+  }
+  return switch (item.type) {
+    'FightSanctuary' => 'assets/objects/combat.png',
+    'HealingSanctuary' => 'assets/objects/heal.png',
+    'Flag' => 'assets/objects/flag.png',
+    'StartingPoint' => 'assets/objects/starting-point.png',
+    'Shuttle' => 'assets/objects/shuttle.png',
+    _ => '',
+  };
+}
+
+String _localAvatar(String? serverPath) {
+  final fileName = serverPath?.replaceAll('\\', '/').split('/').last;
+  return 'assets/avatars/${fileName ?? ''}';
+}
+
+Map<String, dynamic> _asMap(dynamic value) {
+  if (value is! Map) return <String, dynamic>{};
+  return value.map((key, item) => MapEntry(key.toString(), item));
+}

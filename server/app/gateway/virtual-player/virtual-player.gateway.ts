@@ -66,13 +66,13 @@ export class VirtualPlayerGateway {
         if (!shouldContinue) return;
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
-        this.eventEmitter.emit(TurnEvents.EndTurn, { roomId });
+        this.eventEmitter.emit(TurnEvents.EndTurn, { roomId, playerId: virtualPlayer.playerId });
     }
 
     @OnEvent(CombatEvents.VirtualPlayerCombatEnded)
-    async handleVirtualPlayerCombatEnded(data: { roomId: string }) {
+    async handleVirtualPlayerCombatEnded(data: { roomId: string; playerId?: string }) {
         const game = this.roomsService.findGameByRoomId(data.roomId);
-        if (!game) return;
+        if (!game || (data.playerId && game.currPlayer?.playerId !== data.playerId)) return;
 
         const virtualPlayer = game.currPlayer as VirtualPlayer;
 
@@ -80,12 +80,15 @@ export class VirtualPlayerGateway {
 
         await this.executePostCombatMovement(data.roomId, game, virtualPlayer);
 
-        this.eventEmitter.emit(TurnEvents.EndTurn, { roomId: data.roomId });
+        this.eventEmitter.emit(TurnEvents.EndTurn, { roomId: data.roomId, playerId: virtualPlayer.playerId });
     }
 
     @OnEvent(TurnEvents.VirtualPlayerTurnEnded)
-    handleVirtualPlayerCombatLost(data: { roomId: string }) {
-        this.eventEmitter.emit(TurnEvents.EndTurn, { roomId: data.roomId });
+    handleVirtualPlayerCombatLost(data: { roomId: string; playerId?: string }) {
+        this.eventEmitter.emit(TurnEvents.EndTurn, {
+            roomId: data.roomId,
+            playerId: data.playerId,
+        });
     }
 
     private async executeTurnLoop(roomId: string, game: Game, virtualPlayer: VirtualPlayer): Promise<boolean> {

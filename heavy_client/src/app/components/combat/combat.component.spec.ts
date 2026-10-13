@@ -567,9 +567,11 @@ describe('CombatComponent', () => {
         const defender = mockCombatPlayer2;
         const combat = makeMockCombat(attacker, defender);
         component['initCombatState'](combat);
+        component['isPopupVisible'] = true;
         component['endCombat'](combat, null);
 
         expect(component['isResultPopupVisible']).toBeTrue();
+        expect(component['isPopupVisible']).toBeFalse();
 
         tick(TIMEOUT_DURATION);
     }));

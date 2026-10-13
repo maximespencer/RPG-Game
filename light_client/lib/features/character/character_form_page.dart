@@ -16,6 +16,7 @@ class CharacterFormPage extends StatefulWidget {
     this.mapId,
     this.roomId,
     this.maxPlayers,
+    this.gameMode,
     this.gameService,
     super.key,
   }) : assert(mapId != null || roomId != null);
@@ -23,6 +24,7 @@ class CharacterFormPage extends StatefulWidget {
   final String? mapId;
   final String? roomId;
   final int? maxPlayers;
+  final String? gameMode;
   final CharacterGameService? gameService;
 
   @override
@@ -159,6 +161,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         mapId: widget.mapId,
         roomId: widget.roomId,
         maxPlayers: widget.maxPlayers,
+        gameMode: widget.gameMode,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(

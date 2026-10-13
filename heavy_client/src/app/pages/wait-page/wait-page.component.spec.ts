@@ -36,7 +36,7 @@ describe('WaitPageComponent', () => {
             'setupRoom',
             'initializeConnection'
         ]);
-        mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame']);
+        mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame', 'initEventListeners']);
 
         mockSocketService = jasmine.createSpyObj('SocketClientService', [
             'onObservable',
@@ -184,6 +184,7 @@ describe('WaitPageComponent', () => {
         const mockGame: Game = { roomId: 'r1', mapId: 'm1' } as Game;
         component['handleGameInit'](mockGame);
         expect(mockGameCoordinator.initGame).toHaveBeenCalledWith(mockGame);
+        expect(mockGameCoordinator.initEventListeners).toHaveBeenCalledBefore(mockRouter.navigate);
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/game', 'r1', 'm1']);
     });
 

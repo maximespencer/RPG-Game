@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class CreationPage extends StatefulWidget {
 
 class _CreationPageState extends State<CreationPage> {
   final _visibleMapsService = VisibleMapsService();
+  StreamSubscription<List<VisibleMap>>? _mapsSubscription;
   List<VisibleMap> _maps = [];
   String? _alertMessage;
   bool _loading = true;
@@ -25,6 +27,7 @@ class _CreationPageState extends State<CreationPage> {
 
   @override
   void dispose() {
+    _mapsSubscription?.cancel();
     _visibleMapsService.dispose();
     super.dispose();
   }
@@ -32,7 +35,31 @@ class _CreationPageState extends State<CreationPage> {
   @override
   void initState() {
     super.initState();
+    _mapsSubscription = _visibleMapsService.updates.listen(
+      _applyMaps,
+      onError: (_) {
+        if (mounted) {
+          setState(() {
+            _failed = true;
+            _loading = false;
+            _alertMessage =
+                'Impossible de recevoir les mises à jour des cartes.';
+          });
+        }
+      },
+    );
+    _visibleMapsService.watch();
     _loadMaps();
+  }
+
+  void _applyMaps(List<VisibleMap> maps) {
+    if (!mounted) return;
+    setState(() {
+      _maps = maps;
+      _loading = false;
+      _failed = false;
+      _alertMessage = maps.isEmpty ? 'Aucune carte disponible.' : null;
+    });
   }
 
   Future<void> _loadMaps() async {
@@ -46,11 +73,7 @@ class _CreationPageState extends State<CreationPage> {
     try {
       final maps = await _visibleMapsService.fetchVisibleMaps();
       if (!mounted) return;
-      setState(() {
-        _maps = maps;
-        _loading = false;
-        _alertMessage = maps.isEmpty ? 'Aucune carte disponible.' : null;
-      });
+      _applyMaps(maps);
     } catch (_) {
       if (mounted) {
         setState(() {

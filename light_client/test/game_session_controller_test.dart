@@ -1,0 +1,336 @@
+import 'dart:async';
+
+import 'package:flutter_application_1/features/game/data/game_models.dart';
+import 'package:flutter_application_1/features/game/game_session_controller.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/fake_app_socket.dart';
+
+void main() {
+  late FakeAppSocket socket;
+  late GameSessionController controller;
+
+  setUp(() async {
+    socket = FakeAppSocket()..connected = true;
+    controller = GameSessionController(
+      initialGame: GameStateSnapshot.fromJson(_game),
+      playerId: 'p1',
+      socket: socket,
+    );
+    await controller.start();
+  });
+
+  tearDown(() => controller.dispose());
+
+  test('mirrors turn and timer events confirmed by the server', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('timerTick', {'remaining': 3});
+
+    expect(controller.turnPhase, TurnPhase.transition);
+    expect(controller.nextPlayer?.playerId, 'p1');
+    expect(controller.secondsRemaining, 3);
+    expect(controller.isMyTurn, isFalse);
+
+    socket.receive('startTurn');
+
+    expect(controller.turnPhase, TurnPhase.active);
+    expect(controller.currentPlayer?.playerId, 'p1');
+    expect(controller.isMyTurn, isTrue);
+  });
+
+  test(
+    'registers turn listeners before an asynchronous connection completes',
+    () async {
+      controller.dispose();
+      socket = FakeAppSocket();
+      final connection = Completer<void>();
+      socket.onConnect = () => connection.future;
+      controller = GameSessionController(
+        initialGame: GameStateSnapshot.fromJson(_game),
+        playerId: 'p1',
+        socket: socket,
+      );
+
+      final startup = controller.start();
+      socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+      socket.receive('startTurn');
+
+      expect(controller.isMyTurn, isTrue);
+      expect(
+        socket.sent.any((message) => message.event == 'getMovementState'),
+        isTrue,
+      );
+
+      connection.complete();
+      await startup;
+    },
+  );
+
+  test('replaces players and board only after server events', () {
+    final updatedPlayer = {..._player, 'nLifePoints': 2};
+    socket.receive('playersUpdated', [updatedPlayer]);
+    socket.receive('BoardUpdated', {
+      'tiles': [
+        {
+          'type': 'Ice',
+          'position': {'x': 0, 'y': 0},
+          'items': <dynamic>[],
+          'player': updatedPlayer,
+        },
+      ],
+    });
+
+    expect(controller.me?.lifePoints, 2);
+    expect(controller.board.tiles.single.type, TileType.ice);
+  });
+
+  test(
+    'resynchronizes the board from movement state and ignores another room',
+    () {
+      final iceBoard = {
+        'tiles': [
+          {
+            'type': 'Ice',
+            'position': {'x': 0, 'y': 0},
+            'items': <dynamic>[],
+            'player': _player,
+          },
+        ],
+      };
+
+      socket.receive('movementState', {
+        'roomId': 'another-room',
+        'playerId': 'p1',
+        'movesRemaining': 3,
+        'accessiblePositions': <dynamic>[],
+        'board': iceBoard,
+      });
+      expect(controller.board.tiles.single.type, TileType.moon);
+
+      socket.receive('movementState', {
+        'roomId': 'room1',
+        'playerId': 'p1',
+        'movesRemaining': 3,
+        'accessiblePositions': <dynamic>[],
+        'board': iceBoard,
+      });
+      expect(controller.board.tiles.single.type, TileType.ice);
+    },
+  );
+
+  test('end turn sends an intention only during my active turn', () {
+    controller.endTurn();
+    expect(socket.sent.where((message) => message.event == 'endTurn'), isEmpty);
+
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.endTurn();
+
+    final message = socket.sent.last;
+    expect(message.event, 'endTurn');
+    expect(message.data, 'room1');
+  });
+
+  test('timer end finishes my active turn like the heavy client', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    socket.receive('timerEnd');
+
+    final endTurns = socket.sent.where((message) => message.event == 'endTurn');
+    expect(endTurns.length, 1);
+    expect(endTurns.single.data, 'room1');
+  });
+
+  test('move sends only a direction and waits for the server result', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    socket.receive('movementState', {
+      'roomId': 'room1',
+      'playerId': 'p1',
+      'movesRemaining': 4,
+      'accessiblePositions': [
+        {'x': 1, 'y': 0},
+      ],
+    });
+
+    controller.requestMove(x: 1, y: 0);
+
+    expect(controller.movePending, isTrue);
+    expect(
+      controller.isAccessible(
+        const GameTile(
+          type: TileType.moon,
+          position: Position(x: 1, y: 0),
+          items: [],
+        ),
+      ),
+      isTrue,
+    );
+    expect(socket.sent.last.event, 'moveIntent');
+    expect(socket.sent.last.data, {
+      'roomId': 'room1',
+      'direction': {'x': 1, 'y': 0},
+    });
+
+    socket.receive('movementRejected', {'message': 'Case inaccessible.'});
+    expect(controller.movePending, isFalse);
+    expect(controller.protocolError, 'Case inaccessible.');
+  });
+
+  test('sends only a target position for an interaction', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.toggleActionMode();
+    const tile = GameTile(
+      type: TileType.closedDoor,
+      position: Position(x: 1, y: 0),
+      items: [],
+    );
+
+    controller.requestInteraction(tile);
+
+    expect(socket.sent.last.event, 'interactionIntent');
+    expect(socket.sent.last.data, {
+      'roomId': 'room1',
+      'targetPosition': {'x': 1, 'y': 0},
+    });
+    expect(controller.actionPending, isTrue);
+  });
+
+  test('uses the server-confirmed remaining action count', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.toggleActionMode();
+    controller.requestInteraction(
+      const GameTile(
+        type: TileType.closedDoor,
+        position: Position(x: 1, y: 0),
+        items: [],
+      ),
+    );
+
+    socket.receive('interactionResolved', {
+      'kind': 'door',
+      'actionsRemaining': 0,
+    });
+
+    expect(controller.actionsRemaining, 0);
+    expect(controller.actionMode, isFalse);
+    expect(controller.actionPending, isFalse);
+  });
+
+  test('abandon sends the server request with the room only', () {
+    controller.abandonGame();
+
+    expect(socket.sent.last.event, 'abandonGame');
+    expect(socket.sent.last.data, {'roomId': 'room1'});
+  });
+
+  test('ends only when the server reports no movement and no action', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    socket.receive('movementState', {
+      'roomId': 'room1',
+      'playerId': 'p1',
+      'movesRemaining': 0,
+      'accessiblePositions': <dynamic>[],
+    });
+
+    expect(socket.sent.where((message) => message.event == 'endTurn'), isEmpty);
+
+    socket.receive('interactionResolved', {
+      'kind': 'door',
+      'actionsRemaining': 0,
+    });
+
+    expect(socket.sent.where((message) => message.event == 'endTurn'), isEmpty);
+
+    socket.receive('movementState', {
+      'roomId': 'room1',
+      'playerId': 'p1',
+      'movesRemaining': 0,
+      'accessiblePositions': <dynamic>[],
+    });
+    final endTurns = socket.sent.where((message) => message.event == 'endTurn');
+    expect(endTurns.length, 1);
+    expect(endTurns.single.data, 'room1');
+  });
+
+  test('does not end the turn before server reachability is available', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+
+    // The game gateway initially publishes only the movement points. The
+    // movement gateway follows with the authoritative reachable positions.
+    socket.receive('movementState', {
+      'roomId': 'room1',
+      'playerId': 'p1',
+      'movesRemaining': 6,
+    });
+
+    expect(socket.sent.where((message) => message.event == 'endTurn'), isEmpty);
+  });
+
+  test('exposes game termination and abandon acknowledgements', () async {
+    final termination = controller.gameTerminations.first;
+    socket.receive('gameTerminated', 'Partie terminÃ©e.');
+    expect(await termination, 'Partie terminÃ©e.');
+
+    final abandoned = controller.gameAbandons.first;
+    socket.receive('abandonGame', 'Tu as abandonnÃ© la partie.');
+    await abandoned;
+  });
+
+  test('removes every socket listener on dispose', () {
+    controller.dispose();
+
+    expect(socket.handlers['playersUpdated'], isEmpty);
+    expect(socket.handlers['BoardUpdated'], isEmpty);
+    expect(socket.handlers['timerTick'], isEmpty);
+
+    controller = GameSessionController(
+      initialGame: GameStateSnapshot.fromJson(_game),
+      playerId: 'p1',
+      socket: socket,
+    );
+  });
+}
+
+const _player = {
+  'character': {
+    'characterName': 'Bob',
+    'avatarSelected': {'avatar': 'assets/images/avatar1.webp', 'isTaken': true},
+    'bonusPlus2': 'speed',
+    'diceBonus': 'attack',
+  },
+  'isOrganizer': true,
+  'isActive': true,
+  'socketId': 'socket-1',
+  'playerId': 'p1',
+  'nWins': 0,
+  'nLifePoints': 4,
+  'position': {'x': 0, 'y': 0},
+  'initPosition': {'x': 0, 'y': 0},
+};
+
+const _game = {
+  'roomId': 'room1',
+  'mapId': 'map1',
+  'maxPlayers': 2,
+  'isLocked': true,
+  'board': {
+    'tiles': [
+      {
+        'type': 'Moon',
+        'position': {'x': 0, 'y': 0},
+        'items': <dynamic>[],
+        'player': _player,
+      },
+    ],
+  },
+  'boardSize': 10,
+  'isDebug': false,
+  'gameMode': 'Classique',
+  'players': [_player],
+  'currPlayer': _player,
+};

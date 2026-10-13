@@ -178,11 +178,13 @@ export class CombatComponent implements OnInit, OnDestroy {
       message = format(CombatMessages.YouLose, { winner: winnerName });
     }
 
+    // Close the combat interface before displaying its result so the two
+    // overlays are never rendered in parallel.
+    this.closePopup();
     this.showResultPopup(message);
 
     setTimeout(() => {
       this.closeResultPopup();
-      this.closePopup();
 
       if (this.gameCoordinator.currPlayer?.isVirtual) {
         return;

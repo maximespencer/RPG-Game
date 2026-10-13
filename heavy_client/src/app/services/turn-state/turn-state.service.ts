@@ -78,6 +78,15 @@ export class TurnStateService {
     this.nActionsRemaining = currActions + 1;
   }
 
+  setActionsRemaining(actions: number): void {
+    this.nActionsRemaining = Math.max(0, actions);
+  }
+
+  setMovementRemaining(baseMoves: number, bonusMoves: number): void {
+    this.nMovesRemaining = Math.max(0, baseMoves);
+    this.spaceshipBonusMoves = Math.max(0, bonusMoves);
+  }
+
   // ==== SETTERS === //
 
   /**

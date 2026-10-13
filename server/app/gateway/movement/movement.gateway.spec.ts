@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
@@ -19,7 +20,7 @@ import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Server } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import { MovementGateway } from './movement.gateway';
 
 
@@ -74,31 +75,90 @@ describe('MovementGateway', () => {
     expect(gateway).toBeDefined();
   });
 
+  describe('handleMoveIntent', () => {
+    it('should reject a client that is not the current player', () => {
+      const client = { id: 'other', emit: jest.fn() } as unknown as Socket;
+      roomsService.findGameByRoomId.mockReturnValue({
+        currPlayer: { socketId: 'current' },
+      } as Game);
+
+      gateway.handleMoveIntent(client, { roomId: 'room1', direction: { x: 1, y: 0 } });
+
+      expect(client.emit).toHaveBeenCalledWith(
+        MovementEvents.MovementRejected,
+        { message: 'Déplacement non autorisé.' },
+      );
+      expect(gameService.updatePosition).not.toHaveBeenCalled();
+    });
+
+    it('should validate and apply a directional move on the server', () => {
+      const expectedRemainingMoves = 3;
+      const client = { id: 'current', emit: jest.fn() } as unknown as Socket;
+      const destination: GameTile = {
+        type: TileType.Moon,
+        position: { x: 2, y: 1 },
+        items: [],
+      };
+      const player = {
+        socketId: 'current',
+        playerId: 'p1',
+        position: { x: 1, y: 1 },
+        isFrozen: false,
+      } as Player;
+      const game = {
+        roomId: 'room1',
+        currPlayer: player,
+        board: { tiles: [destination] },
+        movesRemaining: 4,
+        gameMode: GameType.Classic,
+      } as Game;
+      roomsService.findGameByRoomId.mockReturnValue(game);
+      gameService.findTileFromPosition.mockReturnValue(destination);
+
+      gateway.handleMoveIntent(client, { roomId: 'room1', direction: { x: 1, y: 0 } });
+
+      expect(gameService.updatePosition).toHaveBeenCalledWith(game, destination.position);
+      expect(game.movesRemaining).toBe(expectedRemainingMoves);
+      expect(mockServer.emit).toHaveBeenCalledWith(
+        MovementEvents.MovementState,
+        {
+          roomId: 'room1',
+          playerId: 'p1',
+          movesRemaining: expectedRemainingMoves,
+          baseMovesRemaining: expectedRemainingMoves,
+          bonusMovesRemaining: 0,
+          accessiblePositions: [destination.position],
+          board: game.board,
+        },
+      );
+    });
+  });
+
   it('should call gameService.updatePosition and emit event when game is found', () => {
     const roomId = 'room123';
     const newPosition: Vec2 = { x: 2, y: 3 };
     const mockBoard: GameBoard = { tiles: [] };
 
     const mockPlayer: Player = {
-      playerId: '123'
+      playerId: '123', socketId: 'current', isFrozen: false,
     } as Player;
 
-    const mockGame: Game = { roomId, board: mockBoard, currPlayer: mockPlayer } as Game;
+    const mockGame: Game = { roomId, board: mockBoard, currPlayer: mockPlayer, isDebug: true } as Game;
 
-    const moveType: MoveType = MoveType.ArrowMove;
+    const moveType: MoveType = MoveType.DebugJump;
 
     const emitSpy = jest.spyOn(gateway['eventEmitter'], 'emit');
 
     roomsService.findGameByRoomId.mockReturnValue(mockGame);
 
-    gateway.handleMoveRequest({ roomId, newPosition, moveType });
+    gateway.handleMoveRequest({ roomId, newPosition, moveType }, { id: 'current' } as Socket);
 
     expect(roomsService.findGameByRoomId).toHaveBeenCalledWith(roomId);
     expect(gameService.updatePosition).toHaveBeenCalledWith(mockGame, newPosition);
     expect(mockServer.to).toHaveBeenCalledWith(roomId);
     expect(mockServer.emit).toHaveBeenCalledWith(
       MovementEvents.CurrPlayerMoved,
-      { board: mockBoard, newPosition, moveType }
+      { roomId, board: mockBoard, newPosition, moveType }
     );
     expect(emitSpy).toHaveBeenCalledWith(GameStatsEvents.TileVisited, roomId, newPosition, mockPlayer.playerId);
   });
@@ -140,7 +200,7 @@ describe('MovementGateway', () => {
 
     roomsService.findGameByRoomId.mockReturnValue(mockGame);
 
-    gateway.handleMoveRequest({ roomId, newPosition, moveType });
+    gateway['applyAuthorizedMove'](mockGame, newPosition, moveType);
     expect(emitSpy).toHaveBeenCalledWith(GameStatsEvents.TileVisited, roomId, newPosition, mockPlayer.playerId);
     expect(emitSpy).toHaveBeenCalledWith(GameStatsEvents.FlagHolder, roomId, mockGame.currPlayer.playerId);
   });
@@ -151,7 +211,7 @@ describe('MovementGateway', () => {
     roomsService.findGameByRoomId.mockReturnValue(undefined);
     const moveType: MoveType = MoveType.DebugJump;
 
-    gateway.handleMoveRequest({ roomId, newPosition, moveType });
+    gateway.handleMoveRequest({ roomId, newPosition, moveType }, { id: 'current' } as Socket);
 
     expect(gameService.updatePosition).not.toHaveBeenCalled();
     expect(mockServer.emit).not.toHaveBeenCalled();
@@ -273,7 +333,7 @@ describe('MovementGateway', () => {
     });
   });
 
-  it('should call handleMoveRide when moveType is Riding', () => {
+  it('should reject the legacy movement event for non-debug movement', () => {
     const roomId = 'room123';
     const newPosition: Vec2 = { x: 3, y: 3 };
     const mockBoard: GameBoard = { tiles: [] };
@@ -287,13 +347,10 @@ describe('MovementGateway', () => {
     roomsService.findGameByRoomId.mockReturnValue(mockGame);
     gameService.handleMoveRide = jest.fn();
 
-    gateway.handleMoveRequest({ roomId, newPosition, moveType: MoveType.Riding });
+    gateway.handleMoveRequest({ roomId, newPosition, moveType: MoveType.Riding }, { id: 'current' } as Socket);
 
-    expect(gameService.handleMoveRide).toHaveBeenCalledWith(mockGame, newPosition);
-    expect(mockServer.emit).toHaveBeenCalledWith(
-      MovementEvents.CurrPlayerMoved,
-      { board: mockBoard, newPosition, moveType: MoveType.Riding }
-    );
+    expect(gameService.handleMoveRide).not.toHaveBeenCalled();
+    expect(mockServer.emit).not.toHaveBeenCalled();
   });
 
   it('should return early when currPlayer isFrozen', () => {
@@ -307,7 +364,7 @@ describe('MovementGateway', () => {
 
     roomsService.findGameByRoomId.mockReturnValue(mockGame);
 
-    gateway.handleMoveRequest({ roomId, newPosition, moveType: MoveType.ArrowMove });
+    gateway.handleMoveRequest({ roomId, newPosition, moveType: MoveType.ArrowMove }, { id: 'current' } as Socket);
 
     expect(gameService.updatePosition).not.toHaveBeenCalled();
     expect(mockServer.emit).not.toHaveBeenCalled();

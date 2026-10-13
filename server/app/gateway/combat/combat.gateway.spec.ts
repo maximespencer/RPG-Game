@@ -19,7 +19,7 @@ import { Game } from '@common/interfaces/game.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Server } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import { CombatGateway } from './combat.gateway';
 
 const POINTS = 5;
@@ -146,7 +146,7 @@ describe('CombatGateway', () => {
             expect(mockServer.to).toHaveBeenCalledWith('room1');
             expect(mockServer.emit).toHaveBeenCalledWith(
                 CombatEvents.CombatTimerTick,
-                { remaining: 5 }
+                { roomId: 'room1', remaining: 5 }
             );
         });
     });
@@ -250,7 +250,8 @@ describe('CombatGateway', () => {
         it('should do nothing if board does not exist', () => {
             mockCombatCoordinator.getBoard = jest.fn().mockReturnValue(undefined);
 
-            gateway.handleMakeChoice({ combatRoomId: 'c1', playerName: 'Bob', choice: CombatChoice.Attack });
+            gateway.handleMakeChoice({ id: 'socket-B' } as Socket,
+                { combatRoomId: 'c1', playerName: 'Bob', choice: CombatChoice.Attack });
 
             expect(mockCombatCoordinator.makeChoice).not.toHaveBeenCalled();
         });
@@ -259,8 +260,16 @@ describe('CombatGateway', () => {
             const board = mockBoard;
             mockCombatCoordinator.getBoard = jest.fn().mockReturnValue(board);
             mockCombatCoordinator.makeChoice = jest.fn();
+            const attacker = mockCombatPlayer1();
+            const defender = mockCombatPlayer2();
+            defender.player.character.characterName = 'Bob';
+            defender.player.socketId = 'socket-B';
+            mockCombatCoordinator.getCombatPlayerData
+                .mockReturnValueOnce(attacker)
+                .mockReturnValueOnce(defender);
 
-            gateway.handleMakeChoice({ combatRoomId: 'c1', playerName: 'Bob', choice: CombatChoice.Attack });
+            gateway.handleMakeChoice({ id: 'socket-B' } as Socket,
+                { combatRoomId: 'c1', playerName: 'Bob', choice: CombatChoice.Attack });
 
             expect(mockCombatCoordinator.makeChoice).toHaveBeenCalled();
             expect(mockCombatCoordinator.makeChoice).toHaveBeenCalledWith(
@@ -605,25 +614,6 @@ describe('CombatGateway', () => {
 
             expect(mockServer.emit).not.toHaveBeenCalled();
             expect(mockEventEmitter.emit).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('handleStartCombatFromSocket', () => {
-        it('should delegate to handleStartCombat with the received data', () => {
-            const data = {
-                roomId: 'room1',
-                combatRoomId: 'c1',
-                attacker: mockCombatPlayer1(POINTS, 0),
-                defender: mockCombatPlayer2(POINTS, 0),
-                board: mockBoard,
-            };
-
-            const spy = jest.spyOn(gateway, 'handleStartCombat');
-
-            gateway.handleStartCombatFromSocket(data);
-
-            expect(spy).toHaveBeenCalledWith(data);
-            expect(spy).toHaveBeenCalledTimes(1);
         });
     });
 

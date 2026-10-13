@@ -5,6 +5,8 @@ import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.s
 import { GameAiService } from '@app/services/game-ai/game-ai.service';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
+import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { BoardSize } from '@common/enums/board-size.enum';
@@ -39,6 +41,8 @@ describe('GameGateway', () => {
   let mockFlagService: jest.Mocked<Partial<FlagTransferService>>;
   let mockCombatCoordinator: jest.Mocked<Partial<CombatCoordinatorService>>;
   let mockEventEmitter: jest.Mocked<Partial<EventEmitter2>>;
+  let mockTimerService: jest.Mocked<Partial<TimerService>>;
+  let mockSocketManager: jest.Mocked<Partial<SocketManagerService>>;
   let mockServer: jest.Mocked<Partial<Server>>;
 
   beforeEach(async () => {
@@ -87,6 +91,15 @@ describe('GameGateway', () => {
       emit: jest.fn(),
     };
 
+    mockTimerService = {
+      stopTimer: jest.fn(),
+    };
+
+    mockSocketManager = {
+      removeAllClients: jest.fn(),
+      leaveRoom: jest.fn(),
+    };
+
     mockServer = {
       to: jest.fn().mockReturnThis(),
       emit: jest.fn(),
@@ -102,6 +115,8 @@ describe('GameGateway', () => {
         { provide: FlagTransferService, useValue: mockFlagService },
         { provide: CombatCoordinatorService, useValue: mockCombatCoordinator },
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: TimerService, useValue: mockTimerService },
+        { provide: SocketManagerService, useValue: mockSocketManager },
       ],
     }).compile();
 
@@ -112,12 +127,27 @@ describe('GameGateway', () => {
   });
 
   describe('handleStartGame', () => {
+    it('should refuse a start request from a non-organizer', async () => {
+      const game = {
+        players: [
+          { socketId: 'organizer-socket', isOrganizer: true },
+          { socketId: 'player-socket', isOrganizer: false },
+        ],
+      } as Game;
+      (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
+
+      await gateway.handleStartGame('room1', { id: 'player-socket' } as Socket);
+
+      expect(mockRoomsService.canStartGame).not.toHaveBeenCalled();
+      expect(mockGameService.initGame).not.toHaveBeenCalled();
+    });
+
     it('should return early when cannot start game', async () => {
       const game = { players: [], board: {} as Board, isLocked: false } as unknown as Game;
       (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
       (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(false);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', { id: 'organizer-socket' } as Socket);
 
       expect(mockServer.emit).not.toHaveBeenCalledWith(
         WaitingRoomEvents.UnlockedGamesUpdated,
@@ -129,7 +159,10 @@ describe('GameGateway', () => {
     it('should lock game, init and emit events', async () => {
       const game: Game = {
         roomId: 'room1',
-        players: [{}, {}] as Player[],
+        players: [
+          { socketId: 'organizer-socket', isOrganizer: true },
+          { socketId: 'player-socket', isOrganizer: false },
+        ] as Player[],
         board: {} as GameBoard,
         isLocked: false,
         isDebug: false,
@@ -147,7 +180,7 @@ describe('GameGateway', () => {
         )
         .mockImplementation(async () => undefined);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', { id: 'organizer-socket' } as Socket);
 
       expect(game.isLocked).toBe(true);
       expect(mockGameService.initGame).toHaveBeenCalledWith(game.players, game.board);
@@ -166,7 +199,10 @@ describe('GameGateway', () => {
     it('should divide players into teams when in CTF mode', async () => {
       const game: Game = {
         roomId: 'room1',
-        players: [{}, {}] as Player[],
+        players: [
+          { socketId: 'organizer-socket', isOrganizer: true },
+          { socketId: 'player-socket', isOrganizer: false },
+        ] as Player[],
         board: {} as GameBoard,
         isLocked: false,
         isDebug: false,
@@ -179,7 +215,7 @@ describe('GameGateway', () => {
 
       (mockGameService.dividePlayers as jest.Mock).mockReturnValue([[], []]);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', { id: 'organizer-socket' } as Socket);
 
       expect(mockGameService.dividePlayers).toHaveBeenCalledWith(game.players);
       expect(game.teams).toEqual([[], []]);
@@ -225,6 +261,43 @@ describe('GameGateway', () => {
       gateway.handleEndTurn('room1');
 
       expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('should ignore a duplicate end-turn request while the next turn is transitioning', () => {
+      const game = { currPlayer: {} as Player } as Game;
+      mockRoomsService.findGameByRoomId.mockReturnValue(game);
+      mockGameService.checkSanctuaryStates.mockReturnValue({});
+      mockTurnService.nextTurn.mockReturnValue({} as Player);
+
+      gateway.handleEndTurn('room1');
+      gateway.handleEndTurn('room1');
+
+      expect(mockTurnService.nextTurn).toHaveBeenCalledTimes(1);
+      expect(mockGameService.checkSanctuaryStates).toHaveBeenCalledTimes(1);
+    });
+
+    it('should ignore an end-turn request sent by a player whose turn has ended', () => {
+      const game = {
+        currPlayer: { socketId: 'current-socket' } as Player,
+      } as Game;
+      mockRoomsService.findGameByRoomId.mockReturnValue(game);
+
+      gateway.handleEndTurn('room1', { id: 'previous-socket' } as Socket);
+
+      expect(mockGameService.checkSanctuaryStates).not.toHaveBeenCalled();
+      expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
+    });
+
+    it('should ignore a delayed virtual-player end event during another player turn', () => {
+      const game = {
+        currPlayer: { playerId: 'current-player' } as Player,
+      } as Game;
+      mockRoomsService.findGameByRoomId.mockReturnValue(game);
+
+      gateway.handleEndTurnEvent({ roomId: 'room1', playerId: 'previous-bot' });
+
+      expect(mockGameService.checkSanctuaryStates).not.toHaveBeenCalled();
+      expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
     });
 
   });
@@ -337,10 +410,10 @@ describe('GameGateway', () => {
       expect(mockServer.emit).toHaveBeenCalledWith(TurnEvents.TimerEnd);
     });
 
-    it('should call handleEndTurn when current player is virtual', () => {
+    it('should call handleEndTurn when a human player timer expires', () => {
       const game: Game = {
         roomId: 'room1',
-        currPlayer: { isVirtual: true } as Player,
+        currPlayer: { isVirtual: false } as Player,
       } as Game;
 
       (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
@@ -753,6 +826,14 @@ describe('GameGateway', () => {
       );
     });
 
+    it('should remove the abandoning socket from the game room', () => {
+      (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(organizerGame);
+
+      gateway.handlePlayerAbandon(mockClient, { roomId: 'room1' });
+
+      expect(mockSocketManager.leaveRoom).toHaveBeenCalledWith(mockClient, 'room1');
+    });
+
     it('should not broadcast DebugMode if game is not in debug', () => {
       (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(
         debugOffGame,
@@ -778,6 +859,23 @@ describe('GameGateway', () => {
         GameStatsEvents.PlayerQuit,
         organizerGame.roomId,
       );
+    });
+
+    it('should stop the timer and empty the socket room before deleting a terminated game', () => {
+      (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(
+        organizerGame,
+      );
+      organizerGame.players[0].isActive = false;
+
+      gateway.handlePlayerAbandon(mockClient, { roomId: 'room1' });
+
+      expect(mockServer.emit).toHaveBeenCalledWith(
+        GameEvents.GameTerminated,
+        Messages.AbandonGame,
+      );
+      expect(mockTimerService.stopTimer).toHaveBeenCalledWith('room1');
+      expect(mockSocketManager.removeAllClients).toHaveBeenCalledWith('room1');
+      expect(mockRoomsService.deleteGame).toHaveBeenCalledWith('room1');
     });
 
     it('should call dropFlag when game mode is CTF', () => {
@@ -952,7 +1050,10 @@ describe('GameGateway', () => {
     it('should emit GameInaccessible then GameInitialization', async () => {
       const game: Game = {
         roomId: 'room1',
-        players: [{}, {}] as Player[],
+        players: [
+          { socketId: 'organizer-socket', isOrganizer: true },
+          { socketId: 'player-socket', isOrganizer: false },
+        ] as Player[],
         board: {} as GameBoard,
         isLocked: false,
         gameMode: GameType.Classic
@@ -962,7 +1063,7 @@ describe('GameGateway', () => {
       (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(true);
       (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue(['A']);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', { id: 'organizer-socket' } as Socket);
 
       expect(mockServer.to).toHaveBeenCalledWith('room1');
       expect(mockServer.emit).toHaveBeenCalledWith(

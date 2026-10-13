@@ -12,8 +12,8 @@ import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report
 import { Combat } from '@common/interfaces/combat/combat.interface';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
-import { MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
-import { Server } from 'socket.io';
+import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({ cors: true })
 export class CombatGateway {
@@ -30,21 +30,10 @@ export class CombatGateway {
             (roomId: string, remaining: number) => {
                 this.server.to(roomId).emit(
                     CombatEvents.CombatTimerTick,
-                    { remaining }
+                    { roomId, remaining }
                 );
             }
         );
-    }
-
-    @SubscribeMessage(CombatEvents.StartCombat)
-    handleStartCombatFromSocket(@MessageBody() data: {
-        roomId: string;
-        combatRoomId: string;
-        attacker: CombatPlayer;
-        defender: CombatPlayer;
-        board: GameBoard
-    }) {
-        this.handleStartCombat(data);
     }
 
     @OnEvent(CombatEvents.StartVirtualPlayerCombat)
@@ -53,9 +42,18 @@ export class CombatGateway {
     }
 
     @SubscribeMessage(CombatEvents.MakeChoice)
-    handleMakeChoice(@MessageBody() data: { combatRoomId: string; playerName: string; choice: CombatChoice }) {
+    handleMakeChoice(
+        @ConnectedSocket() client: Socket,
+        @MessageBody() data: { combatRoomId: string; playerName: string; choice: CombatChoice }
+    ) {
         const board = this.combatCoordinator.getBoard(data.combatRoomId);
         if (!board) return;
+        const attacker = this.combatCoordinator.getCombatPlayerData(data.combatRoomId, 'attacker');
+        const defender = this.combatCoordinator.getCombatPlayerData(data.combatRoomId, 'defender');
+        const player = [attacker.player, defender.player].find(candidate =>
+            candidate.character.characterName === data.playerName && candidate.socketId === client.id
+        );
+        if (!player || (data.choice !== CombatChoice.Attack && data.choice !== CombatChoice.Defense)) return;
         this.combatCoordinator.makeChoice(data, (combat, report) => this.handleCombatRoundEnd(combat, board, report));
     }
 

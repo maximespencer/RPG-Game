@@ -10,6 +10,10 @@ import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_game_service.dart';
 import '../chat/active_room.dart';
+import '../game/data/game_models.dart';
+import '../game/game_page.dart';
+import '../game/game_session_controller.dart';
+import '../home/home_page.dart';
 import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
@@ -31,6 +35,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   String? _alert;
   bool _showingForcedDeparture = false;
   bool _left = false;
+  bool _enteringGame = false;
 
   @override
   void initState() {
@@ -44,6 +49,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
         if (mounted) setState(() => _players = players);
       }),
     );
+    _subscriptions.add(_service.gameInitializations.listen(_enterGame));
     _subscriptions.add(
       _service.messages.listen((message) {
         if (mounted) setState(() => _alert = message);
@@ -69,12 +75,12 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   void dispose() {
     // Any way out of this page (Retour, Back gesture, logout, a forced
     // departure) leaves the room; quitting a room already left is harmless.
-    _leave();
+    if (!_enteringGame) _leave();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
     _service.dispose();
-    ActiveRoom.instance.current.value = null;
+    if (!_enteringGame) ActiveRoom.instance.current.value = null;
     super.dispose();
   }
 
@@ -118,9 +124,41 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   }
 
   void _leave() {
-    if (_left) return;
+    if (_left || _enteringGame) return;
     _left = true;
     _service.quit(widget.session.roomId);
+  }
+
+  void _enterGame(GameStateSnapshot game) {
+    if (!mounted || _enteringGame || game.roomId != widget.session.roomId) {
+      return;
+    }
+    if (game.playerById(widget.session.playerId) == null) {
+      setState(
+        () => _alert = 'Ton joueur est absent de la partie initialisée.',
+      );
+      return;
+    }
+    _enteringGame = true;
+    // Install gameplay listeners before navigating. The server starts the
+    // first transition immediately after gameInitialization, so waiting until
+    // GamePage.initState would leave a race where early events are lost.
+    final controller = GameSessionController(
+      initialGame: game,
+      playerId: widget.session.playerId,
+      socket: _service.socket,
+    );
+    unawaited(controller.start());
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => GamePage(
+          game: game,
+          playerId: widget.session.playerId,
+          socket: _service.socket,
+          controller: controller,
+        ),
+      ),
+    );
   }
 
   // Same question as the heavy wait page. Leave the room while the socket is
@@ -147,7 +185,15 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     if (_showingForcedDeparture) return;
     _showingForcedDeparture = true;
     await showPixelError(context, message: message);
-    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    if (!mounted) return;
+    // The server has already removed every participant from the deleted room.
+    // Replace the whole flow explicitly, like the heavy client's navigation
+    // to `/`, instead of relying on what happens to be the first route.
+    _left = true;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HomePage()),
+      (_) => false,
+    );
   }
 
   Widget _playersPanel(AppPalette palette) => Column(
@@ -176,7 +222,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
             runSpacing: 12,
             children: [
               OutlinedButton.icon(
-                onPressed: null,
+                key: const ValueKey('start-game'),
+                onPressed: _canStart ? _startGame : null,
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Démarrer la partie'),
                 style: _actionStyle(),
@@ -202,6 +249,14 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       _service.addBot(widget.session.roomId, profile);
     }
   }
+
+  bool get _canStart {
+    if (!widget.session.isOrganizer || _players.length < 2) return false;
+    final isCtf = widget.session.gameMode == GameMode.ctf.wireValue;
+    return !isCtf || _players.length.isEven;
+  }
+
+  void _startGame() => _service.startGame(widget.session.roomId);
 
   Widget _playerCard(WaitingPlayer player) {
     final isMe =

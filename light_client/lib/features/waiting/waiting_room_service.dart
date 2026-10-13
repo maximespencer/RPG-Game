@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
+import '../game/data/game_models.dart';
 import 'waiting_player.dart';
 
 /// Virtual player profiles, as `common/enums/profile-type.enum.ts` spells them.
@@ -20,20 +21,25 @@ class WaitingRoomService {
     : _socket = appSocket ?? AppSocket.instance;
 
   final AppSocket _socket;
+  AppSocket get socket => _socket;
   final _players = StreamController<List<WaitingPlayer>>.broadcast();
   final _messages = StreamController<String>.broadcast();
   final _kickedPlayers = StreamController<String>.broadcast();
   final _organizerDepartures = StreamController<String>.broadcast();
+  final _gameInitializations = StreamController<GameStateSnapshot>.broadcast();
   late final void Function(dynamic) _playersHandler;
   late final void Function(dynamic) _kickedHandler;
   late final void Function(dynamic) _organizerLeftHandler;
   late final void Function(dynamic) _errorHandler;
+  late final void Function(dynamic) _gameInitializationHandler;
   bool _listening = false;
 
   Stream<List<WaitingPlayer>> get players => _players.stream;
   Stream<String> get messages => _messages.stream;
   Stream<String> get kickedPlayers => _kickedPlayers.stream;
   Stream<String> get organizerDepartures => _organizerDepartures.stream;
+  Stream<GameStateSnapshot> get gameInitializations =>
+      _gameInitializations.stream;
 
   Future<void> start(String roomId) async {
     await _socket.connect();
@@ -60,11 +66,21 @@ class WaitingRoomService {
         final message = error is Map ? error['message'] : error;
         _messages.add(message?.toString() ?? 'Erreur du serveur.');
       };
+      _gameInitializationHandler = (dynamic payload) {
+        try {
+          _gameInitializations.add(
+            GameStateSnapshot.fromInitializationEvent(payload),
+          );
+        } on FormatException catch (error) {
+          _messages.add('Initialisation de partie invalide: ${error.message}');
+        }
+      };
       _socket
         ..on(SocketEvents.playersUpdated, _playersHandler)
         ..on(SocketEvents.kickedPlayer, _kickedHandler)
         ..on(SocketEvents.organizerLeft, _organizerLeftHandler)
         ..on(SocketEvents.gameInaccessible, _errorHandler)
+        ..on(SocketEvents.gameInitialization, _gameInitializationHandler)
         ..on(SocketEvents.error, _errorHandler);
       _listening = true;
     }
@@ -88,6 +104,11 @@ class WaitingRoomService {
     {'roomId': roomId, 'profile': profile.wire},
   );
 
+  void startGame(String roomId) {
+    if (roomId.isEmpty) return;
+    _socket.emit(SocketEvents.startGame, roomId);
+  }
+
   void dispose() {
     if (_listening) {
       _socket
@@ -95,11 +116,13 @@ class WaitingRoomService {
         ..off(SocketEvents.kickedPlayer, _kickedHandler)
         ..off(SocketEvents.organizerLeft, _organizerLeftHandler)
         ..off(SocketEvents.gameInaccessible, _errorHandler)
+        ..off(SocketEvents.gameInitialization, _gameInitializationHandler)
         ..off(SocketEvents.error, _errorHandler);
     }
     _players.close();
     _messages.close();
     _kickedPlayers.close();
     _organizerDepartures.close();
+    _gameInitializations.close();
   }
 }

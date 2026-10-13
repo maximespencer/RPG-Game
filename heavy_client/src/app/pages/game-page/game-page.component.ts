@@ -94,6 +94,9 @@ export class GamePageComponent implements OnInit, OnDestroy {
   protected get flagTransferRequestMessage() { return this.flagTransfer.flagTransferRequestMessage; }
   protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
   protected get isWaiting() { return this.gameCoordinator.isWaiting; }
+  protected get timerLabel(): string {
+    return this.gameCoordinator.turnPhase === TurnPhase.Transition ? 'Prochain tour' : 'Temps';
+  }
 
   protected getTeamColor(player: Player): Team | null {
     return this.flagTransfer.getTeamColor(this.teams, player);

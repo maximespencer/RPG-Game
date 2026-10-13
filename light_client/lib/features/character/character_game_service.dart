@@ -16,6 +16,7 @@ class GameSession {
     required this.playerId,
     required this.playerName,
     required this.isOrganizer,
+    this.gameMode,
   });
 
   final String roomId;
@@ -23,6 +24,7 @@ class GameSession {
   final String playerId;
   final String playerName;
   final bool isOrganizer;
+  final String? gameMode;
 }
 
 /// The server refused a create or join; [message] can be shown as is.
@@ -119,6 +121,7 @@ class CharacterGameService {
     String? mapId,
     String? roomId,
     int? maxPlayers,
+    String? gameMode,
   }) async {
     await _appSocket.connect();
     final playerId = _newPlayerId();
@@ -146,6 +149,7 @@ class CharacterGameService {
         playerId: playerId,
         playerName: draft.name,
         isOrganizer: false,
+        gameMode: gameMode,
       );
     }
 
@@ -158,6 +162,7 @@ class CharacterGameService {
       playerId: playerId,
       playerName: draft.name,
       isOrganizer: true,
+      gameMode: game['gameMode']?.toString(),
     );
   }
 

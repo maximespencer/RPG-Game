@@ -144,7 +144,10 @@ describe('VirtualPlayerGateway', () => {
             expect(virtualPlayer.hasAction).toBe(true);
             expect(mockServer.to).toHaveBeenCalledWith(mockRoomId);
             expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.PlayersUpdated, game.players);
-            expect(eventEmitter.emit).toHaveBeenCalledWith(TurnEvents.EndTurn, { roomId: mockRoomId });
+            expect(eventEmitter.emit).toHaveBeenCalledWith(TurnEvents.EndTurn, {
+                roomId: mockRoomId,
+                playerId: virtualPlayer.playerId,
+            });
         });
 
         it('should not emit end turn when turn loop returns false', async () => {
@@ -184,7 +187,10 @@ describe('VirtualPlayerGateway', () => {
 
             expect(roomsService.findGameByRoomId).toHaveBeenCalledWith(mockRoomId);
             expect(virtualPlayerTurnService.applyPostCombatDelay).toHaveBeenCalled();
-            expect(eventEmitter.emit).toHaveBeenCalledWith(TurnEvents.EndTurn, { roomId: mockRoomId });
+            expect(eventEmitter.emit).toHaveBeenCalledWith(TurnEvents.EndTurn, {
+                roomId: mockRoomId,
+                playerId: virtualPlayer.playerId,
+            });
         });
 
         it('should return early if game not found', async () => {
@@ -201,7 +207,10 @@ describe('VirtualPlayerGateway', () => {
         it('should emit end turn event', () => {
             gateway.handleVirtualPlayerCombatLost({ roomId: mockRoomId });
 
-            expect(eventEmitter.emit).toHaveBeenCalledWith(TurnEvents.EndTurn, { roomId: mockRoomId });
+            expect(eventEmitter.emit).toHaveBeenCalledWith(TurnEvents.EndTurn, {
+                roomId: mockRoomId,
+                playerId: undefined,
+            });
         });
     });
 
