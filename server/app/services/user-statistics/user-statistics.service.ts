@@ -49,6 +49,27 @@ export class UserStatisticsService {
         this.participantRegistry.set(roomId, participants);
     }
 
+    hasParticipant(roomId: string, userId: string): boolean {
+        return this.participantRegistry.get(roomId)?.has(userId) ?? false;
+    }
+
+    removeWaitingParticipant(roomId: string, playerId: string): void {
+        if (this.startedAt.has(roomId)) {
+            return;
+        }
+
+        const participants = this.participantRegistry.get(roomId);
+        const participant = [...(participants?.entries() ?? [])].find(([, identity]) => identity.playerId === playerId);
+        if (!participant) {
+            return;
+        }
+
+        participants.delete(participant[0]);
+        if (participants.size === 0) {
+            this.participantRegistry.delete(roomId);
+        }
+    }
+
     markParticipantAbandoned(roomId: string, userId: string): void {
         const participant = this.participantRegistry.get(roomId)?.get(userId);
         if (participant) {

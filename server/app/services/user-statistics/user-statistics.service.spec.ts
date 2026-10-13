@@ -48,6 +48,25 @@ describe('UserStatisticsService', () => {
         expect(() => service.registerParticipant('room-1', 'user-2', 'player-1', 'socket-2')).toThrow(ConflictException);
     });
 
+    it('removes a waiting participant so the account can rejoin', () => {
+        service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+
+        service.removeWaitingParticipant('room-1', 'player-1');
+
+        expect(service.hasParticipant('room-1', 'user-1')).toBe(false);
+        expect(() => service.registerParticipant('room-1', 'user-1', 'player-new', 'socket-new')).not.toThrow();
+    });
+
+    it('does not remove a participant after the start snapshot is frozen', () => {
+        const startedGame = game([player('player-1')]);
+        service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+        service.startGame(startedGame);
+
+        service.removeWaitingParticipant('room-1', 'player-1');
+
+        expect(service.hasParticipant('room-1', 'user-1')).toBe(true);
+    });
+
     it('freezes registered human participants when gameplay starts and excludes bots', async () => {
         jest.useFakeTimers().setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
         const startedGame = game([player('player-1'), player('bot-1', true)]);
