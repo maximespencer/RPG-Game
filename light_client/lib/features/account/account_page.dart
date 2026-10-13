@@ -395,6 +395,39 @@ class _SectionLabel extends StatelessWidget {
   );
 }
 
+/// A distinct card for one logical group of fields, mirroring the heavy
+/// client's `.account-section`: a glass panel with a soft drop shadow,
+/// instead of fields floating directly on the page background.
+class _AccountSection extends StatelessWidget {
+  const _AccountSection({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: palette.glassBase.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: palette.glassBorder.withValues(alpha: 0.4),
+          width: 2,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 20,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 class _ProfileTab extends StatelessWidget {
   const _ProfileTab({
     required this.usernameController,
@@ -425,40 +458,54 @@ class _ProfileTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionLabel(l10n.usernameLabel),
-        TextField(
-          key: const ValueKey('account-username-field'),
-          controller: usernameController,
-          style: AuthVisuals.input,
-          maxLength: 15,
-          inputFormatters: RegistrationRules.noWhitespaceInput,
-          onChanged: onUsernameChanged,
-          decoration: InputDecoration(
-            counterText: '',
-            suffixIcon: FieldStatusIcon(
-              usernameFeedback,
-              key: const ValueKey('account-username-availability'),
-            ),
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.usernameLabel),
+              TextField(
+                key: const ValueKey('account-username-field'),
+                controller: usernameController,
+                style: AuthVisuals.input,
+                maxLength: 15,
+                inputFormatters: RegistrationRules.noWhitespaceInput,
+                onChanged: onUsernameChanged,
+                decoration: InputDecoration(
+                  counterText: '',
+                  suffixIcon: FieldStatusIcon(
+                    usernameFeedback,
+                    key: const ValueKey('account-username-availability'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _SaveButton(
+                buttonKey: const ValueKey('account-save-username'),
+                onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
+                label: l10n.saveButton,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        _SaveButton(
-          buttonKey: const ValueKey('account-save-username'),
-          onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
-          label: l10n.saveButton,
-        ),
-        const SizedBox(height: 28),
-        _SectionLabel(l10n.avatarLabel),
-        AuthAvatarPicker(
-          value: pendingAvatar ?? _currentAvatarSelection(auth.user),
-          enabled: true,
-          onChanged: onAvatarChanged,
-        ),
-        const SizedBox(height: 12),
-        _SaveButton(
-          buttonKey: const ValueKey('account-save-avatar'),
-          onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
-          label: l10n.saveButton,
+        const SizedBox(height: 20),
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.avatarLabel),
+              AuthAvatarPicker(
+                value: pendingAvatar ?? _currentAvatarSelection(auth.user),
+                enabled: true,
+                onChanged: onAvatarChanged,
+              ),
+              const SizedBox(height: 12),
+              _SaveButton(
+                buttonKey: const ValueKey('account-save-avatar'),
+                onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
+                label: l10n.saveButton,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -496,70 +543,72 @@ class _SecurityTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SectionLabel(l10n.passwordLabel),
-        TextField(
-          key: const ValueKey('account-new-password-field'),
-          controller: newPasswordController,
-          inputFormatters: RegistrationRules.noWhitespaceInput,
-          onChanged: (_) => onChanged(),
-          style: AuthVisuals.input,
-          obscureText: !showNewPassword,
-          maxLength: 72,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: InputDecoration(
-            hintText: l10n.newPasswordHint,
-            counterText: '',
-            suffixIcon: IconButton(
-              tooltip: showNewPassword
-                  ? l10n.hidePasswordTooltip
-                  : l10n.showPasswordTooltip,
-              onPressed: onToggleShowNewPassword,
-              icon: Icon(
-                showNewPassword ? Icons.visibility_off : Icons.visibility,
+    return _AccountSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionLabel(l10n.passwordLabel),
+          TextField(
+            key: const ValueKey('account-new-password-field'),
+            controller: newPasswordController,
+            inputFormatters: RegistrationRules.noWhitespaceInput,
+            onChanged: (_) => onChanged(),
+            style: AuthVisuals.input,
+            obscureText: !showNewPassword,
+            maxLength: 72,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              hintText: l10n.newPasswordHint,
+              counterText: '',
+              suffixIcon: IconButton(
+                tooltip: showNewPassword
+                    ? l10n.hidePasswordTooltip
+                    : l10n.showPasswordTooltip,
+                onPressed: onToggleShowNewPassword,
+                icon: Icon(
+                  showNewPassword ? Icons.visibility_off : Icons.visibility,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        AuthPasswordRules(password: newPasswordController.text),
-        const SizedBox(height: 20),
-        _SectionLabel(l10n.confirmPasswordLabel),
-        TextField(
-          key: const ValueKey('account-confirm-password-field'),
-          controller: confirmPasswordController,
-          inputFormatters: RegistrationRules.noWhitespaceInput,
-          onChanged: (_) => onChanged(),
-          style: AuthVisuals.input,
-          obscureText: !showConfirmPassword,
-          maxLength: 72,
-          autocorrect: false,
-          enableSuggestions: false,
-          onSubmitted: (_) => onSave(),
-          decoration: InputDecoration(
-            hintText: l10n.confirmNewPasswordHint,
-            counterText: '',
-            suffixIcon: IconButton(
-              tooltip: showConfirmPassword
-                  ? l10n.hideConfirmationTooltip
-                  : l10n.showConfirmationTooltip,
-              onPressed: onToggleShowConfirmPassword,
-              icon: Icon(
-                showConfirmPassword ? Icons.visibility_off : Icons.visibility,
+          const SizedBox(height: 8),
+          AuthPasswordRules(password: newPasswordController.text),
+          const SizedBox(height: 20),
+          _SectionLabel(l10n.confirmPasswordLabel),
+          TextField(
+            key: const ValueKey('account-confirm-password-field'),
+            controller: confirmPasswordController,
+            inputFormatters: RegistrationRules.noWhitespaceInput,
+            onChanged: (_) => onChanged(),
+            style: AuthVisuals.input,
+            obscureText: !showConfirmPassword,
+            maxLength: 72,
+            autocorrect: false,
+            enableSuggestions: false,
+            onSubmitted: (_) => onSave(),
+            decoration: InputDecoration(
+              hintText: l10n.confirmNewPasswordHint,
+              counterText: '',
+              suffixIcon: IconButton(
+                tooltip: showConfirmPassword
+                    ? l10n.hideConfirmationTooltip
+                    : l10n.showConfirmationTooltip,
+                onPressed: onToggleShowConfirmPassword,
+                icon: Icon(
+                  showConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        _SaveButton(
-          buttonKey: const ValueKey('account-save-password'),
-          onPressed: isSaveDisabled ? null : onSave,
-          label: l10n.saveButton,
-        ),
-      ],
+          const SizedBox(height: 16),
+          _SaveButton(
+            buttonKey: const ValueKey('account-save-password'),
+            onPressed: isSaveDisabled ? null : onSave,
+            label: l10n.saveButton,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -595,29 +644,43 @@ class _PreferencesTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionLabel(l10n.themeSectionLabel),
-        for (final option in AppThemeOption.values)
-          _OptionTile(
-            key: ValueKey('theme-option-${option.value}'),
-            label: switch (option) {
-              AppThemeOption.dark => l10n.themeDark,
-              AppThemeOption.light => l10n.themeLight,
-            },
-            selected: option == currentTheme,
-            onSelected: () => selectTheme(option),
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.themeSectionLabel),
+              for (final option in AppThemeOption.values)
+                _OptionTile(
+                  key: ValueKey('theme-option-${option.value}'),
+                  label: switch (option) {
+                    AppThemeOption.dark => l10n.themeDark,
+                    AppThemeOption.light => l10n.themeLight,
+                  },
+                  selected: option == currentTheme,
+                  onSelected: () => selectTheme(option),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: 20),
-        _SectionLabel(l10n.languageSectionLabel),
-        for (final option in AppLanguageOption.values)
-          _OptionTile(
-            key: ValueKey('language-option-${option.value}'),
-            label: switch (option) {
-              AppLanguageOption.french => l10n.languageFrench,
-              AppLanguageOption.english => l10n.languageEnglish,
-            },
-            selected: option == appLocale.option,
-            onSelected: () => selectLanguage(option),
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.languageSectionLabel),
+              for (final option in AppLanguageOption.values)
+                _OptionTile(
+                  key: ValueKey('language-option-${option.value}'),
+                  label: switch (option) {
+                    AppLanguageOption.french => l10n.languageFrench,
+                    AppLanguageOption.english => l10n.languageEnglish,
+                  },
+                  selected: option == appLocale.option,
+                  onSelected: () => selectLanguage(option),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -761,6 +824,11 @@ class _SaveButton extends StatelessWidget {
         foregroundColor: AuthVisuals.lightBlue,
         disabledBackgroundColor: const Color(0x801B2049),
         disabledForegroundColor: const Color(0xFF686873),
+        // Overrides the app-wide full-width default (meant for primary
+        // auth submit buttons): a save button here is compact and sits at
+        // the left of its card, like the heavy client's.
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         side: BorderSide(
           color: onPressed == null ? const Color(0xFF62626B) : AuthVisuals.blue,
           width: 2,
