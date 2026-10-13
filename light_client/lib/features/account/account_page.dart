@@ -10,7 +10,6 @@ import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../auth/auth_avatar_picker.dart';
-import '../auth/auth_field_status.dart';
 import '../auth/auth_password_rules.dart';
 import '../auth/auth_scope.dart';
 import '../auth/auth_visuals.dart';
@@ -23,6 +22,12 @@ import 'delete_account_dialog.dart';
 /// AccountTab: the username/avatar leads here on Profile, the settings gear
 /// on Preferences.
 enum AccountTab { profile, security, preferences, account }
+
+/// Why the username field's inline message is showing, resolved to actual
+/// text only at render time (see [_ProfileTab]) - like heavy's `usernameError`
+/// key piped through `| translate`, so switching the app's language updates
+/// an already-shown message immediately, with no need to click anything again.
+enum _UsernameIssue { invalidFormat, taken, checkFailed }
 
 /// Same translucent fill/border as [AuthAvatarPicker]'s "Change avatar"
 /// button (and the heavy client's own inputs/theme options): every field
@@ -48,10 +53,7 @@ class _AccountPageState extends State<AccountPage> {
   bool _prefilled = false;
 
   final _username = TextEditingController();
-  Timer? _usernameTimer;
-  int _usernameCheckVersion = 0;
-  FieldStatus? _usernameFeedback;
-  bool _usernameAvailable = false;
+  _UsernameIssue? _usernameIssue;
   bool _savingUsername = false;
 
   AvatarSelection? _pendingAvatar;
@@ -71,16 +73,12 @@ class _AccountPageState extends State<AccountPage> {
     if (!_prefilled) {
       _prefilled = true;
       final user = AuthScope.of(context).user;
-      if (user != null) {
-        _username.text = user.username;
-        _usernameAvailable = true;
-      }
+      if (user != null) _username.text = user.username;
     }
   }
 
   @override
   void dispose() {
-    _usernameTimer?.cancel();
     _username.dispose();
     _newPassword.dispose();
     _confirmNewPassword.dispose();
@@ -98,64 +96,48 @@ class _AccountPageState extends State<AccountPage> {
   );
 
   void _onUsernameChanged(String value) {
-    final l10n = AppLocalizations.of(context);
-    final user = AuthScope.of(context).user;
-    _usernameTimer?.cancel();
-    setState(() => _usernameFeedback = null);
-    if (user != null && value == user.username) {
-      setState(() => _usernameAvailable = true);
-      return;
-    }
-    setState(() => _usernameAvailable = false);
-    if (value.isEmpty) return;
-    if (!RegistrationRules.isUsernameValid(value)) {
-      setState(
-        () => _usernameFeedback = FieldStatus.invalid(
-          l10n.invalidUsernameFeedback,
-        ),
-      );
-      return;
-    }
-    final version = ++_usernameCheckVersion;
-    _usernameTimer = Timer(
-      const Duration(milliseconds: 400),
-      () => _checkUsername(value, version),
-    );
-  }
-
-  Future<void> _checkUsername(String value, int version) async {
-    final auth = AuthScope.of(context);
-    final l10n = AppLocalizations.of(context);
-    try {
-      final available = await auth.checkUsernameAvailable(value);
-      if (!mounted || version != _usernameCheckVersion) return;
-      setState(() {
-        _usernameAvailable = available;
-        _usernameFeedback = available
-            ? FieldStatus.valid(l10n.usernameAvailableFeedback)
-            : FieldStatus.invalid(l10n.usernameTakenFeedback);
-      });
-    } catch (_) {
-      if (!mounted || version != _usernameCheckVersion) return;
-      setState(() {
-        _usernameAvailable = false;
-        _usernameFeedback = FieldStatus.unknown(l10n.checkUnavailableFeedback);
-      });
-    }
+    // Mirrors heavy exactly: nothing is checked while typing, so no message
+    // appears before an attempt to save - any previous verdict is just
+    // stale once the text has changed again.
+    setState(() => _usernameIssue = null);
   }
 
   bool get _isUsernameSaveDisabled {
     final user = AuthScope.of(context).user;
     if (user == null) return true;
-    return _savingUsername ||
-        !_usernameAvailable ||
-        _username.text == user.username;
+    return _savingUsername || _username.text == user.username;
   }
 
   Future<void> _saveUsername() async {
     if (_isUsernameSaveDisabled) return;
+    final auth = AuthScope.of(context);
+    final value = _username.text;
+    if (!RegistrationRules.isUsernameValid(value)) {
+      setState(() => _usernameIssue = _UsernameIssue.invalidFormat);
+      return;
+    }
     setState(() => _savingUsername = true);
-    final ok = await AuthScope.of(context).updateUsername(_username.text);
+    // Only clicking Save ever triggers the availability check, and only its
+    // result (not the attempt itself) can reveal a message - same as heavy.
+    try {
+      final available = await auth.checkUsernameAvailable(value);
+      if (!mounted) return;
+      if (!available) {
+        setState(() {
+          _usernameIssue = _UsernameIssue.taken;
+          _savingUsername = false;
+        });
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _usernameIssue = _UsernameIssue.checkFailed;
+        _savingUsername = false;
+      });
+      return;
+    }
+    final ok = await auth.updateUsername(value);
     if (!mounted) return;
     setState(() => _savingUsername = false);
     await _showResult(ok);
@@ -240,7 +222,7 @@ class _AccountPageState extends State<AccountPage> {
                   child: switch (_activeTab) {
                     AccountTab.profile => _ProfileTab(
                       usernameController: _username,
-                      usernameFeedback: _usernameFeedback,
+                      usernameIssue: _usernameIssue,
                       onUsernameChanged: _onUsernameChanged,
                       isUsernameSaveDisabled: _isUsernameSaveDisabled,
                       onSaveUsername: _saveUsername,
@@ -443,7 +425,7 @@ class _AccountSection extends StatelessWidget {
 class _ProfileTab extends StatelessWidget {
   const _ProfileTab({
     required this.usernameController,
-    required this.usernameFeedback,
+    required this.usernameIssue,
     required this.onUsernameChanged,
     required this.isUsernameSaveDisabled,
     required this.onSaveUsername,
@@ -454,7 +436,7 @@ class _ProfileTab extends StatelessWidget {
   });
 
   final TextEditingController usernameController;
-  final FieldStatus? usernameFeedback;
+  final _UsernameIssue? usernameIssue;
   final ValueChanged<String> onUsernameChanged;
   final bool isUsernameSaveDisabled;
   final VoidCallback onSaveUsername;
@@ -496,12 +478,33 @@ class _ProfileTab extends StatelessWidget {
                     borderSide: const BorderSide(color: _fieldBorder, width: 2),
                   ),
                   counterText: '',
-                  suffixIcon: FieldStatusIcon(
-                    usernameFeedback,
-                    key: const ValueKey('account-username-availability'),
-                  ),
                 ),
               ),
+              // Mirrors heavy's <p class="field-error">: a plain message
+              // under the field (e.g. "this username is already taken"),
+              // not a popup or an icon you have to tap to read. Resolved
+              // fresh from l10n right here (not a string stored earlier at
+              // check time), so switching the app's language updates an
+              // already-shown message immediately, like heavy's own
+              // `usernameError | translate`.
+              if (usernameIssue != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    switch (usernameIssue!) {
+                      _UsernameIssue.invalidFormat =>
+                        l10n.invalidUsernameFeedback,
+                      _UsernameIssue.taken => l10n.usernameTakenFeedback,
+                      _UsernameIssue.checkFailed =>
+                        l10n.checkUnavailableFeedback,
+                    },
+                    key: const ValueKey('account-username-availability'),
+                    style: const TextStyle(
+                      color: AuthVisuals.pink,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               _SaveButton(
                 buttonKey: const ValueKey('account-save-username'),

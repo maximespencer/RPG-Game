@@ -33,6 +33,7 @@ class FakeAuthService implements AuthService {
   Future<AvatarUpdateResult> Function(Uint8List)? onUpdateAvatarUploaded;
   Future<void> Function(String)? onUpdatePassword;
   Future<void> Function()? onDeleteAccount;
+  int usernameCheckCalls = 0;
   int registerCalls = 0;
   Map<String, Object?>? registrationFields;
   int loginCalls = 0;
@@ -59,8 +60,10 @@ class FakeAuthService implements AuthService {
       onEmailCheck == null ? true : await onEmailCheck!(email);
 
   @override
-  Future<bool> checkUsernameAvailable(String username) async =>
-      onUsernameCheck == null ? true : await onUsernameCheck!(username);
+  Future<bool> checkUsernameAvailable(String username) async {
+    usernameCheckCalls++;
+    return onUsernameCheck == null ? true : await onUsernameCheck!(username);
+  }
 
   @override
   Future<RegistrationResult> register({

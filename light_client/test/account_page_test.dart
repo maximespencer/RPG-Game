@@ -80,31 +80,84 @@ void main() {
     expect(key('account-username-field'), findsOneWidget);
   });
 
-  testWidgets('editing the username checks availability then saves it', (
-    tester,
-  ) async {
-    await openAccountPage(tester);
+  testWidgets(
+    'editing the username checks availability only on save, then saves it',
+    (tester) async {
+      await openAccountPage(tester);
 
-    await tester.enterText(key('account-username-field'), 'newName');
-    await tester.pump();
-    // The save button stays disabled until the debounced availability
-    // check (same 400ms as signup) resolves.
-    expect(
-      tester.widget<ElevatedButton>(key('account-save-username')).onPressed,
-      isNull,
-    );
-    await tester.pump(const Duration(milliseconds: 401));
-    await tester.pump();
+      await tester.enterText(key('account-username-field'), 'newName');
+      await tester.pump();
+      // Mirrors heavy: nothing is checked while typing, so Save is clickable
+      // right away and no message has appeared yet.
+      expect(
+        tester.widget<ElevatedButton>(key('account-save-username')).onPressed,
+        isNotNull,
+      );
+      expect(service.usernameCheckCalls, 0);
 
-    await tap(tester, 'account-save-username');
-    await tester.pumpAndSettle();
+      await tap(tester, 'account-save-username');
+      await tester.pumpAndSettle();
 
-    expect(service.lastUsername, 'newName');
-    expect(auth.user?.username, 'newName');
-    expect(find.text('OK'), findsOneWidget);
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-  });
+      expect(service.lastUsername, 'newName');
+      expect(auth.user?.username, 'newName');
+      expect(find.text('OK'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'a taken username is only revealed after attempting to save, not while typing',
+    (tester) async {
+      service.onUsernameCheck = (_) async => false;
+      await openAccountPage(tester);
+
+      await tester.enterText(key('account-username-field'), 'taken');
+      await tester.pump();
+      expect(
+        tester.widget<ElevatedButton>(key('account-save-username')).onPressed,
+        isNotNull,
+      );
+      // Still nothing checked or shown purely from typing.
+      expect(service.usernameCheckCalls, 0);
+      expect(find.text('Ce pseudonyme est déjà utilisé.'), findsNothing);
+
+      await tap(tester, 'account-save-username');
+      await tester.pumpAndSettle();
+
+      expect(service.updateUsernameCalls, 0);
+      expect(auth.user?.username, 'testName');
+      // Mirrors heavy: a plain message under the field, not a popup.
+      expect(find.text('OK'), findsNothing);
+      expect(find.text('Ce pseudonyme est déjà utilisé.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'switching language retranslates an already-shown message, like heavy',
+    (tester) async {
+      service.onUsernameCheck = (_) async => false;
+      await openAccountPage(tester);
+
+      await tester.enterText(key('account-username-field'), 'taken');
+      await tester.pump();
+      await tap(tester, 'account-save-username');
+      await tester.pumpAndSettle();
+      expect(find.text('Ce pseudonyme est déjà utilisé.'), findsOneWidget);
+
+      await tap(tester, 'account-tab-preferences');
+      await tap(tester, 'language-option-en');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'account-tab-profile');
+
+      // Now in English, with no retyping or re-saving - heavy's message
+      // follows the active language immediately, same as every other label.
+      expect(find.text('This username is already taken.'), findsOneWidget);
+      expect(find.text('Ce pseudonyme est déjà utilisé.'), findsNothing);
+    },
+  );
 
   testWidgets('a taken username reverts the local change and reports failure', (
     tester,
@@ -114,7 +167,6 @@ void main() {
     await openAccountPage(tester);
 
     await tester.enterText(key('account-username-field'), 'newName');
-    await tester.pump(const Duration(milliseconds: 401));
     await tester.pump();
     await tap(tester, 'account-save-username');
     await tester.pumpAndSettle();
