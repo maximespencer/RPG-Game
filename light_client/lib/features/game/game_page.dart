@@ -271,7 +271,10 @@ class _GamePageState extends State<GamePage> {
     _leavingGame = true;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => StatsPage(roomId: _controller.roomId),
+        builder: (_) => StatsPage(
+          roomId: _controller.roomId,
+          playerName: _controller.me?.character.name ?? '',
+        ),
       ),
     );
   }
