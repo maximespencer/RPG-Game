@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/main.dart' as app;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -15,12 +17,17 @@ void main() {
       preferencesChannel,
       (call) async => call.method == 'getAll' ? <String, Object>{} : null,
     );
+    
+    final previousPlatform = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     addTearDown(() async {
       await Supabase.instance.dispose();
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         preferencesChannel,
         null,
       );
+      SharedPreferencesAsyncPlatform.instance = previousPlatform;
     });
 
     await tester.runAsync(app.main);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
@@ -37,8 +38,6 @@ enum _AlertSlot { error, mapDeleted, gameLocked }
 enum _LockedChoice { retry, quit }
 
 class _CharacterFormPageState extends State<CharacterFormPage> {
-  static const _gameLocked = 'La partie est verrouillée.';
-
   final _draft = CharacterDraft();
   final _name = TextEditingController();
   late final _gameService = widget.gameService ?? CharacterGameService();
@@ -66,9 +65,9 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         if (mapId == widget.mapId) _showMapDeleted();
       }),
     ]);
-    _gameService.watch().catchError(
-      (_) => _showError('Impossible de joindre le serveur.'),
-    );
+    _gameService.watch().catchError((_) {
+      if (mounted) _showError(AppLocalizations.of(context).serverJoinError);
+    });
     if (widget.roomId case final roomId?) {
       _availableAvatars = const [];
       _subscriptions.add(
@@ -76,9 +75,9 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
           if (mounted) setState(() => _availableAvatars = avatars);
         }),
       );
-      _gameService
-          .prepareJoin(roomId)
-          .catchError((_) => _showError('Impossible de joindre le serveur.'));
+      _gameService.prepareJoin(roomId).catchError((_) {
+        if (mounted) _showError(AppLocalizations.of(context).serverJoinError);
+      });
     }
   }
 
@@ -122,7 +121,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   Future<void> _showMapDeleted() async {
     await _alert<void>(
       _AlertSlot.mapDeleted,
-      'La carte que vous aviez choisie a été supprimée.',
+      AppLocalizations.of(context).mapDeletedMessage,
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -132,13 +131,14 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     String message, {
     bool organizerLeft = false,
   }) async {
+    final l10n = AppLocalizations.of(context);
     final choice = await _alert(
       _AlertSlot.gameLocked,
       message,
       type: PixelAlertType.warning,
       buttons: {
-        if (!organizerLeft) 'Réessayer': _LockedChoice.retry,
-        'Quitter': _LockedChoice.quit,
+        if (!organizerLeft) l10n.retryButton: _LockedChoice.retry,
+        l10n.quitButton: _LockedChoice.quit,
       },
     );
     if (choice == _LockedChoice.quit && mounted) Navigator.of(context).pop();
@@ -150,7 +150,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   Future<void> _save() async {
     if (!_canSubmit) return;
     if (_locked) {
-      _showGameLocked(_gameLocked);
+      _showGameLocked(AppLocalizations.of(context).gameLockedMessage);
       return;
     }
 
@@ -175,24 +175,40 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       _showError(
         error is GameRequestException
             ? error.message
-            : 'Impossible d’enregistrer le personnage.',
+            : AppLocalizations.of(context).saveCharacterError,
       );
     }
   }
 
   bool get _nameErrorShown => _nameEdited && _draft.nameError != null;
 
+  String _nameErrorMessage(CharacterNameErrorCode code) {
+    final l10n = AppLocalizations.of(context);
+    return switch (code) {
+      CharacterNameErrorCode.empty => l10n.characterNameEmptyError,
+      CharacterNameErrorCode.invalidCharacters =>
+        l10n.characterNameInvalidCharactersError,
+      CharacterNameErrorCode.reserved => l10n.characterNameReservedError,
+      CharacterNameErrorCode.tooShort => l10n.characterNameTooShortError,
+      CharacterNameErrorCode.tooLong => l10n.characterNameTooLongError,
+      CharacterNameErrorCode.digitsOnly => l10n.characterNameDigitsOnlyError,
+    };
+  }
+
   // What still keeps Enregistrer disabled, shown next to it (the heavy form's
   // order and wording). A name rule already shown under the field is not
   // repeated: the line moves on to the next thing missing.
   String? get _missingField {
-    if (_draft.nameError case final error? when !_nameErrorShown) return error;
+    if (_draft.nameError case final error? when !_nameErrorShown) {
+      return _nameErrorMessage(error);
+    }
+    final l10n = AppLocalizations.of(context);
     if (_draft.bonus == null || _draft.combat == null) {
-      return 'Veuillez choisir les attributs';
+      return l10n.chooseAttributesError;
     }
     final avatar = _draft.avatar;
-    if (avatar == null) return 'Veuillez choisir votre avatar';
-    if (_isTaken(avatar)) return 'Cet avatar est déjà choisi';
+    if (avatar == null) return l10n.chooseAvatarError;
+    if (_isTaken(avatar)) return l10n.avatarTakenError;
     return null;
   }
 
@@ -214,7 +230,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     return GameSelectionScaffold(
-      title: 'CREER UN PERSONNAGE',
+      title: AppLocalizations.of(context).characterFormTitle,
       child: DefaultTextStyle(
         style: GoogleFonts.spaceMono(color: palette.onBackground, fontSize: 14),
         child: LayoutBuilder(
@@ -285,9 +301,9 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
 
   Widget _gallery() => Column(
     children: [
-      const Text(
-        'Choisissez votre avatar',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      Text(
+        AppLocalizations.of(context).chooseYourAvatarTitle,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 20),
       GridView.count(
@@ -302,7 +318,8 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
           final taken =
               widget.roomId != null && !_availableAvatars.contains(avatar);
           return Semantics(
-            label: 'Avatar $avatar',
+            label: AppLocalizations.of(context)
+                .avatarSemanticLabelIndex(avatar),
             selected: selected,
             enabled: !taken,
             button: true,
@@ -369,156 +386,168 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     ],
   );
 
-  Widget _editor(AppPalette palette) => Column(
-    children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 160,
-                  height: 110,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.black, width: 3),
+  Widget _editor(AppPalette palette) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 160,
+                    height: 110,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.black, width: 3),
+                    ),
+                    child: _draft.avatar == null || _isTaken(_draft.avatar!)
+                        ? null
+                        : Image.asset(
+                            'assets/avatars/avatar${_draft.avatar}.webp',
+                            fit: BoxFit.cover,
+                          ),
                   ),
-                  child: _draft.avatar == null || _isTaken(_draft.avatar!)
-                      ? null
-                      : Image.asset(
-                          'assets/avatars/avatar${_draft.avatar}.webp',
-                          fit: BoxFit.cover,
-                        ),
-                ),
 
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: TextField(
-                    controller: _name,
-                    maxLength: 15,
-                    style: GoogleFonts.spaceMono(
-                      color: palette.onBackground,
-                      fontSize: 15,
-                    ),
-                    onChanged: (value) => setState(() {
-                      _draft.name = value;
-                      _nameEdited = true;
-                    }),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    child: TextField(
+                      controller: _name,
+                      maxLength: 15,
+                      style: GoogleFonts.spaceMono(
+                        color: palette.onBackground,
+                        fontSize: 15,
                       ),
-                      hintText: 'Nom du personnage...',
-                      errorText: _nameEdited ? _draft.nameError : null,
-                      errorStyle: _errorStyle,
-                      errorMaxLines: 3,
+                      onChanged: (value) => setState(() {
+                        _draft.name = value;
+                        _nameEdited = true;
+                      }),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        hintText: l10n.characterNameHint,
+                        errorText: _nameEdited && _draft.nameError != null
+                            ? _nameErrorMessage(_draft.nameError!)
+                            : null,
+                        errorStyle: _errorStyle,
+                        errorMaxLines: 3,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _button(
-                'Réinitialiser',
-                Icons.restart_alt,
-                () => _changeDraft(false),
-                color: const Color(0xFFF72585),
-              ),
-              const SizedBox(height: 8),
-              _button('Aléatoire', Icons.casino, () => _changeDraft(true)),
-            ],
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final bonus = Column(
-            children: [
-              const Text("Choisissez votre bonus d'attribut (+2):"),
-              const SizedBox(height: 6),
-              _option(
-                'Vie (${_draft.life})',
-                Icons.favorite,
-                _draft.bonus == AttributeBonus.life,
-                () => setState(() => _draft.bonus = AttributeBonus.life),
-                'Points de vie du personnage, détermine combien de dégâts il peut encaisser.',
-              ),
-              _option(
-                'Rapidité (${_draft.speed})',
-                Icons.bolt,
-                _draft.bonus == AttributeBonus.speed,
-                () => setState(() => _draft.bonus = AttributeBonus.speed),
-                "Vitesse du personnage, influence le mouvement par tour ainsi que l'ordre des joueurs.",
-              ),
-            ],
-          );
-          final dice = Column(
-            children: [
-              const Text('Choisissez votre maitrise en combat (D6):'),
-              const SizedBox(height: 6),
-              _option(
-                'Attaque (4 + ${_draft.attackDie})',
-                Icons.sports_mma,
-                _draft.combat == CombatBonus.attack,
-                () => setState(() => _draft.combat = CombatBonus.attack),
-                "Force d'attaque, influence les dégâts infligés aux ennemis.",
-              ),
-              _option(
-                'Défense (4 + ${_draft.defenseDie})',
-                Icons.shield,
-                _draft.combat == CombatBonus.defense,
-                () => setState(() => _draft.combat = CombatBonus.defense),
-                'Capacité à réduire les dégâts et bloquer les attaques.',
-              ),
-            ],
-          );
-          return constraints.maxWidth >= 440
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: bonus),
-                    const SizedBox(width: 16),
-                    Expanded(child: dice),
-                  ],
-                )
-              : Column(children: [bonus, const SizedBox(height: 16), dice]);
-        },
-      ),
-      const SizedBox(height: 8),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (_missingField case final missing?) ...[
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(missing, style: _errorStyle),
+                ],
               ),
             ),
             const SizedBox(width: 16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _button(
+                  l10n.resetButton,
+                  Icons.restart_alt,
+                  () => _changeDraft(false),
+                  color: const Color(0xFFF72585),
+                ),
+                const SizedBox(height: 8),
+                _button(
+                  l10n.randomButton,
+                  Icons.casino,
+                  () => _changeDraft(true),
+                ),
+              ],
+            ),
           ],
-          _button(
-            _saving ? 'Enregistrement...' : 'Enregistrer',
-            Icons.save,
-            _saving || !_canSubmit ? null : _save,
-          ),
-        ],
-      ),
-    ],
-  );
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final bonus = Column(
+              children: [
+                Text(l10n.chooseBonusLabel),
+                const SizedBox(height: 6),
+                _option(
+                  l10n.lifeLabel(_draft.life),
+                  Icons.favorite,
+                  _draft.bonus == AttributeBonus.life,
+                  () => setState(() => _draft.bonus = AttributeBonus.life),
+                  l10n.lifeDescription,
+                ),
+                _option(
+                  l10n.speedLabel(_draft.speed),
+                  Icons.bolt,
+                  _draft.bonus == AttributeBonus.speed,
+                  () => setState(() => _draft.bonus = AttributeBonus.speed),
+                  l10n.speedDescription,
+                ),
+              ],
+            );
+            final dice = Column(
+              children: [
+                Text(l10n.chooseCombatLabel),
+                const SizedBox(height: 6),
+                _option(
+                  l10n.attackLabel(_draft.attackDie),
+                  Icons.sports_mma,
+                  _draft.combat == CombatBonus.attack,
+                  () => setState(() => _draft.combat = CombatBonus.attack),
+                  l10n.attackDescription,
+                ),
+                _option(
+                  l10n.defenseLabel(_draft.defenseDie),
+                  Icons.shield,
+                  _draft.combat == CombatBonus.defense,
+                  () => setState(() => _draft.combat = CombatBonus.defense),
+                  l10n.defenseDescription,
+                ),
+              ],
+            );
+            return constraints.maxWidth >= 440
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: bonus),
+                      const SizedBox(width: 16),
+                      Expanded(child: dice),
+                    ],
+                  )
+                : Column(children: [bonus, const SizedBox(height: 16), dice]);
+          },
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (_missingField case final missing?) ...[
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(missing, style: _errorStyle),
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
+            _button(
+              _saving ? l10n.savingLabel : l10n.saveButton,
+              Icons.save,
+              _saving || !_canSubmit ? null : _save,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   // The heavy form's field error: warning pink, 0.9rem.
   static final _errorStyle = GoogleFonts.spaceMono(

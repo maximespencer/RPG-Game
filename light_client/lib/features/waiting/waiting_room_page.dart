@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_scope.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
@@ -67,7 +68,9 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       }),
     );
     _service.start(widget.session.roomId).catchError((_) {
-      if (mounted) setState(() => _alert = 'Impossible de charger la salle.');
+      if (mounted) {
+        setState(() => _alert = AppLocalizations.of(context).roomLoadError);
+      }
     });
   }
 
@@ -88,7 +91,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     return GameSelectionScaffold(
-      title: 'PAGE D’ATTENTE',
+      title: AppLocalizations.of(context).waitingTitle,
       alertMessage: _alert,
       onBack: _leave,
       confirmBack: _confirmExit,
@@ -167,7 +170,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     final auth = AuthScope.of(context);
     final confirmed = await showPixelConfirmation(
       context,
-      message: 'Tu es sur le point de quitter la salle d’attente. Continuer ?',
+      message: AppLocalizations.of(context).confirmLogoutWaitingMessage,
     );
     if (!confirmed || !mounted) return;
     _leave();
@@ -177,7 +180,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   Future<bool> _confirmExit() async {
     return showPixelConfirmation(
       context,
-      message: 'Es-tu sûr de vouloir quitter la vue d’attente ?',
+      message: AppLocalizations.of(context).confirmExitWaitingMessage,
     );
   }
 
@@ -196,52 +199,55 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     );
   }
 
-  Widget _playersPanel(AppPalette palette) => Column(
-    children: [
-      Expanded(
-        child: GridView.builder(
-          padding: const EdgeInsets.all(10),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 5.5,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-          ),
-          itemCount: widget.session.maxPlayers,
-          itemBuilder: (context, index) => index < _players.length
-              ? _playerCard(_players[index])
-              : _emptyCard(palette),
-        ),
-      ),
-      if (widget.session.isOrganizer)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('start-game'),
-                onPressed: _canStart ? _startGame : null,
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Démarrer la partie'),
-                style: _actionStyle(),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('add-bot'),
-                onPressed: _players.length < widget.session.maxPlayers
-                    ? _addBot
-                    : null,
-                icon: const Icon(Icons.smart_toy),
-                label: const Text('Ajouter joueur virtuel'),
-                style: _actionStyle(),
-              ),
-            ],
+  Widget _playersPanel(AppPalette palette) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.all(10),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 5.5,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            itemCount: widget.session.maxPlayers,
+            itemBuilder: (context, index) => index < _players.length
+                ? _playerCard(_players[index])
+                : _emptyCard(palette),
           ),
         ),
-    ],
-  );
+        if (widget.session.isOrganizer)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('start-game'),
+                  onPressed: _canStart ? _startGame : null,
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(l10n.startGameButton),
+                  style: _actionStyle(),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('add-bot'),
+                  onPressed: _players.length < widget.session.maxPlayers
+                      ? _addBot
+                      : null,
+                  icon: const Icon(Icons.smart_toy),
+                  label: Text(l10n.addVirtualPlayerButton),
+                  style: _actionStyle(),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 
   Future<void> _addBot() async {
     final profile = await showVirtualPlayerForm(context);
@@ -285,7 +291,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${isMe ? '(Moi) ' : ''}${player.name}',
+              '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.name}',
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.spaceMono(
                 color: Colors.white,
@@ -300,7 +306,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
             ),
           if (widget.session.isOrganizer && !player.isOrganizer)
             Tooltip(
-              message: 'Exclure ce joueur',
+              message: AppLocalizations.of(context).kickPlayerTooltip,
               child: SizedBox(
                 width: 40,
                 height: 40,

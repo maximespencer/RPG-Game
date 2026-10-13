@@ -98,6 +98,25 @@ describe('ActiveGameRoomService', () => {
     expect(emitted).toEqual([true]);
   });
 
+  it('keeps the same party through wait, game and statistics, then removes it in menus', () => {
+    const service = createService('/wait/ROOM1/4');
+    const rooms: (string | null)[] = [];
+    service.roomId$.subscribe((room) => rooms.push(room));
+    navigateTo('/game/ROOM1/map1');
+    navigateTo('/stats/ROOM1');
+    expect(rooms).toEqual(['ROOM1']);
+    navigateTo('/home');
+    expect(rooms).toEqual(['ROOM1', null]);
+  });
+
+  it('does not offer party chat during character creation', () => {
+    const service = createService('/join/form/ROOM1/4');
+    const rooms: (string | null)[] = [];
+    service.roomId$.subscribe((room) => rooms.push(room));
+    navigateTo('/creation/form/map1/4');
+    expect(rooms).toEqual([null]);
+  });
+
   describe('isInGame$', () => {
     it('should be false in the waiting room', (done) => {
       const service = createService('/wait/ROOM123/4');

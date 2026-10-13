@@ -60,7 +60,7 @@ class ChatService {
     });
     return true;
   }
-  
+
   String _now() {
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');

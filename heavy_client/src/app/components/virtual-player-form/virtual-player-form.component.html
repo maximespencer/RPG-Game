@@ -1,31 +1,20 @@
 <div class="virtual-player-form">
-  <h2>AJOUT D'UN JOUEUR VIRTUEL</h2>
-  <p>Veuillez choisir un profil :</p>
+    <h2>{{ 'wait.virtualPlayerTitle' | translate }}</h2>
+    <p>{{ 'wait.chooseProfile' | translate }}</p>
 
-  <div class="profile-buttons">
-    <button
-      class="profile-button"
-      [class.selected]="selectedProfile === profileType.Aggressive"
-      (click)="chooseProfile(profileType.Aggressive)"
-    >
-      Agressif
-    </button>
+    <div class="profile-buttons">
+        <button class="profile-button" [class.selected]="selectedProfile === profileType.Aggressive" (click)="chooseProfile(profileType.Aggressive)">
+            {{ 'wait.profileAggressive' | translate }}
+        </button>
 
-    <button
-      class="profile-button"
-      [class.selected]="selectedProfile === profileType.Defensive"
-      (click)="chooseProfile(profileType.Defensive)"
-    >
-      Défensif
-    </button>
-  </div>
+        <button class="profile-button" [class.selected]="selectedProfile === profileType.Defensive" (click)="chooseProfile(profileType.Defensive)">
+            {{ 'wait.profileDefensive' | translate }}
+        </button>
+    </div>
 
-  <div class="save-container">
-    <button 
-      class="save-button"
-      [disabled]="!selectedProfile"
-      (click)="addVirtualPlayer()">
-      Sauvegarder
-    </button>
-  </div>
+    <div class="save-container">
+        <button class="save-button" [disabled]="!selectedProfile" (click)="addVirtualPlayer()">
+            {{ 'common.save' | translate }}
+        </button>
+    </div>
 </div>

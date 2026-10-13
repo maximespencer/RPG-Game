@@ -20,205 +20,205 @@ import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { AttributeComponent } from 'src/app/components/attribute/attribute.component';
 import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avatar-selector.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
-const QUIT_BUTTON = { label: 'Quitter', action: 'quit' };
-const GAME_LOCKED_BUTTONS = [{ label: 'Réessayer', action: 'retry' }, QUIT_BUTTON];
+const QUIT_BUTTON = { label: 'character.quit', action: 'quit' };
+const GAME_LOCKED_BUTTONS = [{ label: 'common.retry', action: 'retry' }, QUIT_BUTTON];
 const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
 
 @Component({
-  selector: 'app-character-form',
-  imports: [
-    AvatarSelectorComponent,
-    AttributeComponent,
-    FormsModule,
-    PageHeaderComponent,
-    MatIconModule,
-    AlertModalComponent,
-    CommonModule,
-    TrimOnPasteDirective,
-  ],
-  templateUrl: './character-form.component.html',
-  styleUrls: ['./character-form.component.scss']
+    selector: 'app-character-form',
+    imports: [
+        AvatarSelectorComponent,
+        AttributeComponent,
+        FormsModule,
+        PageHeaderComponent,
+        MatIconModule,
+        AlertModalComponent,
+        CommonModule,
+        TrimOnPasteDirective,
+        TranslatePipe,
+    ],
+    templateUrl: './character-form.component.html',
+    styleUrls: ['./character-form.component.scss'],
 })
-
 export class CharacterFormComponent implements OnInit {
+    private mapId: string | null = null;
+    private roomId: string | null = null;
+    private readonly destroyRef = inject(DestroyRef);
 
-  private mapId: string | null = null;
-  private roomId: string | null = null;
-  private readonly destroyRef = inject(DestroyRef);
+    private submitClickCount = 0;
 
-  private submitClickCount = 0;
+    errorMessage: string | null = null;
+    gameLockedMessage: string | null = null;
+    successMessage: string | null = null;
+    nameError: string | null = null;
+    mapDeletedMessage: string | null = null;
+    protected alertType = AlertType;
 
-  errorMessage: string | null = null;
-  gameLockedMessage: string | null = null;
-  successMessage: string | null = null;
-  nameError: string | null = null;
-  mapDeletedMessage: string | null = null;
-  protected alertType = AlertType;
+    private isJoinMode: boolean = false;
+    isLocked = false;
+    isOrganizerLeft = false;
 
-  private isJoinMode: boolean = false;
-  isLocked = false;
-  isOrganizerLeft = false;
+    avatars: Avatar[] = [];
+    character: Character = {
+        characterName: null,
+        avatarSelected: null,
+        bonusPlus2: undefined,
+        diceBonus: undefined,
+    };
 
-  avatars: Avatar[] = [];
-  character: Character = {
-    characterName: null,
-    avatarSelected: null,
-    bonusPlus2: undefined,
-    diceBonus: undefined,
-  };
+    constructor(
+        private readonly characterFormService: CharacterFormService,
+        private readonly route: ActivatedRoute,
+        private readonly router: Router,
+        private readonly characterFormSocket: CharacterFormSocketService,
+        private readonly waitingRoomService: WaitingRoomSocketService,
+    ) {}
 
-  constructor(
-    private readonly characterFormService: CharacterFormService,
-    private readonly route: ActivatedRoute,
-    private readonly router: Router,
-    private readonly characterFormSocket: CharacterFormSocketService,
-    private readonly waitingRoomService: WaitingRoomSocketService
-  ) {}
-
-  ngOnInit(): void {
-    this.initializeRoute();
-    this.characterFormService.loadCharacter(this.mapId, this.character);
-    this.initializeSockets();
-  }
-
-  selectAvatar(avatar: Avatar): void {
-    this.character.avatarSelected = { ...avatar };
-  }
-
-  generateRandomCharacter(): void {
-    this.characterFormService.generateRandomCharacter(this.avatars, this.character);
-    this.nameError = null;
-  }
-
-  // What still keeps Enregistrer disabled, shown next to it. A name rule already shown under the
-  // field is not repeated: the line moves on to the next thing missing.
-  get missingField(): string | null {
-    const { characterName, bonusPlus2, diceBonus, avatarSelected } = this.character;
-    const nameRule = this.characterFormService.validateCharacterName(characterName ?? '');
-    if (nameRule && !this.nameError) return nameRule;
-    if (!bonusPlus2 || !diceBonus) return CharacterFormMessages.AttributesRequired;
-    if (!avatarSelected) return CharacterFormMessages.AvatarRequired;
-    if (avatarSelected.isTaken) return CharacterFormMessages.AvatarTaken;
-    return null;
-  }
-
-  get canSubmit(): boolean {
-    return !this.nameError && !this.missingField;
-  }
-
-  @HostListener('window:beforeunload', ['$event'])
-  handleDeconnexion() {
-    this.waitingRoomService.emitPlayerQuit(this.roomId);
-  }
-
-  @HostListener('window:popstate', ['$event'])
-  handleBrowserBack() {
-    this.waitingRoomService.emitPlayerQuit(this.roomId);
-  }
-
-  // A cancelled game can't be retried: the only way out is back to the list.
-  get gameLockedButtons(): { label: string; action: string }[] {
-    return this.isOrganizerLeft ? ORGANIZER_LEFT_BUTTONS : GAME_LOCKED_BUTTONS;
-  }
-
-  protected handleGameLockedAction(action: string) {
-    if (action === 'retry') this.retry();
-    else if (action === 'quit') this.goBackToMaps();
-  }
-
-
-  submit(): void {
-    if (this.submitClickCount > 0) {
-      this.successMessage = null;
-      return;
+    ngOnInit(): void {
+        this.initializeRoute();
+        this.characterFormService.loadCharacter(this.mapId, this.character);
+        this.initializeSockets();
     }
 
-    if (!this.canSubmit) return;
-
-    if (this.isLocked) {
-      this.successMessage = null;
-      this.characterFormService.handleGameLocked(Messages.GameLocked, false, this);
-      return;
+    selectAvatar(avatar: Avatar): void {
+        this.character.avatarSelected = { ...avatar };
     }
 
-    this.submitClickCount++;
-    this.characterFormService.submitCharacter(this.character, this.isJoinMode, this.roomId, this.mapId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (game: Game | null) => {
-          if (game) this.roomId = game.roomId;
-          this.successMessage = CharacterFormMessages.SavingSucess;
-
-          this.handleSuccess();
-        },
-        error: (err) => {
-          this.errorMessage = err.message;
-          this.submitClickCount = 0;
-        },
-      });
-  }
-
-  deleteCharacter(): void {
-    this.errorMessage = null;
-    this.successMessage = null;
-    this.nameError = null;
-    this.characterFormService.deleteCharacter(this.character, this.mapId);
-  }
-
-  retry(): void {
-    this.gameLockedMessage = null;
-  }
-
-  validateName(): void {
-    this.nameError = this.characterFormService.validateCharacterName(this.character.characterName ?? '');
-  }
-
-  private handleSuccess(): void {
-    sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
-    if (this.successMessage) {
-      const maxPlayers = this.route.snapshot.paramMap.get('maxPlayers');
-      this.router.navigate(['/wait', this.roomId, maxPlayers]);
+    generateRandomCharacter(): void {
+        this.characterFormService.generateRandomCharacter(this.avatars, this.character);
+        this.nameError = null;
     }
-  }
 
-  get backPath(): string {
-    return this.isJoinMode ? '/join' : '/creation';
-  }
-
-  goBackToMaps(): void {
-    this.gameLockedMessage = null;
-    this.router.navigate([this.backPath]);
-  }
-
-  private initializeRoute(): void {
-    this.mapId = this.route.snapshot.paramMap.get(SessionStorageKeys.GameId);
-    this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
-    this.isJoinMode = !!this.roomId;
-  }
-
-  private initializeSockets(): void {
-    this.characterFormSocket.initialize(this.roomId);
-    this.avatars = this.characterFormService.setUpAvatars(this.isJoinMode, this.roomId);
-
-    this.characterFormSocket.onAllEvents(this.destroyRef, {
-      onAvatars: (avatars) => this.avatars = this.characterFormService.updateAvatars(avatars, this.character),
-      onGameLocked: (msg) => this.characterFormService.handleGameLocked(msg, false, this),
-      onOrganizerQuit: (msg) => this.characterFormService.handleGameLocked(msg, true, this),
-      onGameUnlocked: () => this.handleGameUnlocked(),
-      onMapDeleted: (deletedMapId) => this.handleMapDeleted(deletedMapId),
-    });
-  }
-
-  private handleMapDeleted(deletedMapId: string): void {
-    if (this.mapId === deletedMapId) {
-      this.isLocked = true;
-      this.mapDeletedMessage = AlertMessage.MapDeleted;
-      this.successMessage = null;
+    // What still keeps Enregistrer disabled, shown next to it. A name rule already shown under the
+    // field is not repeated: the line moves on to the next thing missing.
+    get missingField(): string | null {
+        const { characterName, bonusPlus2, diceBonus, avatarSelected } = this.character;
+        const nameRule = this.characterFormService.validateCharacterName(characterName ?? '');
+        if (nameRule && !this.nameError) return nameRule;
+        if (!bonusPlus2 || !diceBonus) return CharacterFormMessages.AttributesRequired;
+        if (!avatarSelected) return CharacterFormMessages.AvatarRequired;
+        if (avatarSelected.isTaken) return CharacterFormMessages.AvatarTaken;
+        return null;
     }
-  }
 
-  private handleGameUnlocked(): void {
-    this.isLocked = false;
-  }
+    get canSubmit(): boolean {
+        return !this.nameError && !this.missingField;
+    }
+
+    @HostListener('window:beforeunload', ['$event'])
+    handleDeconnexion() {
+        this.waitingRoomService.emitPlayerQuit(this.roomId);
+    }
+
+    @HostListener('window:popstate', ['$event'])
+    handleBrowserBack() {
+        this.waitingRoomService.emitPlayerQuit(this.roomId);
+    }
+
+    // A cancelled game can't be retried: the only way out is back to the list.
+    get gameLockedButtons(): { label: string; action: string }[] {
+        return this.isOrganizerLeft ? ORGANIZER_LEFT_BUTTONS : GAME_LOCKED_BUTTONS;
+    }
+
+    protected handleGameLockedAction(action: string) {
+        if (action === 'retry') this.retry();
+        else if (action === 'quit') this.goBackToMaps();
+    }
+
+    submit(): void {
+        if (this.submitClickCount > 0) {
+            this.successMessage = null;
+            return;
+        }
+
+        if (!this.canSubmit) return;
+
+        if (this.isLocked) {
+            this.successMessage = null;
+            this.characterFormService.handleGameLocked(Messages.GameLocked, false, this);
+            return;
+        }
+
+        this.submitClickCount++;
+        this.characterFormService
+            .submitCharacter(this.character, this.isJoinMode, this.roomId, this.mapId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (game: Game | null) => {
+                    if (game) this.roomId = game.roomId;
+                    this.successMessage = CharacterFormMessages.SavingSucess;
+
+                    this.handleSuccess();
+                },
+                error: (err) => {
+                    this.errorMessage = err.message;
+                    this.submitClickCount = 0;
+                },
+            });
+    }
+
+    deleteCharacter(): void {
+        this.errorMessage = null;
+        this.successMessage = null;
+        this.nameError = null;
+        this.characterFormService.deleteCharacter(this.character, this.mapId);
+    }
+
+    retry(): void {
+        this.gameLockedMessage = null;
+    }
+
+    validateName(): void {
+        this.nameError = this.characterFormService.validateCharacterName(this.character.characterName ?? '');
+    }
+
+    private handleSuccess(): void {
+        sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+        if (this.successMessage) {
+            const maxPlayers = this.route.snapshot.paramMap.get('maxPlayers');
+            this.router.navigate(['/wait', this.roomId, maxPlayers]);
+        }
+    }
+
+    get backPath(): string {
+        return this.isJoinMode ? '/join' : '/creation';
+    }
+
+    goBackToMaps(): void {
+        this.gameLockedMessage = null;
+        this.router.navigate([this.backPath]);
+    }
+
+    private initializeRoute(): void {
+        this.mapId = this.route.snapshot.paramMap.get(SessionStorageKeys.GameId);
+        this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
+        this.isJoinMode = !!this.roomId;
+    }
+
+    private initializeSockets(): void {
+        this.characterFormSocket.initialize(this.roomId);
+        this.avatars = this.characterFormService.setUpAvatars(this.isJoinMode, this.roomId);
+
+        this.characterFormSocket.onAllEvents(this.destroyRef, {
+            onAvatars: (avatars) => (this.avatars = this.characterFormService.updateAvatars(avatars, this.character)),
+            onGameLocked: (msg) => this.characterFormService.handleGameLocked(msg, false, this),
+            onOrganizerQuit: (msg) => this.characterFormService.handleGameLocked(msg, true, this),
+            onGameUnlocked: () => this.handleGameUnlocked(),
+            onMapDeleted: (deletedMapId) => this.handleMapDeleted(deletedMapId),
+        });
+    }
+
+    private handleMapDeleted(deletedMapId: string): void {
+        if (this.mapId === deletedMapId) {
+            this.isLocked = true;
+            this.mapDeletedMessage = AlertMessage.MapDeleted;
+            this.successMessage = null;
+        }
+    }
+
+    private handleGameUnlocked(): void {
+        this.isLocked = false;
+    }
 }

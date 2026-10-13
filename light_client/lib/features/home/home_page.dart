@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_scope.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
@@ -52,6 +53,7 @@ class _AccountActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
     final user = auth.user;
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -71,7 +73,7 @@ class _AccountActions extends StatelessWidget {
           ],
           IconButton(
             key: const ValueKey('settings-button'),
-            tooltip: 'Paramètres',
+            tooltip: l10n.settingsTooltip,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
             ),
@@ -79,7 +81,7 @@ class _AccountActions extends StatelessWidget {
           ),
           IconButton(
             key: const ValueKey('logout-button'),
-            tooltip: 'Se déconnecter',
+            tooltip: l10n.logoutTooltip,
             onPressed: auth.logout,
             icon: const Icon(Icons.exit_to_app),
           ),
@@ -110,7 +112,8 @@ class _AccountAvatar extends StatelessWidget {
     return Semantics(
       key: const ValueKey('account-avatar'),
       image: true,
-      label: 'Avatar de ${profile.username}',
+      label: AppLocalizations.of(context)
+          .avatarSemanticLabelOf(profile.username),
       child: ExcludeSemantics(
         child: Container(
           width: 48,
@@ -191,6 +194,7 @@ class _MainActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Flex(
@@ -202,7 +206,7 @@ class _MainActions extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: _MainButton(
               key: const ValueKey('join-game-button'),
-              label: 'Joindre une partie',
+              label: l10n.joinGameButton,
               onPressed: () => _openPage(context, const JoinGamePage()),
             ),
           ),
@@ -210,7 +214,7 @@ class _MainActions extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: _MainButton(
               key: const ValueKey('create-game-button'),
-              label: 'Créer une partie',
+              label: l10n.createGameButton,
               onPressed: () => _openPage(context, const CreationPage()),
             ),
           ),
@@ -288,7 +292,7 @@ class _Footer extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'Équipe 202',
+            AppLocalizations.of(context).teamLabel,
             style: TextStyle(
               color: AppPalette.of(context).onBackground,
               fontWeight: FontWeight.bold,

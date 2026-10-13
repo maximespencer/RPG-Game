@@ -305,6 +305,25 @@ class AuthService {
     }
   }
 
+  /// Persists the chosen language on the caller's own profile row so it
+  /// follows the account to any other client. [language] must be one of the
+  /// predefined options ('fr', 'en'); the column's check constraint also
+  /// enforces this.
+  Future<void> updateLanguage(String language) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    try {
+      await _client
+          .from('profiles')
+          .update({'language': language})
+          .eq('id', userId);
+    } catch (error) {
+      throw _mapError(error);
+    }
+  }
+
   Future<void> logout() async {
     _ensureIdle();
     _operationInProgress = true;
@@ -338,7 +357,9 @@ class AuthService {
       // any computed field it is only returned when named in the select.
       final data = await _client
           .from('profiles')
-          .select('id, username, avatar, is_online, custom_avatar_path, theme')
+          .select(
+            'id, username, avatar, is_online, custom_avatar_path, theme, language',
+          )
           .eq('id', userId)
           .single();
       final customPath = data['custom_avatar_path'] as String?;

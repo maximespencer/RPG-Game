@@ -6,6 +6,7 @@ import 'package:flutter_application_1/features/game/game_page.dart';
 import 'package:flutter_application_1/features/home/home_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_service.dart';
+import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -36,6 +37,9 @@ void main() {
       AuthScope(
         state: auth,
         child: MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: WaitingRoomPage(
             session: GameSession(
               roomId: 'room1',

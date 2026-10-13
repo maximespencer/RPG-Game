@@ -6,14 +6,15 @@ import '../game/data/game_models.dart';
 import 'waiting_player.dart';
 
 /// Virtual player profiles, as `common/enums/profile-type.enum.ts` spells them.
+/// Presentation and translated labels belong to the UI — see
+/// virtual_player_dialog.dart's mapping to AppLocalizations.
 enum BotProfile {
-  aggressive('aggressive', 'Agressif'),
-  defensive('defensive', 'Défensif');
+  aggressive('aggressive'),
+  defensive('defensive');
 
-  const BotProfile(this.wire, this.label);
+  const BotProfile(this.wire);
 
   final String wire;
-  final String label;
 }
 
 class WaitingRoomService {

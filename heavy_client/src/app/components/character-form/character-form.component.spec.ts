@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
@@ -11,424 +12,420 @@ import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { of, throwError } from 'rxjs';
 import { CharacterFormComponent } from './character-form.component';
+import { provideTranslateService } from '@ngx-translate/core';
 
 describe('CharacterFormComponent', () => {
-  let component: CharacterFormComponent;
-  let fixture: ComponentFixture<CharacterFormComponent>;
-  let routerSpy: jasmine.SpyObj<Router>;
-  let formServiceSpy: jasmine.SpyObj<CharacterFormService>;
-  let socketSpy: jasmine.SpyObj<CharacterFormSocketService>;
+    let component: CharacterFormComponent;
+    let fixture: ComponentFixture<CharacterFormComponent>;
+    let routerSpy: jasmine.SpyObj<Router>;
+    let formServiceSpy: jasmine.SpyObj<CharacterFormService>;
+    let socketSpy: jasmine.SpyObj<CharacterFormSocketService>;
 
-  const nMaxPlayersInRoute = 4;
+    const nMaxPlayersInRoute = 4;
 
-  const completeCharacter = (): Character => ({
-    characterName: 'Hero',
-    avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: false },
-    bonusPlus2: AttributeEnum.Life,
-    diceBonus: AttributeEnum.Attack,
-  });
-
-  beforeEach(async () => {
-    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
-      'loadCharacter',
-      'generateRandomCharacter',
-      'validateCharacterName',
-      'submitCharacter',
-      'deleteCharacter',
-      'updateAvatars',
-      'handleGameLocked',
-      'setUpAvatars'
-    ]);
-    socketSpy = jasmine.createSpyObj('CharacterFormSocketService', [
-      'initialize',
-      'onAllEvents',
-      'emitAvatars'
-    ]);
-
-    const routeStub = {
-      snapshot: {
-        paramMap: convertToParamMap({
-          [SessionStorageKeys.GameId]: 'game123',
-          roomId: 'room456',
-          maxPlayers: nMaxPlayersInRoute,
-        }),
-      },
-    };
-
-    await TestBed.configureTestingModule({
-      imports: [CharacterFormComponent],
-      providers: [
-        { provide: Router, useValue: routerSpy },
-        { provide: ActivatedRoute, useValue: routeStub },
-        { provide: CharacterFormService, useValue: formServiceSpy },
-        { provide: CharacterFormSocketService, useValue: socketSpy },
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(CharacterFormComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should initialize route and sockets on ngOnInit', () => {
-    const initRouteSpy = spyOn(component as never, 'initializeRoute').and.callThrough();
-    const initSocketsSpy = spyOn(component as never, 'initializeSockets').and.callThrough();
-
-    component.ngOnInit();
-
-    expect(initRouteSpy).toHaveBeenCalled();
-    expect(initSocketsSpy).toHaveBeenCalled();
-    expect(formServiceSpy.loadCharacter).toHaveBeenCalledWith('game123', component.character);
-  });
-
-  it('should select avatar correctly', () => {
-    const avatar = { avatar: AvatarEnum.Avatar1, isTaken: false };
-    component.selectAvatar(avatar);
-    expect(component.character.avatarSelected).toEqual(avatar);
-  });
-
-  it('should call generateRandomCharacter', () => {
-    component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
-    component.nameError = CharacterFormMessages.NameTooShort;
-    component.generateRandomCharacter();
-    expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.avatars, component.character);
-    expect(component.nameError).toBeNull();
-  });
-
-  it('should validate name when characterName is defined', () => {
-    component.character.characterName = 'Hero';
-    formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameInvalidChars);
-    component.validateName();
-    expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('Hero');
-    expect(component.nameError).toBe(CharacterFormMessages.NameInvalidChars);
-  });
-
-  it('should show the required name rule once the field is emptied', () => {
-    component.character.characterName = null;
-    formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
-    component.validateName();
-    expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('');
-    expect(component.nameError).toBe(CharacterFormMessages.NameRequired);
-  });
-
-  it('should not submit character when submitClickCount is higher than 0', () => {
-    component['submitClickCount'] = 1;
-    const mockGame = { roomId: 'newRoom' } as Game;
-
-    formServiceSpy.submitCharacter.and.returnValue(of(mockGame));
-
-    component.submit();
-    expect(component.successMessage).toBeNull();
-    expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
-  });
-
-  it('should not submit while a field is missing', () => {
-    component.character = { characterName: 'Hero', avatarSelected: null, bonusPlus2: undefined, diceBonus: undefined };
-
-    component.submit();
-
-    expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
-    expect(component.errorMessage).toBeNull();
-  });
-
-  it('should set successMessage on submit success', () => {
-    component.character = completeCharacter();
-    component.isLocked = false;
-    const mockGame = { roomId: 'newRoom' } as Game;
-    formServiceSpy.submitCharacter.and.returnValue(of(mockGame));
-
-    component.submit();
-
-    expect(formServiceSpy.submitCharacter).toHaveBeenCalled();
-    expect(component.successMessage).toBe(CharacterFormMessages.SavingSucess);
-    expect(component['roomId']).toBe('newRoom');
-  });
-
-  it('should set errorMessage on submit error', () => {
-    component.character = completeCharacter();
-    formServiceSpy.submitCharacter.and.returnValue(throwError(() => ({ message: 'Error' })));
-
-    component.submit();
-
-    expect(component.errorMessage).toBe('Error');
-  });
-
-  it('should do nothing when submit is called while locked', () => {
-    component.character = completeCharacter();
-    component.isLocked = true;
-    component.successMessage = 'previous';
-    component.submit();
-    expect(component.successMessage).toBeNull();
-    expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
-  });
-
-  it('should delete character and reset messages', () => {
-    component.errorMessage = 'Error';
-    component.successMessage = 'Success';
-    component.nameError = CharacterFormMessages.NameTooShort;
-    component.deleteCharacter();
-    expect(component.errorMessage).toBeNull();
-    expect(component.successMessage).toBeNull();
-    expect(component.nameError).toBeNull();
-    expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['mapId']);
-  });
-
-  it('should handle success and navigate', () => {
-    spyOn(sessionStorage, 'setItem');
-    component['roomId'] = 'room123';
-    component.successMessage = 'SavingSuccess';
-    component['handleSuccess']();
-    expect(sessionStorage.setItem).toHaveBeenCalledWith(SessionStorageKeys.FromInitialPage, 'true');
-    expect(routerSpy.navigate).toHaveBeenCalledWith(['/wait', 'room123', nMaxPlayersInRoute]);
-  });
-
-  it('should go back to maps and clear message', () => {
-    component.gameLockedMessage = 'Locked';
-    component.goBackToMaps();
-    expect(component.gameLockedMessage).toBeNull();
-    expect(routerSpy.navigate).toHaveBeenCalledWith(['/join']);
-  });
-
-  describe('page header', () => {
-    it('should not leave the form when the header title is clicked', () => {
-      fixture.detectChanges();
-      routerSpy.navigate.calls.reset();
-
-      (fixture.nativeElement.querySelector('.page-title') as HTMLElement).click();
-
-      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    const completeCharacter = (): Character => ({
+        characterName: 'Hero',
+        avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: false },
+        bonusPlus2: AttributeEnum.Life,
+        diceBonus: AttributeEnum.Attack,
     });
 
-    it('should go back to the join list from Retour, without a placeholder dialog', () => {
-      component['isJoinMode'] = true;
-      fixture.detectChanges();
-      routerSpy.navigate.calls.reset();
+    beforeEach(async () => {
+        routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+        formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
+            'loadCharacter',
+            'generateRandomCharacter',
+            'validateCharacterName',
+            'submitCharacter',
+            'deleteCharacter',
+            'updateAvatars',
+            'handleGameLocked',
+            'setUpAvatars',
+        ]);
+        socketSpy = jasmine.createSpyObj('CharacterFormSocketService', ['initialize', 'onAllEvents', 'emitAvatars']);
 
-      (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
-      fixture.detectChanges();
+        const routeStub = {
+            snapshot: {
+                paramMap: convertToParamMap({
+                    [SessionStorageKeys.GameId]: 'game123',
+                    roomId: 'room456',
+                    maxPlayers: nMaxPlayersInRoute,
+                }),
+            },
+        };
 
-      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/join']);
-      expect(fixture.nativeElement.querySelector('app-destructive-dialog')).toBeNull();
+        await TestBed.configureTestingModule({
+            imports: [CharacterFormComponent],
+            providers: [
+                provideTranslateService(),
+                { provide: Router, useValue: routerSpy },
+                { provide: ActivatedRoute, useValue: routeStub },
+                { provide: CharacterFormService, useValue: formServiceSpy },
+                { provide: CharacterFormSocketService, useValue: socketSpy },
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(CharacterFormComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
     });
 
-    it('should go back to the map list from Retour when creating', () => {
-      component['isJoinMode'] = false;
-      fixture.detectChanges();
-      routerSpy.navigate.calls.reset();
-
-      (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
-
-      expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/creation']);
-    });
-  });
-
-  it('should retry', () => {
-    component.gameLockedMessage = 'Locked';
-    component.retry();
-    expect(component.gameLockedMessage).toBeNull();
-  });
-
-  it('should emit player quit on handleDeconnexion when playerName or roomId exists', () => {
-    const waitingRoomSpy = jasmine.createSpyObj('WaitingRoomSocketService', ['emitPlayerQuit']);
-    (component as unknown as { waitingRoomService: typeof waitingRoomSpy }).waitingRoomService = waitingRoomSpy;
-    sessionStorage.setItem(SessionStorageKeys.PlayerName, 'John');
-    component['roomId'] = 'room1';
-
-    component.handleDeconnexion();
-
-    expect(waitingRoomSpy.emitPlayerQuit).toHaveBeenCalledWith('room1');
-    sessionStorage.removeItem(SessionStorageKeys.PlayerName);
-  });
-
-  it('should emit player quit on browser back when playerName or roomId exists', () => {
-    const waitingRoomSpy = jasmine.createSpyObj('WaitingRoomSocketService', ['emitPlayerQuit']);
-    (component as unknown as { waitingRoomService: typeof waitingRoomSpy }).waitingRoomService = waitingRoomSpy;
-    sessionStorage.setItem(SessionStorageKeys.PlayerName, 'Alice');
-    component['roomId'] = 'room123';
-
-    component.handleBrowserBack();
-
-    expect(waitingRoomSpy.emitPlayerQuit).toHaveBeenCalledWith('room123');
-    sessionStorage.removeItem(SessionStorageKeys.PlayerName);
-  });
-
-  it('should correctly initialize route variables', () => {
-    component['initializeRoute']();
-    expect(component['mapId']).toBe('game123');
-    expect(component['roomId']).toBe('room456');
-    expect(component['isJoinMode']).toBeTrue();
-  });
-
-  it('should replace previous avatar when selecting new one', () => {
-    const avatar1 = { avatar: AvatarEnum.Avatar1, isTaken: false };
-    const avatar2 = { avatar: AvatarEnum.Avatar2, isTaken: false };
-    component.character.avatarSelected = avatar1;
-    component.selectAvatar(avatar2);
-    expect(component.character.avatarSelected).toEqual(avatar2);
-  });
-
-  describe('initializeSockets', () => {
-    it('should initialize sockets properly and call setUpAvatars', () => {
-      component['isJoinMode'] = true;
-      component['roomId'] = 'room1';
-      const mockAvatars: Avatar[] = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
-
-      formServiceSpy.setUpAvatars.and.returnValue(mockAvatars);
-      formServiceSpy.updateAvatars.and.returnValue(mockAvatars);
-      socketSpy.onAllEvents.and.callFake((_destroyRef, { onAvatars, onGameLocked, onOrganizerQuit }) => {
-        onAvatars(mockAvatars);
-        onGameLocked('msg1');
-        onOrganizerQuit('msg2');
-      });
-
-      (component as unknown as { initializeSockets: () => void }).initializeSockets();
-
-      expect(socketSpy.initialize).toHaveBeenCalledWith('room1');
-      expect(formServiceSpy.setUpAvatars).toHaveBeenCalledWith(true, 'room1');
-      expect(component.avatars).toEqual(mockAvatars);
-      expect(formServiceSpy.updateAvatars).toHaveBeenCalled();
-      expect(formServiceSpy.handleGameLocked).toHaveBeenCalledTimes(2);
+    it('should create', () => {
+        expect(component).toBeTruthy();
     });
 
-    it('should initialize sockets in create mode (no roomId)', () => {
-      component['isJoinMode'] = false;
-      component['roomId'] = null;
+    it('should initialize route and sockets on ngOnInit', () => {
+        const initRouteSpy = spyOn(component as never, 'initializeRoute').and.callThrough();
+        const initSocketsSpy = spyOn(component as never, 'initializeSockets').and.callThrough();
 
-      const mockAvatars: Avatar[] = Object.values(AvatarEnum).map(a => ({ avatar: a, isTaken: false }));
-      formServiceSpy.setUpAvatars.and.returnValue(mockAvatars);
+        component.ngOnInit();
 
-      (component as unknown as { initializeSockets: () => void }).initializeSockets();
-
-      expect(socketSpy.initialize).toHaveBeenCalledWith(null);
-      expect(formServiceSpy.setUpAvatars).toHaveBeenCalledWith(false, null);
-      expect(component.avatars.length).toBe(mockAvatars.length);
-    });
-  });
-
-  describe('handleMapDeleted', () => {
-    it('should lock and set message when mapId matches deletedMapId', () => {
-      component['mapId'] = 'map1';
-      component['handleMapDeleted']('map1');
-      expect(component.isLocked).toBeTrue();
-      expect(component.mapDeletedMessage).toBe('La carte que vous aviez choisie a été supprimée.');
-      expect(component.successMessage).toBeNull();
+        expect(initRouteSpy).toHaveBeenCalled();
+        expect(initSocketsSpy).toHaveBeenCalled();
+        expect(formServiceSpy.loadCharacter).toHaveBeenCalledWith('game123', component.character);
     });
 
-    it('should not change state when mapId does not match deletedMapId', () => {
-      component['mapId'] = 'map1';
-      component['isLocked'] = false;
-      component['mapDeletedMessage'] = null;
-      component['handleMapDeleted']('other');
-      expect(component.isLocked).toBeFalse();
-      expect(component.mapDeletedMessage).toBeNull();
-    });
-  });
-
-  describe('handleGameUnlocked', () => {
-    it('should set isLocked to false', () => {
-      component['isLocked'] = true;
-
-      component['handleGameUnlocked']();
-
-      expect(component['isLocked']).toBeFalse();
-    });
-  });
-
-  describe('missingField', () => {
-    it('should be null for a complete character', () => {
-      component.character = completeCharacter();
-      expect(component.missingField).toBeNull();
+    it('should select avatar correctly', () => {
+        const avatar = { avatar: AvatarEnum.Avatar1, isTaken: false };
+        component.selectAvatar(avatar);
+        expect(component.character.avatarSelected).toEqual(avatar);
     });
 
-    it('should name the untouched name first', () => {
-      component.character = { ...completeCharacter(), characterName: null, bonusPlus2: undefined };
-      formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
-      expect(component.missingField).toBe(CharacterFormMessages.NameRequired);
+    it('should call generateRandomCharacter', () => {
+        component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
+        component.nameError = CharacterFormMessages.NameTooShort;
+        component.generateRandomCharacter();
+        expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.avatars, component.character);
+        expect(component.nameError).toBeNull();
     });
 
-    it('should skip a name rule already shown under the field', () => {
-      component.character = { ...completeCharacter(), characterName: 'ab', bonusPlus2: undefined };
-      formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameTooShort);
-      component.nameError = CharacterFormMessages.NameTooShort;
-      expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
+    it('should validate name when characterName is defined', () => {
+        component.character.characterName = 'Hero';
+        formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameInvalidChars);
+        component.validateName();
+        expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('Hero');
+        expect(component.nameError).toBe(CharacterFormMessages.NameInvalidChars);
     });
 
-    it('should ask for the attributes, then the avatar', () => {
-      component.character = { ...completeCharacter(), diceBonus: undefined, avatarSelected: null };
-      expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
-      component.character.diceBonus = AttributeEnum.Attack;
-      expect(component.missingField).toBe(CharacterFormMessages.AvatarRequired);
+    it('should show the required name rule once the field is emptied', () => {
+        component.character.characterName = null;
+        formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
+        component.validateName();
+        expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('');
+        expect(component.nameError).toBe(CharacterFormMessages.NameRequired);
     });
 
-    it('should report an avatar taken in the meantime', () => {
-      component.character = { ...completeCharacter(), avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: true } };
-      expect(component.missingField).toBe(CharacterFormMessages.AvatarTaken);
+    it('should not submit character when submitClickCount is higher than 0', () => {
+        component['submitClickCount'] = 1;
+        const mockGame = { roomId: 'newRoom' } as Game;
+
+        formServiceSpy.submitCharacter.and.returnValue(of(mockGame));
+
+        component.submit();
+        expect(component.successMessage).toBeNull();
+        expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
     });
 
-    it('should disable Enregistrer and show the line while something is missing', () => {
-      component.character = { ...completeCharacter(), avatarSelected: null };
-      fixture.detectChanges();
-      const button: HTMLButtonElement = fixture.nativeElement.querySelector('.submit-button');
-      expect(button.disabled).toBeTrue();
-      expect(fixture.nativeElement.querySelector('.submit-error').textContent).toContain(CharacterFormMessages.AvatarRequired);
+    it('should not submit while a field is missing', () => {
+        component.character = { characterName: 'Hero', avatarSelected: null, bonusPlus2: undefined, diceBonus: undefined };
 
-      component.character = completeCharacter();
-      fixture.detectChanges();
-      expect(button.disabled).toBeFalse();
-      expect(fixture.nativeElement.querySelector('.submit-error')).toBeNull();
-    });
-  });
+        component.submit();
 
-  describe('gameLockedButtons', () => {
-    it('should offer retry and quit when the game is locked', () => {
-      component.isOrganizerLeft = false;
-
-      expect(component.gameLockedButtons.map((b) => b.action)).toEqual(['retry', 'quit']);
+        expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
+        expect(component.errorMessage).toBeNull();
     });
 
-    it('should only offer quit when the organizer left', () => {
-      component.isOrganizerLeft = true;
+    it('should set successMessage on submit success', () => {
+        component.character = completeCharacter();
+        component.isLocked = false;
+        const mockGame = { roomId: 'newRoom' } as Game;
+        formServiceSpy.submitCharacter.and.returnValue(of(mockGame));
 
-      expect(component.gameLockedButtons).toEqual([{ label: 'Quitter', action: 'quit' }]);
-    });
-  });
+        component.submit();
 
-  describe('handleGameLockedAction', () => {
-    it('should call retry() when action is retry', () => {
-      const retrySpy = spyOn(component, 'retry');
-      const backSpy = spyOn(component, 'goBackToMaps');
-
-      component['handleGameLockedAction']('retry');
-
-      expect(retrySpy).toHaveBeenCalled();
-      expect(backSpy).not.toHaveBeenCalled();
+        expect(formServiceSpy.submitCharacter).toHaveBeenCalled();
+        expect(component.successMessage).toBe(CharacterFormMessages.SavingSucess);
+        expect(component['roomId']).toBe('newRoom');
     });
 
-    it('should call goBackToMaps() when action is quit', () => {
-      const retrySpy = spyOn(component, 'retry');
-      const backSpy = spyOn(component, 'goBackToMaps');
+    it('should set errorMessage on submit error', () => {
+        component.character = completeCharacter();
+        formServiceSpy.submitCharacter.and.returnValue(throwError(() => ({ message: 'Error' })));
 
-      component['handleGameLockedAction']('quit');
+        component.submit();
 
-      expect(backSpy).toHaveBeenCalled();
-      expect(retrySpy).not.toHaveBeenCalled();
+        expect(component.errorMessage).toBe('Error');
     });
 
-    it('should do nothing for unknown action', () => {
-      const retrySpy = spyOn(component, 'retry');
-      const backSpy = spyOn(component, 'goBackToMaps');
-
-      component['handleGameLockedAction']('unknown');
-
-      expect(retrySpy).not.toHaveBeenCalled();
-      expect(backSpy).not.toHaveBeenCalled();
+    it('should do nothing when submit is called while locked', () => {
+        component.character = completeCharacter();
+        component.isLocked = true;
+        component.successMessage = 'previous';
+        component.submit();
+        expect(component.successMessage).toBeNull();
+        expect(formServiceSpy.submitCharacter).not.toHaveBeenCalled();
     });
-  });
 
+    it('should delete character and reset messages', () => {
+        component.errorMessage = 'Error';
+        component.successMessage = 'Success';
+        component.nameError = CharacterFormMessages.NameTooShort;
+        component.deleteCharacter();
+        expect(component.errorMessage).toBeNull();
+        expect(component.successMessage).toBeNull();
+        expect(component.nameError).toBeNull();
+        expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['mapId']);
+    });
 
+    it('should handle success and navigate', () => {
+        spyOn(sessionStorage, 'setItem');
+        component['roomId'] = 'room123';
+        component.successMessage = 'SavingSuccess';
+        component['handleSuccess']();
+        expect(sessionStorage.setItem).toHaveBeenCalledWith(SessionStorageKeys.FromInitialPage, 'true');
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/wait', 'room123', nMaxPlayersInRoute]);
+    });
+
+    it('should go back to maps and clear message', () => {
+        component.gameLockedMessage = 'Locked';
+        component.goBackToMaps();
+        expect(component.gameLockedMessage).toBeNull();
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/join']);
+    });
+
+    describe('page header', () => {
+        it('should not leave the form when the header title is clicked', () => {
+            fixture.detectChanges();
+            routerSpy.navigate.calls.reset();
+
+            (fixture.nativeElement.querySelector('.page-title') as HTMLElement).click();
+
+            expect(routerSpy.navigate).not.toHaveBeenCalled();
+        });
+
+        it('should go back to the join list from Retour, without a placeholder dialog', () => {
+            component['isJoinMode'] = true;
+            fixture.detectChanges();
+            routerSpy.navigate.calls.reset();
+
+            (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
+            fixture.detectChanges();
+
+            expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/join']);
+            expect(fixture.nativeElement.querySelector('app-destructive-dialog')).toBeNull();
+        });
+
+        it('should go back to the map list from Retour when creating', () => {
+            component['isJoinMode'] = false;
+            fixture.detectChanges();
+            routerSpy.navigate.calls.reset();
+
+            (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
+
+            expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/creation']);
+        });
+    });
+
+    it('should retry', () => {
+        component.gameLockedMessage = 'Locked';
+        component.retry();
+        expect(component.gameLockedMessage).toBeNull();
+    });
+
+    it('should emit player quit on handleDeconnexion when playerName or roomId exists', () => {
+        const waitingRoomSpy = jasmine.createSpyObj('WaitingRoomSocketService', ['emitPlayerQuit']);
+        (component as unknown as { waitingRoomService: typeof waitingRoomSpy }).waitingRoomService = waitingRoomSpy;
+        sessionStorage.setItem(SessionStorageKeys.PlayerName, 'John');
+        component['roomId'] = 'room1';
+
+        component.handleDeconnexion();
+
+        expect(waitingRoomSpy.emitPlayerQuit).toHaveBeenCalledWith('room1');
+        sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+    });
+
+    it('should emit player quit on browser back when playerName or roomId exists', () => {
+        const waitingRoomSpy = jasmine.createSpyObj('WaitingRoomSocketService', ['emitPlayerQuit']);
+        (component as unknown as { waitingRoomService: typeof waitingRoomSpy }).waitingRoomService = waitingRoomSpy;
+        sessionStorage.setItem(SessionStorageKeys.PlayerName, 'Alice');
+        component['roomId'] = 'room123';
+
+        component.handleBrowserBack();
+
+        expect(waitingRoomSpy.emitPlayerQuit).toHaveBeenCalledWith('room123');
+        sessionStorage.removeItem(SessionStorageKeys.PlayerName);
+    });
+
+    it('should correctly initialize route variables', () => {
+        component['initializeRoute']();
+        expect(component['mapId']).toBe('game123');
+        expect(component['roomId']).toBe('room456');
+        expect(component['isJoinMode']).toBeTrue();
+    });
+
+    it('should replace previous avatar when selecting new one', () => {
+        const avatar1 = { avatar: AvatarEnum.Avatar1, isTaken: false };
+        const avatar2 = { avatar: AvatarEnum.Avatar2, isTaken: false };
+        component.character.avatarSelected = avatar1;
+        component.selectAvatar(avatar2);
+        expect(component.character.avatarSelected).toEqual(avatar2);
+    });
+
+    describe('initializeSockets', () => {
+        it('should initialize sockets properly and call setUpAvatars', () => {
+            component['isJoinMode'] = true;
+            component['roomId'] = 'room1';
+            const mockAvatars: Avatar[] = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
+
+            formServiceSpy.setUpAvatars.and.returnValue(mockAvatars);
+            formServiceSpy.updateAvatars.and.returnValue(mockAvatars);
+            socketSpy.onAllEvents.and.callFake((_destroyRef, { onAvatars, onGameLocked, onOrganizerQuit }) => {
+                onAvatars(mockAvatars);
+                onGameLocked('msg1');
+                onOrganizerQuit('msg2');
+            });
+
+            (component as unknown as { initializeSockets: () => void }).initializeSockets();
+
+            expect(socketSpy.initialize).toHaveBeenCalledWith('room1');
+            expect(formServiceSpy.setUpAvatars).toHaveBeenCalledWith(true, 'room1');
+            expect(component.avatars).toEqual(mockAvatars);
+            expect(formServiceSpy.updateAvatars).toHaveBeenCalled();
+            expect(formServiceSpy.handleGameLocked).toHaveBeenCalledTimes(2);
+        });
+
+        it('should initialize sockets in create mode (no roomId)', () => {
+            component['isJoinMode'] = false;
+            component['roomId'] = null;
+
+            const mockAvatars: Avatar[] = Object.values(AvatarEnum).map((a) => ({ avatar: a, isTaken: false }));
+            formServiceSpy.setUpAvatars.and.returnValue(mockAvatars);
+
+            (component as unknown as { initializeSockets: () => void }).initializeSockets();
+
+            expect(socketSpy.initialize).toHaveBeenCalledWith(null);
+            expect(formServiceSpy.setUpAvatars).toHaveBeenCalledWith(false, null);
+            expect(component.avatars.length).toBe(mockAvatars.length);
+        });
+    });
+
+    describe('handleMapDeleted', () => {
+        it('should lock and set message when mapId matches deletedMapId', () => {
+            component['mapId'] = 'map1';
+            component['handleMapDeleted']('map1');
+            expect(component.isLocked).toBeTrue();
+            expect(component.mapDeletedMessage).toBe(AlertMessage.MapDeleted);
+            expect(component.successMessage).toBeNull();
+        });
+
+        it('should not change state when mapId does not match deletedMapId', () => {
+            component['mapId'] = 'map1';
+            component['isLocked'] = false;
+            component['mapDeletedMessage'] = null;
+            component['handleMapDeleted']('other');
+            expect(component.isLocked).toBeFalse();
+            expect(component.mapDeletedMessage).toBeNull();
+        });
+    });
+
+    describe('handleGameUnlocked', () => {
+        it('should set isLocked to false', () => {
+            component['isLocked'] = true;
+
+            component['handleGameUnlocked']();
+
+            expect(component['isLocked']).toBeFalse();
+        });
+    });
+
+    describe('missingField', () => {
+        it('should be null for a complete character', () => {
+            component.character = completeCharacter();
+            expect(component.missingField).toBeNull();
+        });
+
+        it('should name the untouched name first', () => {
+            component.character = { ...completeCharacter(), characterName: null, bonusPlus2: undefined };
+            formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
+            expect(component.missingField).toBe(CharacterFormMessages.NameRequired);
+        });
+
+        it('should skip a name rule already shown under the field', () => {
+            component.character = { ...completeCharacter(), characterName: 'ab', bonusPlus2: undefined };
+            formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameTooShort);
+            component.nameError = CharacterFormMessages.NameTooShort;
+            expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
+        });
+
+        it('should ask for the attributes, then the avatar', () => {
+            component.character = { ...completeCharacter(), diceBonus: undefined, avatarSelected: null };
+            expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
+            component.character.diceBonus = AttributeEnum.Attack;
+            expect(component.missingField).toBe(CharacterFormMessages.AvatarRequired);
+        });
+
+        it('should report an avatar taken in the meantime', () => {
+            component.character = { ...completeCharacter(), avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: true } };
+            expect(component.missingField).toBe(CharacterFormMessages.AvatarTaken);
+        });
+
+        it('should disable Enregistrer and show the line while something is missing', () => {
+            component.character = { ...completeCharacter(), avatarSelected: null };
+            fixture.detectChanges();
+            const button: HTMLButtonElement = fixture.nativeElement.querySelector('.submit-button');
+            expect(button.disabled).toBeTrue();
+            expect(fixture.nativeElement.querySelector('.submit-error').textContent).toContain(CharacterFormMessages.AvatarRequired);
+
+            component.character = completeCharacter();
+            fixture.detectChanges();
+            expect(button.disabled).toBeFalse();
+            expect(fixture.nativeElement.querySelector('.submit-error')).toBeNull();
+        });
+    });
+
+    describe('gameLockedButtons', () => {
+        it('should offer retry and quit when the game is locked', () => {
+            component.isOrganizerLeft = false;
+
+            expect(component.gameLockedButtons.map((b) => b.action)).toEqual(['retry', 'quit']);
+        });
+
+        it('should only offer quit when the organizer left', () => {
+            component.isOrganizerLeft = true;
+
+            expect(component.gameLockedButtons).toEqual([{ label: 'character.quit', action: 'quit' }]);
+        });
+    });
+
+    describe('handleGameLockedAction', () => {
+        it('should call retry() when action is retry', () => {
+            const retrySpy = spyOn(component, 'retry');
+            const backSpy = spyOn(component, 'goBackToMaps');
+
+            component['handleGameLockedAction']('retry');
+
+            expect(retrySpy).toHaveBeenCalled();
+            expect(backSpy).not.toHaveBeenCalled();
+        });
+
+        it('should call goBackToMaps() when action is quit', () => {
+            const retrySpy = spyOn(component, 'retry');
+            const backSpy = spyOn(component, 'goBackToMaps');
+
+            component['handleGameLockedAction']('quit');
+
+            expect(backSpy).toHaveBeenCalled();
+            expect(retrySpy).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing for unknown action', () => {
+            const retrySpy = spyOn(component, 'retry');
+            const backSpy = spyOn(component, 'goBackToMaps');
+
+            component['handleGameLockedAction']('unknown');
+
+            expect(retrySpy).not.toHaveBeenCalled();
+            expect(backSpy).not.toHaveBeenCalled();
+        });
+    });
 });

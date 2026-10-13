@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import 'active_room.dart';
@@ -196,6 +197,7 @@ class _ChatShellState extends State<ChatShell> {
     ActiveRoomInfo? room,
     _ChatChannel activeChannel,
   ) {
+    final l10n = AppLocalizations.of(context);
     if (room == null) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
@@ -212,7 +214,7 @@ class _ChatShellState extends State<ChatShell> {
             const Icon(Icons.public, color: AppTheme.accentCool, size: 18),
             const SizedBox(width: 6),
             Text(
-              'Général',
+              l10n.generalChannel,
               style: GoogleFonts.spaceMono(
                 color: palette.onBackground,
                 fontWeight: FontWeight.bold,
@@ -237,7 +239,7 @@ class _ChatShellState extends State<ChatShell> {
               palette,
               _ChatChannel.general,
               Icons.public,
-              'Général',
+              l10n.generalChannel,
               activeChannel,
             ),
           ),
@@ -246,7 +248,7 @@ class _ChatShellState extends State<ChatShell> {
               palette,
               _ChatChannel.party,
               Icons.groups,
-              'Partie',
+              l10n.partyChannel,
               activeChannel,
             ),
           ),
@@ -295,6 +297,20 @@ class _ChatShellState extends State<ChatShell> {
     );
   }
 
+  String _chatErrorMessage(ChatSessionErrorCode code) {
+    final l10n = AppLocalizations.of(context);
+    return switch (code) {
+      ChatSessionErrorCode.sessionUnavailable =>
+        l10n.chatErrorSessionUnavailable,
+      ChatSessionErrorCode.disconnected => l10n.chatErrorDisconnected,
+      ChatSessionErrorCode.connectFailed => l10n.chatErrorConnectFailed,
+      ChatSessionErrorCode.joinRejected => l10n.chatErrorJoinRejected,
+      ChatSessionErrorCode.connectRetryFailed =>
+        l10n.chatErrorConnectRetryFailed,
+      ChatSessionErrorCode.notResponding => l10n.chatErrorNotResponding,
+    };
+  }
+
   Widget _channelView(ActiveRoomInfo? room, _ChatChannel activeChannel) {
     return Stack(
       children: [
@@ -309,14 +325,18 @@ class _ChatShellState extends State<ChatShell> {
                     child: Column(
                       children: [
                         Text(
-                          widget.session.error ?? 'Connexion au chat…',
+                          widget.session.error == null
+                              ? AppLocalizations.of(context).connectingToChat
+                              : _chatErrorMessage(widget.session.error!),
                           style: const TextStyle(fontSize: 12),
                           textAlign: TextAlign.center,
                         ),
                         if (widget.session.error != null)
                           TextButton(
                             onPressed: widget.session.retry,
-                            child: const Text('Réessayer'),
+                            child: Text(
+                              AppLocalizations.of(context).retryButton,
+                            ),
                           ),
                       ],
                     ),

@@ -1,42 +1,40 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
-<app-page-header
-  [title]="'JOINDRE UNE PARTIE'"
-  [returnPath]="'/home'"
-  [showUserBadge]="true">
-</app-page-header>
+<app-page-header [title]="'join.title'" [returnPath]="'/home'" [showUserBadge]="true"> </app-page-header>
 
 <div class="join-wrapper">
-  <div class="games-scroll">
-    @for (game of availableGames; track game.roomId) {
-      <div class="game-card" (click)="joinRoom(game)">
-        <div class="game-header">
-          <div class="header-left">
-            <h3 class="title">{{ game.players[0]?.character?.characterName }}</h3>
-            <span class="sub">Organisateur</span>
-          </div>
-          <div class="header-right">
-            <h2> {{ game.boardSize }}X{{ game.boardSize}}</h2>
-          </div>
-        </div>
+    <div class="games-scroll">
+        @for (game of availableGames; track game.roomId) {
+        <div class="game-card" (click)="joinRoom(game)">
+            <div class="game-header">
+                <div class="header-left">
+                    <h3 class="title">{{ game.players[0]?.character?.characterName }}</h3>
+                    <span class="sub">{{ 'join.organizer' | translate }}</span>
+                </div>
+                <div class="header-right">
+                    <h2>{{ game.boardSize }}X{{ game.boardSize }}</h2>
+                </div>
+            </div>
 
-        <div class="game-body">
-          <p><strong>Joueurs :</strong> {{ game.players.length }} / {{ game.maxPlayers }}</p>
-          <div class="avatars">
-            @for (player of game.players; track player.playerId) {
-            <ng-container>
-              <img [src]="player.character.avatarSelected?.avatar" />
-            </ng-container>
-          }
-          </div>
-        </div>
-        <div class="game-mode-banner">
-          {{ game.gameMode }}
-        </div>
+            <div class="game-body">
+                <p>
+                    <strong>{{ 'join.players' | translate }}</strong> {{ game.players.length }} / {{ game.maxPlayers }}
+                </p>
+                <div class="avatars">
+                    @for (player of game.players; track player.playerId) {
+                    <ng-container>
+                        <img [src]="player.character.avatarSelected?.avatar" />
+                    </ng-container>
+                    }
+                </div>
+            </div>
+            <div class="game-mode-banner">
+                {{ modeLabel(game.gameMode) | translate }}
+            </div>
 
-        <div class="game-footer">
-          <button class="join-btn" (click)="joinRoom(game)">Joindre</button>
+            <div class="game-footer">
+                <button class="join-btn" (click)="joinRoom(game)">{{ 'join.joinButton' | translate }}</button>
+            </div>
         </div>
-      </div>
-    }
-  </div>
+        }
+    </div>
 </div>

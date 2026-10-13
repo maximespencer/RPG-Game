@@ -3,8 +3,8 @@
 Ce document explique comment lancer le **client Angular** en tant qu'**application desktop
 (client lourd) sous Windows 11** via Electron.
 
-L'application Angular n'est pas modifiée : Electron sert uniquement de conteneur desktop
-qui charge le `index.html` généré par `ng build`.
+Electron charge le `index.html` généré par `ng build` et gère le détachement du clavardage.
+La fenêtre principale conserve la session d'authentification et la connexion Socket.IO.
 
 ---
 
@@ -97,15 +97,13 @@ Le fichier `heavy_client/main.js` (au même niveau que `package.json`) :
   (le renderer n'exécute que l'application Angular, aucun accès Node requis) ;
 * gère `window-all-closed` / `activate` selon les conventions Electron.
 
-Aucun script de preload ni canal IPC n'est ajouté à ce stade : l'application Angular
-est une SPA web classique (backend en HTTP + Socket.IO, assets en `file://`), le
-renderer se suffit donc à lui-même. Preload + IPC ne servent qu'à donner au renderer
-un accès contrôlé au système (fichiers, dialogues natifs, etc.), ce qui n'est pas
-requis à ce stade-ci — et chaque fonction exposée est une surface d'attaque en plus.
+Le preload expose un pont IPC limité pour la fermeture de l'application et le clavardage.
+`electron/chat-window.js` crée une fenêtre de clavardage unique et indépendante, qui
+utilise un composant Angular racine distinct sans initialiser une deuxième session.
+Fermer le clavardage ou cliquer sur « Réintégrer » rouvre le tiroir principal.
+La déconnexion et la fermeture de la fenêtre principale ferment aussi le clavardage externe.
 
-Le jour où une fonctionnalité desktop réelle est demandée (export de fichier, capture
-d'écran sauvegardée sur disque, etc.), on ajoutera un `preload.js` avec `contextBridge`
-+ un `ipcMain.handle(...)` ciblé dans `main.js`.
+Voir [l'architecture et la procédure de test à deux clients](CHAT-WINDOW-TESTING.md).
 
 ---
 

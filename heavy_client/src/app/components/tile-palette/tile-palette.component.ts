@@ -9,69 +9,68 @@ import { TileService } from '@app/services/tile-service/tile.service';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { Tile } from '@common/interfaces/tile.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 @Component({
-  selector: 'app-tile-palette',
-  imports: [ToolboxTitleComponent, TileComponent, MatTooltip],
-  templateUrl: './tile-palette.component.html',
-  styleUrl: './tile-palette.component.scss'
+    selector: 'app-tile-palette',
+    imports: [ToolboxTitleComponent, TileComponent, MatTooltip, TranslatePipe],
+    templateUrl: './tile-palette.component.html',
+    styleUrl: './tile-palette.component.scss',
 })
 export class TilePaletteComponent implements OnInit, OnDestroy {
+    protected tileType = TileType;
+    protected activeTile: TileType | null = null;
+    private activeTileSubscription: Subscription;
 
-  protected tileType = TileType;
-  protected activeTile: TileType | null = null;
-  private activeTileSubscription: Subscription;
+    protected readonly toolTiles: Tile[] = [
+        { type: TileType.Ice, position: { x: 0, y: 0 }, item: null },
+        { type: TileType.Teleportation, position: { x: 0, y: 0 }, item: null },
+        { type: TileType.ClosedDoor, position: { x: 0, y: 0 }, item: null },
+        { type: TileType.Wall, position: { x: 0, y: 0 }, item: null },
+        { type: TileType.Sky, position: { x: 0, y: 0 }, item: null },
+    ];
 
-  protected readonly toolTiles: Tile[] = [
-    { type: TileType.Ice, position: { x: 0, y: 0 }, item: null },
-    { type: TileType.Teleportation, position: { x: 0, y: 0 }, item: null },
-    { type: TileType.ClosedDoor, position: { x: 0, y: 0 }, item: null },
-    { type: TileType.Wall, position: { x: 0, y: 0 }, item: null },
-    { type: TileType.Sky, position: { x: 0, y: 0 }, item: null },
-  ];
+    constructor(
+        private tileService: TileService,
+        private tileApplicationService: TileApplicationService,
+        private advancedEditorService: AdvancedEditorService,
+        private editorService: EditorService,
+    ) {}
 
-  constructor(
-    private tileService: TileService,
-    private tileApplicationService: TileApplicationService,
-    private advancedEditorService: AdvancedEditorService,
-    private editorService: EditorService
-  ) {}
-
-  ngOnInit() {
-    this.activeTileSubscription = this.tileApplicationService.selectedTileType$.subscribe(tileType => {
-      this.activeTile = tileType;
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.activeTileSubscription.unsubscribe();
-  }
-
-  protected getTileDescription(tile: Tile | GameTile) {
-    return this.tileService.getTileDescription(tile);
-  }
-
-  /**
-   * Sets the active selected tile type
-   */
-  protected selectTile(tileType: TileType): void {
-
-    if (this.activeTile === tileType) {
-      this.tileApplicationService.setActiveTile(null);
-    } else {
-      this.tileApplicationService.setActiveTile(tileType);
+    ngOnInit() {
+        this.activeTileSubscription = this.tileApplicationService.selectedTileType$.subscribe((tileType) => {
+            this.activeTile = tileType;
+        });
     }
-  }
 
-  /**
-   * Checks is tile is selected type
-   */
-  protected isTileSelected(tileType: TileType): boolean {
-    return tileType === this.activeTile;
-  }
+    ngOnDestroy(): void {
+        this.activeTileSubscription.unsubscribe();
+    }
 
-  protected canPlaceTeleportation(): boolean {
-    return this.advancedEditorService.isWithinTeleportationPairLimit(this.editorService.board);
-  }
+    protected getTileDescription(tile: Tile | GameTile) {
+        return this.tileService.getTileDescription(tile);
+    }
+
+    /**
+     * Sets the active selected tile type
+     */
+    protected selectTile(tileType: TileType): void {
+        if (this.activeTile === tileType) {
+            this.tileApplicationService.setActiveTile(null);
+        } else {
+            this.tileApplicationService.setActiveTile(tileType);
+        }
+    }
+
+    /**
+     * Checks is tile is selected type
+     */
+    protected isTileSelected(tileType: TileType): boolean {
+        return tileType === this.activeTile;
+    }
+
+    protected canPlaceTeleportation(): boolean {
+        return this.advancedEditorService.isWithinTeleportationPairLimit(this.editorService.board);
+    }
 }

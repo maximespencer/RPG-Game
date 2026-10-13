@@ -1,231 +1,233 @@
 .chatbox {
-  flex: 1;
-  height: 100%;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--font-text);
-  background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
-  backdrop-filter: blur(var(--glass-blur));
-  border: 2px solid rgba(var(--glass-border-rgb), 0.4);
-  border-radius: 10px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
+    box-sizing: border-box;
+    flex: 1;
+    height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-text);
+    background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 2px solid rgba(var(--glass-border-rgb), 0.4);
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
 }
 
 .chatbox-tabs {
-  display: flex;
-  justify-content: space-around;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.2);
+    display: flex;
+    justify-content: space-around;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.2);
 }
 
 .chatbox-tabs .tab {
-  flex: 1;
-  padding: 10px 0;
-  color: var(--on-background-muted);
-  background: transparent;
-  border: none;
-  font-weight: bold;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-family: var(--font-text);
+    flex: 1;
+    padding: 10px 0;
+    color: var(--on-background-muted);
+    background: transparent;
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: var(--font-text);
 }
 
 .chatbox-tabs .tab:hover {
-  background: rgba(var(--on-background-rgb), 0.1);
+    background: rgba(var(--on-background-rgb), 0.1);
 }
 
 .chatbox-tabs .tab.active {
-  color: var(--on-background);
-  border-bottom: 2px solid var(--mid-blue);
+    color: var(--on-background);
+    border-bottom: 2px solid var(--mid-blue);
 }
 
 .chatbox-tabs .tab:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-  background: rgba(var(--on-background-rgb), 0.05);
-  color: var(--on-background-muted);
-  border-bottom: none;
-  pointer-events: none;
+    cursor: not-allowed;
+    opacity: 0.4;
+    background: rgba(var(--on-background-rgb), 0.05);
+    color: var(--on-background-muted);
+    border-bottom: none;
+    pointer-events: none;
 }
 
 .chatbox-tabs .tab:disabled:hover {
-  background: rgba(var(--on-background-rgb), 0.05);
+    background: rgba(var(--on-background-rgb), 0.05);
 }
 
 .tab-content {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
 }
 
 .messages {
-  flex: 1;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-  color: var(--on-background-muted);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(var(--on-background-rgb), 0.2) transparent;
+    flex: 1;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    color: var(--on-background-muted);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--on-background-rgb), 0.2) transparent;
 }
 
-.messages::-webkit-scrollbar, .console-output::-webkit-scrollbar {
-  width: 6px;
+.messages::-webkit-scrollbar,
+.console-output::-webkit-scrollbar {
+    width: 6px;
 }
-.messages::-webkit-scrollbar-thumb, .console-output::-webkit-scrollbar-thumb {
-  background-color: rgba(var(--on-background-rgb), 0.2);
-  border-radius: 10px;
+.messages::-webkit-scrollbar-thumb,
+.console-output::-webkit-scrollbar-thumb {
+    background-color: rgba(var(--on-background-rgb), 0.2);
+    border-radius: 10px;
 }
 
 .message {
-  max-width: 70%;
-  padding: 8px 12px;
-  border-radius: 15px;
-  font-size: 14px;
-  line-height: 1.4;
-  backdrop-filter: blur(6px);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-
-  .message-header {
-    font-size: 12px;
-    opacity: 0.8;
-    margin-bottom: 2px;
+    max-width: 70%;
+    padding: 8px 12px;
+    border-radius: 15px;
+    font-size: 14px;
+    line-height: 1.4;
+    backdrop-filter: blur(6px);
     display: flex;
-    gap: 4px;
-    color: var(--on-background-muted);
-    span:first-child {
-      color: var(--mid-blue);
-    }
-  }
+    flex-direction: column;
+    gap: 2px;
 
-  .content {
-    color: var(--on-background);
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
+    .message-header {
+        font-size: 12px;
+        opacity: 0.8;
+        margin-bottom: 2px;
+        display: flex;
+        gap: 4px;
+        color: var(--on-background-muted);
+        span:first-child {
+            color: var(--mid-blue);
+        }
+    }
+
+    .content {
+        color: var(--on-background);
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
 }
 
 // Translucent, not an opaque brand fill - its effective color shifts with the glass behind it,
 // so the text color has to follow the theme too instead of staying fixed.
 .message.user {
-  align-self: flex-end;
-  background: rgba(0, 41, 175, 0.35);
+    align-self: flex-end;
+    background: rgba(0, 41, 175, 0.35);
 }
 
 .message:not(.user) {
-  align-self: flex-start;
-  background: rgba(var(--on-background-rgb), 0.1);
+    align-self: flex-start;
+    background: rgba(var(--on-background-rgb), 0.1);
 }
 
 .input-area {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  display: flex;
-  align-items: center;
-  padding: 8px;
-  height: 40px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    display: flex;
+    align-items: center;
+    padding: 8px;
+    height: 40px;
 
-  input {
-    flex: 1;
-    border: none;
-    padding: 10px;
-    font-size: 14px;
-    outline: none;
-    background: transparent;
-    color: var(--on-background);
-    font-family: var(--font-text);
-  }
+    input {
+        min-width: 0;
+        flex: 1;
+        border: none;
+        padding: 10px;
+        font-size: 14px;
+        outline: none;
+        background: transparent;
+        color: var(--on-background);
+        font-family: var(--font-text);
+    }
 
-  input::placeholder {
-    color: rgba(var(--on-background-rgb), 0.4);
-    font-family: var(--font-text);
-  }
+    input::placeholder {
+        color: rgba(var(--on-background-rgb), 0.4);
+        font-family: var(--font-text);
+    }
 
-  .send-button {
-    border: none;
-    border-radius: 6px;
-    padding: 6px 12px;
-    margin-left: 6px;
-    background: var(--mid-blue);
-    color: var(--white);
-    font-family: var(--font-text);
-    font-weight: bold;
-    cursor: pointer;
-    transition: opacity 0.2s ease;
-  }
+    .send-button {
+        border: none;
+        border-radius: 6px;
+        padding: 6px 12px;
+        margin-left: 6px;
+        background: var(--mid-blue);
+        color: var(--white);
+        font-family: var(--font-text);
+        font-weight: bold;
+        cursor: pointer;
+        transition: opacity 0.2s ease;
+    }
 
-  .send-button:hover {
-    opacity: 0.85;
-  }
+    .send-button:hover {
+        opacity: 0.85;
+    }
 
-  .send-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.4;
-  }
+    .send-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.4;
+    }
 }
 
 .console-output {
-  flex: 1;
-  padding: 12px;
-  font-family: var(--font-text);
-  font-size: 13px;
-  color: var(--on-background-muted);
-  overflow-y: auto;
-  background: rgba(0, 0, 0, 0.2);
-  white-space: pre-line;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    flex: 1;
+    padding: 12px;
+    font-family: var(--font-text);
+    font-size: 13px;
+    color: var(--on-background-muted);
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.2);
+    white-space: pre-line;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
 .GameLog {
-  color: #4fc3f7;
-  font-weight: bold;
+    color: #4fc3f7;
+    font-weight: bold;
 }
 
 .Combatlog {
-  color: #e57373;
+    color: #e57373;
 }
 
 .DebugLog {
-  color: #81c784;
+    color: #81c784;
 }
 
 .ActionLog {
-  color: #dbd49d;
+    color: #dbd49d;
 }
 
 .filter-area {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  height: 40px;
-  font-size: 14px;
-  color: var(--on-background);
-
-  label {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
     display: flex;
     align-items: center;
-    gap: 10px;
-    cursor: pointer;
-  }
+    justify-content: center;
+    padding: 8px;
+    height: 40px;
+    font-size: 14px;
+    color: var(--on-background);
 
-  input[type='checkbox'] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--mid-blue);
-    cursor: pointer;
-  }
+    label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+    }
+
+    input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--mid-blue);
+        cursor: pointer;
+    }
 }
-
-

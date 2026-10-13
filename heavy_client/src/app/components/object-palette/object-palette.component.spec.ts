@@ -6,6 +6,7 @@ import { AdvancedEditorService } from '@app/services/advanced-editor/advanced-ed
 import { ObjectItemService } from '@app/services/object-item-services/object-item.service';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { ObjectItem } from '@common/interfaces/object.interface';
+import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subscription } from 'rxjs';
 import { ObjectPaletteComponent } from './object-palette.component';
 import SpyObj = jasmine.SpyObj;
@@ -22,13 +23,9 @@ describe('ObjectPaletteComponent', () => {
             'removeTileItem',
             'isSanctuary',
             'emitSanctuaryRemove',
-            'handleDropBackInToolbox'
+            'handleDropBackInToolbox',
         ]);
-        objectItemServiceSpy = jasmine.createSpyObj('ObjectItemService', [
-            'objectCounter$',
-            'getObjectDescription',
-            'getObjectImage'
-        ]);
+        objectItemServiceSpy = jasmine.createSpyObj('ObjectItemService', ['objectCounter$', 'getObjectDescription', 'getObjectImage']);
         objectItemServiceSpy.objectCounter$ = of(new Map());
 
         await TestBed.configureTestingModule({
@@ -37,8 +34,9 @@ describe('ObjectPaletteComponent', () => {
                 provideHttpClient(withInterceptorsFromDi()),
                 provideHttpClientTesting(),
                 { provide: AdvancedEditorService, useValue: advancedEditorService },
-                { provide: ObjectItemService, useValue: objectItemServiceSpy }
-            ]
+                { provide: ObjectItemService, useValue: objectItemServiceSpy },
+                provideTranslateService(),
+            ],
         }).compileComponents();
 
         httpMock = TestBed.inject(HttpTestingController);
@@ -73,7 +71,7 @@ describe('ObjectPaletteComponent', () => {
     it('should call intern method of tileApplication that handles the drop', () => {
         const mockEvent: CdkDragDrop<ObjectItem[]> = {
             previousContainer: { id: 'toolbox' },
-            item: { data: {} }
+            item: { data: {} },
         } as unknown as CdkDragDrop<ObjectItem[]>;
 
         component['onDrop'](mockEvent);
