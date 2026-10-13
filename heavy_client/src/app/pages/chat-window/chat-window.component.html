@@ -1,0 +1,5 @@
+@if (chat.state$ | async; as state) { @if (state.username) {
+<app-chat-panel [state]="state" [detached]="true" (action)="chat.dispatch($event)" (changeMode)="chat.attach()"></app-chat-panel>
+} @else {
+<p role="status">{{ 'chat.loading' | translate }}</p>
+} }

@@ -4,11 +4,13 @@ import { COMBAT_DATA_LENGTH } from '@common/constants/consts';
 import { JournalMessage } from '@common/constants/journal-log-message.consts';
 import { LogType } from '@common/enums/journal-log-type.enum';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
+import { GameEvents } from '@common/enums/socket-events/game-events.enum';
+import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { JournalLog } from '@common/interfaces/journal-log.interface';
-import { Observable } from 'rxjs';
+import { merge, Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 
 @Injectable({
@@ -19,6 +21,14 @@ export class ChatboxSocketService {
 
     sendMessage(roomId: string, message: ChatMessage): void {
         this.socketClientService.send(ChatEvents.SendMessage, { roomId, message });
+    }
+
+    onPartyAccessLost(): Observable<unknown> {
+        return merge(
+            this.socketClientService.onObservable(WaitingRoomEvents.KickedPlayer),
+            this.socketClientService.onObservable(WaitingRoomEvents.OrganizerLeft),
+            this.socketClientService.onObservable(GameEvents.GameTerminated),
+        );
     }
 
     onMessage(roomId: string): Observable<ChatMessage> {

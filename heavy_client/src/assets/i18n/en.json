@@ -160,6 +160,13 @@
         "gameTypeCtf": "CTF"
     },
     "chat": {
+        "detach": "Detach",
+        "attach": "Reattach",
+        "detachLabel": "Detach chat",
+        "attachLabel": "Reattach chat",
+        "loading": "Loading chat…",
+        "windowError": "Unable to open the chat window. Please try again.",
+
         "open": "Open chat",
         "close": "Close chat",
         "general": "General",

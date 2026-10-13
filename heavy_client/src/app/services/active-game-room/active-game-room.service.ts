@@ -3,7 +3,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged, filter } from 'rxjs/operators';
 
-const ROOM_URL_PATTERN = /^\/(wait|game)\/([^/]+)\//;
+const ROOM_URL_PATTERN = /^\/(wait|game|stats)\/([^/?#]+)(?:\/|[?#]|$)/;
 
 @Injectable({
   providedIn: 'root',

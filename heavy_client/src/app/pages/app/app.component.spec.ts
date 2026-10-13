@@ -25,7 +25,12 @@ describe('AppComponent', () => {
 
         await TestBed.configureTestingModule({
             imports: [AppComponent],
-            providers: [provideHttpClient(), provideRouter([]), provideTranslateService(), { provide: ElectronBridgeService, useValue: electronBridgeSpy }],
+            providers: [
+                provideHttpClient(),
+                provideRouter([]),
+                provideTranslateService(),
+                { provide: ElectronBridgeService, useValue: electronBridgeSpy },
+            ],
         }).compileComponents();
 
         fixtureMock = TestBed.createComponent(AppComponent);

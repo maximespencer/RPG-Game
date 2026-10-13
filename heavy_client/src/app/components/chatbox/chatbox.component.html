@@ -26,11 +26,13 @@
             <input
                 #messageInput
                 type="text"
-                [(ngModel)]="newMessage"
+                [ngModel]="newMessage"
+                (ngModelChange)="updateDraft($event)"
                 [disabled]="disabled"
                 maxlength="200"
                 [placeholder]="'chat.writeMessage' | translate"
                 (keydown.enter)="!$any($event).isComposing && sendMessage()"
+                (keydown)="stopGameShortcuts($event)"
                 (keyup)="stopGameShortcuts($event)"
             />
             <button type="button" class="send-button" [disabled]="disabled || isDraftBlank" (click)="sendMessage()">
