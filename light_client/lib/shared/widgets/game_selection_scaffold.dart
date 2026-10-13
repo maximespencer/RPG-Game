@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -134,82 +135,103 @@ class _PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    // Mirrors the heavy client's .page-header exactly: a glass panel at
+    // 60% of the base color, scaled by --glass-alpha-mult (1 in dark mode,
+    // 0.3 in light), blurred underneath so it reads as translucent-dark in
+    // dark mode and a soft grey wash in light mode, instead of a flat tint.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glassAlphaMult = isDark ? 1.0 : 0.3;
     return Container(
       width: double.infinity,
       height: 58,
       margin: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        color: palette.glassBase.withValues(alpha: 0.8),
-        border: Border.all(
-          color: palette.glassBorder.withValues(alpha: 0.4),
-          width: 2,
-        ),
         borderRadius: BorderRadius.circular(10),
         boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Equal side margins keep the title centered on the screen while
-          // reserving space for the back button in either orientation.
-          Positioned.fill(
-            left: 130,
-            right: 130,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.pressStart2p(
-                    color: palette.onBackground,
-                    fontSize: 28,
-                    letterSpacing: 1,
-                    shadows: const [
-                      Shadow(offset: Offset(2, 2)),
-                      Shadow(offset: Offset(-2, -2)),
-                    ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: isDark ? 10 : 2,
+            sigmaY: isDark ? 10 : 2,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
+              border: Border.all(
+                color: palette.glassBorder.withValues(alpha: 0.4),
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Equal side margins keep the title centered on the screen
+                // while reserving space for the back button in either
+                // orientation.
+                Positioned.fill(
+                  left: 130,
+                  right: 130,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        softWrap: false,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.pressStart2p(
+                          color: palette.onBackground,
+                          fontSize: 28,
+                          letterSpacing: 1,
+                          shadows: const [
+                            Shadow(offset: Offset(2, 2)),
+                            Shadow(offset: Offset(-2, -2)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 15,
-            width: 105,
-            child: OutlinedButton.icon(
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back_ios, size: 16),
-              label: Text(
-                AppLocalizations.of(context).backButton,
-                style: GoogleFonts.spaceMono(),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.white,
-                side: const BorderSide(color: Colors.black, width: 3),
-                backgroundColor: AppTheme.purple,
-                shape: const RoundedRectangleBorder(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+                Positioned(
+                  left: 15,
+                  width: 105,
+                  child: OutlinedButton.icon(
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back_ios, size: 16),
+                    label: Text(
+                      AppLocalizations.of(context).backButton,
+                      style: GoogleFonts.spaceMono(),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.white,
+                      side: const BorderSide(color: Colors.black, width: 3),
+                      backgroundColor: AppTheme.purple,
+                      shape: const RoundedRectangleBorder(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (onLogout != null)
+                  Positioned(
+                    right: 15,
+                    child: IconButton(
+                      key: const ValueKey('logout-button'),
+                      tooltip: AppLocalizations.of(context).logoutTooltip,
+                      onPressed: onLogout,
+                      color: AppTheme.white,
+                      icon: const Icon(Icons.exit_to_app),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (onLogout != null)
-            Positioned(
-              right: 15,
-              child: IconButton(
-                key: const ValueKey('logout-button'),
-                tooltip: AppLocalizations.of(context).logoutTooltip,
-                onPressed: onLogout,
-                color: AppTheme.white,
-                icon: const Icon(Icons.exit_to_app),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }

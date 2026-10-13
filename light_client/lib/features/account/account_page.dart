@@ -24,6 +24,12 @@ import 'delete_account_dialog.dart';
 /// on Preferences.
 enum AccountTab { profile, security, preferences, account }
 
+/// Same translucent fill/border as [AuthAvatarPicker]'s "Change avatar"
+/// button (and the heavy client's own inputs/theme options): every field
+/// and option tile on this page shares this one look.
+const _fieldFill = Color(0x14FFFFFF);
+const _fieldBorder = Color(0x66636463);
+
 /// Replicates the heavy client's /account page: a single tabbed page for
 /// profile, security, preferences (theme/language) and account management
 /// (logout, delete account), reached from the home page's username or gear
@@ -406,10 +412,16 @@ class _AccountSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    // Mirrors heavy's --glass-alpha-mult: light mode's near-white glass
+    // base needs a much lower alpha (heavy uses 0.3) to still read as a
+    // distinct, slightly darker panel instead of washing out to solid white.
+    final glassAlphaMult = Theme.of(context).brightness == Brightness.dark
+        ? 1.0
+        : 0.3;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: palette.glassBase.withValues(alpha: 0.6),
+        color: palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
           color: palette.glassBorder.withValues(alpha: 0.4),
@@ -455,6 +467,12 @@ class _ProfileTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
+    // AuthVisuals.input is hardcoded white, for the auth pages' always-dark
+    // card. This page follows the account's own light/dark choice, so its
+    // fields need theme-aware text instead (white-on-white in light mode).
+    final inputStyle = AuthVisuals.input.copyWith(
+      color: AppPalette.of(context).onBackground,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -466,11 +484,17 @@ class _ProfileTab extends StatelessWidget {
               TextField(
                 key: const ValueKey('account-username-field'),
                 controller: usernameController,
-                style: AuthVisuals.input,
+                style: inputStyle,
                 maxLength: 15,
                 inputFormatters: RegistrationRules.noWhitespaceInput,
                 onChanged: onUsernameChanged,
                 decoration: InputDecoration(
+                  filled: true,
+                  fillColor: _fieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _fieldBorder, width: 2),
+                  ),
                   counterText: '',
                   suffixIcon: FieldStatusIcon(
                     usernameFeedback,
@@ -543,6 +567,9 @@ class _SecurityTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final inputStyle = AuthVisuals.input.copyWith(
+      color: AppPalette.of(context).onBackground,
+    );
     return _AccountSection(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -553,13 +580,20 @@ class _SecurityTab extends StatelessWidget {
             controller: newPasswordController,
             inputFormatters: RegistrationRules.noWhitespaceInput,
             onChanged: (_) => onChanged(),
-            style: AuthVisuals.input,
+            style: inputStyle,
             obscureText: !showNewPassword,
             maxLength: 72,
             autocorrect: false,
             enableSuggestions: false,
             decoration: InputDecoration(
+              filled: true,
+              fillColor: _fieldFill,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: _fieldBorder, width: 2),
+              ),
               hintText: l10n.newPasswordHint,
+              hintStyle: const TextStyle(color: Colors.white70),
               counterText: '',
               suffixIcon: IconButton(
                 tooltip: showNewPassword
@@ -581,14 +615,21 @@ class _SecurityTab extends StatelessWidget {
             controller: confirmPasswordController,
             inputFormatters: RegistrationRules.noWhitespaceInput,
             onChanged: (_) => onChanged(),
-            style: AuthVisuals.input,
+            style: inputStyle,
             obscureText: !showConfirmPassword,
             maxLength: 72,
             autocorrect: false,
             enableSuggestions: false,
             onSubmitted: (_) => onSave(),
             decoration: InputDecoration(
+              filled: true,
+              fillColor: _fieldFill,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: _fieldBorder, width: 2),
+              ),
               hintText: l10n.confirmNewPasswordHint,
+              hintStyle: const TextStyle(color: Colors.white70),
               counterText: '',
               suffixIcon: IconButton(
                 tooltip: showConfirmPassword
@@ -704,12 +745,12 @@ class _OptionTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: palette.glassBase.withValues(alpha: 0.6),
+        color: _fieldFill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(
-            color: selected ? AppTheme.midBlue : palette.glassBorder,
-            width: selected ? 2 : 1,
+            color: selected ? AppTheme.midBlue : _fieldBorder,
+            width: 2,
           ),
         ),
         child: InkWell(
@@ -814,27 +855,45 @@ class _SaveButton extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: ElevatedButton(
-      key: buttonKey,
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF1B2049),
-        foregroundColor: AuthVisuals.lightBlue,
-        disabledBackgroundColor: const Color(0x801B2049),
-        disabledForegroundColor: const Color(0xFF686873),
-        // Overrides the app-wide full-width default (meant for primary
-        // auth submit buttons): a save button here is compact and sits at
-        // the left of its card, like the heavy client's.
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        side: BorderSide(
-          color: onPressed == null ? const Color(0xFF62626B) : AuthVisuals.blue,
-          width: 2,
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    // Mirrors the heavy client's .save-button: a flat purple block with a
+    // hard offset shadow and sharp corners, not a soft rounded Material
+    // button. Disabled fades the whole thing (border/shadow included) on
+    // top of its own gray fill, like heavy's opacity:0.5 + background:#555.
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.5,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+          ),
+          child: ElevatedButton(
+            key: buttonKey,
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: enabled
+                  ? AppTheme.purple
+                  : const Color(0xFF555555),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: const Color(0xFF555555),
+              disabledForegroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(0, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              shape: const RoundedRectangleBorder(
+                side: BorderSide(color: Colors.black, width: 3),
+              ),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            child: Text(label),
+          ),
         ),
       ),
-      child: Text(label),
-    ),
-  );
+    );
+  }
 }
