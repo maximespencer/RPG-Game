@@ -8,7 +8,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiUnauthorizedResponse } from '@nestjs/s
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Jeton de session Supabase manquant ou invalide' })
 @UseGuards(SupabaseAuthGuard)
-@Controller('users/me/statistics')
+@Controller('user-statistics')
 export class UserStatisticsController {
     constructor(private readonly userStatisticsService: UserStatisticsService) {}
 

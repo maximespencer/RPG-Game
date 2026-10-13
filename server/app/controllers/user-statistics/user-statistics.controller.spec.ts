@@ -41,7 +41,7 @@ describe('UserStatisticsController', () => {
         getStatistics.mockResolvedValue(statistics);
 
         await request(app.getHttpServer())
-            .get('/api/users/me/statistics')
+            .get('/api/user-statistics')
             .set('Authorization', 'Bearer valid-token')
             .expect(HttpStatus.OK)
             .expect(statistics);
@@ -51,7 +51,7 @@ describe('UserStatisticsController', () => {
     });
 
     it('rejects a request without a bearer token', async () => {
-        await request(app.getHttpServer()).get('/api/users/me/statistics').expect(HttpStatus.UNAUTHORIZED);
+        await request(app.getHttpServer()).get('/api/user-statistics').expect(HttpStatus.UNAUTHORIZED);
 
         expect(getStatistics).not.toHaveBeenCalled();
     });
@@ -60,7 +60,7 @@ describe('UserStatisticsController', () => {
         verifyAccessToken.mockRejectedValue(new UnauthorizedException('Jeton de session invalide'));
 
         await request(app.getHttpServer())
-            .get('/api/users/me/statistics')
+            .get('/api/user-statistics')
             .set('Authorization', 'Bearer invalid-token')
             .expect(HttpStatus.UNAUTHORIZED);
 
