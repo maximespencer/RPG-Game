@@ -7,7 +7,7 @@ import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../auth/auth_scope.dart';
 import '../auth/registration_rules.dart';
-import '../chat/chat_panel.dart';
+import '../chat/active_room.dart';
 import '../home/home_page.dart';
 import '../settings/settings_page.dart';
 
@@ -40,6 +40,10 @@ class _StatsPageState extends State<StatsPage> {
   @override
   void initState() {
     super.initState();
+    ActiveRoom.instance.current.value = ActiveRoomInfo(
+      roomId: widget.roomId,
+      playerName: widget.playerName,
+    );
     _handler = (payload) {
       if (!mounted) return;
       final envelope = _map(payload);
@@ -66,6 +70,10 @@ class _StatsPageState extends State<StatsPage> {
   @override
   void dispose() {
     _socket.off(SocketEvents.sendStats, _handler);
+    final activeRoom = ActiveRoom.instance.current.value;
+    if (activeRoom?.roomId == widget.roomId) {
+      ActiveRoom.instance.current.value = null;
+    }
     super.dispose();
   }
 
@@ -185,20 +193,7 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _body() => LayoutBuilder(
-    builder: (context, constraints) {
-      final left = _stats == null ? _loadingState() : _statsContent(_stats!);
-      if (constraints.maxWidth < 900) return left;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(flex: 75, child: left),
-          const SizedBox(width: 12),
-          Expanded(flex: 25, child: _chat()),
-        ],
-      );
-    },
-  );
+  Widget _body() => _stats == null ? _loadingState() : _statsContent(_stats!);
 
   Widget _loadingState() => Center(
     child: _error == null
@@ -284,29 +279,6 @@ class _StatsPageState extends State<StatsPage> {
     avatars: data.avatars,
   );
 
-  Widget _chat() => Container(
-    clipBehavior: Clip.antiAlias,
-    decoration: _panelDecoration(),
-    child: Column(
-      children: [
-        Container(
-          height: 45,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: _blue, width: 2)),
-          ),
-          child: Text('Chat', style: _pixel(15)),
-        ),
-        Expanded(
-          child: ChatPanel(
-            roomId: widget.roomId,
-            playerName: widget.playerName,
-          ),
-        ),
-      ],
-    ),
-  );
-
   Widget _framedPanel(Widget child) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(8),
@@ -347,13 +319,13 @@ class _StatsTable extends StatelessWidget {
     child: Column(
       children: [
         Container(
-          height: 48,
+          height: 54,
           decoration: BoxDecoration(gradient: headerGradient),
           child: _tableRow(columns, header: true),
         ),
         ...rows.indexed.map(
           (entry) => Container(
-            height: 68,
+            height: 76,
             color: entry.$1.isEven ? _rowColor : _alternateRow,
             child: _tableRow(
               entry.$2,
@@ -389,8 +361,8 @@ class _StatsTable extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: DefaultTextStyle(
             style: header
-                ? _pixel(9)
-                : GoogleFonts.roboto(color: Colors.white, fontSize: 10),
+                ? _pixel(11)
+                : GoogleFonts.roboto(color: Colors.white, fontSize: 13),
             textAlign: TextAlign.center,
             child: Center(child: content),
           ),
@@ -403,8 +375,8 @@ class _StatsTable extends StatelessWidget {
     image: source.startsWith('http')
         ? NetworkImage(source)
         : AssetImage(source),
-    width: 34,
-    height: 44,
+    width: 40,
+    height: 50,
     fit: BoxFit.contain,
     errorBuilder: (_, _, _) =>
         const Icon(Icons.person, color: Colors.white, size: 28),

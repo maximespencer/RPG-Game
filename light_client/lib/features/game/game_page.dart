@@ -42,6 +42,7 @@ class _GamePageState extends State<GamePage> {
   late final GameSessionController _controller;
   final _subscriptions = <StreamSubscription<dynamic>>[];
   bool _leavingGame = false;
+  bool _goingToStats = false;
   Map<String, dynamic>? _combat;
   int? _combatSeconds;
   bool _combatChoiceSubmitted = false;
@@ -88,7 +89,7 @@ class _GamePageState extends State<GamePage> {
     }
     _combatResultTimer?.cancel();
     _controller.dispose();
-    ActiveRoom.instance.current.value = null;
+    if (!_goingToStats) ActiveRoom.instance.current.value = null;
     super.dispose();
   }
 
@@ -269,6 +270,7 @@ class _GamePageState extends State<GamePage> {
     await navigator.push(route);
     if (!mounted) return;
     _leavingGame = true;
+    _goingToStats = true;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => StatsPage(
