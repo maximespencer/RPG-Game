@@ -121,6 +121,15 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         return this.usernameCheck;
     }
 
+    // Editing after a blur-triggered check left usernameError/usernameAvailable stale (e.g. "taken"
+    // and Save disabled) until the next blur, even once the text no longer matches what was checked.
+    // Clearing both here keeps Save responsive to every keystroke; the next blur (or a save attempt,
+    // which awaits usernameCheck) still re-validates before anything is actually saved.
+    onUsernameInput(): void {
+        this.usernameError = null;
+        this.usernameAvailable = true;
+    }
+
     get isUsernameSaveDisabled(): boolean {
         return this.isSavingUsername || !this.canSaveUsername;
     }
@@ -130,6 +139,11 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         this.isSavingUsername = true;
 
         try {
+            // Always re-checks against the current value instead of awaiting whatever blur last
+            // queued: onUsernameInput() clears the stale verdict on every edit without starting a
+            // new check itself, so a click right after typing (no blur in between) must still run
+            // one here - otherwise an edited, never-checked username could slip through as "available".
+            this.usernameCheck = this.checkUsername();
             await this.usernameCheck;
             if (!this.canSaveUsername) return;
 

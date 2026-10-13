@@ -470,6 +470,7 @@ class _ProfileTab extends StatelessWidget {
                 maxLength: 15,
                 inputFormatters: RegistrationRules.noWhitespaceInput,
                 onChanged: onUsernameChanged,
+                onSubmitted: (_) => onSaveUsername(),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: _fieldFill,
@@ -588,6 +589,7 @@ class _SecurityTab extends StatelessWidget {
             maxLength: 72,
             autocorrect: false,
             enableSuggestions: false,
+            onSubmitted: (_) => onSave(),
             decoration: InputDecoration(
               filled: true,
               fillColor: _fieldFill,

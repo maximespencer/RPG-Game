@@ -106,6 +106,17 @@ void main() {
     },
   );
 
+  testWidgets('pressing enter in the username field saves it', (tester) async {
+    await openAccountPage(tester);
+
+    await tester.enterText(key('account-username-field'), 'newName');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(service.lastUsername, 'newName');
+    expect(auth.user?.username, 'newName');
+  });
+
   testWidgets(
     'a taken username is only revealed after attempting to save, not while typing',
     (tester) async {
@@ -225,6 +236,26 @@ void main() {
           .text,
       isEmpty,
     );
+  });
+
+  testWidgets('pressing enter in the new password field saves it', (
+    tester,
+  ) async {
+    await openAccountPage(tester);
+    await tap(tester, 'account-tab-security');
+
+    await tester.enterText(
+      key('account-confirm-password-field'),
+      'Password123!',
+    );
+    await tester.pump();
+    await tester.enterText(key('account-new-password-field'), 'Password123!');
+    await tester.pump();
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(service.lastNewPassword, 'Password123!');
   });
 
   testWidgets('preferences tab picks a theme and persists it', (tester) async {

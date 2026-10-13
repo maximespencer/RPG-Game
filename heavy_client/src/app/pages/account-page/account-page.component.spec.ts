@@ -112,6 +112,17 @@ describe('AccountPageComponent', () => {
             expect(component.isUsernameSaveDisabled).toBeTrue();
         });
 
+        it('should clear a stale UsernameTaken error and re-enable save on edit', async () => {
+            component.editUsername = 'TakenName';
+            supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(false);
+            await component.onUsernameBlur();
+            expect(component.isUsernameSaveDisabled).toBeTrue();
+            component.editUsername = 'TakenNameX';
+            component.onUsernameInput();
+            expect(component.usernameError).toBeNull();
+            expect(component.isUsernameSaveDisabled).toBeFalse();
+        });
+
         it('should save the new username and update auth state', async () => {
             component.editUsername = 'NewName';
             supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
