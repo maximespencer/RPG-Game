@@ -4,10 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../chat/active_room.dart';
+import '../chat/shake_detector.dart';
 import '../home/home_page.dart';
 import '../stats/stats_page.dart';
 import 'data/game_models.dart';
@@ -51,6 +53,9 @@ class _GamePageState extends State<GamePage> {
   final _combatLog = <String>[];
   String? _combatResultMessage;
   Timer? _combatResultTimer;
+  late final ShakeDetector _debugShakeDetector;
+  Timer? _debugShakeResetTimer;
+  int _horizontalShakeCount = 0;
 
   TextStyle get _pixel => GoogleFonts.pixelifySans(
     color: Colors.white,
@@ -68,6 +73,7 @@ class _GamePageState extends State<GamePage> {
           socket: widget.socket,
         );
     final player = _controller.me;
+    _debugShakeDetector = ShakeDetector()..start(_handleDebugShake);
     ActiveRoom.instance.current.value = ActiveRoomInfo(
       roomId: widget.game.roomId,
       playerName: player?.character.name ?? '',
@@ -88,9 +94,27 @@ class _GamePageState extends State<GamePage> {
       subscription.cancel();
     }
     _combatResultTimer?.cancel();
+    _debugShakeResetTimer?.cancel();
+    _debugShakeDetector.stop();
     _controller.dispose();
     if (!_goingToStats) ActiveRoom.instance.current.value = null;
     super.dispose();
+  }
+
+  void _handleDebugShake(ShakeDirection direction) {
+    if (direction != ShakeDirection.horizontal ||
+        _controller.me?.isOrganizer != true) {
+      return;
+    }
+    _horizontalShakeCount++;
+    _debugShakeResetTimer?.cancel();
+    _debugShakeResetTimer = Timer(const Duration(seconds: 5), () {
+      _horizontalShakeCount = 0;
+    });
+    if (_horizontalShakeCount < 3) return;
+    _horizontalShakeCount = 0;
+    _debugShakeResetTimer?.cancel();
+    _controller.toggleDebugMode();
   }
 
   @override
@@ -809,6 +833,7 @@ class _BoardPanel extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onPanEnd:
           controller.isMyTurn &&
+              !controller.isDebug &&
               !controller.movePending &&
               !controller.actionMode
           ? (details) => _handleSwipe(details.velocity.pixelsPerSecond)
@@ -829,13 +854,21 @@ class _BoardPanel extends StatelessWidget {
                 tile: tiles[index],
                 accessible: controller.isAccessible(tiles[index]),
                 actionable:
+                    !controller.isDebug &&
                     controller.actionMode &&
                     controller.isActionable(tiles[index]),
+                debugJump:
+                    controller.isDebug &&
+                    controller.isMyTurn &&
+                    !controller.movePending,
                 highlightStartingPoint:
                     flagStart != null &&
                     tiles[index].position.x == flagStart.x &&
                     tiles[index].position.y == flagStart.y,
-                onTap: () => controller.requestInteraction(tiles[index]),
+                onTap: () => controller.isDebug
+                    ? controller.requestDebugJump(tiles[index])
+                    : controller.requestInteraction(tiles[index]),
+                showInfo: !controller.isDebug,
               ),
             ),
           ),
@@ -855,68 +888,200 @@ class _BoardPanel extends StatelessWidget {
   }
 }
 
-class _GameTileView extends StatelessWidget {
+class _GameTileView extends StatefulWidget {
   const _GameTileView({
     required this.tile,
     required this.accessible,
     required this.actionable,
+    required this.debugJump,
     required this.highlightStartingPoint,
     required this.onTap,
+    required this.showInfo,
   });
   final GameTile tile;
   final bool accessible;
   final bool actionable;
+  final bool debugJump;
   final bool highlightStartingPoint;
   final VoidCallback onTap;
+  final bool showInfo;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: actionable ? onTap : null,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        border: actionable
-            ? Border.all(color: const Color(0xFF40FFC9), width: 2)
-            : accessible
-            ? Border.all(color: _currentPlayer, width: 2)
-            : null,
-        image: DecorationImage(
-          image: AssetImage(_tileImage(tile.type)),
-          fit: BoxFit.cover,
+  State<_GameTileView> createState() => _GameTileViewState();
+}
+
+class _GameTileViewState extends State<_GameTileView> {
+  Timer? _infoTimer;
+  Timer? _closeInfoTimer;
+  OverlayEntry? _infoOverlay;
+  bool _infoWasShown = false;
+
+  @override
+  void dispose() {
+    _infoTimer?.cancel();
+    _closeInfoTimer?.cancel();
+    _infoOverlay?.remove();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: !widget.showInfo
+        ? null
+        : (_) {
+            _infoWasShown = false;
+            _infoTimer?.cancel();
+            _infoTimer = Timer(const Duration(seconds: 1), _showInfoOverlay);
+          },
+    onPointerUp: (_) => _infoTimer?.cancel(),
+    onPointerCancel: (_) => _infoTimer?.cancel(),
+    child: InkWell(
+      onTap: widget.actionable || widget.debugJump
+          ? () {
+              if (!_infoWasShown) widget.onTap();
+            }
+          : null,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: widget.actionable
+              ? Border.all(color: const Color(0xFF40FFC9), width: 2)
+              : widget.accessible
+              ? Border.all(color: _currentPlayer, width: 2)
+              : null,
+          image: DecorationImage(
+            image: AssetImage(_tileImage(widget.tile.type)),
+            fit: BoxFit.cover,
+          ),
         ),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          for (final item in tile.items)
-            Positioned.fill(
-              child: _BoardItemImage(
-                path: _itemImage(item),
-                highlighted:
-                    highlightStartingPoint && item.type == 'StartingPoint',
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            for (final item in widget.tile.items)
+              Positioned.fill(
+                child: _BoardItemImage(
+                  path: _itemImage(item),
+                  highlighted:
+                      widget.highlightStartingPoint &&
+                      item.type == 'StartingPoint',
+                ),
               ),
-            ),
-          if (tile.player case final player?)
-            Positioned.fill(
-              child: Image.asset(
-                _localAvatar(player.character.avatar),
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(Icons.person),
+            if (widget.tile.player case final player?)
+              Positioned.fill(
+                child: Image.asset(
+                  _localAvatar(player.character.avatar),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(Icons.person),
+                ),
               ),
-            ),
-          if (tile.teleportationPairIndex case final pair?)
-            Positioned(
-              top: 1,
-              right: 1,
-              child: CircleAvatar(
-                radius: 8,
-                backgroundColor: const Color(0xFA81B3D4),
-                child: Text('$pair', style: const TextStyle(fontSize: 9)),
+            if (widget.tile.teleportationPairIndex case final pair?)
+              Positioned(
+                top: 1,
+                right: 1,
+                child: CircleAvatar(
+                  radius: 8,
+                  backgroundColor: const Color(0xFA81B3D4),
+                  child: Text('$pair', style: const TextStyle(fontSize: 9)),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );
+
+  void _showInfoOverlay() {
+    if (!mounted || !widget.showInfo) return;
+    _infoWasShown = true;
+    _infoOverlay?.remove();
+    _closeInfoTimer?.cancel();
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context);
+    if (box == null || !box.hasSize) return;
+    final origin = box.localToGlobal(Offset.zero);
+    final screen = MediaQuery.sizeOf(context);
+    const width = 150.0;
+    final estimatedHeight = widget.tile.player == null ? 55.0 : 155.0;
+    final left = (origin.dx + box.size.width / 2 - width / 2).clamp(
+      5.0,
+      screen.width - width - 5,
+    );
+    final fitsAbove = origin.dy >= estimatedHeight + 5;
+    final top = fitsAbove
+        ? origin.dy - estimatedHeight - 5
+        : origin.dy + box.size.height + 5;
+
+    _infoOverlay = OverlayEntry(
+      builder: (_) => Positioned(
+        left: left,
+        top: top,
+        width: width,
+        child: IgnorePointer(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 100, maxWidth: 150),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x40000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.tile.player case final player?) ...[
+                    Text(
+                      player.character.name ?? 'Joueur',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Image.asset(
+                      _localAvatar(player.character.avatar),
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.person,
+                        color: Colors.black,
+                        size: 60,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  Text(
+                    _tileDescription(
+                      AppLocalizations.of(context),
+                      widget.tile.type,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(_infoOverlay!);
+    _closeInfoTimer = Timer(const Duration(seconds: 2), () {
+      _infoOverlay?.remove();
+      _infoOverlay = null;
+    });
+  }
 }
 
 class _BoardItemImage extends StatefulWidget {
@@ -1333,6 +1498,16 @@ String _tileImage(TileType type) => switch (type) {
   TileType.closedDoor => 'assets/tile-images/closed-airloc-tile.png',
   TileType.wall => 'assets/tile-images/wall-tile.jpg',
   TileType.moon => 'assets/tile-images/ground-tile.jpg',
+};
+
+String _tileDescription(AppLocalizations l10n, TileType type) => switch (type) {
+  TileType.sky => l10n.tileDescriptionSky,
+  TileType.ice => l10n.tileDescriptionIce,
+  TileType.teleportation => l10n.tileDescriptionTeleportation,
+  TileType.openedDoor => l10n.tileDescriptionOpenedDoor,
+  TileType.closedDoor => l10n.tileDescriptionClosedDoor,
+  TileType.wall => l10n.tileDescriptionWall,
+  TileType.moon => l10n.tileDescriptionMoon,
 };
 
 String _itemImage(BoardItem item) {

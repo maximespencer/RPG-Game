@@ -19,6 +19,7 @@ class GameSessionController extends ChangeNotifier {
        _board = initialGame.board,
        _players = initialGame.players,
        _currentPlayer = initialGame.currentPlayer,
+       _isDebug = initialGame.isDebug,
        teams = initialGame.teams,
        roomId = initialGame.roomId,
        mode = initialGame.mode,
@@ -56,6 +57,7 @@ class GameSessionController extends ChangeNotifier {
   Set<String> _actionablePositions = const {};
   String? _protocolError;
   bool _started = false;
+  bool _isDebug;
 
   GameBoard get board => _board;
   List<GamePlayer> get players => List.unmodifiable(_players);
@@ -80,6 +82,7 @@ class GameSessionController extends ChangeNotifier {
       _combatEvents.stream;
   bool get actionMode => _actionMode;
   bool get actionPending => _actionPending;
+  bool get isDebug => _isDebug;
   int get actionsRemaining => _actionsRemaining;
   bool get isMyTurn =>
       _turnPhase == TurnPhase.active && _currentPlayer?.playerId == playerId;
@@ -93,6 +96,7 @@ class GameSessionController extends ChangeNotifier {
     // gameInitialization, before a connect Future gets a chance to resume.
     _listen(SocketEvents.playersUpdated, _updatePlayers);
     _listen(SocketEvents.boardUpdated, _updateBoard);
+    _listen(SocketEvents.debugMode, _updateDebugMode);
     _listen(SocketEvents.nextTurnCountdown, _beginTransition);
     _listen(SocketEvents.startTurn, (_) => _beginTurn());
     _listen(SocketEvents.timerTick, _updateTimer);
@@ -142,8 +146,42 @@ class GameSessionController extends ChangeNotifier {
   void abandonGame() =>
       _socket.emit(SocketEvents.abandonGame, {'roomId': roomId});
 
+  void toggleDebugMode() {
+    if (me?.isOrganizer != true) return;
+    _isDebug = !_isDebug;
+    _socket.emit(SocketEvents.debugMode, {
+      'roomId': roomId,
+      'newState': _isDebug,
+    });
+    if (isMyTurn) {
+      _socket.emit(SocketEvents.getMovementState, roomId);
+    }
+    notifyListeners();
+  }
+
+  void requestDebugJump(GameTile tile) {
+    if (!isDebug || !isMyTurn || _movePending) return;
+    final hasSanctuary = tile.items.any(
+      (item) =>
+          item.type == 'FightSanctuary' || item.type == 'HealingSanctuary',
+    );
+    if (tile.player != null ||
+        tile.type == TileType.wall ||
+        tile.type == TileType.closedDoor ||
+        hasSanctuary) {
+      return;
+    }
+    _movePending = true;
+    _socket.emit(SocketEvents.playerMoved, {
+      'roomId': roomId,
+      'newPosition': {'x': tile.position.x, 'y': tile.position.y},
+      'moveType': 'debugJump',
+    });
+    notifyListeners();
+  }
+
   void requestMove({required int x, required int y}) {
-    if (!isMyTurn || _movePending) return;
+    if (!isMyTurn || isDebug || _movePending) return;
     _movePending = true;
     _protocolError = null;
     notifyListeners();
@@ -207,6 +245,15 @@ class GameSessionController extends ChangeNotifier {
     }
   }
 
+  void _updateDebugMode(dynamic payload) {
+    if (payload is! Map || payload['newState'] is! bool) return;
+    _isDebug = payload['newState'] as bool;
+    if (isMyTurn) {
+      _socket.emit(SocketEvents.getMovementState, roomId);
+    }
+    notifyListeners();
+  }
+
   void _beginTransition(dynamic payload) {
     try {
       if (payload is! Map || payload['nextPlayer'] == null) {
@@ -266,6 +313,9 @@ class GameSessionController extends ChangeNotifier {
       _movePending = false;
       _clearError();
       notifyListeners();
+      if (isDebug && isMyTurn) {
+        _socket.emit(SocketEvents.getMovementState, roomId);
+      }
     } on FormatException catch (error) {
       _movePending = false;
       _setError(error.message);
@@ -333,7 +383,8 @@ class GameSessionController extends ChangeNotifier {
   }
 
   void _maybeEndTurn() {
-    if (isMyTurn &&
+    if (!isDebug &&
+        isMyTurn &&
         !_endTurnPending &&
         _actionsRemaining <= 0 &&
         (_movesRemaining <= 0 || _accessiblePositions.isEmpty)) {

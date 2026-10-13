@@ -200,5 +200,12 @@
   "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques.",
   "savingLabel": "Enregistrement...",
   "saveButton": "Enregistrer",
-  "saveCharacterError": "Impossible d’enregistrer le personnage."
+  "saveCharacterError": "Impossible d’enregistrer le personnage.",
+  "tileDescriptionMoon": "Surface lunaire : c'est la tuile de base. (Coût de mouvement: 1)",
+  "tileDescriptionIce": "Glace intergalactique : attention ça glisse! (Aucun coût de mouvement)",
+  "tileDescriptionTeleportation": "Un trou noir : il en faut 2 pour se téléporter. (Coût de mouvement: 0)",
+  "tileDescriptionOpenedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer. (Coût de mouvement: 1)",
+  "tileDescriptionClosedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer.(Si ouverte, coût de mouvement: 1)",
+  "tileDescriptionWall": "Asteroide : infranchissable, il bloque le passage comme un mur.",
+  "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)"
 }

@@ -226,6 +226,42 @@ void main() {
     expect(socket.sent.last.data, {'roomId': 'room1'});
   });
 
+  test('debug mode is toggled by the organizer and mirrored from server', () {
+    controller.toggleDebugMode();
+
+    expect(controller.isDebug, isTrue);
+    expect(socket.sent.last.event, 'debugMode');
+    expect(socket.sent.last.data, {'roomId': 'room1', 'newState': true});
+
+    socket.receive('debugMode', {'newState': false});
+    expect(controller.isDebug, isFalse);
+  });
+
+  test('debug jump replaces step movement during the active turn', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.toggleDebugMode();
+    const destination = GameTile(
+      type: TileType.moon,
+      position: Position(x: 1, y: 0),
+      items: [],
+    );
+
+    controller.requestMove(x: 1, y: 0);
+    expect(
+      socket.sent.where((message) => message.event == 'moveIntent'),
+      isEmpty,
+    );
+
+    controller.requestDebugJump(destination);
+    expect(socket.sent.last.event, 'playerMoved');
+    expect(socket.sent.last.data, {
+      'roomId': 'room1',
+      'newPosition': {'x': 1, 'y': 0},
+      'moveType': 'debugJump',
+    });
+  });
+
   test('ends only when the server reports no movement and no action', () {
     socket.receive('nextTurnCountdown', {'nextPlayer': _player});
     socket.receive('startTurn');

@@ -176,5 +176,12 @@
   "defenseDescription": "Ability to reduce damage and block attacks.",
   "savingLabel": "Saving...",
   "saveButton": "Save",
-  "saveCharacterError": "Couldn’t save the character."
+  "saveCharacterError": "Couldn’t save the character.",
+  "tileDescriptionMoon": "Lunar surface: this is the base tile. (Movement cost: 1)",
+  "tileDescriptionIce": "Intergalactic ice: watch out, it's slippery! (No movement cost)",
+  "tileDescriptionTeleportation": "A black hole: it takes 2 to teleport. (Movement cost: 0)",
+  "tileDescriptionOpenedDoor": "Airtight door: it must be open to pass through. (Movement cost: 1)",
+  "tileDescriptionClosedDoor": "Airtight door: it must be open to pass through. (If open, movement cost: 1)",
+  "tileDescriptionWall": "Asteroid: impassable, it blocks the way like a wall.",
+  "tileDescriptionSky": "Space: gravity is reduced. (Movement cost: 2)"
 }
