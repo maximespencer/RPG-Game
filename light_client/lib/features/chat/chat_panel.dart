@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import 'chat_message.dart';
@@ -123,7 +124,7 @@ class ChatPanelState extends State<ChatPanel> {
     if (_messages.isEmpty) {
       return Center(
         child: Text(
-          'Aucun message',
+          AppLocalizations.of(context).noMessages,
           style: GoogleFonts.spaceMono(
             color: palette.onBackgroundMuted,
             fontSize: 12,
@@ -205,10 +206,10 @@ class ChatPanelState extends State<ChatPanel> {
               color: palette.onBackground,
               fontSize: 12,
             ),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
               counterText: '',
-              hintText: 'Écrire un message...',
+              hintText: AppLocalizations.of(context).writeMessageHint,
             ),
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => sendDraft(),

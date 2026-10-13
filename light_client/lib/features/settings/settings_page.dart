@@ -1,40 +1,61 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import '../../shared/locale/app_locale.dart';
+import '../../shared/locale/app_locale_scope.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../auth/auth_scope.dart';
 
-/// Lets the signed-in user pick a predefined visual theme. The choice is
-/// saved on the account (`profiles.theme`) by [AuthState.updateTheme], so it
-/// applies again after reconnecting from this client or the heavy client.
+/// Lets the signed-in user pick a predefined visual theme and language. The
+/// theme choice is saved on the account (`profiles.theme`) by
+/// [AuthState.updateTheme]; the language is applied immediately via
+/// [AppLocale] and, once signed in, also saved on the account
+/// (`profiles.language`) by [AuthState.updateLanguage] — see AppLocale's doc
+/// comment for why language additionally needs a device-local fallback.
+/// Both apply again after reconnecting from this client or the heavy client.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
-    final current = AppThemeOption.fromValue(auth.user?.theme);
+    final appLocale = AppLocaleScope.of(context);
+    final currentTheme = AppThemeOption.fromValue(auth.user?.theme);
     return GameSelectionScaffold(
-      title: 'PARAMÈTRES',
+      title: l10n.settingsTitle,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            'Thème visuel',
-            style: TextStyle(
-              color: AppPalette.of(context).onBackground,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
+          _SectionLabel(l10n.themeSectionLabel),
           const SizedBox(height: 8),
           for (final option in AppThemeOption.values)
-            _ThemeOptionTile(
+            _OptionTile(
               key: ValueKey('theme-option-${option.value}'),
-              option: option,
-              selected: option == current,
+              label: switch (option) {
+                AppThemeOption.dark => l10n.themeDark,
+                AppThemeOption.light => l10n.themeLight,
+              },
+              selected: option == currentTheme,
               onSelected: () => auth.updateTheme(option.value),
+            ),
+          const SizedBox(height: 20),
+          _SectionLabel(l10n.languageSectionLabel),
+          const SizedBox(height: 8),
+          for (final option in AppLanguageOption.values)
+            _OptionTile(
+              key: ValueKey('language-option-${option.value}'),
+              label: switch (option) {
+                AppLanguageOption.french => l10n.languageFrench,
+                AppLanguageOption.english => l10n.languageEnglish,
+              },
+              selected: option == appLocale.option,
+              onSelected: () {
+                appLocale.setOption(option);
+                if (auth.isAuthenticated) auth.updateLanguage(option.value);
+              },
             ),
         ],
       ),
@@ -42,15 +63,31 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class _ThemeOptionTile extends StatelessWidget {
-  const _ThemeOptionTile({
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      color: AppPalette.of(context).onBackground,
+      fontWeight: FontWeight.bold,
+      fontSize: 18,
+    ),
+  );
+}
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
     super.key,
-    required this.option,
+    required this.label,
     required this.selected,
     required this.onSelected,
   });
 
-  final AppThemeOption option;
+  final String label;
   final bool selected;
   final VoidCallback onSelected;
 
@@ -85,7 +122,7 @@ class _ThemeOptionTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  option.label,
+                  label,
                   style: TextStyle(
                     color: palette.onBackground,
                     fontWeight: FontWeight.bold,

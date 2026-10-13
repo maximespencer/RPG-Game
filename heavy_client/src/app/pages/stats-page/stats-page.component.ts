@@ -4,7 +4,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { GAME_STATS_LABELS } from '@app/consts/stats/game-stats-columns-labels.consts';
 import { PLAYER_STATS_LABELS } from '@app/consts/stats/player-stats-columns-labels.consts';
@@ -19,7 +18,7 @@ import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-stats-page',
-  imports: [PageHeaderComponent, ChatBoxComponent, MatIconModule, MatTableModule, MatSortModule, CommonModule],
+  imports: [PageHeaderComponent, MatIconModule, MatTableModule, MatSortModule, CommonModule],
   templateUrl: './stats-page.component.html',
   styleUrl: './stats-page.component.scss'
 })

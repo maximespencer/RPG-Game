@@ -2,7 +2,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    text-align: center; 
+    text-align: center;
     position: sticky;
     top: 0;
     z-index: 10;
@@ -11,7 +11,7 @@
     backdrop-filter: blur(var(--glass-blur));
     border: 2px solid rgba(var(--glass-border-rgb), 0.4);
     border-radius: 10px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 
     padding: 15px;
     font-family: 'Press Start 2P', monospace;
@@ -21,10 +21,10 @@
     margin: 0.1% 0.5% -0.1%;
 
     text-shadow:
-    2px 2px 0 var(--black),
-    -2px -2px 0 var(--black),
-    2px -2px 0 var(--black),
-    -2px 2px 0 var(--black);
+        2px 2px 0 var(--black),
+        -2px -2px 0 var(--black),
+        2px -2px 0 var(--black),
+        -2px 2px 0 var(--black);
 }
 
 .return-button {
@@ -51,10 +51,10 @@
 }
 
 .page-header .page-title {
-  display: inline-block;
+    display: inline-block;
 }
 
 .right-side-content {
-  position: absolute;
-  right: 15px;
+    position: absolute;
+    right: 15px;
 }

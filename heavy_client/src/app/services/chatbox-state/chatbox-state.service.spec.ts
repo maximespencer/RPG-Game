@@ -20,6 +20,32 @@ describe('ChatboxStateService', () => {
         expect(service).toBeTruthy();
     });
 
+    it('clears only the departing room and its persisted logs', () => {
+        const message = { sender: 'Alice', content: 'Salut', time: '12:00:00' };
+        service.addMessage('general', message);
+        service.addMessage('ROOM1', message);
+        sessionStorage.setItem('log-ROOM1', '[]');
+        service.clearRoom('ROOM1');
+        expect(service.getMessages('ROOM1')).toEqual([]);
+        expect(sessionStorage.getItem('chat-ROOM1')).toBeNull();
+        expect(sessionStorage.getItem('log-ROOM1')).toBeNull();
+        expect(service.getMessages('general')).toEqual([message]);
+    });
+
+    it('preserves a restored account and clears all chat data when accounts change or log out', () => {
+        service.setAccount('alice');
+        service.addMessage('general', { sender: 'Alice', content: 'Salut', time: '12:00:00' });
+        sessionStorage.setItem('other-feature', 'preserve');
+        service.setAccount('alice');
+        expect(service.getMessages('general').length).toBe(1);
+        service.setAccount('bob');
+        expect(service.getMessages('general')).toEqual([]);
+        expect(sessionStorage.getItem('chat-general')).toBeNull();
+        service.setAccount(null);
+        expect(sessionStorage.getItem('chat-account')).toBeNull();
+        expect(sessionStorage.getItem('other-feature')).toBe('preserve');
+    });
+
     describe('getMessages', () => {
         it('should return empty array if no messages exist for room', () => {
             expect(service.getMessages('room1')).toEqual([]);
@@ -183,5 +209,4 @@ describe('ChatboxStateService', () => {
         });
     });
 });
-
 

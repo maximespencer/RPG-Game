@@ -10,7 +10,10 @@ import '../features/auth/welcome_page.dart';
 import '../features/auth/signup_page.dart';
 import '../features/chat/chat_shell.dart';
 import '../features/chat/general_chat_session.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../shared/background/session_keep_alive.dart';
+import '../shared/locale/app_locale.dart';
+import '../shared/locale/app_locale_scope.dart';
 import '../shared/network/app_socket.dart';
 import '../features/home/home_page.dart';
 import '../shared/theme/app_theme.dart';
@@ -19,6 +22,7 @@ class InvasionApp extends StatefulWidget {
   const InvasionApp({
     this.authState,
     this.chatSocket,
+    this.appLocale,
     this.keepAlive = const NoSessionKeepAlive(),
     super.key,
   });
@@ -26,6 +30,8 @@ class InvasionApp extends StatefulWidget {
   /// An injected state belongs to its caller; production owns a single state.
   final AuthState? authState;
   final AppSocket? chatSocket;
+
+  final AppLocale? appLocale;
 
   /// Held for as long as the user is signed in (see SessionKeepAlive).
   final SessionKeepAlive keepAlive;
@@ -38,6 +44,7 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
   late final AuthState _auth;
   AuthService? _ownedService;
   late final GeneralChatSession _chat;
+  late final AppLocale _appLocale;
   bool _keepingAlive = false;
 
   @override
@@ -45,8 +52,10 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
     super.initState();
     _auth =
         widget.authState ?? AuthState(service: _ownedService = AuthService());
+    _appLocale = widget.appLocale ?? AppLocale();
     _chat = GeneralChatSession(auth: _auth, socket: widget.chatSocket);
     _auth.addListener(_syncKeepAlive);
+    _auth.addListener(_syncLocaleFromAccount);
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -57,6 +66,27 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
     if (signedIn == _keepingAlive) return;
     _keepingAlive = signedIn;
     unawaited(signedIn ? widget.keepAlive.start() : widget.keepAlive.stop());
+  }
+
+  void _syncLocaleFromAccount() {
+    final profile = _auth.user;
+    if (profile == null) return;
+    // A pre-auth choice made right before this login completed wins over the
+    // account's (possibly still-default) value: push it up instead of
+    // letting it be silently overwritten.
+    if (_appLocale.hasUnsyncedChoice) {
+      final chosen = _appLocale.option;
+      _appLocale.markSynced();
+      if (profile.language != chosen.value) {
+        unawaited(_auth.updateLanguage(chosen.value));
+      }
+      return;
+    }
+    unawaited(
+      _appLocale.adoptAccountOption(
+        AppLanguageOption.fromValue(profile.language),
+      ),
+    );
   }
 
   @override
@@ -76,41 +106,52 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _auth.removeListener(_syncKeepAlive);
+    _auth.removeListener(_syncLocaleFromAccount);
     if (_keepingAlive) unawaited(widget.keepAlive.stop());
     _chat.dispose();
     if (widget.authState == null) _auth.dispose();
+    if (widget.appLocale == null) _appLocale.dispose();
     _ownedService?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AuthScope(
-      state: _auth,
-      child: ListenableBuilder(
-        listenable: _auth,
-        builder: (context, _) => MaterialApp(
-          // Drop every pushed route and dialog when access changes. Merely
-          // replacing `home` would leave authenticated pages in the back stack.
-          key: ValueKey(_auth.sessionRevision),
-          title: 'Invasion',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.themeFor(_auth.user?.theme),
-          initialRoute: '/',
-          home: _auth.isAuthenticated ? const HomePage() : const WelcomePage(),
-          routes: _auth.isAuthenticated
-              ? const {}
-              : {
-                  '/login': (_) => const LoginPage(),
-                  '/signup': (_) => const SignupPage(),
-                },
-          builder: (context, child) => Overlay.wrap(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ?child,
-                if (_auth.isAuthenticated) ChatShell(session: _chat),
-              ],
+    return AppLocaleScope(
+      locale: _appLocale,
+      child: AuthScope(
+        state: _auth,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_auth, _appLocale]),
+          builder: (context, _) => MaterialApp(
+            // Drop every pushed route and dialog when access changes. Merely
+            // replacing `home` would leave authenticated pages in the back
+            // stack.
+            key: ValueKey(_auth.sessionRevision),
+            title: 'Invasion',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.themeFor(_auth.user?.theme),
+            locale: _appLocale.locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            initialRoute: '/',
+            home: _auth.isAuthenticated
+                ? const HomePage()
+                : const WelcomePage(),
+            routes: _auth.isAuthenticated
+                ? const {}
+                : {
+                    '/login': (_) => const LoginPage(),
+                    '/signup': (_) => const SignupPage(),
+                  },
+            builder: (context, child) => Overlay.wrap(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ?child,
+                  if (_auth.isAuthenticated) ChatShell(session: _chat),
+                ],
+              ),
             ),
           ),
         ),

@@ -16,6 +16,7 @@ import { Map as GameMap } from '@common/interfaces/map.interface';
 import { BehaviorSubject, of } from 'rxjs';
 import { makeBoard } from 'src/test-utils/make-board.function.test-utils';
 import { EditionPageComponent } from './edition-page.component';
+import { provideTranslateService } from '@ngx-translate/core';
 
 describe('EditionPageComponent', () => {
     let component: EditionPageComponent;
@@ -36,7 +37,7 @@ describe('EditionPageComponent', () => {
         image: 'test-image',
         state: MapState.Public,
         ownerId: null,
-        lastModified: 'test-date'
+        lastModified: 'test-date',
     };
 
     beforeEach(async () => {
@@ -80,10 +81,7 @@ describe('EditionPageComponent', () => {
         editorServiceSpy.getBoardSize.and.returnValue(mockMap.size);
         editorServiceSpy.getGameType.and.returnValue(GameType.Classic);
 
-
-        captureServiceSpy = jasmine.createSpyObj('CaptureService', [
-            'captureElement',
-        ]);
+        captureServiceSpy = jasmine.createSpyObj('CaptureService', ['captureElement']);
 
         captureServiceSpy.captureElement.and.returnValue(Promise.resolve('mock-image-url'));
 
@@ -92,13 +90,12 @@ describe('EditionPageComponent', () => {
             alertType$: of('success'),
         });
 
-        editorValidationServiceSpy = jasmine.createSpyObj('EditorValidationService', [
-            'validateAllFromSnapshot'
-        ]);
+        editorValidationServiceSpy = jasmine.createSpyObj('EditorValidationService', ['validateAllFromSnapshot']);
 
         await TestBed.configureTestingModule({
             imports: [EditionPageComponent],
             providers: [
+                provideTranslateService(),
                 { provide: EditorService, useValue: editorServiceSpy },
                 { provide: CaptureService, useValue: captureServiceSpy },
                 { provide: AlertService, useValue: alertServiceSpy },
@@ -106,11 +103,11 @@ describe('EditionPageComponent', () => {
                 { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
                 { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
             ],
-            schemas: [NO_ERRORS_SCHEMA]
+            schemas: [NO_ERRORS_SCHEMA],
         })
             .overrideComponent(EditionPageComponent, {
                 remove: { imports: [BoardComponent] },
-                add: { imports: [MockBoardComponent] }
+                add: { imports: [MockBoardComponent] },
             })
             .compileComponents();
 
@@ -150,7 +147,7 @@ describe('EditionPageComponent', () => {
         it('should save board when valid', fakeAsync(async () => {
             editorValidationServiceSpy.validateAllFromSnapshot.and.returnValue({
                 ok: true,
-                issues: []
+                issues: [],
             });
             await component['saveBoard']();
             tick();
@@ -162,12 +159,13 @@ describe('EditionPageComponent', () => {
         it('should not save board when invalid', async () => {
             editorValidationServiceSpy.validateAllFromSnapshot.and.returnValue({
                 ok: false,
-                issues: [{ code: ViolationCode.MissingGameName }]
+                issues: [{ code: ViolationCode.MissingGameName }],
             });
             await component['saveBoard']();
             expect(editorServiceSpy.saveMap).not.toHaveBeenCalled();
             expect(component['dialogOpen']).toBeTrue();
-            expect(component['dialogMessage']).toContain("⚠️ Corrigez ces points avant d'enregistrer :");
+            expect(component['dialogMessage']).toContain('editor.fixBeforeSaving');
+            expect(component['dialogMessage']).toContain(ViolationCode.MissingGameName);
         });
     });
 
@@ -183,6 +181,6 @@ describe('EditionPageComponent', () => {
 // MOCK BOARD COMPONENT FOR THE TESTS
 @Component({
     selector: 'app-board',
-    template: ''
+    template: '',
 })
 class MockBoardComponent {}

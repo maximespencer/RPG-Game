@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 Future<bool> showPixelConfirmation(
   BuildContext context, {
   required String message,
 }) async {
+  final l10n = AppLocalizations.of(context);
   return await showDialog<bool>(
         context: context,
         builder: (dialogContext) => _PixelDialog(
@@ -14,9 +16,13 @@ Future<bool> showPixelConfirmation(
           backgroundColor: AppTheme.lightBlue,
           textColor: Colors.black,
           actions: [
-            _DialogAction(label: 'Annuler', color: Colors.white, result: false),
             _DialogAction(
-              label: 'Confirmer',
+              label: l10n.cancelButton,
+              color: Colors.white,
+              result: false,
+            ),
+            _DialogAction(
+              label: l10n.confirmButton,
               color: AppTheme.midBlue,
               result: true,
             ),
@@ -96,7 +102,10 @@ DialogRoute<T> pixelAlertRoute<T>(
         textColor: type.text,
         rounded: true,
         actions: [
-          for (final button in (buttons ?? <String, T?>{'OK': null}).entries)
+          for (final button
+              in (buttons ??
+                      <String, T?>{AppLocalizations.of(context).okButton: null})
+                  .entries)
             _DialogAction(
               label: button.key,
               color: type.button,

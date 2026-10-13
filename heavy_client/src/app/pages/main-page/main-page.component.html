@@ -7,17 +7,16 @@
 
     <section id="button-section" class="justified">
         <div class="centered">
-
-            <button class="large-button" (click)="goToJoinGame()">Joindre une partie</button>
-            <button class="large-button" (click)="goToCreation()">Créer une partie</button>
-            <button class="large-button" (click)="goToAdmin()">Administrer les jeux</button>
+            <button class="large-button" (click)="goToJoinGame()">{{ 'home.joinGame' | translate }}</button>
+            <button class="large-button" (click)="goToCreation()">{{ 'home.createGame' | translate }}</button>
+            <button class="large-button" (click)="goToAdmin()">{{ 'home.adminGames' | translate }}</button>
         </div>
     </section>
     <footer class="footer-item">
-        <h4 class="team-name">Équipe 202</h4>
+        <h4 class="team-name">{{ 'welcome.team' | translate }}</h4>
         <p>
-            <span>Hubert Khouzam</span>, <span>Maxime Spencer</span>, <span>André LePatient Boumkwo Masse</span>, 
-            <span>Elias Dawiss</span>, <span>Amen Allah Ben Cheikh</span>, <span>Victor Popovic</span>
+            <span>Hubert Khouzam</span>, <span>Maxime Spencer</span>, <span>André LePatient Boumkwo Masse</span>, <span>Elias Dawiss</span>,
+            <span>Amen Allah Ben Cheikh</span>, <span>Victor Popovic</span>
         </p>
     </footer>
 </div>

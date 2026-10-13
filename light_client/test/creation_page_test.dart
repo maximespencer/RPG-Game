@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/features/creation/creation_page.dart';
 import 'package:flutter_application_1/features/creation/data/visible_maps_service.dart';
+import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_application_1/shared/network/socket_events.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -26,6 +27,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: CreationPage(mapsService: service, appSocket: socket),
       ),
     );
@@ -105,7 +109,7 @@ void main() {
     await pumpPage(tester, service, FakeAppSocket()..connected = true);
 
     expect(
-      find.text('Session expirée. Veuillez vous reconnecter.'),
+      find.text('Votre session a expiré. Veuillez vous reconnecter.'),
       findsOneWidget,
     );
   });

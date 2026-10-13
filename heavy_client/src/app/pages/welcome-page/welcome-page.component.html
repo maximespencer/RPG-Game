@@ -1,28 +1,33 @@
 @if (toastMessage) {
-  <app-alert-modal
-    [message]="toastMessage"
-    [type]="toastType"
-    [buttonsAlign]="'right'"
-    (action)="toastMessage = null">
-  </app-alert-modal>
+<app-alert-modal [message]="toastMessage" [type]="toastType" [buttonsAlign]="'right'" (action)="toastMessage = null"> </app-alert-modal>
 }
 
+<!-- The only language entry point before authentication - the spec requires the choice to be
+     available "dès le lancement de l'application, même avant une authentification". -->
+<div class="language-toggle" role="group" aria-label="Language">
+    @for (option of languageOptions; track option) {
+    <button type="button" class="language-option" [class.selected]="languageService.current === option" (click)="selectLanguage(option)">
+        {{ option.toUpperCase() }}
+    </button>
+    }
+</div>
+
 <div class="container justified">
-  <h1 class="header-item">{{ title }}</h1>
-  <img src="assets\background-images\spaceship.gif" alt="Logo Projet" />
+    <h1 class="header-item">{{ title }}</h1>
+    <img src="assets\background-images\spaceship.gif" alt="Logo Projet" />
 
-  <section id="button-section" class="justified">
-    <div class="centered">
-      <button class="large-button" (click)="goToLogin()">Se connecter</button>
-      <button class="large-button" (click)="goToSignup()">Créer un compte</button>
-    </div>
-  </section>
+    <section id="button-section" class="justified">
+        <div class="centered">
+            <button class="large-button" (click)="goToLogin()">{{ 'welcome.login' | translate }}</button>
+            <button class="large-button" (click)="goToSignup()">{{ 'welcome.signup' | translate }}</button>
+        </div>
+    </section>
 
-  <footer class="footer-item">
-    <h4 class="team-name">Équipe 202</h4>
-    <p>
-      <span>Hubert Khouzam</span>, <span>Maxime Spencer</span>, <span>André LePatient Boumkwo Masse</span>,
-      <span>Elias Dawiss</span>, <span>Amen Allah Ben Cheikh</span>, <span>Victor Popovic</span>
-    </p>
-  </footer>
+    <footer class="footer-item">
+        <h4 class="team-name">{{ 'welcome.team' | translate }}</h4>
+        <p>
+            <span>Hubert Khouzam</span>, <span>Maxime Spencer</span>, <span>André LePatient Boumkwo Masse</span>, <span>Elias Dawiss</span>,
+            <span>Amen Allah Ben Cheikh</span>, <span>Victor Popovic</span>
+        </p>
+    </footer>
 </div>

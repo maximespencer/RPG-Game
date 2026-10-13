@@ -10,83 +10,99 @@ import { MAP_STATE_DISPLAY, MAP_STATE_OPTIONS } from '@app/consts/map-state.cons
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
+import { GameTypeLabelPipe } from '@app/pipes/game-type-label.pipe';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
+import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { MapState } from '@common/enums/map-state.enum';
 import { Map } from '@common/interfaces/map.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Subject, takeUntil } from 'rxjs';
 
 @Component({
-  selector: 'app-map',
-  imports: [CommonModule, MatIconModule, MatSelectModule, DestructiveDialogComponent, AlertComponent, MapStateBadgeComponent],
-  templateUrl: './map.component.html',
-  styleUrl: './map.component.scss'
+    selector: 'app-map',
+    imports: [
+        CommonModule,
+        MatIconModule,
+        MatSelectModule,
+        DestructiveDialogComponent,
+        AlertComponent,
+        MapStateBadgeComponent,
+        TranslatePipe,
+        GameTypeLabelPipe,
+    ],
+    templateUrl: './map.component.html',
+    styleUrl: './map.component.scss',
 })
 export class MapComponent implements OnInit, OnDestroy {
-  @Input() map!: Map;
-  // Only the owner may change the state (3.6.2.1–4); everyone else sees a read-only badge.
-  @Input() isOwner = false;
-  @Output() stateChange = new EventEmitter<{ id: string; state: MapState }>();
-  @Output() delete = new EventEmitter<string>();
-  @Output() duplicate = new EventEmitter<string>();
+    @Input() map!: Map;
+    // Only the owner may change the state (3.6.2.1–4); everyone else sees a read-only badge.
+    @Input() isOwner = false;
+    @Output() stateChange = new EventEmitter<{ id: string; state: MapState }>();
+    @Output() delete = new EventEmitter<string>();
+    @Output() duplicate = new EventEmitter<string>();
 
-  readonly stateOptions = MAP_STATE_OPTIONS;
-  readonly stateDisplay = MAP_STATE_DISPLAY;
-  readonly publicState = MapState.Public;
+    readonly stateOptions = MAP_STATE_OPTIONS;
+    readonly stateDisplay = MAP_STATE_DISPLAY;
+    readonly publicState = MapState.Public;
 
-  showDialog = false;
-  alertMessage: AlertMessage | null = null;
-  alertType: AlertType = AlertType.Error;
+    showDialog = false;
+    alertMessage: AlertMessage | null = null;
+    alertType: AlertType = AlertType.Error;
 
-  private destroy$ = new Subject<void>();
+    private destroy$ = new Subject<void>();
 
-  constructor(
-    private mapStorageService: MapStorageService,
-    private router: Router,
-    private alertService: AlertService
-  ) {}
+    constructor(
+        private mapStorageService: MapStorageService,
+        private router: Router,
+        private alertService: AlertService,
+    ) {}
 
-  ngOnInit(): void {
-    this.alertService.alertMessage$.pipe(takeUntil(this.destroy$)).subscribe((msg) => (this.alertMessage = msg));
-    this.alertService.alertType$.pipe(takeUntil(this.destroy$)).subscribe((type) => (this.alertType = type));
-  }
+    ngOnInit(): void {
+        this.alertService.alertMessage$.pipe(takeUntil(this.destroy$)).subscribe((msg) => (this.alertMessage = msg));
+        this.alertService.alertType$.pipe(takeUntil(this.destroy$)).subscribe((type) => (this.alertType = type));
+    }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+    }
 
-  onStateSelected(state: MapState): void {
-    if (state === this.map.state) return;
-    this.stateChange.emit({ id: this.map._id, state });
-  }
+    onStateSelected(state: MapState): void {
+        if (state === this.map.state) return;
+        this.stateChange.emit({ id: this.map._id, state });
+    }
 
-  onDuplicate(): void {
-    this.duplicate.emit(this.map._id);
-  }
+    onDuplicate(): void {
+        this.duplicate.emit(this.map._id);
+    }
 
-  onDelete(): void {
-    this.showDialog = true;
-  }
+    onDelete(): void {
+        this.showDialog = true;
+    }
 
-  handleDialogOk() {
-    this.showDialog = false;
-    this.delete.emit(this.map._id);
-  }
+    handleDialogOk() {
+        this.showDialog = false;
+        this.delete.emit(this.map._id);
+    }
 
-  handleDialogCancel() {
-    this.showDialog = false;
-  }
+    handleDialogCancel() {
+        this.showDialog = false;
+    }
 
-  onMapClick() {
-    this.mapStorageService.fetchMap(this.map._id).subscribe({
-      next: () => {
-        sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
-        this.router.navigate([`/edition/${this.map._id}`]);
-      },
-      error: () => {
-        this.alertService.showAlert(AlertMessage.MapNotFound, AlertType.Error);
-      }
-    });
-  }
+    protected modeLabel(rawMode: string): string {
+        return gameModeLabel(rawMode);
+    }
+
+    onMapClick() {
+        this.mapStorageService.fetchMap(this.map._id).subscribe({
+            next: () => {
+                sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+                this.router.navigate([`/edition/${this.map._id}`]);
+            },
+            error: () => {
+                this.alertService.showAlert(AlertMessage.MapNotFound, AlertType.Error);
+            },
+        });
+    }
 }

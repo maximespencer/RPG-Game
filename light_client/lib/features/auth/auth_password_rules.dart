@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'auth_visuals.dart';
 import 'registration_rules.dart';
 
@@ -9,16 +10,17 @@ class AuthPasswordRules extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     // Same five requirements as the heavy client. Whitespace has no line: the
     // field never accepts any (RegistrationRules.noWhitespaceInput).
     final requirements = [
-      (password.length >= 8 && password.length <= 72, '8 à 72 caractères'),
-      (RegExp(r'[A-Z]').hasMatch(password), 'Une lettre majuscule (A-Z)'),
-      (RegExp(r'[a-z]').hasMatch(password), 'Une lettre minuscule (a-z)'),
-      (RegExp(r'[0-9]').hasMatch(password), 'Un chiffre (0-9)'),
+      (password.length >= 8 && password.length <= 72, l10n.passwordRuleLength),
+      (RegExp(r'[A-Z]').hasMatch(password), l10n.passwordRuleUppercase),
+      (RegExp(r'[a-z]').hasMatch(password), l10n.passwordRuleLowercase),
+      (RegExp(r'[0-9]').hasMatch(password), l10n.passwordRuleDigit),
       (
         RegistrationRules.hasSpecialCharacter(password),
-        'Un caractère spécial (!@\$...)',
+        l10n.passwordRuleSpecial,
       ),
     ];
     return Column(
@@ -28,7 +30,8 @@ class AuthPasswordRules extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Semantics(
-              label: '$label : ${met ? 'respecté' : 'non respecté'}',
+              label:
+                  '$label : ${met ? l10n.passwordRuleMet : l10n.passwordRuleUnmet}',
               excludeSemantics: true,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

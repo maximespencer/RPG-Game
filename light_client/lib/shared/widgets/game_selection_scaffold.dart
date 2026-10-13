@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
 import 'space_background.dart';
@@ -181,7 +182,10 @@ class _PageHeader extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onBack,
               icon: const Icon(Icons.arrow_back_ios, size: 16),
-              label: Text('Retour', style: GoogleFonts.spaceMono()),
+              label: Text(
+                AppLocalizations.of(context).backButton,
+                style: GoogleFonts.spaceMono(),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.white,
                 side: const BorderSide(color: Colors.black, width: 3),
@@ -199,7 +203,7 @@ class _PageHeader extends StatelessWidget {
               right: 15,
               child: IconButton(
                 key: const ValueKey('logout-button'),
-                tooltip: 'Se déconnecter',
+                tooltip: AppLocalizations.of(context).logoutTooltip,
                 onPressed: onLogout,
                 color: AppTheme.white,
                 icon: const Icon(Icons.exit_to_app),

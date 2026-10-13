@@ -12,12 +12,6 @@ enum AppThemeOption {
   /// The exact string stored in `profiles.theme`.
   final String value;
 
-  /// French label shown in the theme picker.
-  String get label => switch (this) {
-    AppThemeOption.dark => 'Sombre',
-    AppThemeOption.light => 'Clair',
-  };
-
   static AppThemeOption fromValue(String? value) => switch (value) {
     'light' => AppThemeOption.light,
     _ => AppThemeOption.dark,

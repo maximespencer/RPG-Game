@@ -13,6 +13,7 @@ import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
 import { BehaviorSubject } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
+import { provideTranslateService } from '@ngx-translate/core';
 
 describe('WaitPageComponent', () => {
     let component: WaitPageComponent;
@@ -21,7 +22,6 @@ describe('WaitPageComponent', () => {
     let mockWaitingRoomService: jasmine.SpyObj<WaitingRoomSocketService>;
     let mockGameCoordinator: jasmine.SpyObj<GameCoordinatorService>;
     let mockSocketService: jasmine.SpyObj<SocketClientService>;
-
 
     const nMaxPlayerRoute = 4;
 
@@ -32,15 +32,13 @@ describe('WaitPageComponent', () => {
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
             'emitPlayerQuit',
+            'emitStartGame',
             'setupRoom',
-            'initializeConnection'
+            'initializeConnection',
         ]);
         mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame']);
 
-        mockSocketService = jasmine.createSpyObj('SocketClientService', [
-            'onObservable',
-            'send'
-        ]);
+        mockSocketService = jasmine.createSpyObj('SocketClientService', ['onObservable', 'send']);
         mockSocketService.send.and.stub();
         Object.defineProperty(mockGameCoordinator, 'myPlayer', {
             get: () => mockPlayers[0],
@@ -50,6 +48,7 @@ describe('WaitPageComponent', () => {
         await TestBed.configureTestingModule({
             imports: [WaitPageComponent],
             providers: [
+                provideTranslateService(),
                 { provide: Router, useValue: mockRouter },
                 { provide: WaitingRoomSocketService, useValue: mockWaitingRoomService },
                 { provide: GameCoordinatorService, useValue: mockGameCoordinator },
@@ -59,12 +58,11 @@ describe('WaitPageComponent', () => {
                     useValue: {
                         snapshot: { paramMap: convertToParamMap({ roomId: 'room123', maxPlayers: `${nMaxPlayerRoute}` }) },
                     },
-
                 },
                 { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
                 { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
             ],
-            schemas: [CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA]
+            schemas: [CUSTOM_ELEMENTS_SCHEMA, NO_ERRORS_SCHEMA],
         }).compileComponents();
 
         fixture = TestBed.createComponent(WaitPageComponent);
@@ -108,13 +106,25 @@ describe('WaitPageComponent', () => {
         expect(mockWaitingRoomService.emitPlayerQuit).toHaveBeenCalledWith('r1');
     });
 
-    it('should keep the start game button disabled for the organizer', () => {
+    it('should let the organizer start the current game from the button', () => {
         component['isCurrentOrganizer'] = true;
         fixture.detectChanges();
 
         const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
         expect(startButton).not.toBeNull();
-        expect(startButton.disabled).toBeTrue();
+        expect(startButton.disabled).toBeFalse();
+        startButton.click();
+        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledOnceWith('room123');
+    });
+
+    it('should not start a game for a non-organizer or without a room', () => {
+        component['isCurrentOrganizer'] = false;
+        component['startGame']();
+        component['isCurrentOrganizer'] = true;
+        component['roomId'] = null;
+        component['startGame']();
+
+        expect(mockWaitingRoomService.emitStartGame).not.toHaveBeenCalled();
     });
 
     it('should return to home and clear kicking message', () => {
@@ -127,16 +137,12 @@ describe('WaitPageComponent', () => {
     it('should initialize socket only if roomId exists', () => {
         component['roomId'] = 'r123';
         component.initializeSockets();
-        expect(mockWaitingRoomService.setupRoom).toHaveBeenCalledWith(
-            'r123',
-            jasmine.anything(),
-            {
-                onPlayers: jasmine.any(Function),
-                onKicked: jasmine.any(Function),
-                onOrganizerLeft: jasmine.any(Function),
-                onGameInit: jasmine.any(Function),
-            },
-        );
+        expect(mockWaitingRoomService.setupRoom).toHaveBeenCalledWith('r123', jasmine.anything(), {
+            onPlayers: jasmine.any(Function),
+            onKicked: jasmine.any(Function),
+            onOrganizerLeft: jasmine.any(Function),
+            onGameInit: jasmine.any(Function),
+        });
     });
 
     it('should not initialize socket if no roomId', () => {

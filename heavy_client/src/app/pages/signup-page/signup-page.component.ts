@@ -15,195 +15,204 @@ import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 
 const VALIDATION_DEBOUNCE_MS = 400;
 
 @Component({
-  selector: 'app-signup-page',
-  imports: [FormsModule, ProfilePictureSelectorComponent, AlertModalComponent, PasswordChecklistComponent, MatIconModule, NoWhitespaceDirective],
-  templateUrl: './signup-page.component.html',
-  styleUrl: './signup-page.component.scss',
+    selector: 'app-signup-page',
+    imports: [
+        FormsModule,
+        ProfilePictureSelectorComponent,
+        AlertModalComponent,
+        PasswordChecklistComponent,
+        MatIconModule,
+        NoWhitespaceDirective,
+        TranslatePipe,
+    ],
+    templateUrl: './signup-page.component.html',
+    styleUrl: './signup-page.component.scss',
 })
 export class SignupPageComponent implements OnDestroy {
-  protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
-  protected readonly alertType = AlertType;
+    protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
+    protected readonly alertType = AlertType;
 
-  email = '';
-  username = '';
-  password = '';
-  confirmPassword = '';
-  selectedAvatar: Avatar | null = null;
-  avatarFile: File | null = null;
-  avatarPreviewUrl: string | null = null;
+    email = '';
+    username = '';
+    password = '';
+    confirmPassword = '';
+    selectedAvatar: Avatar | null = null;
+    avatarFile: File | null = null;
+    avatarPreviewUrl: string | null = null;
 
-  emailError: string | null = null;
-  usernameError: string | null = null;
-  confirmPasswordError: string | null = null;
+    emailError: string | null = null;
+    usernameError: string | null = null;
+    confirmPasswordError: string | null = null;
 
-  showPassword = false;
-  showConfirmPassword = false;
+    showPassword = false;
+    showConfirmPassword = false;
 
-  emailAvailable = false;
-  usernameAvailable = false;
+    emailAvailable = false;
+    usernameAvailable = false;
 
-  private emailDebounceHandle: ReturnType<typeof setTimeout> | null = null;
-  private usernameDebounceHandle: ReturnType<typeof setTimeout> | null = null;
-  // Bumped on every check, so an availability answer for text the user has since changed is dropped
-  // instead of overwriting the answer for what is in the field now.
-  private emailCheckVersion = 0;
-  private usernameCheckVersion = 0;
+    private emailDebounceHandle: ReturnType<typeof setTimeout> | null = null;
+    private usernameDebounceHandle: ReturnType<typeof setTimeout> | null = null;
+    // Bumped on every check, so an availability answer for text the user has since changed is dropped
+    // instead of overwriting the answer for what is in the field now.
+    private emailCheckVersion = 0;
+    private usernameCheckVersion = 0;
 
-  errorMessage: string | null = null;
-  isSubmitting = false;
+    errorMessage: string | null = null;
+    isSubmitting = false;
 
-  constructor(
-    private readonly supabaseService: SupabaseService,
-    private readonly router: Router,
-  ) {}
+    constructor(
+        private readonly supabaseService: SupabaseService,
+        private readonly router: Router,
+    ) {}
 
-  get isFormValid(): boolean {
-    return (
-      this.emailAvailable &&
-      this.usernameAvailable &&
-      isPasswordValid(this.password) &&
-      this.confirmPassword === this.password &&
-      !!(this.selectedAvatar || this.avatarFile) &&
-      !this.isSubmitting
-    );
-  }
-
-  selectAvatar(avatar: Avatar): void {
-    this.selectedAvatar = avatar;
-    this.clearAvatarFile();
-  }
-
-  onAvatarFileSelected(file: File): void {
-    this.selectedAvatar = null;
-    this.clearAvatarPreview();
-    this.avatarFile = file;
-    this.avatarPreviewUrl = URL.createObjectURL(file);
-  }
-
-  private clearAvatarFile(): void {
-    this.avatarFile = null;
-    this.clearAvatarPreview();
-  }
-
-  private clearAvatarPreview(): void {
-    if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
-    this.avatarPreviewUrl = null;
-  }
-
-  get isPasswordFieldValid(): boolean {
-    return !!this.password && isPasswordValid(this.password);
-  }
-
-  get isPasswordFieldInvalid(): boolean {
-    return !!this.password && !isPasswordValid(this.password);
-  }
-
-  togglePasswordVisibility(): void {
-    this.showPassword = !this.showPassword;
-  }
-
-  toggleConfirmPasswordVisibility(): void {
-    this.showConfirmPassword = !this.showConfirmPassword;
-  }
-
-  validateConfirmPassword(): void {
-    if (!this.confirmPassword) {
-      this.confirmPasswordError = null;
-      return;
+    get isFormValid(): boolean {
+        return (
+            this.emailAvailable &&
+            this.usernameAvailable &&
+            isPasswordValid(this.password) &&
+            this.confirmPassword === this.password &&
+            !!(this.selectedAvatar || this.avatarFile) &&
+            !this.isSubmitting
+        );
     }
-    this.confirmPasswordError = this.confirmPassword === this.password ? null : AuthMessages.PasswordMismatch;
-  }
 
-  onEmailInput(): void {
-    this.emailAvailable = false;
-    if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
-    this.emailDebounceHandle = setTimeout(() => void this.checkEmail(), VALIDATION_DEBOUNCE_MS);
-  }
-
-  async onEmailBlur(): Promise<void> {
-    if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
-    await this.checkEmail();
-  }
-
-  onUsernameInput(): void {
-    this.usernameAvailable = false;
-    if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
-    this.usernameDebounceHandle = setTimeout(() => void this.checkUsername(), VALIDATION_DEBOUNCE_MS);
-  }
-
-  async onUsernameBlur(): Promise<void> {
-    if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
-    await this.checkUsername();
-  }
-
-  ngOnDestroy(): void {
-    if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
-    if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
-    this.clearAvatarPreview();
-  }
-
-  private async checkEmail(): Promise<void> {
-    const version = ++this.emailCheckVersion;
-    this.emailAvailable = false;
-    const email = this.email.trim();
-
-    const formatError = getEmailFormatError(email);
-    if (formatError) {
-      this.emailError = formatError;
-      return;
+    selectAvatar(avatar: Avatar): void {
+        this.selectedAvatar = avatar;
+        this.clearAvatarFile();
     }
-    this.emailError = null;
 
-    const available = await this.supabaseService.checkEmailAvailable(email);
-    if (version !== this.emailCheckVersion) return;
-    this.emailError = available ? null : AuthMessages.EmailTaken;
-    this.emailAvailable = available;
-  }
-
-  private async checkUsername(): Promise<void> {
-    const version = ++this.usernameCheckVersion;
-    this.usernameAvailable = false;
-    const username = normalizeUsername(this.username);
-
-    this.usernameError = getUsernameFormatError(username);
-    if (this.usernameError) return;
-
-    const available = await this.supabaseService.checkUsernameAvailable(username);
-    if (version !== this.usernameCheckVersion) return;
-    this.usernameError = available ? null : AuthMessages.UsernameTaken;
-    this.usernameAvailable = available;
-  }
-
-  async submit(): Promise<void> {
-    const avatar: AvatarSelection | null = this.avatarFile
-      ? { kind: 'uploaded', file: this.avatarFile }
-      : this.selectedAvatar
-        ? { kind: 'predefined', avatar: this.selectedAvatar.avatar }
-        : null;
-    if (!this.isFormValid || !avatar) return;
-
-    this.isSubmitting = true;
-    this.errorMessage = null;
-
-    try {
-      await this.supabaseService.signUpWithProfile(this.email.trim(), this.password, normalizeUsername(this.username), avatar);
-
-      this.router.navigate(['/login']);
-    } catch (err) {
-      this.errorMessage = (err as Error).message;
-      this.isSubmitting = false;
+    onAvatarFileSelected(file: File): void {
+        this.selectedAvatar = null;
+        this.clearAvatarPreview();
+        this.avatarFile = file;
+        this.avatarPreviewUrl = URL.createObjectURL(file);
     }
-  }
 
-  goToLogin(): void {
-    this.router.navigate(['/login']);
-  }
+    private clearAvatarFile(): void {
+        this.avatarFile = null;
+        this.clearAvatarPreview();
+    }
 
-  goBack(): void {
-    this.router.navigate(['/welcome']);
-  }
+    private clearAvatarPreview(): void {
+        if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
+        this.avatarPreviewUrl = null;
+    }
+
+    get isPasswordFieldValid(): boolean {
+        return !!this.password && isPasswordValid(this.password);
+    }
+
+    get isPasswordFieldInvalid(): boolean {
+        return !!this.password && !isPasswordValid(this.password);
+    }
+
+    togglePasswordVisibility(): void {
+        this.showPassword = !this.showPassword;
+    }
+
+    toggleConfirmPasswordVisibility(): void {
+        this.showConfirmPassword = !this.showConfirmPassword;
+    }
+
+    validateConfirmPassword(): void {
+        if (!this.confirmPassword) {
+            this.confirmPasswordError = null;
+            return;
+        }
+        this.confirmPasswordError = this.confirmPassword === this.password ? null : AuthMessages.PasswordMismatch;
+    }
+
+    onEmailInput(): void {
+        this.emailAvailable = false;
+        if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
+        this.emailDebounceHandle = setTimeout(() => void this.checkEmail(), VALIDATION_DEBOUNCE_MS);
+    }
+
+    async onEmailBlur(): Promise<void> {
+        if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
+        await this.checkEmail();
+    }
+
+    onUsernameInput(): void {
+        this.usernameAvailable = false;
+        if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
+        this.usernameDebounceHandle = setTimeout(() => void this.checkUsername(), VALIDATION_DEBOUNCE_MS);
+    }
+
+    async onUsernameBlur(): Promise<void> {
+        if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
+        await this.checkUsername();
+    }
+
+    ngOnDestroy(): void {
+        if (this.emailDebounceHandle) clearTimeout(this.emailDebounceHandle);
+        if (this.usernameDebounceHandle) clearTimeout(this.usernameDebounceHandle);
+        this.clearAvatarPreview();
+    }
+
+    private async checkEmail(): Promise<void> {
+        const version = ++this.emailCheckVersion;
+        this.emailAvailable = false;
+        const email = this.email.trim();
+
+        const formatError = getEmailFormatError(email);
+        if (formatError) {
+            this.emailError = formatError;
+            return;
+        }
+        this.emailError = null;
+
+        const available = await this.supabaseService.checkEmailAvailable(email);
+        if (version !== this.emailCheckVersion) return;
+        this.emailError = available ? null : AuthMessages.EmailTaken;
+        this.emailAvailable = available;
+    }
+
+    private async checkUsername(): Promise<void> {
+        const version = ++this.usernameCheckVersion;
+        this.usernameAvailable = false;
+        const username = normalizeUsername(this.username);
+
+        this.usernameError = getUsernameFormatError(username);
+        if (this.usernameError) return;
+
+        const available = await this.supabaseService.checkUsernameAvailable(username);
+        if (version !== this.usernameCheckVersion) return;
+        this.usernameError = available ? null : AuthMessages.UsernameTaken;
+        this.usernameAvailable = available;
+    }
+
+    async submit(): Promise<void> {
+        const avatar: AvatarSelection | null = this.avatarFile
+            ? { kind: 'uploaded', file: this.avatarFile }
+            : this.selectedAvatar
+            ? { kind: 'predefined', avatar: this.selectedAvatar.avatar }
+            : null;
+        if (!this.isFormValid || !avatar) return;
+
+        this.isSubmitting = true;
+        this.errorMessage = null;
+
+        try {
+            await this.supabaseService.signUpWithProfile(this.email.trim(), this.password, normalizeUsername(this.username), avatar);
+
+            this.router.navigate(['/login']);
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+            this.isSubmitting = false;
+        }
+    }
+
+    goToLogin(): void {
+        this.router.navigate(['/login']);
+    }
+
+    goBack(): void {
+        this.router.navigate(['/welcome']);
+    }
 }

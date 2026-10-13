@@ -4,6 +4,7 @@ import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/chat/chat_panel.dart';
 import 'package:flutter_application_1/features/chat/chat_service.dart';
+import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_application_1/shared/network/socket_events.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -123,6 +124,9 @@ void main() {
       addTearDown(chat.dispose);
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ChatPanel(
               roomId: 'party-id',

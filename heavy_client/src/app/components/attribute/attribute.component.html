@@ -1,58 +1,69 @@
 <div class="attributes-container">
-  <div class="attributes-bonus">
-    <p>Choisissez votre bonus d'attribut (+2):</p>
+    <div class="attributes-bonus">
+        <p>{{ 'character.chooseBonus' | translate }}</p>
 
-    <label class="attribute-option">
-      <input type="radio" name="bonusPlus2" [value]="attributeEnum.Life" 
-            [checked]="bonusPlus2===attributeEnum.Life" 
-            (change)="onBonusPlus2Change(attributeEnum.Life)">
-      <span class="custom-radio">
-        <mat-icon>favorite</mat-icon> Vie ({{lifeValue}})
-      </span>
-      <span class="tooltip">
-        Points de vie du personnage, détermine combien de dégâts il peut encaisser.
-      </span>
-    </label>
+        <label class="attribute-option">
+            <input
+                type="radio"
+                name="bonusPlus2"
+                [value]="attributeEnum.Life"
+                [checked]="bonusPlus2 === attributeEnum.Life"
+                (change)="onBonusPlus2Change(attributeEnum.Life)"
+            />
+            <span class="custom-radio"> <mat-icon>favorite</mat-icon> {{ 'character.lifeLabel' | translate: { value: lifeValue } }} </span>
+            <span class="tooltip">
+                {{ 'character.lifeDescription' | translate }}
+            </span>
+        </label>
 
-    <label class="attribute-option">
-      <input type="radio" name="bonusPlus2" [value]="attributeEnum.Speed" 
-            [checked]="bonusPlus2===attributeEnum.Speed" 
-            (change)="onBonusPlus2Change(attributeEnum.Speed)">
-      <span class="custom-radio">
-        <mat-icon>bolt</mat-icon> Rapidité ({{speedValue}})
-      </span>
-      <span class="tooltip">
-        Vitesse du personnage, influence le mouvement par tour ainsi que l'ordre des joueurs.
-      </span>
-    </label>
-  </div>
+        <label class="attribute-option">
+            <input
+                type="radio"
+                name="bonusPlus2"
+                [value]="attributeEnum.Speed"
+                [checked]="bonusPlus2 === attributeEnum.Speed"
+                (change)="onBonusPlus2Change(attributeEnum.Speed)"
+            />
+            <span class="custom-radio"> <mat-icon>bolt</mat-icon> {{ 'character.speedLabel' | translate: { value: speedValue } }} </span>
+            <span class="tooltip">
+                {{ 'character.speedDescription' | translate }}
+            </span>
+        </label>
+    </div>
 
-  <div class="attributes-dice">
-    <p>Choisissez votre maitrise en combat (D6):</p>
+    <div class="attributes-dice">
+        <p>{{ 'character.chooseCombat' | translate }}</p>
 
-    <label class="attribute-option">
-      <input type="radio" name="diceBonus" [value]="attributeEnum.Attack" 
-            [checked]="diceBonus===attributeEnum.Attack" 
-            (change)="onDiceBonusChange(attributeEnum.Attack)">
-      <span class="custom-radio">
-        <mat-icon>sports_mma</mat-icon> Attaque ({{attack}} + {{diceAttack}})
-      </span>
-      <span class="tooltip">
-        Force d'attaque, influence les dégâts infligés aux ennemis.
-      </span>
-    </label>
+        <label class="attribute-option">
+            <input
+                type="radio"
+                name="diceBonus"
+                [value]="attributeEnum.Attack"
+                [checked]="diceBonus === attributeEnum.Attack"
+                (change)="onDiceBonusChange(attributeEnum.Attack)"
+            />
+            <span class="custom-radio">
+                <mat-icon>sports_mma</mat-icon> {{ 'character.attackLabel' | translate: { attack: attack, die: diceAttack } }}
+            </span>
+            <span class="tooltip">
+                {{ 'character.attackDescription' | translate }}
+            </span>
+        </label>
 
-    <label class="attribute-option">
-      <input type="radio" name="diceBonus" [value]="attributeEnum.Defense" 
-            [checked]="diceBonus===attributeEnum.Defense" 
-            (change)="onDiceBonusChange(attributeEnum.Defense)">
-      <span class="custom-radio">
-        <mat-icon>shield</mat-icon> Défense ({{defense}} + {{diceDefense}})
-      </span>
-      <span class="tooltip">
-        Capacité à réduire les dégâts et bloquer les attaques.
-      </span>
-    </label>
-  </div>
-
+        <label class="attribute-option">
+            <input
+                type="radio"
+                name="diceBonus"
+                [value]="attributeEnum.Defense"
+                [checked]="diceBonus === attributeEnum.Defense"
+                (change)="onDiceBonusChange(attributeEnum.Defense)"
+            />
+            <span class="custom-radio">
+                <mat-icon>shield</mat-icon> {{ 'character.defenseLabel' | translate: { defense: defense, die: diceDefense } }}
+            </span>
+            <span class="tooltip">
+                {{ 'character.defenseDescription' | translate }}
+            </span>
+        </label>
+    </div>
 </div>

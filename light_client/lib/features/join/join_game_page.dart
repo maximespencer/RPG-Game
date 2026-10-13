@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+import '../../shared/game_mode_label.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../character/character_form_page.dart';
@@ -30,13 +32,15 @@ class _JoinGamePageState extends State<JoinGamePage> {
         if (!mounted) return;
         setState(() {
           _games = games;
-          _alertMessage = games.isEmpty ? 'Aucune partie disponible' : null;
+          _alertMessage = games.isEmpty
+              ? AppLocalizations.of(context).noGamesAvailable
+              : null;
         });
       },
       onError: (Object error) {
         if (mounted) {
           setState(
-            () => _alertMessage = 'Impossible de récupérer les parties.',
+            () => _alertMessage = AppLocalizations.of(context).gamesFetchError,
           );
         }
       },
@@ -54,7 +58,7 @@ class _JoinGamePageState extends State<JoinGamePage> {
   @override
   Widget build(BuildContext context) {
     return GameSelectionScaffold(
-      title: 'JOINDRE UNE PARTIE',
+      title: AppLocalizations.of(context).joinTitle,
       alertMessage: _alertMessage,
       child: AvailableGamesList(games: _games, onJoin: _openCharacterForm),
     );
@@ -161,7 +165,7 @@ class _GameHeader extends StatelessWidget {
                 ),
               ),
               Text(
-                'Organisateur',
+                AppLocalizations.of(context).organizerLabel,
                 style: GoogleFonts.spaceMono(
                   color: AppTheme.textMuted,
                   fontSize: 14,
@@ -198,7 +202,8 @@ class _GameBody extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'Joueurs : ${game.playerCount} / ${game.maxPlayers}',
+              AppLocalizations.of(context)
+                  .playersCountLabel(game.playerCount, game.maxPlayers),
               style: GoogleFonts.spaceMono(
                 color: Colors.black,
                 fontWeight: FontWeight.w700,
@@ -262,7 +267,7 @@ class _GameMode extends StatelessWidget {
         border: Border(top: BorderSide(color: Colors.black, width: 3)),
       ),
       child: Text(
-        mode.toUpperCase(),
+        gameModeLabel(context, mode).toUpperCase(),
         style: GoogleFonts.spaceMono(
           color: AppTheme.textMuted,
           fontSize: 20,
@@ -296,7 +301,10 @@ class _GameFooter extends StatelessWidget {
           side: const BorderSide(color: Colors.black, width: 3),
           shape: const RoundedRectangleBorder(),
         ),
-        child: Text('Joindre', style: GoogleFonts.spaceMono()),
+        child: Text(
+          AppLocalizations.of(context).joinButton,
+          style: GoogleFonts.spaceMono(),
+        ),
       ),
     );
   }

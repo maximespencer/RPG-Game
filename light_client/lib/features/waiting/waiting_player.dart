@@ -8,7 +8,8 @@ class WaitingPlayer {
   });
 
   factory WaitingPlayer.fromJson(Map<String, dynamic> json) {
-    final character = (json['character'] as Map?)?.cast<String, dynamic>() ?? {};
+    final character =
+        (json['character'] as Map?)?.cast<String, dynamic>() ?? {};
     final avatar =
         (character['avatarSelected'] as Map?)?.cast<String, dynamic>() ?? {};
     final serverPath = avatar['avatar'] as String? ?? '';

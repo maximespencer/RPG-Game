@@ -8,213 +8,208 @@ import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
 import { MapState } from '@common/enums/map-state.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
+import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
 import { MapComponent } from './map.component';
 
 describe('MapComponent', () => {
-  let component: MapComponent;
-  let fixture: ComponentFixture<MapComponent>;
-  let mapStorageService: jasmine.SpyObj<MapStorageService>;
-  let router: jasmine.SpyObj<Router>;
-  let alertServiceSpy: jasmine.SpyObj<AlertService>;
+    let component: MapComponent;
+    let fixture: ComponentFixture<MapComponent>;
+    let mapStorageService: jasmine.SpyObj<MapStorageService>;
+    let router: jasmine.SpyObj<Router>;
+    let alertServiceSpy: jasmine.SpyObj<AlertService>;
 
-  let mockAlertMessageSubject: Subject<AlertMessage | null>;
-  let mockAlertTypeSubject: Subject<AlertType>;
+    let mockAlertMessageSubject: Subject<AlertMessage | null>;
+    let mockAlertTypeSubject: Subject<AlertType>;
 
-  beforeEach(async () => {
-    const mapStorageSpy = jasmine.createSpyObj('MapStorageService', ['fetchMap']);
-    const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+    beforeEach(async () => {
+        const mapStorageSpy = jasmine.createSpyObj('MapStorageService', ['fetchMap']);
+        const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
 
-    mockAlertMessageSubject = new Subject<AlertMessage | null>();
-    mockAlertTypeSubject = new Subject<AlertType>();
+        mockAlertMessageSubject = new Subject<AlertMessage | null>();
+        mockAlertTypeSubject = new Subject<AlertType>();
 
-    alertServiceSpy = jasmine.createSpyObj(
-      'AlertService',
-      ['showAlert'],
-      {
-        alertMessage$: mockAlertMessageSubject.asObservable(),
-        alertType$: mockAlertTypeSubject.asObservable(),
-      }
+        alertServiceSpy = jasmine.createSpyObj('AlertService', ['showAlert'], {
+            alertMessage$: mockAlertMessageSubject.asObservable(),
+            alertType$: mockAlertTypeSubject.asObservable(),
+        });
 
-    );
+        alertServiceSpy.showAlert.and.callFake((message: AlertMessage, type: AlertType) => {
+            mockAlertMessageSubject.next(message);
+            mockAlertTypeSubject.next(type);
+        });
 
-    alertServiceSpy.showAlert.and.callFake((message: AlertMessage, type: AlertType) => {
-      mockAlertMessageSubject.next(message);
-      mockAlertTypeSubject.next(type);
+        await TestBed.configureTestingModule({
+            imports: [MapComponent],
+            providers: [
+                provideTranslateService(),
+                { provide: MapStorageService, useValue: mapStorageSpy },
+                { provide: Router, useValue: routerSpy },
+                { provide: AlertService, useValue: alertServiceSpy },
+                provideNoopAnimations(),
+            ],
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(MapComponent);
+        component = fixture.componentInstance;
+        component.map = mockMaps[0];
+
+        mapStorageService = TestBed.inject(MapStorageService) as jasmine.SpyObj<MapStorageService>;
+        router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+
+        fixture.detectChanges();
     });
 
+    it('should create the component', () => {
+        expect(component).toBeTruthy();
+    });
 
-    await TestBed.configureTestingModule({
-      imports: [MapComponent],
-      providers: [
-        { provide: MapStorageService, useValue: mapStorageSpy },
-        { provide: Router, useValue: routerSpy },
-        { provide: AlertService, useValue: alertServiceSpy },
-        provideNoopAnimations(),
-      ]
-    }).compileComponents();
+    it('should initialize showDialog to false', () => {
+        expect(component.showDialog).toBeFalse();
+    });
 
-    fixture = TestBed.createComponent(MapComponent);
-    component = fixture.componentInstance;
-    component.map = mockMaps[0];
+    it('should display map information correctly', () => {
+        const name = fixture.debugElement.query(By.css('.name')).nativeElement;
+        const size = fixture.debugElement.query(By.css('.size')).nativeElement;
+        const mode = fixture.debugElement.query(By.css('.mode')).nativeElement;
+        const date = fixture.debugElement.query(By.css('.modification-date')).nativeElement;
 
-    mapStorageService = TestBed.inject(MapStorageService) as jasmine.SpyObj<MapStorageService>;
-    router = TestBed.inject(Router) as jasmine.SpyObj<Router>;
+        expect(name.textContent).toContain(component.map.name);
+        expect(size.textContent).toContain(component.map.size);
+        expect(mode.textContent).toContain('editor.gameTypeClassic');
 
-    fixture.detectChanges();
-  });
+        expect(date.textContent.trim()).toBe('creation.lastModified');
+    });
 
-  it('should create the component', () => {
-    expect(component).toBeTruthy();
-  });
+    it('should show a state selector to the owner', () => {
+        component.map = { ...mockMaps[1], ownerUsername: 'alice' };
+        component.isOwner = true;
+        fixture.detectChanges();
 
-  it('should initialize showDialog to false', () => {
-    expect(component.showDialog).toBeFalse();
-  });
+        expect(fixture.nativeElement.querySelector('mat-select.state-select')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('app-map-state-badge')).toBeNull();
+    });
 
-  it('should display map information correctly', () => {
-    const name = fixture.debugElement.query(By.css('.name')).nativeElement;
-    const size = fixture.debugElement.query(By.css('.size')).nativeElement;
-    const mode = fixture.debugElement.query(By.css('.mode')).nativeElement;
-    const date = fixture.debugElement.query(By.css('.modification-date')).nativeElement;
+    it('should show a read-only state badge to anyone else', () => {
+        component.map = { ...mockMaps[3], ownerUsername: 'bob' };
+        component.isOwner = false;
+        fixture.detectChanges();
 
-    expect(name.textContent).toContain(component.map.name);
-    expect(size.textContent).toContain(component.map.size);
-    expect(mode.textContent).toContain(component.map.mode);
+        expect(fixture.nativeElement.querySelector('mat-select.state-select')).toBeNull();
+        expect(fixture.nativeElement.querySelector('app-map-state-badge').textContent).toContain('mapState.public');
+    });
 
-    const expectedDate = `Modifié le ${component.map.lastModified}`;
-    expect(date.textContent.trim()).toBe(expectedDate);
-  });
+    it('should show the owner username (3.6.2.22)', () => {
+        component.map = { ...mockMaps[1], ownerUsername: 'alice' };
+        fixture.detectChanges();
 
-  it('should show a state selector to the owner', () => {
-    component.map = { ...mockMaps[1], ownerUsername: 'alice' };
-    component.isOwner = true;
-    fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.owner').textContent).toContain('alice');
+    });
 
-    expect(fixture.nativeElement.querySelector('mat-select.state-select')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('app-map-state-badge')).toBeNull();
-  });
+    it('should show a dash for an ownerless map', () => {
+        component.map = { ...mockMaps[0], ownerUsername: null };
+        fixture.detectChanges();
 
-  it('should show a read-only state badge to anyone else', () => {
-    component.map = { ...mockMaps[3], ownerUsername: 'bob' };
-    component.isOwner = false;
-    fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.owner').textContent).toContain('—');
+    });
 
-    expect(fixture.nativeElement.querySelector('mat-select.state-select')).toBeNull();
-    expect(fixture.nativeElement.querySelector('app-map-state-badge').textContent).toContain('Public');
-  });
+    it('should emit stateChange only when the state actually changes', () => {
+        component.map = mockMaps[1]; // private
+        const emitted: { id: string; state: MapState }[] = [];
+        component.stateChange.subscribe((change) => emitted.push(change));
 
-  it('should show the owner username (3.6.2.22)', () => {
-    component.map = { ...mockMaps[1], ownerUsername: 'alice' };
-    fixture.detectChanges();
+        component.onStateSelected(MapState.Private);
+        component.onStateSelected(MapState.Shared);
 
-    expect(fixture.nativeElement.querySelector('.owner').textContent).toContain('alice');
-  });
+        expect(emitted).toEqual([{ id: '2', state: MapState.Shared }]);
+    });
 
-  it('should show a dash for an ownerless map', () => {
-    component.map = { ...mockMaps[0], ownerUsername: null };
-    fixture.detectChanges();
+    it('should offer duplication on a public map, owned or not (3.6.1.15)', () => {
+        component.map = mockMaps[0]; // public, ownerless
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.duplicate-button')).not.toBeNull();
 
-    expect(fixture.nativeElement.querySelector('.owner').textContent).toContain('—');
-  });
+        component.map = mockMaps[3]; // public, someone else's
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.duplicate-button')).not.toBeNull();
+    });
 
-  it('should emit stateChange only when the state actually changes', () => {
-    component.map = mockMaps[1]; // private
-    const emitted: { id: string; state: MapState }[] = [];
-    component.stateChange.subscribe((change) => emitted.push(change));
+    it('should not offer duplication on a private or privé-partagé map', () => {
+        component.isOwner = true;
+        component.map = mockMaps[1]; // private
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.duplicate-button')).toBeNull();
 
-    component.onStateSelected(MapState.Private);
-    component.onStateSelected(MapState.Shared);
+        component.map = mockMaps[2]; // shared
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.duplicate-button')).toBeNull();
+    });
 
-    expect(emitted).toEqual([{ id: '2', state: MapState.Shared }]);
-  });
+    it('should emit duplicate with the map id when the button is clicked', () => {
+        component.map = mockMaps[0];
+        fixture.detectChanges();
+        spyOn(component.duplicate, 'emit');
 
-  it('should offer duplication on a public map, owned or not (3.6.1.15)', () => {
-    component.map = mockMaps[0]; // public, ownerless
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.duplicate-button')).not.toBeNull();
+        fixture.nativeElement.querySelector('.duplicate-button').click();
 
-    component.map = mockMaps[3]; // public, someone else's
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.duplicate-button')).not.toBeNull();
-  });
+        expect(component.duplicate.emit).toHaveBeenCalledWith(mockMaps[0]._id);
+    });
 
-  it('should not offer duplication on a private or privé-partagé map', () => {
-    component.isOwner = true;
-    component.map = mockMaps[1]; // private
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.duplicate-button')).toBeNull();
+    it('should open destructive dialog on delete', () => {
+        const deleteButton = fixture.debugElement.query(By.css('.delete-button'));
+        deleteButton.nativeElement.click();
+        fixture.detectChanges();
 
-    component.map = mockMaps[2]; // shared
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.duplicate-button')).toBeNull();
-  });
+        expect(component.showDialog).toBeTrue();
+        const dialog = fixture.debugElement.query(By.css('app-destructive-dialog'));
+        expect(dialog).toBeTruthy();
+    });
 
-  it('should emit duplicate with the map id when the button is clicked', () => {
-    component.map = mockMaps[0];
-    fixture.detectChanges();
-    spyOn(component.duplicate, 'emit');
+    it('should emit delete and close dialog on confirm', () => {
+        spyOn(component.delete, 'emit');
+        component.showDialog = true;
 
-    fixture.nativeElement.querySelector('.duplicate-button').click();
+        component.handleDialogOk();
+        fixture.detectChanges();
 
-    expect(component.duplicate.emit).toHaveBeenCalledWith(mockMaps[0]._id);
-  });
+        expect(component.showDialog).toBeFalse();
+        expect(component.delete.emit).toHaveBeenCalledWith(component.map._id);
+    });
 
-  it('should open destructive dialog on delete', () => {
-    const deleteButton = fixture.debugElement.query(By.css('.delete-button'));
-    deleteButton.nativeElement.click();
-    fixture.detectChanges();
+    it('should close dialog without emitting delete on cancel', () => {
+        spyOn(component.delete, 'emit');
+        component.showDialog = true;
 
-    expect(component.showDialog).toBeTrue();
-    const dialog = fixture.debugElement.query(By.css('app-destructive-dialog'));
-    expect(dialog).toBeTruthy();
-  });
+        component.handleDialogCancel();
+        fixture.detectChanges();
 
-  it('should emit delete and close dialog on confirm', () => {
-    spyOn(component.delete, 'emit');
-    component.showDialog = true;
+        expect(component.showDialog).toBeFalse();
+        expect(component.delete.emit).not.toHaveBeenCalled();
+    });
 
-    component.handleDialogOk();
-    fixture.detectChanges();
+    it('should display map description in tooltip', () => {
+        const tooltip = fixture.debugElement.query(By.css('.tooltip')).nativeElement;
+        expect(tooltip.textContent.trim()).toBe(component.map.description);
+    });
 
-    expect(component.showDialog).toBeFalse();
-    expect(component.delete.emit).toHaveBeenCalledWith(component.map._id);
-  });
+    // --- Tests for onMapClick
 
-  it('should close dialog without emitting delete on cancel', () => {
-    spyOn(component.delete, 'emit');
-    component.showDialog = true;
+    it('should navigate to edition page on successful map click', () => {
+        mapStorageService.fetchMap.and.returnValue(of(component.map));
+        component.onMapClick();
 
-    component.handleDialogCancel();
-    fixture.detectChanges();
+        expect(mapStorageService.fetchMap).toHaveBeenCalledWith(component.map._id);
+        expect(router.navigate).toHaveBeenCalledWith([`/edition/${component.map._id}`]);
+    });
 
-    expect(component.showDialog).toBeFalse();
-    expect(component.delete.emit).not.toHaveBeenCalled();
-  });
+    it('should show alert when map click fails', fakeAsync(() => {
+        mapStorageService.fetchMap.and.returnValue(throwError(() => new Error('Not found')));
 
-  it('should display map description in tooltip', () => {
-    const tooltip = fixture.debugElement.query(By.css('.tooltip')).nativeElement;
-    expect(tooltip.textContent.trim()).toBe(component.map.description);
-  });
+        component.onMapClick();
+        tick();
 
-  // --- Tests for onMapClick
-
-  it('should navigate to edition page on successful map click', () => {
-    mapStorageService.fetchMap.and.returnValue(of(component.map));
-    component.onMapClick();
-
-    expect(mapStorageService.fetchMap).toHaveBeenCalledWith(component.map._id);
-    expect(router.navigate).toHaveBeenCalledWith([`/edition/${component.map._id}`]);
-  });
-
-  it('should show alert when map click fails', fakeAsync(() => {
-    mapStorageService.fetchMap.and.returnValue(throwError(() => new Error('Not found')));
-
-    component.onMapClick();
-    tick();
-
-    expect(component.alertMessage).toBe(AlertMessage.MapNotFound);
-    expect(component.alertType).toBe(AlertType.Error);
-    expect(alertServiceSpy.showAlert).toHaveBeenCalledWith(AlertMessage.MapNotFound, AlertType.Error);
-  }));
+        expect(component.alertMessage).toBe(AlertMessage.MapNotFound);
+        expect(component.alertType).toBe(AlertType.Error);
+        expect(alertServiceSpy.showAlert).toHaveBeenCalledWith(AlertMessage.MapNotFound, AlertType.Error);
+    }));
 });

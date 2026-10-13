@@ -1,18 +1,16 @@
 <div class="dialog-backdrop" (click)="onCancel()">
-  <div class="dialog-box" appModal aria-labelledby="delete-account-title" (modalEscape)="onCancel()" (click)="$event.stopPropagation()">
-    <h2 id="delete-account-title">Supprimer votre compte</h2>
-    <p>
-      Cette action est <strong>irréversible</strong>. Vous perdrez l'accès à vos données, serez retiré de vos
-      listes d'amis, et votre pseudonyme sera remplacé par « [supprimé] » dans l'historique conservé.
-    </p>
-    <p class="confirm-instructions">
-      Pour confirmer, tapez <strong>{{ confirmationKeyword }}</strong> ci-dessous :
-    </p>
-    <input type="text" class="confirm-input" [(ngModel)]="typedValue" [attr.placeholder]="confirmationKeyword" (keydown.enter)="onConfirm()" />
+    <div class="dialog-box" appModal aria-labelledby="delete-account-title" (modalEscape)="onCancel()" (click)="$event.stopPropagation()">
+        <h2 id="delete-account-title">{{ 'account.deleteTitle' | translate }}</h2>
+        <p [innerHTML]="'account.deleteWarning' | translate"></p>
+        <p class="confirm-instructions">
+            {{ 'account.deleteConfirmInstructions' | translate }} <strong>{{ confirmationKeyword }}</strong>
+            {{ 'account.deleteConfirmInstructionsSuffix' | translate }}
+        </p>
+        <input type="text" class="confirm-input" [(ngModel)]="typedValue" [attr.placeholder]="confirmationKeyword" (keydown.enter)="onConfirm()" />
 
-    <div class="dialog-actions">
-      <button (click)="onCancel()">Annuler</button>
-      <button (click)="onConfirm()" [disabled]="isConfirmDisabled">Supprimer définitivement</button>
+        <div class="dialog-actions">
+            <button (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
+            <button (click)="onConfirm()" [disabled]="isConfirmDisabled">{{ 'account.deletePermanently' | translate }}</button>
+        </div>
     </div>
-  </div>
 </div>

@@ -1,10 +1,12 @@
 .popup-backdrop {
     position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
     background: rgba(0, 0, 0, 0.5);
-    display: flex; 
-    align-items: center; 
+    display: flex;
+    align-items: center;
     justify-content: center;
     z-index: 1000;
 }
@@ -22,7 +24,7 @@
     flex-direction: column;
     justify-content: space-between;
 
-    overflow: hidden !important; 
+    overflow: hidden !important;
     margin: 1.5%;
     padding-bottom: 5%;
 }
@@ -55,7 +57,7 @@ h2 {
     transition: all 0.3s ease;
     cursor: pointer;
 
-     &:hover {
+    &:hover {
         translate: 1.5px 1.5px;
         box-shadow: 1.5px 1.5px 0 var(--black);
         background: var(--white);
@@ -65,7 +67,6 @@ h2 {
         translate: 1.5px 1.5px;
         box-shadow: 1.5px 1.5px 0 var(--black);
         background-color: var(--mid-blue);
-
     }
 }
 
@@ -90,16 +91,15 @@ h2 {
         box-shadow: 1.5px 1.5px 0 var(--black);
         background: var(--white);
     }
-
 }
 
 .inactive-button {
     cursor: not-allowed;
     opacity: 0.5;
     pointer-events: none;
-    color: gray
+    color: gray;
 }
 
 ::ng-deep .multiline-tooltip {
-  white-space: pre-line;
+    white-space: pre-line;
 }
