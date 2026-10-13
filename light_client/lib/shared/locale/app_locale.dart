@@ -30,7 +30,7 @@ enum AppLanguageOption {
 /// Once signed in, the account's `profiles.language` becomes the source of
 /// truth (AuthState adopts it on login, mirroring the theme's cross-client
 /// sync) and a later change is persisted both locally and on the account —
-/// see AuthState.updateLanguage and SettingsPage.
+/// see AuthState.updateLanguage and AccountPage.
 class AppLocale extends ChangeNotifier {
   AppLocale({SharedPreferencesAsync? preferences})
     : _injectedPreferences = preferences;

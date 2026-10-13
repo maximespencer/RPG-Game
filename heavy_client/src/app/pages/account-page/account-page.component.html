@@ -58,7 +58,15 @@
         <section class="account-section">
             <h2>{{ 'common.username' | translate }}</h2>
             <div class="input-section">
-                <input type="text" maxlength="15" appNoWhitespace [(ngModel)]="editUsername" (blur)="onUsernameBlur()" />
+                <input
+                    type="text"
+                    maxlength="15"
+                    appNoWhitespace
+                    [(ngModel)]="editUsername"
+                    (ngModelChange)="onUsernameInput()"
+                    (blur)="onUsernameBlur()"
+                    (keyup.enter)="saveUsername()"
+                />
                 @if (usernameError) {
                 <p class="field-error">{{ usernameError | translate }}</p>
                 }
@@ -92,6 +100,7 @@
                         autocomplete="new-password"
                         [(ngModel)]="newPassword"
                         (ngModelChange)="validateConfirmPassword()"
+                        (keyup.enter)="savePassword()"
                     />
                     @if (isNewPasswordFieldValid) {
                     <svg
@@ -175,6 +184,7 @@
                         autocomplete="new-password"
                         [(ngModel)]="confirmPassword"
                         (ngModelChange)="validateConfirmPassword()"
+                        (keyup.enter)="savePassword()"
                     />
                     @if (confirmPassword && !confirmPasswordError) {
                     <svg
