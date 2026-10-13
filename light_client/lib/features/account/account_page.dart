@@ -801,44 +801,105 @@ class _AccountManagementTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OutlinedButton.icon(
-          key: const ValueKey('account-logout-button'),
+        // Mirrors heavy's .logout-section: just a centered button, no box.
+        _RetroButton(
+          buttonKey: const ValueKey('account-logout-button'),
           onPressed: () => onLogout(),
-          icon: const Icon(Icons.exit_to_app),
-          label: Text(l10n.logoutTooltip),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0x66636463), width: 2),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-          ),
+          label: l10n.logoutTooltip,
+          color: AppTheme.midBlue,
         ),
         const SizedBox(height: 32),
-        _SectionLabel(l10n.dangerZoneLabel),
-        Text(
-          l10n.deleteAccountWarningMessage,
-          style: const TextStyle(color: AuthVisuals.gray),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          key: const ValueKey('account-delete-button'),
-          onPressed: isDeleting ? null : onDeleteAccount,
-          icon: isDeleting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.delete_forever),
-          label: Text(l10n.deleteAccountButton),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AuthVisuals.pink,
-            side: const BorderSide(color: AuthVisuals.pink, width: 2),
-            padding: const EdgeInsets.symmetric(vertical: 14),
+        // Mirrors heavy's .danger-zone: a pink-bordered box (no fill, no
+        // shadow) with everything inside centered.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            border: Border.all(color: AuthVisuals.pink, width: 3),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Column(
+            children: [
+              Text(
+                l10n.dangerZoneLabel,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AuthVisuals.pink,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.deleteAccountWarningMessage,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 16),
+              _RetroButton(
+                buttonKey: const ValueKey('account-delete-button'),
+                onPressed: isDeleting ? null : onDeleteAccount,
+                label: l10n.deleteAccountButton,
+                color: AuthVisuals.pink,
+              ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Mirrors heavy's .logout-button / .delete-button: a flat colored block
+/// with a hard offset shadow and sharp corners, centered on its own line
+/// (unlike [_SaveButton], which sits left-aligned next to its field).
+class _RetroButton extends StatelessWidget {
+  const _RetroButton({
+    required this.buttonKey,
+    required this.onPressed,
+    required this.label,
+    required this.color,
+  });
+
+  final Key buttonKey;
+  final VoidCallback? onPressed;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Center(
+      child: Opacity(
+        opacity: enabled ? 1 : 0.5,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+          ),
+          child: ElevatedButton(
+            key: buttonKey,
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: color,
+              disabledForegroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(0, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: const RoundedRectangleBorder(
+                side: BorderSide(color: Colors.black, width: 3),
+              ),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            child: Text(label),
+          ),
+        ),
+      ),
     );
   }
 }
