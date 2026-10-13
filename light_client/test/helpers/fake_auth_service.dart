@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_application_1/features/auth/auth_service.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
@@ -26,14 +27,29 @@ class FakeAuthService implements AuthService {
   Future<bool> Function(String)? onEmailCheck;
   Future<bool> Function(String)? onUsernameCheck;
   Future<void> Function(String)? onUpdateTheme;
+  Future<void> Function(String)? onUpdateLanguage;
+  Future<void> Function(String)? onUpdateUsername;
+  Future<AvatarUpdateResult> Function(String)? onUpdateAvatarPredefined;
+  Future<AvatarUpdateResult> Function(Uint8List)? onUpdateAvatarUploaded;
+  Future<void> Function(String)? onUpdatePassword;
+  Future<void> Function()? onDeleteAccount;
   int registerCalls = 0;
   Map<String, Object?>? registrationFields;
   int loginCalls = 0;
   int logoutCalls = 0;
   int updateThemeCalls = 0;
+  int updateLanguageCalls = 0;
+  int updateUsernameCalls = 0;
+  int updateAvatarCalls = 0;
+  int updatePasswordCalls = 0;
+  int deleteAccountCalls = 0;
   String? lastIdentifier;
   String? lastPassword;
   String? lastTheme;
+  String? lastLanguage;
+  String? lastUsername;
+  String? lastNewPassword;
+  String? lastPreviousCustomAvatarPath;
 
   @override
   Stream<void> get signedOut => events.stream;
@@ -97,6 +113,62 @@ class FakeAuthService implements AuthService {
     updateThemeCalls++;
     lastTheme = theme;
     if (onUpdateTheme != null) await onUpdateTheme!(theme);
+  }
+
+  @override
+  Future<void> updateLanguage(String language) async {
+    updateLanguageCalls++;
+    lastLanguage = language;
+    if (onUpdateLanguage != null) await onUpdateLanguage!(language);
+  }
+
+  @override
+  Future<void> updateUsername(String username) async {
+    updateUsernameCalls++;
+    lastUsername = username;
+    if (onUpdateUsername != null) await onUpdateUsername!(username);
+  }
+
+  @override
+  Future<AvatarUpdateResult> updateAvatarPredefined(
+    String avatarPath, {
+    String? previousCustomAvatarPath,
+  }) async {
+    updateAvatarCalls++;
+    lastPreviousCustomAvatarPath = previousCustomAvatarPath;
+    return onUpdateAvatarPredefined != null
+        ? await onUpdateAvatarPredefined!(avatarPath)
+        : (avatar: avatarPath, customAvatarPath: null, customAvatarUrl: null);
+  }
+
+  @override
+  Future<AvatarUpdateResult> updateAvatarUploaded(
+    Uint8List bytes, {
+    String? previousCustomAvatarPath,
+  }) async {
+    updateAvatarCalls++;
+    lastPreviousCustomAvatarPath = previousCustomAvatarPath;
+    return onUpdateAvatarUploaded != null
+        ? await onUpdateAvatarUploaded!(bytes)
+        : (
+            avatar: null,
+            customAvatarPath: 'test-user-id/avatar-uploaded.jpg',
+            customAvatarUrl: 'https://storage.example.test/avatar-uploaded.jpg',
+          );
+  }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    updatePasswordCalls++;
+    lastNewPassword = newPassword;
+    if (onUpdatePassword != null) await onUpdatePassword!(newPassword);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    deleteAccountCalls++;
+    if (onDeleteAccount != null) await onDeleteAccount!();
+    events.add(null);
   }
 
   @override

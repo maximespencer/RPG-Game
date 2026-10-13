@@ -1,0 +1,772 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../l10n/generated/app_localizations.dart';
+import '../../shared/locale/app_locale.dart';
+import '../../shared/locale/app_locale_scope.dart';
+import '../../shared/theme/app_palette.dart';
+import '../../shared/theme/app_theme.dart';
+import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
+import '../auth/auth_avatar_picker.dart';
+import '../auth/auth_field_status.dart';
+import '../auth/auth_password_rules.dart';
+import '../auth/auth_scope.dart';
+import '../auth/auth_visuals.dart';
+import '../auth/avatar_selection.dart';
+import '../auth/registration_rules.dart';
+import '../auth/user_profile.dart';
+import 'delete_account_dialog.dart';
+
+/// Which section of [AccountPage] opens first. Mirrors the heavy client's
+/// AccountTab: the username/avatar leads here on Profile, the settings gear
+/// on Preferences.
+enum AccountTab { profile, security, preferences, account }
+
+/// Replicates the heavy client's /account page: a single tabbed page for
+/// profile, security, preferences (theme/language) and account management
+/// (logout, delete account), reached from the home page's username or gear
+/// icon.
+class AccountPage extends StatefulWidget {
+  const AccountPage({this.initialTab = AccountTab.profile, super.key});
+
+  final AccountTab initialTab;
+
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> {
+  late AccountTab _activeTab = widget.initialTab;
+  bool _prefilled = false;
+
+  final _username = TextEditingController();
+  Timer? _usernameTimer;
+  int _usernameCheckVersion = 0;
+  FieldStatus? _usernameFeedback;
+  bool _usernameAvailable = false;
+  bool _savingUsername = false;
+
+  AvatarSelection? _pendingAvatar;
+  bool _savingAvatar = false;
+
+  final _newPassword = TextEditingController();
+  final _confirmNewPassword = TextEditingController();
+  bool _showNewPassword = false;
+  bool _showConfirmNewPassword = false;
+  bool _savingPassword = false;
+
+  bool _isDeleting = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_prefilled) {
+      _prefilled = true;
+      final user = AuthScope.of(context).user;
+      if (user != null) {
+        _username.text = user.username;
+        _usernameAvailable = true;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _usernameTimer?.cancel();
+    _username.dispose();
+    _newPassword.dispose();
+    _confirmNewPassword.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(AccountTab tab) => setState(() => _activeTab = tab);
+
+  Future<void> _showResult(bool success) => showPixelAlert(
+    context,
+    message: success
+        ? AppLocalizations.of(context).profileUpdateSuccessMessage
+        : AppLocalizations.of(context).errorGeneric,
+    type: success ? PixelAlertType.success : PixelAlertType.error,
+  );
+
+  void _onUsernameChanged(String value) {
+    final l10n = AppLocalizations.of(context);
+    final user = AuthScope.of(context).user;
+    _usernameTimer?.cancel();
+    setState(() => _usernameFeedback = null);
+    if (user != null && value == user.username) {
+      setState(() => _usernameAvailable = true);
+      return;
+    }
+    setState(() => _usernameAvailable = false);
+    if (value.isEmpty) return;
+    if (!RegistrationRules.isUsernameValid(value)) {
+      setState(
+        () => _usernameFeedback = FieldStatus.invalid(
+          l10n.invalidUsernameFeedback,
+        ),
+      );
+      return;
+    }
+    final version = ++_usernameCheckVersion;
+    _usernameTimer = Timer(
+      const Duration(milliseconds: 400),
+      () => _checkUsername(value, version),
+    );
+  }
+
+  Future<void> _checkUsername(String value, int version) async {
+    final auth = AuthScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    try {
+      final available = await auth.checkUsernameAvailable(value);
+      if (!mounted || version != _usernameCheckVersion) return;
+      setState(() {
+        _usernameAvailable = available;
+        _usernameFeedback = available
+            ? FieldStatus.valid(l10n.usernameAvailableFeedback)
+            : FieldStatus.invalid(l10n.usernameTakenFeedback);
+      });
+    } catch (_) {
+      if (!mounted || version != _usernameCheckVersion) return;
+      setState(() {
+        _usernameAvailable = false;
+        _usernameFeedback = FieldStatus.unknown(l10n.checkUnavailableFeedback);
+      });
+    }
+  }
+
+  bool get _isUsernameSaveDisabled {
+    final user = AuthScope.of(context).user;
+    if (user == null) return true;
+    return _savingUsername ||
+        !_usernameAvailable ||
+        _username.text == user.username;
+  }
+
+  Future<void> _saveUsername() async {
+    if (_isUsernameSaveDisabled) return;
+    setState(() => _savingUsername = true);
+    final ok = await AuthScope.of(context).updateUsername(_username.text);
+    if (!mounted) return;
+    setState(() => _savingUsername = false);
+    await _showResult(ok);
+  }
+
+  bool get _isAvatarSaveDisabled {
+    final pending = _pendingAvatar;
+    final user = AuthScope.of(context).user;
+    if (pending == null || user == null || _savingAvatar) return true;
+    return switch (pending) {
+      PredefinedAvatar(:final path) =>
+        path == user.avatar && user.customAvatarPath == null,
+      CapturedAvatar() => false,
+    };
+  }
+
+  Future<void> _saveAvatar() async {
+    final pending = _pendingAvatar;
+    if (pending == null || _isAvatarSaveDisabled) return;
+    setState(() => _savingAvatar = true);
+    final ok = await AuthScope.of(context).updateAvatar(pending);
+    if (!mounted) return;
+    setState(() {
+      _savingAvatar = false;
+      if (ok) _pendingAvatar = null;
+    });
+    await _showResult(ok);
+  }
+
+  bool get _isNewPasswordValid =>
+      RegistrationRules.isPasswordValid(_newPassword.text);
+
+  bool get _isPasswordSaveDisabled =>
+      _savingPassword ||
+      !_isNewPasswordValid ||
+      _confirmNewPassword.text != _newPassword.text;
+
+  Future<void> _savePassword() async {
+    if (_isPasswordSaveDisabled) return;
+    setState(() => _savingPassword = true);
+    final ok = await AuthScope.of(context).updatePassword(_newPassword.text);
+    if (!mounted) return;
+    setState(() {
+      _savingPassword = false;
+      if (ok) {
+        _newPassword.clear();
+        _confirmNewPassword.clear();
+      }
+    });
+    await _showResult(ok);
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDeleteAccountDialog(context);
+    if (!confirmed || !mounted) return;
+    setState(() => _isDeleting = true);
+    final ok = await AuthScope.of(context).deleteAccount();
+    if (!mounted) return;
+    setState(() => _isDeleting = false);
+    // On success, AuthState has already reset the whole navigation stack
+    // back to the welcome page (see AuthState.deleteAccount) - this page is
+    // gone by the time we would show anything here. Only a failure is ours
+    // to report.
+    if (!ok) await _showResult(false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final auth = AuthScope.of(context);
+    return GameSelectionScaffold(
+      title: l10n.accountTitle,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Column(
+            children: [
+              _TabStrip(active: _activeTab, onSelected: _selectTab),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: switch (_activeTab) {
+                    AccountTab.profile => _ProfileTab(
+                      usernameController: _username,
+                      usernameFeedback: _usernameFeedback,
+                      onUsernameChanged: _onUsernameChanged,
+                      isUsernameSaveDisabled: _isUsernameSaveDisabled,
+                      onSaveUsername: _saveUsername,
+                      pendingAvatar: _pendingAvatar,
+                      onAvatarChanged: (value) =>
+                          setState(() => _pendingAvatar = value),
+                      isAvatarSaveDisabled: _isAvatarSaveDisabled,
+                      onSaveAvatar: _saveAvatar,
+                    ),
+                    AccountTab.security => _SecurityTab(
+                      newPasswordController: _newPassword,
+                      confirmPasswordController: _confirmNewPassword,
+                      showNewPassword: _showNewPassword,
+                      showConfirmPassword: _showConfirmNewPassword,
+                      onToggleShowNewPassword: () =>
+                          setState(() => _showNewPassword = !_showNewPassword),
+                      onToggleShowConfirmPassword: () => setState(
+                        () =>
+                            _showConfirmNewPassword = !_showConfirmNewPassword,
+                      ),
+                      onChanged: () => setState(() {}),
+                      isSaveDisabled: _isPasswordSaveDisabled,
+                      onSave: _savePassword,
+                    ),
+                    AccountTab.preferences => _PreferencesTab(
+                      onShowResult: _showResult,
+                    ),
+                    AccountTab.account => _AccountManagementTab(
+                      isDeleting: _isDeleting,
+                      onLogout: auth.logout,
+                      onDeleteAccount: _confirmDeleteAccount,
+                    ),
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({required this.active, required this.onSelected});
+
+  final AccountTab active;
+  final ValueChanged<AccountTab> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
+    final tabs = [
+      (AccountTab.profile, l10n.accountTabProfile),
+      (AccountTab.security, l10n.accountTabSecurity),
+      (AccountTab.preferences, l10n.accountTabPreferences),
+      (AccountTab.account, l10n.accountTabAccount),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Row(
+        children: [
+          for (final (tab, label) in tabs)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: _TabButton(
+                  key: ValueKey('account-tab-${tab.name}'),
+                  label: label,
+                  selected: tab == active,
+                  palette: palette,
+                  onTap: () => onSelected(tab),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // Mirrors the heavy client's retro .tab-button: a sharp-cornered block
+    // with a flat offset shadow that "presses in" (shadow shrinks, button
+    // shifts toward it) when active, rather than a soft rounded highlight.
+    final shift = selected ? 1.5 : 0.0;
+    return Padding(
+      padding: EdgeInsets.only(top: shift, left: shift),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.purple
+              : palette.glassBase.withValues(alpha: 0.6),
+          border: Border.all(color: Colors.black, width: 3),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black,
+              offset: Offset(3 - shift, 3 - shift),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected ? Colors.white : palette.onBackgroundMuted,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: AppPalette.of(context).onBackground,
+        fontWeight: FontWeight.bold,
+        fontSize: 18,
+      ),
+    ),
+  );
+}
+
+class _ProfileTab extends StatelessWidget {
+  const _ProfileTab({
+    required this.usernameController,
+    required this.usernameFeedback,
+    required this.onUsernameChanged,
+    required this.isUsernameSaveDisabled,
+    required this.onSaveUsername,
+    required this.pendingAvatar,
+    required this.onAvatarChanged,
+    required this.isAvatarSaveDisabled,
+    required this.onSaveAvatar,
+  });
+
+  final TextEditingController usernameController;
+  final FieldStatus? usernameFeedback;
+  final ValueChanged<String> onUsernameChanged;
+  final bool isUsernameSaveDisabled;
+  final VoidCallback onSaveUsername;
+  final AvatarSelection? pendingAvatar;
+  final ValueChanged<AvatarSelection> onAvatarChanged;
+  final bool isAvatarSaveDisabled;
+  final VoidCallback onSaveAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final auth = AuthScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(l10n.usernameLabel),
+        TextField(
+          key: const ValueKey('account-username-field'),
+          controller: usernameController,
+          style: AuthVisuals.input,
+          maxLength: 15,
+          inputFormatters: RegistrationRules.noWhitespaceInput,
+          onChanged: onUsernameChanged,
+          decoration: InputDecoration(
+            counterText: '',
+            suffixIcon: FieldStatusIcon(
+              usernameFeedback,
+              key: const ValueKey('account-username-availability'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SaveButton(
+          buttonKey: const ValueKey('account-save-username'),
+          onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
+          label: l10n.saveButton,
+        ),
+        const SizedBox(height: 28),
+        _SectionLabel(l10n.avatarLabel),
+        AuthAvatarPicker(
+          value: pendingAvatar ?? _currentAvatarSelection(auth.user),
+          enabled: true,
+          onChanged: onAvatarChanged,
+        ),
+        const SizedBox(height: 12),
+        _SaveButton(
+          buttonKey: const ValueKey('account-save-avatar'),
+          onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
+          label: l10n.saveButton,
+        ),
+      ],
+    );
+  }
+
+  AvatarSelection? _currentAvatarSelection(UserProfile? user) {
+    if (user == null) return null;
+    return PredefinedAvatar(user.avatar);
+  }
+}
+
+class _SecurityTab extends StatelessWidget {
+  const _SecurityTab({
+    required this.newPasswordController,
+    required this.confirmPasswordController,
+    required this.showNewPassword,
+    required this.showConfirmPassword,
+    required this.onToggleShowNewPassword,
+    required this.onToggleShowConfirmPassword,
+    required this.onChanged,
+    required this.isSaveDisabled,
+    required this.onSave,
+  });
+
+  final TextEditingController newPasswordController;
+  final TextEditingController confirmPasswordController;
+  final bool showNewPassword;
+  final bool showConfirmPassword;
+  final VoidCallback onToggleShowNewPassword;
+  final VoidCallback onToggleShowConfirmPassword;
+  final VoidCallback onChanged;
+  final bool isSaveDisabled;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(l10n.passwordLabel),
+        TextField(
+          key: const ValueKey('account-new-password-field'),
+          controller: newPasswordController,
+          inputFormatters: RegistrationRules.noWhitespaceInput,
+          onChanged: (_) => onChanged(),
+          style: AuthVisuals.input,
+          obscureText: !showNewPassword,
+          maxLength: 72,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            hintText: l10n.newPasswordHint,
+            counterText: '',
+            suffixIcon: IconButton(
+              tooltip: showNewPassword
+                  ? l10n.hidePasswordTooltip
+                  : l10n.showPasswordTooltip,
+              onPressed: onToggleShowNewPassword,
+              icon: Icon(
+                showNewPassword ? Icons.visibility_off : Icons.visibility,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        AuthPasswordRules(password: newPasswordController.text),
+        const SizedBox(height: 20),
+        _SectionLabel(l10n.confirmPasswordLabel),
+        TextField(
+          key: const ValueKey('account-confirm-password-field'),
+          controller: confirmPasswordController,
+          inputFormatters: RegistrationRules.noWhitespaceInput,
+          onChanged: (_) => onChanged(),
+          style: AuthVisuals.input,
+          obscureText: !showConfirmPassword,
+          maxLength: 72,
+          autocorrect: false,
+          enableSuggestions: false,
+          onSubmitted: (_) => onSave(),
+          decoration: InputDecoration(
+            hintText: l10n.confirmNewPasswordHint,
+            counterText: '',
+            suffixIcon: IconButton(
+              tooltip: showConfirmPassword
+                  ? l10n.hideConfirmationTooltip
+                  : l10n.showConfirmationTooltip,
+              onPressed: onToggleShowConfirmPassword,
+              icon: Icon(
+                showConfirmPassword ? Icons.visibility_off : Icons.visibility,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _SaveButton(
+          buttonKey: const ValueKey('account-save-password'),
+          onPressed: isSaveDisabled ? null : onSave,
+          label: l10n.saveButton,
+        ),
+      ],
+    );
+  }
+}
+
+class _PreferencesTab extends StatelessWidget {
+  const _PreferencesTab({required this.onShowResult});
+
+  final Future<void> Function(bool success) onShowResult;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final auth = AuthScope.of(context);
+    final appLocale = AppLocaleScope.of(context);
+    final currentTheme = AppThemeOption.fromValue(auth.user?.theme);
+
+    Future<void> selectTheme(AppThemeOption option) async {
+      // Re-selecting the active theme must stay a no-op, like heavy's guard.
+      if (option == currentTheme) return;
+      final ok = await auth.updateTheme(option.value);
+      if (context.mounted) await onShowResult(ok);
+    }
+
+    Future<void> selectLanguage(AppLanguageOption option) async {
+      if (option == appLocale.option) return;
+      await appLocale.setOption(option);
+      final ok = auth.isAuthenticated
+          ? await auth.updateLanguage(option.value)
+          : true;
+      if (context.mounted) await onShowResult(ok);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(l10n.themeSectionLabel),
+        for (final option in AppThemeOption.values)
+          _OptionTile(
+            key: ValueKey('theme-option-${option.value}'),
+            label: switch (option) {
+              AppThemeOption.dark => l10n.themeDark,
+              AppThemeOption.light => l10n.themeLight,
+            },
+            selected: option == currentTheme,
+            onSelected: () => selectTheme(option),
+          ),
+        const SizedBox(height: 20),
+        _SectionLabel(l10n.languageSectionLabel),
+        for (final option in AppLanguageOption.values)
+          _OptionTile(
+            key: ValueKey('language-option-${option.value}'),
+            label: switch (option) {
+              AppLanguageOption.french => l10n.languageFrench,
+              AppLanguageOption.english => l10n.languageEnglish,
+            },
+            selected: option == appLocale.option,
+            onSelected: () => selectLanguage(option),
+          ),
+      ],
+    );
+  }
+}
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: palette.glassBase.withValues(alpha: 0.6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: selected ? AppTheme.midBlue : palette.glassBorder,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onSelected,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: selected
+                      ? AppTheme.midBlue
+                      : palette.onBackgroundMuted,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: palette.onBackground,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountManagementTab extends StatelessWidget {
+  const _AccountManagementTab({
+    required this.isDeleting,
+    required this.onLogout,
+    required this.onDeleteAccount,
+  });
+
+  final bool isDeleting;
+  final Future<void> Function() onLogout;
+  final VoidCallback onDeleteAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('account-logout-button'),
+          onPressed: () => onLogout(),
+          icon: const Icon(Icons.exit_to_app),
+          label: Text(l10n.logoutTooltip),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0x66636463), width: 2),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
+        const SizedBox(height: 32),
+        _SectionLabel(l10n.dangerZoneLabel),
+        Text(
+          l10n.deleteAccountWarningMessage,
+          style: const TextStyle(color: AuthVisuals.gray),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const ValueKey('account-delete-button'),
+          onPressed: isDeleting ? null : onDeleteAccount,
+          icon: isDeleting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.delete_forever),
+          label: Text(l10n.deleteAccountButton),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AuthVisuals.pink,
+            side: const BorderSide(color: AuthVisuals.pink, width: 2),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SaveButton extends StatelessWidget {
+  const _SaveButton({
+    required this.buttonKey,
+    required this.onPressed,
+    required this.label,
+  });
+
+  final Key buttonKey;
+  final VoidCallback? onPressed;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: ElevatedButton(
+      key: buttonKey,
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF1B2049),
+        foregroundColor: AuthVisuals.lightBlue,
+        disabledBackgroundColor: const Color(0x801B2049),
+        disabledForegroundColor: const Color(0xFF686873),
+        side: BorderSide(
+          color: onPressed == null ? const Color(0xFF62626B) : AuthVisuals.blue,
+          width: 2,
+        ),
+      ),
+      child: Text(label),
+    ),
+  );
+}

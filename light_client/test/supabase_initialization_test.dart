@@ -17,7 +17,7 @@ void main() {
       preferencesChannel,
       (call) async => call.method == 'getAll' ? <String, Object>{} : null,
     );
-    
+
     final previousPlatform = SharedPreferencesAsyncPlatform.instance;
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
