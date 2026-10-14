@@ -204,7 +204,7 @@ class WelcomePage extends StatelessWidget {
 /// the choice to be available "dès le lancement de l'application, même
 /// avant une authentification". Applies to [AppLocale] immediately; there is
 /// no account yet to sync to (AuthState.updateLanguage happens once signed
-/// in, from SettingsPage).
+/// in, from AccountPage).
 class _LanguageToggle extends StatelessWidget {
   const _LanguageToggle();
 

@@ -15,7 +15,10 @@ class AuthState extends ChangeNotifier {
   AuthState({required this._service}) {
     _subscription = _service.signedOut.listen(
       (_) {
-        if (_disposed || !isAuthenticated) return;
+        // deleteAccount()'s own signOut (inside AuthService.deleteAccount)
+        // fires this same stream while it is still awaited: that is an
+        // intentional, already-handled exit, not a surprise session loss.
+        if (_disposed || !isAuthenticated || _isDeletingAccount) return;
         _error = const AuthServiceException(AuthErrorCode.sessionExpired);
         _revokeAccess();
         notifyListeners();
@@ -39,6 +42,8 @@ class AuthState extends ChangeNotifier {
   bool _isSigningOut = false;
   bool _loggedOutNotice = false;
   bool _isRegistering = false;
+  bool _isDeletingAccount = false;
+  bool _accountDeletedNotice = false;
   bool _disposed = false;
   int _attempt = 0;
   int _sessionRevision = 0;
@@ -50,8 +55,12 @@ class AuthState extends ChangeNotifier {
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get isSigningOut => _isSigningOut;
   bool get isRegistering => _isRegistering;
+  bool get isDeletingAccount => _isDeletingAccount;
   bool get isBusy =>
-      _status == AuthStatus.authenticating || _isSigningOut || _isRegistering;
+      _status == AuthStatus.authenticating ||
+      _isSigningOut ||
+      _isRegistering ||
+      _isDeletingAccount;
 
   /// Replaces the entire navigation stack at every access boundary, including
   /// a logout/login pair completed before the next Flutter frame.
@@ -62,6 +71,15 @@ class AuthState extends ChangeNotifier {
   bool get hasLoggedOutNotice => _loggedOutNotice && !_isSigningOut;
 
   void consumeLoggedOutNotice() => _loggedOutNotice = false;
+
+  /// True once account deletion has completed, until the entry page has
+  /// confirmed it with [consumeAccountDeletedNotice]. Deletion drops the
+  /// whole navigation stack back to the entry page (same mechanism as
+  /// logout), so there is no account page left to show its own confirmation.
+  bool get hasAccountDeletedNotice =>
+      _accountDeletedNotice && !_isDeletingAccount;
+
+  void consumeAccountDeletedNotice() => _accountDeletedNotice = false;
 
   /// Applies the theme locally right away, then persists it on the account so
   /// it follows the user to any other client. Reverts on failure.
@@ -84,7 +102,7 @@ class AuthState extends ChangeNotifier {
 
   /// Applies the language locally right away, then persists it on the account
   /// so it follows the user to any other client. Reverts on failure. Does not
-  /// touch [AppLocale]: the caller (SettingsPage) applies that itself, since
+  /// touch [AppLocale]: the caller (AccountPage) applies that itself, since
   /// AuthState has no notion of it (language must also work pre-auth).
   Future<bool> updateLanguage(String language) async {
     if (_disposed || !isAuthenticated) return false;
@@ -100,6 +118,94 @@ class AuthState extends ChangeNotifier {
         notifyListeners();
       }
       return false;
+    }
+  }
+
+  /// Applies the new username locally right away, then persists it on the
+  /// account. Reverts on failure (e.g. taken in the meantime).
+  Future<bool> updateUsername(String username) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(username: username);
+    notifyListeners();
+    try {
+      await _service.updateUsername(username);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  /// Persists a new avatar (predefined or just-captured) on the account and
+  /// updates the local profile to match on success. Unlike theme/language,
+  /// this is not applied optimistically first: a predefined pick has nothing
+  /// worth previewing early, and a captured photo has no URL to show until
+  /// the upload actually completes — the caller (AccountPage) shows its own
+  /// local preview meanwhile.
+  Future<bool> updateAvatar(AvatarSelection avatar) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previousCustomPath = _user?.customAvatarPath;
+    try {
+      final result = switch (avatar) {
+        PredefinedAvatar(:final path) => await _service.updateAvatarPredefined(
+          path,
+          previousCustomAvatarPath: previousCustomPath,
+        ),
+        CapturedAvatar(:final bytes) => await _service.updateAvatarUploaded(
+          bytes,
+          previousCustomAvatarPath: previousCustomPath,
+        ),
+      };
+      if (_disposed) return false;
+      _user = _user?.copyWith(
+        avatar: result.avatar,
+        customAvatarPath: result.customAvatarPath,
+        customAvatarUrl: result.customAvatarUrl,
+        clearCustomAvatar: result.avatar != null,
+      );
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// No local profile field mirrors the password, so there is nothing to
+  /// apply optimistically or revert.
+  Future<bool> updatePassword(String newPassword) async {
+    if (_disposed || !isAuthenticated) return false;
+    try {
+      await _service.updatePassword(newPassword);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Permanently deletes the signed-in account, then drops access the same
+  /// way [logout] does. The entry page shows the confirmation via
+  /// [hasAccountDeletedNotice], since this clears the navigation stack before
+  /// the caller (AccountPage) could show one itself.
+  Future<bool> deleteAccount() async {
+    if (_disposed || isBusy || !isAuthenticated) return false;
+    _isDeletingAccount = true;
+    notifyListeners();
+    try {
+      await _service.deleteAccount();
+      if (_disposed) return false;
+      _accountDeletedNotice = true;
+      _revokeAccess();
+      return true;
+    } catch (error) {
+      if (!_disposed) _error = _asAuthError(error);
+      return false;
+    } finally {
+      _isDeletingAccount = false;
+      if (!_disposed) notifyListeners();
     }
   }
 

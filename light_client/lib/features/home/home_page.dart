@@ -53,6 +53,7 @@ class _AccountActions extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: AccountBadge(
         keyPrefix: 'home',
+        accountButtonKey: ValueKey('account-profile-link'),
         avatarKey: ValueKey('account-avatar'),
         settingsButtonKey: ValueKey('settings-button'),
         logoutButtonKey: ValueKey('logout-button'),

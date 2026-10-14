@@ -71,6 +71,7 @@
   "passwordRuleUnmet": "non respecté",
 
   "loggedOutMessage": "Vous avez été déconnecté.",
+  "accountDeletedMessage": "Votre compte a été supprimé.",
   "signingOutProgress": "Déconnexion en cours…",
   "registeringProgress": "Création du compte en cours…",
   "loggingInProgress": "Connexion en cours…",
@@ -305,5 +306,24 @@
   "tileDescriptionOpenedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer. (Coût de mouvement: 1)",
   "tileDescriptionClosedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer.(Si ouverte, coût de mouvement: 1)",
   "tileDescriptionWall": "Asteroide : infranchissable, il bloque le passage comme un mur.",
-  "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)"
+  "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)",
+  "accountTitle": "Mon compte",
+  "accountTabProfile": "Profil",
+  "accountTabSecurity": "Sécurité",
+  "accountTabPreferences": "Préférences",
+  "accountTabAccount": "Compte",
+  "newPasswordHint": "Nouveau mot de passe",
+  "confirmNewPasswordHint": "Confirmer le nouveau mot de passe",
+  "dangerZoneLabel": "Zone de danger",
+  "deleteAccountWarningMessage": "La suppression de votre compte est irréversible.",
+  "deleteAccountButton": "Supprimer mon compte",
+  "deleteAccountDialogTitle": "Supprimer votre compte",
+  "deleteAccountWarningPrefix": "Cette action est ",
+  "deleteAccountWarningIrreversible": "irréversible",
+  "deleteAccountWarningSuffix": ". Vous perdrez l’accès à vos données, serez retiré de vos listes d’amis, et votre pseudonyme sera remplacé par « [supprimé] » dans l’historique conservé.",
+  "deleteConfirmInstructions": "Pour confirmer, tapez",
+  "deleteConfirmInstructionsSuffix": "ci-dessous :",
+  "deleteConfirmKeyword": "SUPPRIMER",
+  "deletePermanentlyButton": "Supprimer définitivement",
+  "profileUpdateSuccessMessage": "Profil mis à jour"
 }

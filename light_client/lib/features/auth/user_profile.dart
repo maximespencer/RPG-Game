@@ -7,6 +7,7 @@ class UserProfile {
     required this.isOnline,
     this.theme = 'dark',
     this.language = 'fr',
+    this.customAvatarPath,
     this.customAvatarUrl,
   });
 
@@ -24,19 +25,37 @@ class UserProfile {
   /// see AppLocale for the device-local choice used before login.
   final String language;
 
+  /// Storage object path for a captured photo (`profiles.custom_avatar_path`).
+  /// Kept so a later replacement knows what to remove from Storage; render
+  /// [customAvatarUrl] instead.
+  final String? customAvatarPath;
+
   /// Public Storage URL for a captured photo, resolved by the caller (only
   /// `AuthService` has the Supabase client needed to build it). Null means
   /// [avatar] is the one to render.
   final String? customAvatarUrl;
 
-  UserProfile copyWith({String? theme, String? language}) => UserProfile(
+  UserProfile copyWith({
+    String? username,
+    String? avatar,
+    String? theme,
+    String? language,
+    String? customAvatarPath,
+    String? customAvatarUrl,
+    bool clearCustomAvatar = false,
+  }) => UserProfile(
     id: id,
-    username: username,
-    avatar: avatar,
+    username: username ?? this.username,
+    avatar: avatar ?? this.avatar,
     isOnline: isOnline,
     theme: theme ?? this.theme,
     language: language ?? this.language,
-    customAvatarUrl: customAvatarUrl,
+    customAvatarPath: clearCustomAvatar
+        ? null
+        : (customAvatarPath ?? this.customAvatarPath),
+    customAvatarUrl: clearCustomAvatar
+        ? null
+        : (customAvatarUrl ?? this.customAvatarUrl),
   );
 
   factory UserProfile.fromJson(
@@ -59,6 +78,7 @@ class UserProfile {
         // columns do.
         theme: json['theme'] as String? ?? 'dark',
         language: json['language'] as String? ?? 'fr',
+        customAvatarPath: json['custom_avatar_path'] as String?,
         customAvatarUrl: customAvatarUrl,
       );
     }

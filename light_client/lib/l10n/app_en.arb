@@ -68,6 +68,7 @@
   "passwordRuleUnmet": "not met",
 
   "loggedOutMessage": "You have been logged out.",
+  "accountDeletedMessage": "Your account has been deleted.",
   "signingOutProgress": "Signing out…",
   "registeringProgress": "Creating account…",
   "loggingInProgress": "Logging in…",
@@ -257,5 +258,24 @@
   "tileDescriptionOpenedDoor": "Airtight door: it must be open to pass through. (Movement cost: 1)",
   "tileDescriptionClosedDoor": "Airtight door: it must be open to pass through. (If open, movement cost: 1)",
   "tileDescriptionWall": "Asteroid: impassable, it blocks the way like a wall.",
-  "tileDescriptionSky": "Space: gravity is reduced. (Movement cost: 2)"
+  "tileDescriptionSky": "Space: gravity is reduced. (Movement cost: 2)",
+  "accountTitle": "My account",
+  "accountTabProfile": "Profile",
+  "accountTabSecurity": "Security",
+  "accountTabPreferences": "Preferences",
+  "accountTabAccount": "Account",
+  "newPasswordHint": "New password",
+  "confirmNewPasswordHint": "Confirm new password",
+  "dangerZoneLabel": "Danger zone",
+  "deleteAccountWarningMessage": "Deleting your account is irreversible.",
+  "deleteAccountButton": "Delete my account",
+  "deleteAccountDialogTitle": "Delete your account",
+  "deleteAccountWarningPrefix": "This action is ",
+  "deleteAccountWarningIrreversible": "irreversible",
+  "deleteAccountWarningSuffix": ". You will lose access to your data, be removed from friends lists, and your username will be replaced with « [deleted] » in retained history.",
+  "deleteConfirmInstructions": "To confirm, type",
+  "deleteConfirmInstructionsSuffix": "below:",
+  "deleteConfirmKeyword": "DELETE",
+  "deletePermanentlyButton": "Delete permanently",
+  "profileUpdateSuccessMessage": "Profile updated"
 }

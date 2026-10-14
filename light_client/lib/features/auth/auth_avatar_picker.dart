@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/theme/app_palette.dart';
 import 'auth_visuals.dart';
 import 'avatar_selection.dart';
 import 'registration_rules.dart';
@@ -30,7 +31,11 @@ class AuthAvatarPicker extends StatelessWidget {
     return OutlinedButton(
       key: const ValueKey('signup-avatar-picker'),
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
+        // Pre-auth (signup) always resolves to the dark palette (no account
+        // yet to carry a theme), so this stays white there; post-auth
+        // (AccountPage) it now follows the account's own light/dark choice
+        // instead of a hardcoded white that vanished on a light background.
+        foregroundColor: AppPalette.of(context).onBackground,
         backgroundColor: const Color(0x14FFFFFF),
         side: const BorderSide(color: Color(0x66636463), width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

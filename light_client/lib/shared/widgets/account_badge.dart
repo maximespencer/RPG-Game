@@ -3,25 +3,29 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../features/auth/auth_scope.dart';
 import '../../features/auth/registration_rules.dart';
-import '../../features/settings/settings_page.dart';
+import '../../features/account/account_page.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Header account controls shared by the game and statistics pages.
 class AccountBadge extends StatelessWidget {
   const AccountBadge({
     this.keyPrefix = 'account',
+    this.accountButtonKey,
     this.avatarKey,
     this.settingsButtonKey,
     this.logoutButtonKey,
+    this.onOpenProfile,
     this.onOpenSettings,
     this.onLogout,
     super.key,
   });
 
   final String keyPrefix;
+  final Key? accountButtonKey;
   final Key? avatarKey;
   final Key? settingsButtonKey;
   final Key? logoutButtonKey;
+  final Future<void> Function()? onOpenProfile;
   final Future<void> Function()? onOpenSettings;
   final Future<void> Function()? onLogout;
 
@@ -53,14 +57,28 @@ class AccountBadge extends StatelessWidget {
         ? null
         : AssetImage('assets/avatars/avatar${predefinedIndex + 1}.webp');
 
+    Future<void> openAccount(AccountTab tab) async {
+      final override = tab == AccountTab.profile
+          ? onOpenProfile
+          : onOpenSettings;
+      if (override != null) {
+        await override();
+        return;
+      }
+      if (!context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => AccountPage(initialTab: tab)),
+      );
+    }
+
+    Future<void> openProfile() => openAccount(AccountTab.profile);
+
     Future<void> openSettings() async {
       if (onOpenSettings != null) {
         await onOpenSettings!();
         return;
       }
-      if (!context.mounted) return;
-      await Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+      await openAccount(AccountTab.preferences);
     }
 
     Future<void> logout() async {
@@ -75,8 +93,8 @@ class AccountBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
-          key: ValueKey('$keyPrefix-account-button'),
-          onTap: openSettings,
+          key: accountButtonKey ?? ValueKey('$keyPrefix-account-button'),
+          onTap: openProfile,
           borderRadius: BorderRadius.circular(20),
           child: Row(
             mainAxisSize: MainAxisSize.min,

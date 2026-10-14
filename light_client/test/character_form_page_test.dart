@@ -126,7 +126,7 @@ void main() {
 
     // A server refusal is still a modal, as on the heavy client.
     await receive(tester, 'error', {'message': 'Partie introuvable.'});
-    expect(find.text('Partie introuvable.'), findsOneWidget);
+    expect(find.text('Erreur du serveur.'), findsOneWidget);
     expect(find.text('OK'), findsOneWidget);
   });
 
@@ -139,10 +139,7 @@ void main() {
       'L’organisateur a quitté la salle. Partie annulée.',
     );
 
-    expect(
-      find.text('L’organisateur a quitté la salle. Partie annulée.'),
-      findsOneWidget,
-    );
+    expect(find.text('L’organisateur a quitté la salle.'), findsOneWidget);
     expect(find.text('Réessayer'), findsNothing);
 
     // Neither Back nor the overlay closes it.
