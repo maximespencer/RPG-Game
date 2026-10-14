@@ -1,67 +1,48 @@
-import { MapService } from '@app/services/map/map.service';
-import { EventEmitterModule } from '@nestjs/event-emitter';
+import { MapEvents } from '@common/enums/socket-events/map-events.enum';
+import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Server } from 'socket.io';
 import { MapGateway } from './map.gateway';
 
-const mockMapService = {
-    getAllMaps: jest.fn(),
-};
-
 describe('MapGateway', () => {
     let gateway: MapGateway;
-
-    const mockServer = {
-        emit: jest.fn(),
-    } as unknown as Server;
+    let emitter: EventEmitter2;
+    const server = { emit: jest.fn() } as unknown as Server;
 
     beforeEach(async () => {
         const module: TestingModule = await Test.createTestingModule({
-
             imports: [EventEmitterModule.forRoot()],
-            providers: [
-                MapGateway,
-                {
-                    provide: MapService,
-                    useValue: mockMapService,
-                },
-            ],
+            providers: [MapGateway],
         }).compile();
-
-        gateway = module.get<MapGateway>(MapGateway);
-        gateway.server = mockServer;
-    });
-
-    afterEach(() => {
+        await module.init(); // registers the @OnEvent listeners
+        gateway = module.get(MapGateway);
+        gateway.server = server;
+        emitter = module.get(EventEmitter2);
         jest.clearAllMocks();
     });
 
-    it('should be defined', () => {
-        expect(gateway).toBeDefined();
+    it.each([MapEvents.Created, MapEvents.Edited, MapEvents.StateChanged, MapEvents.Deleted, MapEvents.OwnerMapsDeleted])(
+        'broadcasts maps.changed with no payload on %s',
+        (event) => {
+            emitter.emit(event, event === MapEvents.OwnerMapsDeleted ? [] : 'id-1');
+            expect(server.emit).toHaveBeenCalledWith(MapEvents.Changed);
+        },
+    );
+
+    it('never broadcasts map contents', () => {
+        emitter.emit(MapEvents.Edited, 'id-1');
+        const changedCalls = (server.emit as jest.Mock).mock.calls.filter(([event]) => event === MapEvents.Changed);
+        expect(changedCalls).toEqual([[MapEvents.Changed]]);
     });
 
-    describe('handleUpdate', () => {
-        it('should call mapService.getAllMaps and emit mapsUpdated event', async () => {
-            const mockMaps = [{ id: '123', name: 'aName' }, { id: '456', name: 'alsoName' }];
-            mockMapService.getAllMaps.mockResolvedValue(mockMaps);
-
-            await gateway.handleUpdate();
-
-            expect(mockMapService.getAllMaps).toHaveBeenCalledTimes(1);
-            expect(mockServer.emit).toHaveBeenCalledTimes(1);
-            expect(mockServer.emit).toHaveBeenCalledWith('mapsUpdated', mockMaps);
-        });
+    it('emits mapDeleted for a single delete', () => {
+        emitter.emit(MapEvents.Deleted, 'id-1');
+        expect(server.emit).toHaveBeenCalledWith('mapDeleted', 'id-1');
     });
 
-     describe('handleMapDeleted', () => {
-        it('should emit mapDeleted event with the given mapId', () => {
-            const mapId = 'map-123';
-
-            gateway.handleMapDeleted(mapId);
-
-            expect(mockServer.emit).toHaveBeenCalledTimes(1);
-            expect(mockServer.emit).toHaveBeenCalledWith('mapDeleted', mapId);
-        });
+    it('emits mapDeleted for every map of a deleted account', () => {
+        emitter.emit(MapEvents.OwnerMapsDeleted, ['a', 'b']);
+        expect(server.emit).toHaveBeenCalledWith('mapDeleted', 'a');
+        expect(server.emit).toHaveBeenCalledWith('mapDeleted', 'b');
     });
-
 });

@@ -10,6 +10,7 @@ import { EditorValidationService } from '@app/services/editor-validation/editor-
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { MapState } from '@common/enums/map-state.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { Map as GameMap } from '@common/interfaces/map.interface';
 import { BehaviorSubject, of } from 'rxjs';
@@ -34,7 +35,8 @@ describe('EditionPageComponent', () => {
         board: mockBoard,
         mode: GameType.Classic,
         image: 'test-image',
-        isVisible: true,
+        state: MapState.Public,
+        ownerId: null,
         lastModified: 'test-date',
     };
 

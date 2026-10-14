@@ -124,6 +124,9 @@
   "noMapsAvailable": "No maps available.",
   "mapsFetchError": "Couldn’t retrieve maps from the server.",
   "mapsUpdatesError": "Couldn’t receive map updates.",
+  "mapStatePublic": "Public",
+  "mapStatePrivate": "Private",
+  "mapStateShared": "Private-shared",
   "lastModifiedLabel": "Modified on {date}",
 
   "joinTitle": "JOIN A GAME",

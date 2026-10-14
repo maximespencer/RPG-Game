@@ -9,6 +9,7 @@ import { MapStorageService } from '@app/services/map-storage/map-storage.service
 import { ObjectItemService } from '@app/services/object-item-services/object-item.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { MapState } from '@common/enums/map-state.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { Board } from '@common/interfaces/board.interface';
 import { Map as GameMap } from '@common/interfaces/map.interface';
@@ -45,7 +46,8 @@ describe('EditorService', () => {
         board: mockBoard,
         mode: GameType.Classic,
         image: 'test-image',
-        isVisible: false,
+        state: MapState.Private,
+        ownerId: null,
         lastModified: 'test-date'
     };
 
@@ -211,6 +213,28 @@ describe('EditorService', () => {
             expect(mockAlertService.showAlert).toHaveBeenCalledWith(AlertMessage.UnknownError, AlertType.Error);
         });
 
+        it('should go back to the management view when the save is forbidden', () => {
+            mockMapStorageService.getMapInfo.and.returnValue(mockMap);
+            mockMapStorageService.saveExistingMap.and.returnValue(throwError(() => new Error(AlertMessage.MapForbidden)));
+
+            service.initializeMap();
+            service.saveMap();
+
+            expect(mockAlertService.showAlert).toHaveBeenCalledWith(AlertMessage.MapForbidden, AlertType.Error);
+            expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+        });
+
+        it('should go back to the management view when the map vanished', () => {
+            mockMapStorageService.getMapInfo.and.returnValue(mockMap);
+            mockMapStorageService.saveExistingMap.and.returnValue(throwError(() => new Error(AlertMessage.MapNotFound)));
+
+            service.initializeMap();
+            service.saveMap();
+
+            expect(mockAlertService.showAlert).toHaveBeenCalledWith(AlertMessage.MapNotFound, AlertType.Error);
+            expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+        });
+
         it('should handle saving failure and alert user', () => {
             mockMapStorageService.getMapInfo.and.returnValue(mockMap);
             mockMapStorageService.isNameValid.and.returnValue(of(true));
@@ -221,6 +245,7 @@ describe('EditorService', () => {
             service.saveMap();
 
             expect(mockAlertService.showAlert).toHaveBeenCalledWith(AlertMessage.UnknownError, AlertType.Error);
+            expect(routerSpy.navigate).not.toHaveBeenCalled();
         });
     });
 });

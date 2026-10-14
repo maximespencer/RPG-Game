@@ -39,8 +39,12 @@
         "mapDeletedSuccess": "The map was deleted successfully.",
         "mapDeleteError": "An error occurred while deleting the map.",
         "mapNotFound": "The requested map could not be found.",
-        "mapVisibilityUpdated": "Visibility has been updated.",
-        "mapVisibilityError": "An error occurred while changing the map's visibility.",
+        "mapStateUpdated": "The map's state has been updated.",
+        "mapStateError": "An error occurred while changing the map's state.",
+        "mapDuplicated": "The map has been duplicated.",
+        "mapDuplicateError": "An error occurred while duplicating the map.",
+        "mapCopyAlreadyExists": "A copy of this map already exists. Rename or delete it before duplicating again.",
+        "mapForbidden": "You do not have permission to perform this action on this map.",
         "mapFetchError": "Could not retrieve maps from the server.",
         "mapCreateSuccess": "The map was created successfully.",
         "mapSaveSuccess": "The map was saved successfully.",
@@ -112,6 +116,22 @@
     "admin": {
         "title": "SELECT A MAP",
         "confirmDeleteMap": "Are you sure you want to delete the map {{name}}?"
+    },
+
+    "mapState": {
+        "public": "Public",
+        "private": "Private",
+        "shared": "Private-shared"
+    },
+
+    "map": {
+        "stateSelect": "Map state",
+        "ownedBy": "By",
+        "imageAlt": "Game image",
+        "duplicate": "Duplicate",
+        "duplicateAria": "Duplicate the map",
+        "delete": "Delete",
+        "deleteAria": "Delete the map"
     },
     "editor": {
         "title": "EDIT A MAP",

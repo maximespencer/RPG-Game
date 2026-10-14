@@ -1,5 +1,7 @@
+import { AuthEvents } from '@app/constants/auth-events';
 import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 // One authenticated login (one device). Distinct from the account: `userId` answers "who", and
@@ -14,7 +16,10 @@ export interface SessionContext {
 export class AuthService {
     private readonly supabaseAdmin: SupabaseClient;
 
-    constructor(private readonly config: ConfigService) {
+    constructor(
+        private readonly config: ConfigService,
+        private readonly eventEmitter: EventEmitter2,
+    ) {
         this.supabaseAdmin = createClient(this.config.get<string>('SUPABASE_URL'), this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY'));
     }
 
@@ -29,6 +34,8 @@ export class AuthService {
         }
 
         await this.removeAvatarFiles(user);
+        // Maps live in Mongo, out of reach of Supabase cascades. The listener is best-effort and never throws.
+        this.eventEmitter.emit(AuthEvents.AccountDeleted, user);
     }
 
     // Storage objects are only path-prefixed by the user's id, not foreign-keyed to auth.users - so
@@ -46,6 +53,18 @@ export class AuthService {
         } catch {
             // Best-effort: an orphaned file under a now-unreachable id is an acceptable trade-off.
         }
+    }
+
+    // Map owners are shown by username, which users can change: resolved on every read, never copied into Mongo.
+    async getUsernamesByIds(ids: string[]): Promise<Record<string, string>> {
+        if (ids.length === 0) return {};
+
+        const { data, error } = await this.supabaseAdmin.from('profiles').select('id, username').in('id', ids);
+        if (error) {
+            throw new InternalServerErrorException('Impossible de récupérer les pseudonymes');
+        }
+
+        return Object.fromEntries((data ?? []).map((row: { id: string; username: string }) => [row.id, row.username]));
     }
 
     async verifyAccessToken(accessToken: string): Promise<string> {

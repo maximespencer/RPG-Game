@@ -7,6 +7,8 @@ class VisibleMap {
     required this.mode,
     required this.image,
     required this.lastModified,
+    this.state = 'public',
+    this.ownerId,
   });
 
   factory VisibleMap.fromJson(Map<String, dynamic> json) {
@@ -18,6 +20,8 @@ class VisibleMap {
       mode: json['mode'] as String,
       image: json['image'] as String? ?? '',
       lastModified: json['lastModified'] as String? ?? '',
+      state: json['state'] as String? ?? 'public',
+      ownerId: json['ownerId'] as String?,
     );
   }
 
@@ -28,4 +32,8 @@ class VisibleMap {
   final String mode;
   final String image;
   final String lastModified;
+
+  /// 'public', 'private' or 'shared' (privé-partagé).
+  final String state;
+  final String? ownerId;
 }

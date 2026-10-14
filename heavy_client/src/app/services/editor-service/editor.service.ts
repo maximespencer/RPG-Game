@@ -146,6 +146,10 @@ export class EditorService {
       },
       error: (error: Error) => {
         this.alertService.showAlert(error.message as AlertMessage, AlertType.Error);
+        // The map went private or was deleted meanwhile: nothing left to edit here.
+        if (error.message === AlertMessage.MapForbidden || error.message === AlertMessage.MapNotFound) {
+          this.router.navigate(['/admin']);
+        }
       }
     };
   }

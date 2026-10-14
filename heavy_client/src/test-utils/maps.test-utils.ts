@@ -6,7 +6,7 @@ export const MAPS = [
         description: 'Explorez des planètes infinies et découvrez la vie extraterrestre.',
         size: '15x15',
         mode: 'Classique',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-01')
     },
     {
@@ -16,7 +16,7 @@ export const MAPS = [
         description: 'Pilotage spatial dans une galaxie immense.',
         size: '20x20',
         mode: 'Capture du drapeau',
-        isVisible: false,
+        state: 'private',
         lastModified: new Date('2025-09-03')
     },
     {
@@ -26,7 +26,7 @@ export const MAPS = [
         description: 'Simulation spatiale et combat interstellaire.',
         size: '15x15',
         mode: 'Classique',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-05')
     },
     {
@@ -36,7 +36,7 @@ export const MAPS = [
         description: 'Construisez et lancez vos fusées pour explorer l’espace.',
         size: '10x10',
         mode: 'Classique',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-02')
     },
     {
@@ -46,7 +46,7 @@ export const MAPS = [
         description: 'Une épopée spatiale RPG dans une galaxie en guerre.',
         size: '20x20',
         mode: 'Capture du drapeau',
-        isVisible: false,
+        state: 'private',
         lastModified: new Date('2025-09-04')
     },
     {
@@ -56,7 +56,7 @@ export const MAPS = [
         description: 'FPS futuriste avec exploration spatiale et missions coop.',
         size: '15x15',
         mode: 'Classique',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-06')
     },
     {
@@ -66,7 +66,7 @@ export const MAPS = [
         description: 'Combat spatial tactique dans l’univers Star Wars.',
         size: '10x10',
         mode: 'Capture du drapeau',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-01')
     },
     {
@@ -76,7 +76,7 @@ export const MAPS = [
         description: 'Rogue-like spatial avec exploration et combats dynamiques.',
         size: '20x20',
         mode: 'Classique',
-        isVisible: false,
+        state: 'private',
         lastModified: new Date('2025-09-03')
     },
     {
@@ -86,7 +86,7 @@ export const MAPS = [
         description: 'Explorez un système solaire mystérieux avant qu’il ne se répète.',
         size: '15x15',
         mode: 'Classique',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-05')
     },
     {
@@ -96,7 +96,7 @@ export const MAPS = [
         description: 'Stratégie spatiale en temps réel avec flotte interstellaire.',
         size: '10x10',
         mode: 'Capture du drapeau',
-        isVisible: true,
+        state: 'public',
         lastModified: new Date('2025-09-02')
     }
 ];

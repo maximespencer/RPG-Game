@@ -130,6 +130,9 @@
   "noMapsAvailable": "Aucune carte disponible.",
   "mapsFetchError": "Impossible de récupérer les cartes depuis le serveur.",
   "mapsUpdatesError": "Impossible de recevoir les mises à jour des cartes.",
+  "mapStatePublic": "Public",
+  "mapStatePrivate": "Privé",
+  "mapStateShared": "Privé-partagé",
   "lastModifiedLabel": "Modifié le {date}",
   "@lastModifiedLabel": {
     "placeholders": { "date": {"type": "String"} }

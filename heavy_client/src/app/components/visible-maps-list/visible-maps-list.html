@@ -1,15 +1,16 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
 
 <div class="game-list">
-    @for (game of gameList; track game._id) { @if (game.isVisible) {
+    @for (game of gameList; track game._id) {
     <div class="map" (click)="goToForm(game._id, game.size)">
         <div class="header">
             <span class="size">{{ game.size }}x{{ game.size }}</span>
+            <app-map-state-badge [state]="game.state"></app-map-state-badge>
         </div>
 
         <div class="content">
             <div class="image-wrapper">
-                <img class="image" [src]="game.image" alt="Image du jeu" />
+                <img class="image" [src]="game.image" [alt]="'map.imageAlt' | translate" />
             </div>
             <div class="map-information">
                 <span class="name">{{ game.name }}</span>
@@ -23,5 +24,5 @@
 
         <div class="tooltip">{{ game.description }}</div>
     </div>
-    } }
+    }
 </div>

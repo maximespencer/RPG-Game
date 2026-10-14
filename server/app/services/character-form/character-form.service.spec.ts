@@ -1,3 +1,4 @@
+import { MapState } from '@common/enums/map-state.enum';
 import { MapService } from '@app/services/map/map.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
@@ -159,31 +160,39 @@ describe('CharacterFormService', () => {
   });
 
   describe('findPlayableMap', () => {
-    const storedMap = { _id: 'map1', isVisible: true };
+    const stored = (state: MapState, ownerId: string | null) => ({ _id: 'map1', state, ownerId });
 
-    it('should return the stored map', async () => {
-      mapService.getMap.mockResolvedValue(storedMap);
+    it('should return the stored map to a player allowed to use it', async () => {
+      const map = stored(MapState.Public, 'owner-1');
+      mapService.getMap.mockResolvedValue(map);
 
-      await expect(service.findPlayableMap('map1')).resolves.toBe(storedMap);
+      await expect(service.findPlayableMap('map1', 'other-1')).resolves.toBe(map);
       expect(mapService.getMap).toHaveBeenCalledWith('map1');
     });
 
-    it('should refuse a hidden map', async () => {
-      mapService.getMap.mockResolvedValue({ ...storedMap, isVisible: false });
+    it.each([
+      [MapState.Public, 'owner-1', 'other-1', true], // 3.6.2.7
+      [MapState.Shared, 'owner-1', 'other-1', true], // 3.6.2.14
+      [MapState.Private, 'owner-1', 'owner-1', true],
+      [MapState.Private, 'owner-1', 'other-1', false], // 3.6.2.10
+    ])('%s map owned by %s, requested by %s → playable: %s', async (state, ownerId, userId, playable) => {
+      mapService.getMap.mockResolvedValue(stored(state, ownerId));
 
-      await expect(service.findPlayableMap('map1')).resolves.toBeNull();
+      const result = await service.findPlayableMap('map1', userId);
+
+      expect(result !== null).toBe(playable);
     });
 
     it('should refuse an unknown or malformed id', async () => {
       mapService.getMap.mockRejectedValue(new Error('not found'));
 
-      await expect(service.findPlayableMap('nope')).resolves.toBeNull();
+      await expect(service.findPlayableMap('nope', 'user-1')).resolves.toBeNull();
     });
 
     it('should refuse a missing id without querying', async () => {
       mapService.getMap.mockClear();
 
-      await expect(service.findPlayableMap(undefined)).resolves.toBeNull();
+      await expect(service.findPlayableMap(undefined, 'user-1')).resolves.toBeNull();
       expect(mapService.getMap).not.toHaveBeenCalled();
     });
   });

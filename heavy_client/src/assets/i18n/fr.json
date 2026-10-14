@@ -42,8 +42,12 @@
         "mapDeletedSuccess": "La carte a été supprimée avec succès.",
         "mapDeleteError": "Une erreur est survenue lors de la suppression de la carte.",
         "mapNotFound": "La carte demandée est introuvable.",
-        "mapVisibilityUpdated": "La visibilité a été mise à jour.",
-        "mapVisibilityError": "Une erreur est survenue lors du changement de visibilité de la carte.",
+        "mapStateUpdated": "L’état de la carte a été mis à jour.",
+        "mapStateError": "Une erreur est survenue lors du changement d’état de la carte.",
+        "mapDuplicated": "La carte a été dupliquée.",
+        "mapDuplicateError": "Une erreur est survenue lors de la duplication de la carte.",
+        "mapCopyAlreadyExists": "Une copie de cette carte existe déjà. Renommez-la ou supprimez-la avant de dupliquer à nouveau.",
+        "mapForbidden": "Vous n’avez pas la permission d’effectuer cette action sur cette carte.",
         "mapFetchError": "Impossible de récupérer les cartes depuis le serveur.",
         "mapCreateSuccess": "La carte a été créée avec succès.",
         "mapSaveSuccess": "La carte a été enregistrée avec succès.",
@@ -119,6 +123,22 @@
     "admin": {
         "title": "SELECTIONNER UNE CARTE",
         "confirmDeleteMap": "Êtes-vous sûr de vouloir supprimer la carte {{name}} ?"
+    },
+
+    "mapState": {
+        "public": "Public",
+        "private": "Privé",
+        "shared": "Privé-partagé"
+    },
+
+    "map": {
+        "stateSelect": "État de la carte",
+        "ownedBy": "Par",
+        "imageAlt": "Image du jeu",
+        "duplicate": "Dupliquer",
+        "duplicateAria": "Dupliquer la carte",
+        "delete": "Supprimer",
+        "deleteAria": "Supprimer la carte"
     },
 
     "editor": {
