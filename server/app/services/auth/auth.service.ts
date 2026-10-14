@@ -55,7 +55,7 @@ export class AuthService {
     async getUsernamesByIds(ids: string[]): Promise<Record<string, string>> {
         if (ids.length === 0) return {};
 
-        const { data, error } = await this.supabaseAdmin.from('profiles').select('id, username').in('id', ids);
+        const { data, error } = await this.supabaseAdmin.client.from('profiles').select('id, username').in('id', ids);
         if (error) {
             throw new InternalServerErrorException('Impossible de récupérer les pseudonymes');
         }
