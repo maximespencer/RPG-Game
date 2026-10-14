@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/widgets/account_badge.dart';
@@ -47,7 +48,9 @@ class _StatsPageState extends State<StatsPage> {
       final envelope = _map(payload);
       setState(() {
         _stats = _map(envelope['gameStats']);
-        _error = _stats!.isEmpty ? 'Statistiques indisponibles.' : null;
+        _error = _stats!.isEmpty
+            ? AppLocalizations.of(context).statsUnavailable
+            : null;
       });
     };
     _socket.on(SocketEvents.sendStats, _handler);
@@ -60,7 +63,7 @@ class _StatsPageState extends State<StatsPage> {
       _socket.emit(SocketEvents.sendStats, widget.roomId);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Impossible de charger les statistiques.');
+        setState(() => _error = AppLocalizations.of(context).statsLoadError);
       }
     }
   }
@@ -115,16 +118,13 @@ class _StatsPageState extends State<StatsPage> {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'STATISTIQUES DE LA PARTIE',
+              AppLocalizations.of(context).statsTitle,
               style: _pixel(24),
               maxLines: 1,
             ),
           ),
         ),
-        const Positioned(
-          right: 10,
-          child: AccountBadge(keyPrefix: 'stats'),
-        ),
+        const Positioned(right: 10, child: AccountBadge(keyPrefix: 'stats')),
       ],
     ),
   );
@@ -138,7 +138,10 @@ class _StatsPageState extends State<StatsPage> {
   );
 
   Widget _statsContent(Map<String, dynamic> stats) {
-    final data = _StatsViewData.from(stats);
+    final data = _StatsViewData.from(
+      stats,
+      playerFallback: AppLocalizations.of(context).gamePlayerFallback,
+    );
     return Column(
       children: [
         Expanded(
@@ -165,7 +168,7 @@ class _StatsPageState extends State<StatsPage> {
                   side: const BorderSide(color: Colors.black, width: 3),
                   textStyle: _pixel(17),
                 ),
-                child: const Text("Retourner à l'accueil"),
+                child: Text(AppLocalizations.of(context).statsReturnHome),
               ),
             ),
           ),
@@ -184,36 +187,42 @@ class _StatsPageState extends State<StatsPage> {
     ),
   );
 
-  Widget _gameTable(_StatsViewData data) => _StatsTable(
-    headerGradient: const LinearGradient(colors: [_pink, _blue]),
-    columns: const [
-      'Durée\ndu jeu',
-      'Nombre\nde tours',
-      'Nombre de téléportations',
-      'Tuiles visitées ≥ 1 fois (%)',
-      'Portes utilisées (%)',
-      'Sanctuaires utilisés (%)',
-      'Nombre de\ndétenteurs du drapeau',
-    ],
-    flexes: const [10, 11, 18, 18, 15, 17, 17],
-    rows: [data.gameValues],
-  );
+  Widget _gameTable(_StatsViewData data) {
+    final l10n = AppLocalizations.of(context);
+    return _StatsTable(
+      headerGradient: const LinearGradient(colors: [_pink, _blue]),
+      columns: [
+        l10n.statsGameDuration,
+        l10n.statsTurnCount,
+        l10n.statsTeleportationCount,
+        l10n.statsTilesVisitedAtLeastOnce,
+        l10n.statsDoorsUsed,
+        l10n.statsSanctuariesUsed,
+        l10n.statsFlagHolderCount,
+      ],
+      flexes: const [10, 11, 18, 18, 15, 17, 17],
+      rows: [data.gameValues],
+    );
+  }
 
-  Widget _playersTable(_StatsViewData data) => _StatsTable(
-    headerGradient: const LinearGradient(colors: [_purple, _cyan]),
-    columns: const [
-      'Joueur',
-      'Nombre\nde combats',
-      'Nombre\nde victoires',
-      'Nombre\nde défaites',
-      'Total\nvies perdues',
-      'Total\nvies prises',
-      'Tuiles visitées (%)',
-    ],
-    flexes: const [27, 13, 13, 13, 13, 13, 18],
-    rows: data.playerRows,
-    avatars: data.avatars,
-  );
+  Widget _playersTable(_StatsViewData data) {
+    final l10n = AppLocalizations.of(context);
+    return _StatsTable(
+      headerGradient: const LinearGradient(colors: [_purple, _cyan]),
+      columns: [
+        l10n.statsPlayer,
+        l10n.statsCombatCount,
+        l10n.statsVictoryCount,
+        l10n.statsDefeatCount,
+        l10n.statsTotalLivesLost,
+        l10n.statsTotalLivesTaken,
+        l10n.statsTilesVisited,
+      ],
+      flexes: const [27, 13, 13, 13, 13, 13, 18],
+      rows: data.playerRows,
+      avatars: data.avatars,
+    );
+  }
 
   Widget _framedPanel(Widget child) => Container(
     width: double.infinity,
@@ -326,7 +335,10 @@ class _StatsViewData {
     required this.avatars,
   });
 
-  factory _StatsViewData.from(Map<String, dynamic> stats) {
+  factory _StatsViewData.from(
+    Map<String, dynamic> stats, {
+    required String playerFallback,
+  }) {
     final board = _map(stats['board']);
     final tiles = board['tiles'] is List ? board['tiles'] as List : const [];
     final players = stats['playersStats'] is List
@@ -356,7 +368,7 @@ class _StatsViewData {
       final stat = pair.length > 1 ? _map(pair[1]) : <String, dynamic>{};
       final player = _map(stat['player']);
       rows.add([
-        '${player['characterName'] ?? 'Joueur'}',
+        '${player['characterName'] ?? playerFallback}',
         '${_number(stat['nCombats'])}',
         '${_number(stat['nVictories'])}',
         '${_number(stat['nCombats']) - _number(stat['nVictories'])}',

@@ -8,6 +8,8 @@ import 'data/game_models.dart';
 
 enum TurnPhase { transition, active }
 
+enum GameNotice { terminated, flagTransferFailed }
+
 /// Mirrors server-confirmed game state. No movement, action, or combat rule is
 /// evaluated here.
 class GameSessionController extends ChangeNotifier {
@@ -32,12 +34,12 @@ class GameSessionController extends ChangeNotifier {
   final int boardSize;
   final List<GameTeam> teams;
   final _handlers = <String, void Function(dynamic)>{};
-  final _gameTerminations = StreamController<String>.broadcast();
+  final _gameTerminations = StreamController<GameNotice>.broadcast();
   final _gameAbandons = StreamController<void>.broadcast();
   final _sanctuaryChoices = StreamController<Position>.broadcast();
   final _flagTransferRequests =
       StreamController<Map<String, dynamic>>.broadcast();
-  final _flagTransferErrors = StreamController<String>.broadcast();
+  final _flagTransferErrors = StreamController<GameNotice>.broadcast();
   final _combatEvents =
       StreamController<({String event, dynamic payload})>.broadcast();
 
@@ -72,12 +74,12 @@ class GameSessionController extends ChangeNotifier {
   bool isActionable(GameTile tile) =>
       _actionablePositions.contains('${tile.position.x},${tile.position.y}');
   String? get protocolError => _protocolError;
-  Stream<String> get gameTerminations => _gameTerminations.stream;
+  Stream<GameNotice> get gameTerminations => _gameTerminations.stream;
   Stream<void> get gameAbandons => _gameAbandons.stream;
   Stream<Position> get sanctuaryChoices => _sanctuaryChoices.stream;
   Stream<Map<String, dynamic>> get flagTransferRequests =>
       _flagTransferRequests.stream;
-  Stream<String> get flagTransferErrors => _flagTransferErrors.stream;
+  Stream<GameNotice> get flagTransferErrors => _flagTransferErrors.stream;
   Stream<({String event, dynamic payload})> get combatEvents =>
       _combatEvents.stream;
   bool get actionMode => _actionMode;
@@ -116,10 +118,7 @@ class GameSessionController extends ChangeNotifier {
     _listen(SocketEvents.requestedFlagTransfer, _handleFlagTransferRequest);
     _listen(SocketEvents.acceptFlagTransfer, (_) => _actionPending = false);
     _listen(SocketEvents.refuseFlagTransfer, _handleFlagTransferError);
-    _listen(
-      SocketEvents.invalidFlagTransfer,
-      (_) => _handleFlagTransferError('Transfert impossible.'),
-    );
+    _listen(SocketEvents.invalidFlagTransfer, _handleFlagTransferError);
     for (final event in [
       SocketEvents.combatStarted,
       SocketEvents.combatRoundReport,
@@ -355,13 +354,12 @@ class GameSessionController extends ChangeNotifier {
   }
 
   void _handleGameTerminated(dynamic payload) {
-    final message = payload is Map ? payload['message'] : payload;
-    _gameTerminations.add(message?.toString() ?? 'La partie a été terminée.');
+    _gameTerminations.add(GameNotice.terminated);
   }
 
   void _handleInteractionResolved(dynamic payload) {
     if (payload is! Map) {
-      return _handleInteractionRejected('Réponse d’interaction invalide.');
+      return _handleInteractionRejected('invalidInteractionResponse');
     }
     final kind = payload['kind']?.toString();
     if (kind == 'sanctuaryChoice') {
@@ -399,8 +397,7 @@ class GameSessionController extends ChangeNotifier {
 
   void _handleFlagTransferError(dynamic payload) {
     _actionPending = false;
-    final message = payload is Map ? payload['message'] : payload;
-    _flagTransferErrors.add(message?.toString() ?? 'Transfert impossible.');
+    _flagTransferErrors.add(GameNotice.flagTransferFailed);
     notifyListeners();
   }
 
@@ -501,7 +498,7 @@ class GameSessionController extends ChangeNotifier {
   void _rejectMovement(dynamic payload) {
     _movePending = false;
     final message = payload is Map ? payload['message'] : payload;
-    _setError(message?.toString() ?? 'Déplacement refusé.');
+    _setError(message?.toString() ?? 'movementRejected');
   }
 
   void _replacePlayerReferences() {

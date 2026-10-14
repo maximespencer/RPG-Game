@@ -286,18 +286,18 @@ class GameStateSnapshot {
 }
 
 Map<String, dynamic> _jsonMap(Object? value, String field) {
-  if (value is! Map) throw FormatException('$field doit être un objet JSON.');
+  if (value is! Map) throw FormatException('$field must be a JSON object.');
   return value.map((key, value) => MapEntry(key.toString(), value));
 }
 
 List<dynamic> _jsonList(Object? value, String field) {
-  if (value is! List) throw FormatException('$field doit être une liste JSON.');
+  if (value is! List) throw FormatException('$field must be a JSON list.');
   return value;
 }
 
 String _jsonString(Object? value, String field) {
   if (value is! String || value.isEmpty) {
-    throw FormatException('$field doit être une chaîne non vide.');
+    throw FormatException('$field must be a non-empty string.');
   }
   return value;
 }
@@ -306,6 +306,6 @@ int _jsonInt(Object? value, String field) {
   if (value is int) return value;
   if (value is num) return value.toInt();
   final parsed = int.tryParse(value?.toString() ?? '');
-  if (parsed == null) throw FormatException('$field doit être un entier.');
+  if (parsed == null) throw FormatException('$field must be an integer.');
   return parsed;
 }

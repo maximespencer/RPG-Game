@@ -157,6 +157,7 @@ class _GamePageState extends State<GamePage> {
 
   void _handleCombatEvent(({String event, dynamic payload}) message) {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     final payload = message.payload;
     if (!_combatEventBelongsToCurrentRoom(message.event, payload)) return;
     switch (message.event) {
@@ -170,7 +171,10 @@ class _GamePageState extends State<GamePage> {
           _combatLog
             ..clear()
             ..add(
-              '${_combatPlayerName(_combat!['attacker'])} défie ${_combatPlayerName(_combat!['defender'])} en combat !',
+              l10n.gameCombatChallenge(
+                _combatPlayerName(_combat!['attacker']) ?? '',
+                _combatPlayerName(_combat!['defender']) ?? '',
+              ),
             );
         });
       case SocketEvents.combatRoundReport:
@@ -182,10 +186,18 @@ class _GamePageState extends State<GamePage> {
           _combatActionsDisabled = false;
           _selectedCombatChoice = null;
           _combatLog.add(
-            '${report['attackerName']} inflige ${report['damageToDefender']} dégâts à ${report['defenderName']}',
+            l10n.gameCombatDamage(
+              '${report['attackerName']}',
+              report['damageToDefender'],
+              '${report['defenderName']}',
+            ),
           );
           _combatLog.add(
-            '${report['defenderName']} inflige ${report['damageToAttacker']} dégâts à ${report['attackerName']}',
+            l10n.gameCombatDamage(
+              '${report['defenderName']}',
+              report['damageToAttacker'],
+              '${report['attackerName']}',
+            ),
           );
         });
       case SocketEvents.newRound:
@@ -197,7 +209,7 @@ class _GamePageState extends State<GamePage> {
           _selectedCombatChoice = null;
           _combatLog
             ..add('------------------------------------------')
-            ..add('Choisissez votre posture');
+            ..add(l10n.gameChoosePosture);
         });
       case SocketEvents.combatTimerTick:
         if (_combat == null || payload is! Map) return;
@@ -227,8 +239,8 @@ class _GamePageState extends State<GamePage> {
         final gameWinner = gameOverPayload['winner']?.toString() ?? '';
         setState(() {
           _combatLog
-            ..add('=== FIN DE LA PARTIE ===')
-            ..add('$gameWinner a remporté la partie avec 3 victoires !');
+            ..add(l10n.gameOverLogTitle)
+            ..add(l10n.gameClassicWinnerLog(gameWinner));
         });
         Future<void>.delayed(const Duration(seconds: 3), () {
           if (!mounted) return;
@@ -274,11 +286,12 @@ class _GamePageState extends State<GamePage> {
     final winner = rawWinner is Map
         ? _asMap(rawWinner['character'])['characterName']?.toString()
         : rawWinner?.toString();
+    final l10n = AppLocalizations.of(context);
     final message = isCtf
         ? _ctfVictoryMessage(rawWinner)
         : winner == _controller.me?.character.name
-        ? 'Tu as gagné la partie ! Félicitations !'
-        : 'Fin de la partie ! ${winner ?? 'Un joueur'} a remporté la victoire.';
+        ? l10n.gameVictorySelf
+        : l10n.gameVictoryOther(winner ?? l10n.gameUnknownPlayer);
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = pixelAlertRoute<void>(
       context,
@@ -306,7 +319,8 @@ class _GamePageState extends State<GamePage> {
   }
 
   String _ctfVictoryMessage(dynamic rawWinner) {
-    if (rawWinner is! Map) return 'Fin de la partie !';
+    final l10n = AppLocalizations.of(context);
+    if (rawWinner is! Map) return l10n.gameOverGeneric;
     final winner = GamePlayer.fromJson(rawWinner);
     GameTeam? winnerTeam;
     GameTeam? myTeam;
@@ -322,8 +336,8 @@ class _GamePageState extends State<GamePage> {
     }
     final name = winner.character.name ?? '';
     return winnerTeam?.name == myTeam?.name
-        ? '$name a récupéré le drapeau. 🎉 Félicitations ! Votre équipe a gagné !'
-        : '$name a récupéré le drapeau. L’équipe ${winnerTeam?.name ?? ''} a remporté la victoire !';
+        ? l10n.gameCtfVictorySelf(name)
+        : l10n.gameCtfVictoryOther(name, winnerTeam?.name ?? '');
   }
 
   Widget _combatOverlay() {
@@ -368,13 +382,18 @@ class _GamePageState extends State<GamePage> {
                       ],
                     ),
                     child: Text(
-                      'Temps combat : ${_combatSeconds ?? 0}s',
+                      AppLocalizations.of(context)
+                          .gameCombatTime(_combatSeconds ?? 0),
                       style: _combatPixel(16, Colors.white),
                     ),
                   ),
                   const SizedBox(height: 28),
                   Text(
-                    '${_playerName(attacker)} challenge ${_playerName(defender)}'
+                    AppLocalizations.of(context)
+                        .gameChallengeLabel(
+                          _playerName(attacker),
+                          _playerName(defender),
+                        )
                         .toUpperCase(),
                     textAlign: TextAlign.center,
                     style: _combatPixel(30, const Color(0xFF3A0CA3)),
@@ -394,14 +413,23 @@ class _GamePageState extends State<GamePage> {
                     ],
                   ),
                   const SizedBox(height: 30),
-                  Text('Choisissez votre posture :', style: _combatText(16)),
+                  Text(
+                    AppLocalizations.of(context).gameChoosePostureLabel,
+                    style: _combatText(16),
+                  ),
                   const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _combatButton('Offensive', 'Attack'),
+                      _combatButton(
+                        AppLocalizations.of(context).gameOffensivePosture,
+                        'Attack',
+                      ),
                       const SizedBox(width: 10),
-                      _combatButton('Défensive', 'Defense'),
+                      _combatButton(
+                        AppLocalizations.of(context).gameDefensivePosture,
+                        'Defense',
+                      ),
                     ],
                   ),
                   const SizedBox(height: 18),
@@ -548,18 +576,19 @@ class _GamePageState extends State<GamePage> {
     setState(() {
       _combatChoiceSubmitted = true;
       _selectedCombatChoice = choice;
-      _combatLog.add("En attente de l'adversaire...");
+      _combatLog.add(AppLocalizations.of(context).gameWaitingOpponent);
     });
     _controller.makeCombatChoice(room, name, choice);
   }
 
   void _showCombatResult(String? winnerName) {
     final mine = _controller.me?.character.name;
+    final l10n = AppLocalizations.of(context);
     final message = winnerName == null
-        ? 'Match nul !'
+        ? l10n.gameCombatDraw
         : winnerName == mine
-        ? 'Vous avez gagné !'
-        : '$winnerName a gagné.';
+        ? l10n.gameCombatVictorySelf
+        : l10n.gameCombatVictoryOther(winnerName);
     setState(() => _combatResultMessage = message);
     _combatResultTimer?.cancel();
     _combatResultTimer = Timer(const Duration(seconds: 3), () {
@@ -576,11 +605,11 @@ class _GamePageState extends State<GamePage> {
     setState(() => _combatResultMessage = null);
   }
 
-  Widget _waitingOverlay() => const ColoredBox(
+  Widget _waitingOverlay() => ColoredBox(
     color: Colors.black54,
     child: Center(
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: Color(0xFF141428),
           border: Border.fromBorderSide(
             BorderSide(color: Color(0xFF3E3E52), width: 2),
@@ -588,16 +617,16 @@ class _GamePageState extends State<GamePage> {
           borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 40, vertical: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'En attente de la réponse du joueur...',
-                style: TextStyle(color: Colors.white, fontSize: 18),
+                AppLocalizations.of(context).gameAwaitingPlayerResponse,
+                style: const TextStyle(color: Colors.white, fontSize: 18),
               ),
-              SizedBox(height: 20),
-              CircularProgressIndicator(color: Color(0xFF7900BF)),
+              const SizedBox(height: 20),
+              const CircularProgressIndicator(color: Color(0xFF7900BF)),
             ],
           ),
         ),
@@ -651,11 +680,11 @@ class _GamePageState extends State<GamePage> {
     ),
   );
 
-  Future<void> _showFlagTransferError(String message) async {
+  Future<void> _showFlagTransferError(GameNotice notice) async {
     if (!mounted) return;
     await showPixelAlert<void>(
       context,
-      message: message,
+      message: _gameNotice(notice),
       type: PixelAlertType.error,
       buttons: const {'OK': null},
     );
@@ -670,7 +699,7 @@ class _GamePageState extends State<GamePage> {
         OutlinedButton.icon(
           onPressed: _abandonGame,
           icon: const Icon(Icons.chevron_left),
-          label: const Text('Abandonner la partie'),
+          label: Text(AppLocalizations.of(context).gameAbandonButton),
           style: _buttonStyle(),
         ),
         Expanded(
@@ -695,17 +724,25 @@ class _GamePageState extends State<GamePage> {
   Future<void> _abandonGame() async {
     final confirmed = await showPixelConfirmation(
       context,
-      message: 'Êtes-vous sûr de vouloir abandonner la partie en cours ? Vous ne pourrez pas revenir en arrière.',
+      message: AppLocalizations.of(context).gameAbandonConfirmation,
     );
     if (!confirmed || !mounted) return;
     _controller.abandonGame();
   }
 
-  Future<void> _handleGameTerminated(String message) async {
+  Future<void> _handleGameTerminated(GameNotice notice) async {
     if (_leavingGame || !mounted) return;
     _leavingGame = true;
-    await showPixelError(context, message: message);
+    await showPixelError(context, message: _gameNotice(notice));
     if (mounted) _returnHome();
+  }
+
+  String _gameNotice(GameNotice notice) {
+    final l10n = AppLocalizations.of(context);
+    return switch (notice) {
+      GameNotice.terminated => l10n.gameTerminatedFallback,
+      GameNotice.flagTransferFailed => l10n.gameFlagTransferError,
+    };
   }
 
   void _returnHome() {
@@ -721,9 +758,12 @@ class _GamePageState extends State<GamePage> {
     if (!mounted) return;
     final choice = await showPixelAlert<String>(
       context,
-      message: 'Veuillez choisir entre le mode normal ou double ou rien',
+      message: AppLocalizations.of(context).gameSanctuaryChoice,
       type: PixelAlertType.info,
-      buttons: const {'Normal': 'normal', 'Double ou rien': 'gamble'},
+      buttons: {
+        AppLocalizations.of(context).gameNormalChoice: 'normal',
+        AppLocalizations.of(context).gameGambleChoice: 'gamble',
+      },
     );
     if (!mounted || choice == null) return;
     final tile = _controller.board.tiles.cast<GameTile?>().firstWhere(
@@ -744,7 +784,10 @@ class _GamePageState extends State<GamePage> {
       context,
       message: message,
       type: PixelAlertType.info,
-      buttons: const {'Refuser': false, 'Accepter': true},
+      buttons: {
+        AppLocalizations.of(context).gameRefuseButton: false,
+        AppLocalizations.of(context).gameAcceptButton: true,
+      },
     );
     if (accepted != null) _controller.respondFlagTransfer(request, accepted);
   }
@@ -787,7 +830,11 @@ class _GamePageState extends State<GamePage> {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
-            '${_controller.turnPhase == TurnPhase.transition ? 'Prochain tour' : 'Temps'} : ${_controller.secondsRemaining ?? 0}s',
+            _controller.turnPhase == TurnPhase.transition
+                ? AppLocalizations.of(context)
+                      .gameNextTurnTimer(_controller.secondsRemaining ?? 0)
+                : AppLocalizations.of(context)
+                      .gameTurnTimer(_controller.secondsRemaining ?? 0),
             textAlign: TextAlign.center,
             style: _pixel.copyWith(fontSize: 18),
           ),
@@ -797,7 +844,7 @@ class _GamePageState extends State<GamePage> {
           child: OutlinedButton(
             onPressed: _controller.isMyTurn ? _controller.endTurn : null,
             style: _buttonStyle(),
-            child: const Text('Fin du tour'),
+            child: Text(AppLocalizations.of(context).gameEndTurnButton),
           ),
         ),
       ],
@@ -805,12 +852,15 @@ class _GamePageState extends State<GamePage> {
   );
 
   String get _statusText {
+    final l10n = AppLocalizations.of(context);
     if (_controller.turnPhase == TurnPhase.transition) {
       final name = _controller.nextPlayer?.character.name;
-      return name == null ? 'Jeu en cours...' : 'Prochain joueur : $name';
+      return name == null ? l10n.gameInProgress : l10n.gameNextPlayer(name);
     }
-    if (_controller.isMyTurn) return "C'est ton tour !";
-    return 'Tour de : ${_controller.currentPlayer?.character.name ?? '...'}';
+    if (_controller.isMyTurn) return l10n.gameYourTurn;
+    return l10n.gamePlayerTurn(
+      _controller.currentPlayer?.character.name ?? '...',
+    );
   }
 }
 
@@ -1037,7 +1087,8 @@ class _GameTileViewState extends State<_GameTileView> {
                 children: [
                   if (widget.tile.player case final player?) ...[
                     Text(
-                      player.character.name ?? 'Joueur',
+                      player.character.name ??
+                          AppLocalizations.of(context).gamePlayerFallback,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.black,
@@ -1234,7 +1285,7 @@ class _PlayerPanel extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '${isMe ? '(Moi) ' : ''}${player.character.name ?? 'Sans nom'}',
+                    '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.character.name ?? AppLocalizations.of(context).gameUnnamedPlayer}',
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: _pixelStyle(16).copyWith(
@@ -1299,7 +1350,7 @@ class _CharacterPanel extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: _panelDecoration(),
       child: player == null
-          ? const Center(child: Text('Joueur introuvable'))
+          ? Center(child: Text(AppLocalizations.of(context).gamePlayerNotFound))
           : SingleChildScrollView(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1367,11 +1418,12 @@ class _CharacterPanel extends StatelessWidget {
                     ],
                   ),
                   Text(
-                    '🏆  Victoires : ${player.wins}',
+                    AppLocalizations.of(context).gameWins(player.wins),
                     style: _pixelStyle(17),
                   ),
                   Text(
-                    '⚡  Actions restantes : ${controller.actionsRemaining}',
+                    AppLocalizations.of(context)
+                        .gameRemainingActions(controller.actionsRemaining),
                     style: _pixelStyle(16),
                   ),
                   OutlinedButton(
@@ -1384,8 +1436,8 @@ class _CharacterPanel extends StatelessWidget {
                     style: _buttonStyle(),
                     child: Text(
                       controller.actionMode
-                          ? 'Annuler action'
-                          : 'Effectuer une action',
+                          ? AppLocalizations.of(context).gameCancelAction
+                          : AppLocalizations.of(context).gamePerformAction,
                     ),
                   ),
                 ],

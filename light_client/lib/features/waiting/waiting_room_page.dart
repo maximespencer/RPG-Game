@@ -54,18 +54,24 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     _subscriptions.add(_service.gameInitializations.listen(_enterGame));
     _subscriptions.add(
       _service.messages.listen((message) {
-        if (mounted) setState(() => _alert = message);
+        if (mounted) setState(() => _alert = _waitingMessage(message));
       }),
     );
     _subscriptions.add(
-      _service.kickedPlayers.listen((message) {
-        if (mounted) _showForcedDeparture(message);
+      _service.kickedPlayers.listen((_) {
+        if (mounted) {
+          _showForcedDeparture(
+            AppLocalizations.of(context).waitingKickedMessage,
+          );
+        }
       }),
     );
     _subscriptions.add(
-      _service.organizerDepartures.listen((message) {
+      _service.organizerDepartures.listen((_) {
         if (!mounted || widget.session.isOrganizer) return;
-        _showForcedDeparture(message);
+        _showForcedDeparture(
+          AppLocalizations.of(context).waitingOrganizerLeftMessage,
+        );
       }),
     );
     _service.start(widget.session.roomId).catchError((_) {
@@ -73,6 +79,15 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
         setState(() => _alert = AppLocalizations.of(context).roomLoadError);
       }
     });
+  }
+
+  String _waitingMessage(WaitingRoomMessage message) {
+    final l10n = AppLocalizations.of(context);
+    return switch (message.code) {
+      WaitingRoomMessageCode.serverError => l10n.serverErrorMessage,
+      WaitingRoomMessageCode.invalidGameInitialization =>
+        l10n.invalidGameInitialization(message.details ?? ''),
+    };
   }
 
   @override
@@ -140,7 +155,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     }
     if (game.playerById(widget.session.playerId) == null) {
       setState(
-        () => _alert = 'Ton joueur est absent de la partie initialisée.',
+        () => _alert = AppLocalizations.of(context).waitingPlayerMissingError,
       );
       return;
     }

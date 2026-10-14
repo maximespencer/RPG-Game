@@ -140,13 +140,13 @@ void main() {
     tester,
   ) async {
     await openRoom(tester);
+    final expectedMessage = AppLocalizations.of(
+      tester.element(find.byType(WaitingRoomPage)),
+    ).waitingOrganizerLeftMessage;
 
     socket.receive('organizerLeft', 'L\u2019organisateur a quittÃ© la salle.');
     await tester.pumpAndSettle();
-    expect(
-      find.text('L\u2019organisateur a quittÃ© la salle.'),
-      findsOneWidget,
-    );
+    expect(find.text(expectedMessage), findsOneWidget);
 
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();

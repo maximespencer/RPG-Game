@@ -310,7 +310,7 @@ void main() {
   test('exposes game termination and abandon acknowledgements', () async {
     final termination = controller.gameTerminations.first;
     socket.receive('gameTerminated', 'Partie terminÃ©e.');
-    expect(await termination, 'Partie terminÃ©e.');
+    expect(await termination, GameNotice.terminated);
 
     final abandoned = controller.gameAbandons.first;
     socket.receive('abandonGame', 'Tu as abandonnÃ© la partie.');

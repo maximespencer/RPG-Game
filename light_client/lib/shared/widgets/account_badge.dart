@@ -4,25 +4,43 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../features/auth/auth_scope.dart';
 import '../../features/auth/registration_rules.dart';
 import '../../features/settings/settings_page.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// Header account controls shared by the game and statistics pages.
 class AccountBadge extends StatelessWidget {
   const AccountBadge({
     this.keyPrefix = 'account',
+    this.logoutButtonKey,
     this.onOpenSettings,
     this.onLogout,
     super.key,
   });
 
   final String keyPrefix;
+  final Key? logoutButtonKey;
   final Future<void> Function()? onOpenSettings;
   final Future<void> Function()? onLogout;
 
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
+    final l10n = AppLocalizations.of(context);
     final profile = auth.user;
-    if (profile == null) return const SizedBox.shrink();
+    if (profile == null) {
+      return IconButton(
+        key: logoutButtonKey ?? ValueKey('$keyPrefix-logout-button'),
+        tooltip: l10n.logoutTooltip,
+        visualDensity: VisualDensity.compact,
+        onPressed: () async {
+          if (onLogout != null) {
+            await onLogout!();
+          } else {
+            await auth.logout();
+          }
+        },
+        icon: const Icon(Icons.exit_to_app, color: Colors.white, size: 23),
+      );
+    }
 
     final predefinedIndex = RegistrationRules.avatars.indexOf(profile.avatar);
     final ImageProvider? avatar = profile.customAvatarUrl != null
@@ -37,9 +55,8 @@ class AccountBadge extends StatelessWidget {
         return;
       }
       if (!context.mounted) return;
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
     }
 
     Future<void> logout() async {
@@ -66,10 +83,7 @@ class AccountBadge extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: const Color(0xFF101027),
-                  border: Border.all(
-                    color: const Color(0xFF4867E8),
-                    width: 2,
-                  ),
+                  border: Border.all(color: const Color(0xFF4867E8), width: 2),
                 ),
                 child: ClipOval(
                   child: avatar == null
@@ -100,14 +114,14 @@ class AccountBadge extends StatelessWidget {
         ),
         IconButton(
           key: ValueKey('$keyPrefix-settings-button'),
-          tooltip: 'Paramètres',
+          tooltip: l10n.settingsTooltip,
           visualDensity: VisualDensity.compact,
           onPressed: openSettings,
           icon: const Icon(Icons.settings, color: Colors.white, size: 22),
         ),
         IconButton(
-          key: ValueKey('$keyPrefix-logout-button'),
-          tooltip: 'Se déconnecter',
+          key: logoutButtonKey ?? ValueKey('$keyPrefix-logout-button'),
+          tooltip: l10n.logoutTooltip,
           visualDensity: VisualDensity.compact,
           onPressed: logout,
           icon: const Icon(Icons.exit_to_app, color: Colors.white, size: 23),

@@ -52,13 +52,18 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   void initState() {
     super.initState();
     _subscriptions.addAll([
-      _gameService.gameLocks.listen((message) {
+      _gameService.gameLocks.listen((_) {
+        if (!mounted) return;
         _locked = true;
-        _showGameLocked(message);
+        _showGameLocked(AppLocalizations.of(context).gameLockedMessage);
       }),
-      _gameService.organizerDepartures.listen((message) {
+      _gameService.organizerDepartures.listen((_) {
+        if (!mounted) return;
         _locked = true;
-        _showGameLocked(message, organizerLeft: true);
+        _showGameLocked(
+          AppLocalizations.of(context).waitingOrganizerLeftMessage,
+          organizerLeft: true,
+        );
       }),
       _gameService.gameUnlocks.listen((_) => _locked = false),
       _gameService.deletedMaps.listen((mapId) {
@@ -174,10 +179,21 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       if (error is GameRequestException && error.locked) return;
       _showError(
         error is GameRequestException
-            ? error.message
+            ? _localizedRequestError(error.code)
             : AppLocalizations.of(context).saveCharacterError,
       );
     }
+  }
+
+  String _localizedRequestError(GameRequestErrorCode code) {
+    final l10n = AppLocalizations.of(context);
+    return switch (code) {
+      GameRequestErrorCode.locked => l10n.gameLockedMessage,
+      GameRequestErrorCode.timeout => l10n.serverNotResponding,
+      GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
+      GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
+      GameRequestErrorCode.server => l10n.serverErrorMessage,
+    };
   }
 
   bool get _nameErrorShown => _nameEdited && _draft.nameError != null;

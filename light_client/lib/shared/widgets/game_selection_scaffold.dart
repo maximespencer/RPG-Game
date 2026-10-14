@@ -213,6 +213,7 @@ class _PageHeader extends StatelessWidget {
               right: 15,
               child: AccountBadge(
                 keyPrefix: 'waiting',
+                logoutButtonKey: const ValueKey('logout-button'),
                 onOpenSettings: onOpenSettings,
                 onLogout: () async {
                   onLogout?.call();

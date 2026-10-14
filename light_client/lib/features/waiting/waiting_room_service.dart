@@ -17,6 +17,15 @@ enum BotProfile {
   final String wire;
 }
 
+enum WaitingRoomMessageCode { serverError, invalidGameInitialization }
+
+class WaitingRoomMessage {
+  const WaitingRoomMessage(this.code, {this.details});
+
+  final WaitingRoomMessageCode code;
+  final String? details;
+}
+
 class WaitingRoomService {
   WaitingRoomService({AppSocket? appSocket})
     : _socket = appSocket ?? AppSocket.instance;
@@ -24,9 +33,9 @@ class WaitingRoomService {
   final AppSocket _socket;
   AppSocket get socket => _socket;
   final _players = StreamController<List<WaitingPlayer>>.broadcast();
-  final _messages = StreamController<String>.broadcast();
-  final _kickedPlayers = StreamController<String>.broadcast();
-  final _organizerDepartures = StreamController<String>.broadcast();
+  final _messages = StreamController<WaitingRoomMessage>.broadcast();
+  final _kickedPlayers = StreamController<void>.broadcast();
+  final _organizerDepartures = StreamController<void>.broadcast();
   final _gameInitializations = StreamController<GameStateSnapshot>.broadcast();
   late final void Function(dynamic) _playersHandler;
   late final void Function(dynamic) _kickedHandler;
@@ -36,9 +45,9 @@ class WaitingRoomService {
   bool _listening = false;
 
   Stream<List<WaitingPlayer>> get players => _players.stream;
-  Stream<String> get messages => _messages.stream;
-  Stream<String> get kickedPlayers => _kickedPlayers.stream;
-  Stream<String> get organizerDepartures => _organizerDepartures.stream;
+  Stream<WaitingRoomMessage> get messages => _messages.stream;
+  Stream<void> get kickedPlayers => _kickedPlayers.stream;
+  Stream<void> get organizerDepartures => _organizerDepartures.stream;
   Stream<GameStateSnapshot> get gameInitializations =>
       _gameInitializations.stream;
 
@@ -57,23 +66,23 @@ class WaitingRoomService {
               .toList(),
         );
       };
-      _kickedHandler = (dynamic message) => _kickedPlayers.add(
-        message?.toString() ?? 'Vous avez été expulsé de la partie.',
+      _kickedHandler = (_) => _kickedPlayers.add(null);
+      _organizerLeftHandler = (_) => _organizerDepartures.add(null);
+      _errorHandler = (_) => _messages.add(
+        const WaitingRoomMessage(WaitingRoomMessageCode.serverError),
       );
-      _organizerLeftHandler = (dynamic message) => _organizerDepartures.add(
-        message?.toString() ?? 'L’organisateur a quitté la salle.',
-      );
-      _errorHandler = (dynamic error) {
-        final message = error is Map ? error['message'] : error;
-        _messages.add(message?.toString() ?? 'Erreur du serveur.');
-      };
       _gameInitializationHandler = (dynamic payload) {
         try {
           _gameInitializations.add(
             GameStateSnapshot.fromInitializationEvent(payload),
           );
         } on FormatException catch (error) {
-          _messages.add('Initialisation de partie invalide: ${error.message}');
+          _messages.add(
+            WaitingRoomMessage(
+              WaitingRoomMessageCode.invalidGameInitialization,
+              details: error.message,
+            ),
+          );
         }
       };
       _socket

@@ -44,8 +44,7 @@ class _CreationPageState extends State<CreationPage> {
           setState(() {
             _failed = true;
             _loading = false;
-            _alertMessage =
-                'Impossible de recevoir les mises à jour des cartes.';
+            _alertMessage = AppLocalizations.of(context).mapsUpdatesError;
           });
         }
       },

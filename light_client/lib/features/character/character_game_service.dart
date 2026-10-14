@@ -28,16 +28,24 @@ class GameSession {
 }
 
 /// The server refused a create or join; [message] can be shown as is.
-class GameRequestException implements Exception {
-  const GameRequestException(this.message, {this.locked = false});
+enum GameRequestErrorCode {
+  locked,
+  timeout,
+  avatarTaken,
+  playerNotFound,
+  server,
+}
 
-  final String message;
+class GameRequestException implements Exception {
+  const GameRequestException(this.code, {this.locked = false});
+
+  final GameRequestErrorCode code;
 
   /// Refused because the game is locked (gameInaccessible), which [CharacterGameService.gameLocks] also reports.
   final bool locked;
 
   @override
-  String toString() => message;
+  String toString() => code.name;
 }
 
 class CharacterGameService {
@@ -48,8 +56,8 @@ class CharacterGameService {
   final AppSocket _appSocket;
   final http.Client _client;
   final _availableAvatars = StreamController<List<int>>.broadcast();
-  final _organizerDepartures = StreamController<String>.broadcast();
-  final _gameLocks = StreamController<String>.broadcast();
+  final _organizerDepartures = StreamController<void>.broadcast();
+  final _gameLocks = StreamController<void>.broadcast();
   final _gameUnlocks = StreamController<void>.broadcast();
   final _deletedMaps = StreamController<String>.broadcast();
   final _handlers = <String, void Function(dynamic)>{};
@@ -58,26 +66,15 @@ class CharacterGameService {
   Stream<List<int>> get availableAvatars => _availableAvatars.stream;
 
   // What the heavy character form reacts to while a player fills it in.
-  Stream<String> get organizerDepartures => _organizerDepartures.stream;
-  Stream<String> get gameLocks => _gameLocks.stream;
+  Stream<void> get organizerDepartures => _organizerDepartures.stream;
+  Stream<void> get gameLocks => _gameLocks.stream;
   Stream<void> get gameUnlocks => _gameUnlocks.stream;
   Stream<String> get deletedMaps => _deletedMaps.stream;
 
   Future<void> watch() async {
     await _appSocket.connect();
-    _listen(
-      SocketEvents.organizerLeft,
-      (message) => _organizerDepartures.add(
-        message?.toString() ?? 'L’organisateur a quitté la salle.',
-      ),
-    );
-    _listen(
-      SocketEvents.gameInaccessible,
-      (data) => _gameLocks.add(
-        (data is Map ? data['message'] : data)?.toString() ??
-            'La partie est verrouillée.',
-      ),
-    );
+    _listen(SocketEvents.organizerLeft, (_) => _organizerDepartures.add(null));
+    _listen(SocketEvents.gameInaccessible, (_) => _gameLocks.add(null));
     _listen(SocketEvents.gameAccessible, (_) => _gameUnlocks.add(null));
     _listen(SocketEvents.mapDeleted, (mapId) {
       if (mapId != null) _deletedMaps.add(mapId.toString());
@@ -209,7 +206,7 @@ class CharacterGameService {
           if (completer.isCompleted) return;
           completer.completeError(
             GameRequestException(
-              _readableError(data),
+              _errorCode(data, locked: event == SocketEvents.gameInaccessible),
               locked: event == SocketEvents.gameInaccessible,
             ),
           );
@@ -222,23 +219,21 @@ class CharacterGameService {
     try {
       return await completer.future.timeout(const Duration(seconds: 10));
     } on TimeoutException {
-      throw const GameRequestException('Le serveur ne répond pas.');
+      throw const GameRequestException(GameRequestErrorCode.timeout);
     } finally {
       _appSocket.off(settledBy, onSettled);
       onFailed.forEach(_appSocket.off);
     }
   }
 
-  // Some server errors are codes rather than sentences.
-  static const _errorTexts = {
-    'AvatarNotFound': 'Cet avatar a déjà été choisi.',
-    'PlayerNotFound': 'Joueur introuvable.',
-  };
-
-  static String _readableError(dynamic data) {
+  static GameRequestErrorCode _errorCode(dynamic data, {required bool locked}) {
+    if (locked) return GameRequestErrorCode.locked;
     final message = (data is Map ? data['message'] : data)?.toString();
-    if (message == null || message.isEmpty) return 'Erreur du serveur.';
-    return _errorTexts[message] ?? message;
+    return switch (message) {
+      'AvatarNotFound' => GameRequestErrorCode.avatarTaken,
+      'PlayerNotFound' => GameRequestErrorCode.playerNotFound,
+      _ => GameRequestErrorCode.server,
+    };
   }
 
   Map<String, dynamic> _playerJson(
