@@ -15,6 +15,7 @@ import '../game/data/game_models.dart';
 import '../game/game_page.dart';
 import '../game/game_session_controller.dart';
 import '../home/home_page.dart';
+import '../settings/settings_page.dart';
 import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
@@ -96,6 +97,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       onBack: _leave,
       confirmBack: _confirmExit,
       popToRootOnBack: true,
+      onOpenSettings: _openSettings,
       onLogout: _logout,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -175,6 +177,18 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     if (!confirmed || !mounted) return;
     _leave();
     auth.logout();
+  }
+
+  Future<void> _openSettings() async {
+    final confirmed = await showPixelConfirmation(
+      context,
+      message: AppLocalizations.of(context).confirmLogoutWaitingMessage,
+    );
+    if (!confirmed || !mounted) return;
+    _leave();
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+    );
   }
 
   Future<bool> _confirmExit() async {

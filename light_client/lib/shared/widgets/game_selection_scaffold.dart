@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_palette.dart';
 import '../theme/app_theme.dart';
+import 'account_badge.dart';
 import 'space_background.dart';
 
 /// Cadre commun aux écrans de création et de jointure du client lourd.
@@ -16,6 +17,7 @@ class GameSelectionScaffold extends StatefulWidget {
     this.onBack,
     this.confirmBack,
     this.popToRootOnBack = false,
+    this.onOpenSettings,
     this.onLogout,
     required this.child,
     super.key,
@@ -27,7 +29,8 @@ class GameSelectionScaffold extends StatefulWidget {
   final Future<bool> Function()? confirmBack;
   final bool popToRootOnBack;
 
-  /// Shows a logout button in the header when set.
+  /// Shows the account badge in the header when set.
+  final Future<void> Function()? onOpenSettings;
   final VoidCallback? onLogout;
   final Widget child;
 
@@ -109,6 +112,7 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
                   _PageHeader(
                     title: widget.title,
                     onBack: _handleBack,
+                    onOpenSettings: widget.onOpenSettings,
                     onLogout: widget.onLogout,
                   ),
                   Expanded(child: widget.child),
@@ -125,10 +129,16 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
 }
 
 class _PageHeader extends StatelessWidget {
-  const _PageHeader({required this.title, required this.onBack, this.onLogout});
+  const _PageHeader({
+    required this.title,
+    required this.onBack,
+    this.onOpenSettings,
+    this.onLogout,
+  });
 
   final String title;
   final Future<void> Function() onBack;
+  final Future<void> Function()? onOpenSettings;
   final VoidCallback? onLogout;
 
   @override
@@ -153,8 +163,8 @@ class _PageHeader extends StatelessWidget {
           // Equal side margins keep the title centered on the screen while
           // reserving space for the back button in either orientation.
           Positioned.fill(
-            left: 130,
-            right: 130,
+            left: onLogout == null ? 130 : 270,
+            right: onLogout == null ? 130 : 270,
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -201,12 +211,12 @@ class _PageHeader extends StatelessWidget {
           if (onLogout != null)
             Positioned(
               right: 15,
-              child: IconButton(
-                key: const ValueKey('logout-button'),
-                tooltip: AppLocalizations.of(context).logoutTooltip,
-                onPressed: onLogout,
-                color: AppTheme.white,
-                icon: const Icon(Icons.exit_to_app),
+              child: AccountBadge(
+                keyPrefix: 'waiting',
+                onOpenSettings: onOpenSettings,
+                onLogout: () async {
+                  onLogout?.call();
+                },
               ),
             ),
         ],

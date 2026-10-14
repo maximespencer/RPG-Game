@@ -5,11 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
-import '../auth/auth_scope.dart';
-import '../auth/registration_rules.dart';
+import '../../shared/widgets/account_badge.dart';
 import '../chat/active_room.dart';
 import '../home/home_page.dart';
-import '../settings/settings_page.dart';
 
 const _background = Color(0xFF070713);
 const _panel = Color(0xD9141428);
@@ -123,75 +121,13 @@ class _StatsPageState extends State<StatsPage> {
             ),
           ),
         ),
-        Positioned(right: 10, child: _accountBadge()),
+        const Positioned(
+          right: 10,
+          child: AccountBadge(keyPrefix: 'stats'),
+        ),
       ],
     ),
   );
-
-  Widget _accountBadge() {
-    final auth = AuthScope.of(context);
-    final profile = auth.user;
-    final predefinedIndex = profile == null
-        ? -1
-        : RegistrationRules.avatars.indexOf(profile.avatar);
-    final ImageProvider? avatar = profile?.customAvatarUrl != null
-        ? NetworkImage(profile!.customAvatarUrl!)
-        : predefinedIndex < 0
-        ? null
-        : AssetImage('assets/avatars/avatar${predefinedIndex + 1}.webp');
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFF101027),
-            border: Border.all(color: _blue, width: 1.5),
-          ),
-          child: ClipOval(
-            child: avatar == null
-                ? const Icon(Icons.person, color: Colors.white, size: 22)
-                : Image(
-                    image: avatar,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.person, color: Colors.white, size: 22),
-                  ),
-          ),
-        ),
-        const SizedBox(width: 7),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 105),
-          child: Text(
-            profile?.username ?? '',
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: GoogleFonts.roboto(color: Colors.white, fontSize: 13),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('stats-settings-button'),
-          tooltip: 'Paramètres',
-          visualDensity: VisualDensity.compact,
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage())),
-          icon: const Icon(Icons.settings, color: Colors.white, size: 22),
-        ),
-        IconButton(
-          key: const ValueKey('stats-logout-button'),
-          tooltip: 'Se déconnecter',
-          visualDensity: VisualDensity.compact,
-          onPressed: auth.logout,
-          icon: const Icon(Icons.exit_to_app, color: Colors.white, size: 23),
-        ),
-      ],
-    );
-  }
 
   Widget _body() => _stats == null ? _loadingState() : _statsContent(_stats!);
 

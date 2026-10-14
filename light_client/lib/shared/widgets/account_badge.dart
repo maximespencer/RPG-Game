@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../features/auth/auth_scope.dart';
+import '../../features/auth/registration_rules.dart';
+import '../../features/settings/settings_page.dart';
+
+/// Header account controls shared by the game and statistics pages.
+class AccountBadge extends StatelessWidget {
+  const AccountBadge({
+    this.keyPrefix = 'account',
+    this.onOpenSettings,
+    this.onLogout,
+    super.key,
+  });
+
+  final String keyPrefix;
+  final Future<void> Function()? onOpenSettings;
+  final Future<void> Function()? onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = AuthScope.of(context);
+    final profile = auth.user;
+    if (profile == null) return const SizedBox.shrink();
+
+    final predefinedIndex = RegistrationRules.avatars.indexOf(profile.avatar);
+    final ImageProvider? avatar = profile.customAvatarUrl != null
+        ? NetworkImage(profile.customAvatarUrl!)
+        : predefinedIndex < 0
+        ? null
+        : AssetImage('assets/avatars/avatar${predefinedIndex + 1}.webp');
+
+    Future<void> openSettings() async {
+      if (onOpenSettings != null) {
+        await onOpenSettings!();
+        return;
+      }
+      if (!context.mounted) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+    }
+
+    Future<void> logout() async {
+      if (onLogout != null) {
+        await onLogout!();
+      } else {
+        await auth.logout();
+      }
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          key: ValueKey('$keyPrefix-account-button'),
+          onTap: openSettings,
+          borderRadius: BorderRadius.circular(20),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF101027),
+                  border: Border.all(
+                    color: const Color(0xFF4867E8),
+                    width: 2,
+                  ),
+                ),
+                child: ClipOval(
+                  child: avatar == null
+                      ? const Icon(Icons.person, color: Colors.white, size: 21)
+                      : Image(
+                          image: avatar,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.person,
+                            color: Colors.white,
+                            size: 21,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 105),
+                child: Text(
+                  profile.username,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: GoogleFonts.roboto(color: Colors.white, fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          key: ValueKey('$keyPrefix-settings-button'),
+          tooltip: 'Paramètres',
+          visualDensity: VisualDensity.compact,
+          onPressed: openSettings,
+          icon: const Icon(Icons.settings, color: Colors.white, size: 22),
+        ),
+        IconButton(
+          key: ValueKey('$keyPrefix-logout-button'),
+          tooltip: 'Se déconnecter',
+          visualDensity: VisualDensity.compact,
+          onPressed: logout,
+          icon: const Icon(Icons.exit_to_app, color: Colors.white, size: 23),
+        ),
+      ],
+    );
+  }
+}
