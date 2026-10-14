@@ -96,7 +96,7 @@ export class CharacterFormSocketService {
   }
 
   private findMap(mapId: string | null): Observable<Map> {
-    return this.visibleMapsService.fetchVisibleMaps().pipe(
+    return this.visibleMapsService.fetchPlayableMaps().pipe(
       map((maps) => {
         const foundMap = maps.find((mapfounded) => mapfounded._id === mapId);
         if (!foundMap) throw new Error('Map introuvable');

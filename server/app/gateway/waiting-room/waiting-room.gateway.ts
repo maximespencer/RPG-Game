@@ -35,7 +35,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   async handleCreateGame(client: Socket, data: { selectedMap: Map, player: Player }) {
     if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
-    const map = await this.characterFormService.findPlayableMap(data?.selectedMap?._id);
+    const map = await this.characterFormService.findPlayableMap(data?.selectedMap?._id, client.data.userId);
     if (!map) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.MapUnavailable);
 
     // Checked after the await so two quick CreateGame from one socket cannot both get through.

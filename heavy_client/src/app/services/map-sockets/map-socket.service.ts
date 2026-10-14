@@ -1,32 +1,16 @@
 import { Injectable } from '@angular/core';
+import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { MapEvents } from '@common/enums/socket-events/map-events.enum';
-import { Map } from '@common/interfaces/map.interface';
 import { Observable } from 'rxjs';
-import { io } from 'socket.io-client';
-import { environment } from 'src/environments/environment';
 
+// Uses the app's shared socket: a private connection here was one more socket per page, never identified.
 @Injectable({
   providedIn: 'root'
 })
 export class MapSocketService {
-  private socket = io(environment.serverUrl);
+  constructor(private readonly socketClient: SocketClientService) {}
 
-  listenMapsUpdated(): Observable<Map[]> {
-    return new Observable(observer => {
-      this.socket.on(MapEvents.MapsUpdated, (maps: Map[]) => observer.next(maps));
-      this.socket.on('connect_error', (err) => observer.error(err));
-      this.socket.on('error', (err) => observer.error(err));
-
-      return () => {
-        this.socket.off('mapsUpdated');
-        this.socket.off('connect_error');
-        this.socket.off('error');
-      };
-    });
+  onMapsChanged(): Observable<void> {
+    return this.socketClient.onObservable<void>(MapEvents.Changed);
   }
-
-  disconnect(): void {
-    this.socket.disconnect();
-  }
-
 }

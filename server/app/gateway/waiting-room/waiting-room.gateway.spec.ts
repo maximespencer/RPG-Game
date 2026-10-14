@@ -19,7 +19,7 @@ describe('WaitingRoomGateway', () => {
   let gateway: WaitingRoomGateway;
   const mockClient = { id: 'socket123', data: { userId: 'user1' } } as unknown as Socket;
   const anonymousClient = { id: 'anon', data: {} } as unknown as Socket;
-  const storedMap = { _id: 'map1', isVisible: true, size: 10 } as unknown as Map;
+  const storedMap = { _id: 'map1', state: 'public', ownerId: null, size: 10 } as unknown as Map;
 
   const mockSocketManager = {
     setServer: jest.fn(),
@@ -623,12 +623,12 @@ describe('WaitingRoomGateway', () => {
 
   describe('map used to create a game', () => {
     it('should create the game from the stored map, not the one the client sent', async () => {
-      const forged = { _id: 'map1', isVisible: true, size: 999 } as unknown as Map;
+      const forged = { _id: 'map1', state: 'public', ownerId: null, size: 999 } as unknown as Map;
       mockCharacterFormService.createGame.mockReturnValue({ game: { roomId: 'room1' } });
 
       await gateway.handleCreateGame(mockClient, { selectedMap: forged, player: {} as Player });
 
-      expect(mockCharacterFormService.findPlayableMap).toHaveBeenCalledWith('map1');
+      expect(mockCharacterFormService.findPlayableMap).toHaveBeenCalledWith('map1', 'user1');
       expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {});
     });
 

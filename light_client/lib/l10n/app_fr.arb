@@ -129,6 +129,9 @@
   "creationTitle": "CREER UNE PARTIE",
   "noMapsAvailable": "Aucune carte disponible.",
   "mapsFetchError": "Impossible de récupérer les cartes depuis le serveur.",
+  "mapStatePublic": "Public",
+  "mapStatePrivate": "Privé",
+  "mapStateShared": "Privé-partagé",
   "lastModifiedLabel": "Modifié le {date}",
   "@lastModifiedLabel": {
     "placeholders": { "date": {"type": "String"} }

@@ -123,6 +123,9 @@
   "creationTitle": "CREATE A GAME",
   "noMapsAvailable": "No maps available.",
   "mapsFetchError": "Couldn’t retrieve maps from the server.",
+  "mapStatePublic": "Public",
+  "mapStatePrivate": "Private",
+  "mapStateShared": "Private-shared",
   "lastModifiedLabel": "Modified on {date}",
 
   "joinTitle": "JOIN A GAME",

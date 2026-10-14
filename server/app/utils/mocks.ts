@@ -6,7 +6,9 @@ export const mockMapModel = () => ({
     deleteOne: jest.fn(),
     findOneAndUpdate: jest.fn(),
     exec: jest.fn(),
-    create: jest.fn()
+    create: jest.fn(),
+    updateMany: jest.fn(),
+    deleteMany: jest.fn(),
 });
 export const mockMapDocs = mockMaps.map(createMockDoc);
 

@@ -21,7 +21,7 @@ describe('CharacterFormSocketService', () => {
   let waitingRoomSocketSpy: jasmine.SpyObj<WaitingRoomSocketService>;
 
   beforeEach(() => {
-    visibleMapsServiceSpy = jasmine.createSpyObj('VisibleMapsService', ['fetchVisibleMaps']);
+    visibleMapsServiceSpy = jasmine.createSpyObj('VisibleMapsService', ['fetchPlayableMaps']);
     socketClientSpy = jasmine.createSpyObj('SocketClientService', ['send', 'onObservable']);
     waitingRoomSocketSpy = jasmine.createSpyObj('WaitingRoomSocketService', [
       'initializeConnection',
@@ -107,7 +107,7 @@ describe('CharacterFormSocketService', () => {
       const map = { _id: mapId } as Map;
       const mockGame = { roomId: 'r1', players: [{ socketId: 'socket123' }] } as Game;
 
-      visibleMapsServiceSpy.fetchVisibleMaps.and.returnValue(of([map]));
+      visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([map]));
       spyOn(service as unknown as { emitCreateGame: (map: Map, player: Player) => ReturnType<CharacterFormSocketService['emitCreateGame']> },
         'emitCreateGame')
         .and.returnValue(of(mockGame));
@@ -122,7 +122,7 @@ describe('CharacterFormSocketService', () => {
     it('should handle createGame error gracefully', (done) => {
       const player = { socketId: 'p1' } as Player;
       const mapId = 'invalid';
-      visibleMapsServiceSpy.fetchVisibleMaps.and.returnValue(of([]));
+      visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([]));
 
       service.createGame(mapId, player).subscribe({
         error: (err) => {
@@ -137,7 +137,7 @@ describe('CharacterFormSocketService', () => {
     it('should find map successfully', (done) => {
       const mapId = 'map1';
       const map = { _id: mapId } as Map;
-      visibleMapsServiceSpy.fetchVisibleMaps.and.returnValue(of([map]));
+      visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([map]));
 
       (service as unknown as { findMap: (mapId: string) => ReturnType<CharacterFormSocketService['findMap']> })
         .findMap(mapId)
@@ -149,7 +149,7 @@ describe('CharacterFormSocketService', () => {
     });
 
     it('should throw if map not found', (done) => {
-      visibleMapsServiceSpy.fetchVisibleMaps.and.returnValue(of([]));
+      visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([]));
       (service as unknown as { findMap: (mapId: string) => ReturnType<CharacterFormSocketService['findMap']> })
         .findMap('unknown')
         .subscribe({
@@ -346,7 +346,7 @@ describe('CharacterFormSocketService', () => {
     const mapId = 'map1';
     const map = { _id: mapId } as Map;
 
-    visibleMapsServiceSpy.fetchVisibleMaps.and.returnValue(of([map]));
+    visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([map]));
     const privateService = service as unknown as { emitCreateGame: jasmine.Spy };
     spyOn(privateService, 'emitCreateGame').and.returnValue(
       throwError(() => new Error('socket error'))

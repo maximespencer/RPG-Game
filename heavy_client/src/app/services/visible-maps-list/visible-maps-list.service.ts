@@ -15,9 +15,10 @@ export class VisibleMapsService {
     private readonly http: HttpClient
   ) {}
 
-  fetchVisibleMaps(): Observable<Map[]> {
-    return this.http.get<Map[]>(`${environment.serverUrl}${MAP_ROUTES.getAllVisible}`).pipe(
-      map(maps => maps || []),
+  // Public, privé-partagé and own maps (3.6.2.17–19): the server already filtered them for this user.
+  fetchPlayableMaps(): Observable<Map[]> {
+    return this.http.get<Map[] | null>(`${environment.serverUrl}${MAP_ROUTES.playable}`).pipe(
+      map(maps => maps ?? []),
       catchError(() => {
         return throwError(() => new Error(MapErrorResponses.ServerProblem));
       }),

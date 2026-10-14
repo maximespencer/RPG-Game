@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { provideTranslateService } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
@@ -9,6 +9,7 @@ import { Routes, provideRouter, withHashLocation } from '@angular/router';
 import { authGuard } from '@app/classes-and-functions/guards/auth.guard';
 import { guestOnlyGuard } from '@app/classes-and-functions/guards/guest-only.guard';
 import { sessionGuard } from '@app/classes-and-functions/guards/session.guard';
+import { authTokenInterceptor } from '@app/classes-and-functions/interceptors/auth-token.interceptor';
 import { CharacterFormComponent } from '@app/components/character-form/character-form.component';
 import { AccountPageComponent } from '@app/pages/account-page/account-page.component';
 import { AdminPageComponent } from '@app/pages/admin-page/admin-page.component';
@@ -53,7 +54,7 @@ const routes: Routes = [
 enableProfiling();
 // Both renderers load only local translation assets. Only the main renderer boots auth/router/socket owners.
 const translationProviders = [
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([authTokenInterceptor])),
     provideTranslateService({
         fallbackLang: LanguageEnum.French,
         lang: LanguageEnum.French,
