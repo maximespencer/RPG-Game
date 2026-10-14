@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../auth/auth_scope.dart';
-import '../auth/registration_rules.dart';
-import '../auth/user_profile.dart';
 import '../creation/creation_page.dart';
 import '../join/join_game_page.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
+import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
-import '../settings/settings_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -50,96 +47,18 @@ class _AccountActions extends StatelessWidget {
   const _AccountActions();
 
   @override
-  Widget build(BuildContext context) {
-    final auth = AuthScope.of(context);
-    final user = auth.user;
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Flexible(
-            child: Text(
-              user?.username ?? '',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppPalette.of(context).onBackground),
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (user != null) ...[
-            _AccountAvatar(profile: user),
-            const SizedBox(width: 8),
-          ],
-          IconButton(
-            key: const ValueKey('settings-button'),
-            tooltip: l10n.settingsTooltip,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-            ),
-            icon: const Icon(Icons.settings),
-          ),
-          IconButton(
-            key: const ValueKey('logout-button'),
-            tooltip: l10n.logoutTooltip,
-            onPressed: auth.logout,
-            icon: const Icon(Icons.exit_to_app),
-          ),
-        ],
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: AccountBadge(
+        keyPrefix: 'home',
+        avatarKey: ValueKey('account-avatar'),
+        settingsButtonKey: ValueKey('settings-button'),
+        logoutButtonKey: ValueKey('logout-button'),
       ),
-    );
-  }
-}
-
-class _AccountAvatar extends StatelessWidget {
-  const _AccountAvatar({required this.profile});
-
-  final UserProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    // A captured photo takes priority; otherwise fall back to the predefined
-    // avatar (Supabase keeps the heavy client's path, Flutter bundles the
-    // same images in assets/avatars). An unknown avatar uses a placeholder.
-    final customUrl = profile.customAvatarUrl;
-    final index = RegistrationRules.avatars.indexOf(profile.avatar);
-    const placeholder = Icon(Icons.person, color: AppTheme.lightBlue);
-    final ImageProvider? image = customUrl != null
-        ? NetworkImage(customUrl)
-        : index < 0
-        ? null
-        : AssetImage('assets/avatars/avatar${index + 1}.webp');
-    return Semantics(
-      key: const ValueKey('account-avatar'),
-      image: true,
-      label: AppLocalizations.of(context)
-          .avatarSemanticLabelOf(profile.username),
-      child: ExcludeSemantics(
-        child: Container(
-          width: 48,
-          height: 48,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppTheme.darkBlue,
-            border: Border.all(color: AppTheme.lightBlue, width: 2),
-          ),
-          child: ClipOval(
-            child: image == null
-                ? placeholder
-                : Image(
-                    image: image,
-                    key: ValueKey(
-                      '${profile.id}:${customUrl ?? profile.avatar}',
-                    ),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => placeholder,
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class _Title extends StatelessWidget {

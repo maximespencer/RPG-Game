@@ -10,6 +10,8 @@ import '../../l10n/generated/app_localizations.dart';
 class AccountBadge extends StatelessWidget {
   const AccountBadge({
     this.keyPrefix = 'account',
+    this.avatarKey,
+    this.settingsButtonKey,
     this.logoutButtonKey,
     this.onOpenSettings,
     this.onLogout,
@@ -17,6 +19,8 @@ class AccountBadge extends StatelessWidget {
   });
 
   final String keyPrefix;
+  final Key? avatarKey;
+  final Key? settingsButtonKey;
   final Key? logoutButtonKey;
   final Future<void> Function()? onOpenSettings;
   final Future<void> Function()? onLogout;
@@ -77,26 +81,40 @@ class AccountBadge extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF101027),
-                  border: Border.all(color: const Color(0xFF4867E8), width: 2),
-                ),
-                child: ClipOval(
-                  child: avatar == null
-                      ? const Icon(Icons.person, color: Colors.white, size: 21)
-                      : Image(
-                          image: avatar,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.person,
-                            color: Colors.white,
-                            size: 21,
-                          ),
-                        ),
+              Semantics(
+                key: avatarKey,
+                image: true,
+                label: l10n.avatarSemanticLabelOf(profile.username),
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF101027),
+                      border: Border.all(
+                        color: const Color(0xFF4867E8),
+                        width: 2,
+                      ),
+                    ),
+                    child: ClipOval(
+                      child: avatar == null
+                          ? const Icon(
+                              Icons.person,
+                              color: Colors.white,
+                              size: 21,
+                            )
+                          : Image(
+                              image: avatar,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.person,
+                                color: Colors.white,
+                                size: 21,
+                              ),
+                            ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -113,7 +131,7 @@ class AccountBadge extends StatelessWidget {
           ),
         ),
         IconButton(
-          key: ValueKey('$keyPrefix-settings-button'),
+          key: settingsButtonKey ?? ValueKey('$keyPrefix-settings-button'),
           tooltip: l10n.settingsTooltip,
           visualDensity: VisualDensity.compact,
           onPressed: openSettings,
