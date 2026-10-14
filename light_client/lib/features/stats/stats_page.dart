@@ -6,19 +6,27 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/account_badge.dart';
+import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
 import '../home/home_page.dart';
 
-const _background = Color(0xFF070713);
-const _panel = Color(0xD9141428);
-const _border = Color(0xFF3E3E52);
-const _rowColor = Color(0x9A1E1E32);
-const _alternateRow = Color(0x9A28283C);
 const _pink = Color(0xFFEC258D);
 const _purple = Color(0xFF7900BF);
 const _blue = Color(0xFF4867E8);
 const _cyan = Color(0xFF42E8B4);
+const _statsPanelBackground = Color(0x99141428);
+const _statsPanelBorder = Color(0x66636463);
+const _rowColor = Color(0x4D1E1E32);
+const _alternateRow = Color(0x4D28283C);
+
+final BoxDecoration _statsPanelDecoration = BoxDecoration(
+  color: _statsPanelBackground,
+  border: Border.all(color: _statsPanelBorder, width: 2),
+  borderRadius: BorderRadius.circular(9),
+  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
+);
 
 class StatsPage extends StatefulWidget {
   const StatsPage({required this.roomId, this.playerName = '', super.key});
@@ -80,16 +88,8 @@ class _StatsPageState extends State<StatsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _background,
-    body: DecoratedBox(
-      decoration: const BoxDecoration(
-        color: _background,
-        image: DecorationImage(
-          image: AssetImage('assets/background-images/space-background.gif'),
-          fit: BoxFit.cover,
-          opacity: .24,
-        ),
-      ),
+    backgroundColor: AppPalette.of(context).background,
+    body: SpaceBackground(
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(7),
@@ -108,7 +108,7 @@ class _StatsPageState extends State<StatsPage> {
   Widget _header() => Container(
     height: 62,
     width: double.infinity,
-    decoration: _panelDecoration(),
+    decoration: _pageHeaderDecoration(),
     child: Stack(
       alignment: Alignment.center,
       children: [
@@ -119,7 +119,7 @@ class _StatsPageState extends State<StatsPage> {
             fit: BoxFit.scaleDown,
             child: Text(
               AppLocalizations.of(context).statsTitle,
-              style: _pixel(24),
+              style: _pixel(context, 24),
               maxLines: 1,
             ),
           ),
@@ -134,7 +134,7 @@ class _StatsPageState extends State<StatsPage> {
   Widget _loadingState() => Center(
     child: _error == null
         ? const CircularProgressIndicator(color: _purple)
-        : Text(_error!, style: _pixel(18)),
+        : Text(_error!, style: _pixel(context, 18)),
   );
 
   Widget _statsContent(Map<String, dynamic> stats) {
@@ -166,7 +166,7 @@ class _StatsPageState extends State<StatsPage> {
                   foregroundColor: Colors.white,
                   shape: const RoundedRectangleBorder(),
                   side: const BorderSide(color: Colors.black, width: 3),
-                  textStyle: _pixel(17),
+                  textStyle: _pixel(context, 17, color: Colors.white),
                 ),
                 child: Text(AppLocalizations.of(context).statsReturnHome),
               ),
@@ -227,15 +227,25 @@ class _StatsPageState extends State<StatsPage> {
   Widget _framedPanel(Widget child) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(8),
-    decoration: _panelDecoration(),
+    decoration: _statsPanelDecoration,
     child: SingleChildScrollView(child: child),
   );
 
-  BoxDecoration _panelDecoration() => BoxDecoration(
-    color: _panel,
-    border: Border.all(color: _border, width: 2),
-    borderRadius: BorderRadius.circular(9),
-  );
+  BoxDecoration _pageHeaderDecoration() {
+    final light = Theme.of(context).brightness == Brightness.light;
+    return BoxDecoration(
+      color: (light ? Colors.white : const Color(0xFF141428)).withValues(
+        alpha: light ? .18 : .6,
+      ),
+      border: Border.all(
+        color: (light ? const Color(0xFFB9C0CC) : const Color(0xFF636463))
+            .withValues(alpha: .4),
+        width: 2,
+      ),
+      borderRadius: BorderRadius.circular(9),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
+    );
+  }
 
   void _goHome() => Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute<void>(builder: (_) => const HomePage()),
@@ -259,30 +269,34 @@ class _StatsTable extends StatelessWidget {
   final List<String?> avatars;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(13),
-    child: Column(
-      children: [
-        Container(
-          height: 54,
-          decoration: BoxDecoration(gradient: headerGradient),
-          child: _tableRow(columns, header: true),
-        ),
-        ...rows.indexed.map(
-          (entry) => Container(
-            height: 76,
-            color: entry.$1.isEven ? _rowColor : _alternateRow,
-            child: _tableRow(
-              entry.$2,
-              avatar: entry.$1 < avatars.length ? avatars[entry.$1] : null,
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(13),
+      child: Column(
+        children: [
+          Container(
+            height: 54,
+            decoration: BoxDecoration(gradient: headerGradient),
+            child: _tableRow(context, columns, header: true),
+          ),
+          ...rows.indexed.map(
+            (entry) => Container(
+              height: 76,
+              color: entry.$1.isEven ? _rowColor : _alternateRow,
+              child: _tableRow(
+                context,
+                entry.$2,
+                avatar: entry.$1 < avatars.length ? avatars[entry.$1] : null,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _tableRow(
+    BuildContext context,
     List<String> values, {
     bool header = false,
     String? avatar,
@@ -296,7 +310,7 @@ class _StatsTable extends StatelessWidget {
                   child: Text(values[index], overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(width: 10),
-                _avatar(avatar),
+                _avatar(context, avatar),
               ],
             )
           : Text(values[index], textAlign: TextAlign.center);
@@ -306,7 +320,7 @@ class _StatsTable extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: DefaultTextStyle(
             style: header
-                ? _pixel(11)
+                ? _pixel(context, 11, color: Colors.white)
                 : GoogleFonts.roboto(color: Colors.white, fontSize: 13),
             textAlign: TextAlign.center,
             child: Center(child: content),
@@ -316,7 +330,7 @@ class _StatsTable extends StatelessWidget {
     }),
   );
 
-  Widget _avatar(String source) => Image(
+  Widget _avatar(BuildContext context, String source) => Image(
     image: source.startsWith('http')
         ? NetworkImage(source)
         : AssetImage(source),
@@ -420,8 +434,9 @@ Map<String, dynamic> _map(dynamic value) => value is Map
     ? value.map((key, item) => MapEntry(key.toString(), item))
     : <String, dynamic>{};
 
-TextStyle _pixel(double size) => GoogleFonts.pixelifySans(
-  color: Colors.white,
-  fontSize: size,
-  fontWeight: FontWeight.bold,
-);
+TextStyle _pixel(BuildContext context, double size, {Color? color}) =>
+    GoogleFonts.pixelifySans(
+      color: color ?? AppPalette.of(context).onBackground,
+      fontSize: size,
+      fontWeight: FontWeight.bold,
+    );

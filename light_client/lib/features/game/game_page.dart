@@ -7,7 +7,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
 import '../chat/shake_detector.dart';
 import '../home/home_page.dart';
@@ -15,12 +17,11 @@ import '../stats/stats_page.dart';
 import 'data/game_models.dart';
 import 'game_session_controller.dart';
 
-const _pageBackground = Color(0xFF070713);
-const _panelBackground = Color(0xE6141428);
-const _panelBorder = Color(0xFF3E3E52);
 const _purple = Color(0xFF7900BF);
 const _blue = Color(0xFF4867E8);
 const _currentPlayer = Color(0xFFFFD900);
+const _gamePanelBackground = Color(0x99141428);
+const _gamePanelBorder = Color(0x66636463);
 
 class GamePage extends StatefulWidget {
   const GamePage({
@@ -58,7 +59,7 @@ class _GamePageState extends State<GamePage> {
   int _horizontalShakeCount = 0;
 
   TextStyle get _pixel => GoogleFonts.pixelifySans(
-    color: Colors.white,
+    color: AppPalette.of(context).onBackground,
     fontWeight: FontWeight.w700,
   );
 
@@ -121,19 +122,10 @@ class _GamePageState extends State<GamePage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _controller,
     builder: (context, _) => Scaffold(
-      backgroundColor: _pageBackground,
+      backgroundColor: AppPalette.of(context).background,
       body: Stack(
         children: [
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/background-images/space-background.gif',
-                ),
-                fit: BoxFit.cover,
-                opacity: .16,
-              ),
-            ),
+          SpaceBackground(
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(6),
@@ -609,12 +601,10 @@ class _GamePageState extends State<GamePage> {
     color: Colors.black54,
     child: Center(
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Color(0xFF141428),
-          border: Border.fromBorderSide(
-            BorderSide(color: Color(0xFF3E3E52), width: 2),
-          ),
-          borderRadius: BorderRadius.all(Radius.circular(8)),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .08),
+          border: Border.all(color: Colors.white.withValues(alpha: .15)),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28),
@@ -693,7 +683,7 @@ class _GamePageState extends State<GamePage> {
   Widget _header() => Container(
     height: 58,
     padding: const EdgeInsets.symmetric(horizontal: 12),
-    decoration: _panelDecoration(),
+    decoration: _pageHeaderDecoration(context),
     child: Row(
       children: [
         OutlinedButton.icon(
@@ -815,7 +805,7 @@ class _GamePageState extends State<GamePage> {
   Widget _turnPanel() => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(12),
-    decoration: _panelDecoration(),
+    decoration: _gamePanelDecoration,
     child: Column(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
@@ -836,7 +826,7 @@ class _GamePageState extends State<GamePage> {
                 : AppLocalizations.of(context)
                       .gameTurnTimer(_controller.secondsRemaining ?? 0),
             textAlign: TextAlign.center,
-            style: _pixel.copyWith(fontSize: 18),
+            style: _pixel.copyWith(fontSize: 18, color: Colors.white),
           ),
         ),
         SizedBox(
@@ -889,7 +879,7 @@ class _BoardPanel extends StatelessWidget {
           ? (details) => _handleSwipe(details.velocity.pixelsPerSecond)
           : null,
       child: Container(
-        decoration: _panelDecoration(),
+        decoration: _gamePanelDecoration,
         padding: const EdgeInsets.all(10),
         child: Center(
           child: AspectRatio(
@@ -1242,7 +1232,7 @@ class _PlayerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: _panelDecoration(),
+    decoration: _gamePanelDecoration,
     padding: const EdgeInsets.all(8),
     child: ListView.separated(
       itemCount: controller.players.length,
@@ -1288,12 +1278,13 @@ class _PlayerPanel extends StatelessWidget {
                     '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.character.name ?? AppLocalizations.of(context).gameUnnamedPlayer}',
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
-                    style: _pixelStyle(16).copyWith(
-                      color: _nameColor(player),
-                      decoration: player.isActive
-                          ? TextDecoration.none
-                          : TextDecoration.lineThrough,
-                    ),
+                    style: _pixelStyle(context, 16, color: Colors.white)
+                        .copyWith(
+                          color: _nameColor(player),
+                          decoration: player.isActive
+                              ? TextDecoration.none
+                              : TextDecoration.lineThrough,
+                        ),
                   ),
                 ),
                 if (player.hasFlag)
@@ -1316,7 +1307,10 @@ class _PlayerPanel extends StatelessWidget {
                     child: Icon(Icons.star, color: Colors.white, size: 25),
                   ),
                 const Icon(Icons.emoji_events, size: 17, color: Colors.amber),
-                Text(' : ${player.wins}', style: _pixelStyle(14)),
+                Text(
+                  ' : ${player.wins}',
+                  style: _pixelStyle(context, 14, color: Colors.white),
+                ),
               ],
             ),
           ),
@@ -1348,7 +1342,7 @@ class _CharacterPanel extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
-      decoration: _panelDecoration(),
+      decoration: _gamePanelDecoration,
       child: player == null
           ? Center(child: Text(AppLocalizations.of(context).gamePlayerNotFound))
           : SingleChildScrollView(
@@ -1373,7 +1367,7 @@ class _CharacterPanel extends StatelessWidget {
                             Text(
                               player.character.name ?? '',
                               textAlign: TextAlign.center,
-                              style: _pixelStyle(22),
+                              style: _pixelStyle(context, 22),
                             ),
                             const SizedBox(height: 14),
                             _StatBar(
@@ -1419,12 +1413,12 @@ class _CharacterPanel extends StatelessWidget {
                   ),
                   Text(
                     AppLocalizations.of(context).gameWins(player.wins),
-                    style: _pixelStyle(17),
+                    style: _pixelStyle(context, 17),
                   ),
                   Text(
                     AppLocalizations.of(context)
                         .gameRemainingActions(controller.actionsRemaining),
-                    style: _pixelStyle(16),
+                    style: _pixelStyle(context, 16),
                   ),
                   OutlinedButton(
                     onPressed:
@@ -1486,7 +1480,10 @@ class _StatBar extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: Colors.white),
               const SizedBox(width: 5),
-              Text('$value/$maximum', style: _pixelStyle(14)),
+              Text(
+                '$value/$maximum',
+                style: _pixelStyle(context, 14, color: Colors.white),
+              ),
             ],
           ),
         ),
@@ -1516,9 +1513,25 @@ class _StatBox extends StatelessWidget {
   );
 }
 
-BoxDecoration _panelDecoration() => BoxDecoration(
-  color: _panelBackground,
-  border: Border.all(color: _panelBorder, width: 2),
+BoxDecoration _pageHeaderDecoration(BuildContext context) {
+  final light = Theme.of(context).brightness == Brightness.light;
+  return BoxDecoration(
+    color: (light ? Colors.white : const Color(0xFF141428)).withValues(
+      alpha: light ? .18 : .6,
+    ),
+    border: Border.all(
+      color: (light ? const Color(0xFFB9C0CC) : const Color(0xFF636463))
+          .withValues(alpha: .4),
+      width: 2,
+    ),
+    borderRadius: BorderRadius.circular(8),
+    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
+  );
+}
+
+final BoxDecoration _gamePanelDecoration = BoxDecoration(
+  color: _gamePanelBackground,
+  border: Border.all(color: _gamePanelBorder, width: 2),
   borderRadius: BorderRadius.circular(8),
   boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
 );
@@ -1536,11 +1549,12 @@ ButtonStyle _buttonStyle() => OutlinedButton.styleFrom(
   ),
 );
 
-TextStyle _pixelStyle(double size) => GoogleFonts.pixelifySans(
-  color: Colors.white,
-  fontSize: size,
-  fontWeight: FontWeight.w700,
-);
+TextStyle _pixelStyle(BuildContext context, double size, {Color? color}) =>
+    GoogleFonts.pixelifySans(
+      color: color ?? AppPalette.of(context).onBackground,
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+    );
 
 String _tileImage(TileType type) => switch (type) {
   TileType.sky => 'assets/tile-images/space-tile.jpg',
