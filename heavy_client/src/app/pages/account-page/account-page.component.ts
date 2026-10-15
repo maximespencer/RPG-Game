@@ -1,18 +1,19 @@
 import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { AccountManagementSectionComponent } from '@app/components/account-management-section/account-management-section.component';
+import { AccountPreferencesSectionComponent } from '@app/components/account-preferences-section/account-preferences-section.component';
+import { AccountProfileSectionComponent } from '@app/components/account-profile-section/account-profile-section.component';
+import { AccountSecuritySectionComponent } from '@app/components/account-security-section/account-security-section.component';
+import { AccountStatisticsSectionComponent } from '@app/components/account-statistics-section/account-statistics-section.component';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { DeleteAccountDialogComponent } from '@app/components/delete-account-dialog/delete-account-dialog.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
-import { PasswordChecklistComponent } from '@app/components/password-checklist/password-checklist.component';
-import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
-import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
-import { UserGameModeStatistics, UserStatisticsGameMode } from '@app/interfaces/user-game-statistics.interface';
+import { UserGameModeStatistics } from '@app/interfaces/user-game-statistics.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
@@ -28,19 +29,17 @@ import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
-const SECONDS_PER_MINUTE = 60;
-const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE;
-
 @Component({
     selector: 'app-account-page',
     imports: [
-        FormsModule,
-        ProfilePictureSelectorComponent,
+        AccountManagementSectionComponent,
+        AccountPreferencesSectionComponent,
+        AccountProfileSectionComponent,
+        AccountSecuritySectionComponent,
+        AccountStatisticsSectionComponent,
         AlertModalComponent,
         DeleteAccountDialogComponent,
         PageHeaderComponent,
-        PasswordChecklistComponent,
-        NoWhitespaceDirective,
         TranslatePipe,
     ],
     templateUrl: './account-page.component.html',
@@ -53,7 +52,6 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
     protected readonly accountTab = AccountTab;
-    protected readonly themeEnum = ThemeEnum;
     protected readonly themeOptions: readonly { value: ThemeEnum; label: string }[] = [
         { value: ThemeEnum.Dark, label: 'account.themeDark' },
         { value: ThemeEnum.Light, label: 'account.themeLight' },
@@ -142,25 +140,6 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         } finally {
             this.isLoadingStatistics = false;
         }
-    }
-
-    statisticsFor(mode: UserStatisticsGameMode): UserGameModeStatistics {
-        return (
-            this.statistics.find((entry) => entry.mode === mode) ?? {
-                mode,
-                gamesPlayed: 0,
-                gamesWon: 0,
-                averageGameLengthSeconds: 0,
-            }
-        );
-    }
-
-    formatDuration(totalSeconds: number): string {
-        const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-        const hours = Math.floor(safeSeconds / SECONDS_PER_HOUR);
-        const minutes = Math.floor((safeSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
-        const seconds = safeSeconds % SECONDS_PER_MINUTE;
-        return [hours, minutes, seconds].map((part) => part.toString().padStart(2, '0')).join(':');
     }
 
     onUsernameBlur(): Promise<void> {

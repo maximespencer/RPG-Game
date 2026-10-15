@@ -1,0 +1,55 @@
+:host {
+    display: block;
+}
+
+.account-section {
+    background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 2px solid rgba(var(--glass-border-rgb), 0.4);
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.account-section h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+}
+
+.theme-option-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.theme-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+    border: 2px solid rgba(var(--glass-border-rgb), 0.4);
+    border-radius: 10px;
+    color: var(--on-background);
+    font: 700 16px var(--font-text);
+    cursor: pointer;
+    text-align: left;
+}
+
+.theme-option.selected {
+    border-color: var(--mid-blue);
+}
+
+.radio-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--on-background-muted);
+    flex-shrink: 0;
+}
+
+.theme-option.selected .radio-dot {
+    border-color: var(--mid-blue);
+    background: var(--mid-blue);
+}

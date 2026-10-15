@@ -1,0 +1,65 @@
+:host {
+    display: block;
+}
+
+.account-section {
+    background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 2px solid rgba(var(--glass-border-rgb), 0.4);
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.account-section h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+}
+
+.input-section {
+    position: relative;
+    margin-bottom: 15px;
+}
+
+input {
+    width: 100%;
+    max-width: 400px;
+    box-sizing: border-box;
+    background: rgba(var(--input-fill-rgb), 0.08);
+    color: var(--on-background);
+    border-radius: 10px;
+    text-indent: 20px;
+    font-size: large;
+    height: 30px;
+}
+
+.field-error {
+    color: var(--warning-pink);
+    font-size: 0.85rem;
+    margin: 4px 0 0;
+}
+
+.save-button {
+    font-family: var(--font-text);
+    font-size: 16px;
+    color: var(--white);
+    padding: 8px 20px;
+    border: 3px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    font-weight: 750;
+    background: var(--purple);
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.save-button:not(:disabled):hover {
+    translate: 1.5px 1.5px;
+    box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.save-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: #555;
+}

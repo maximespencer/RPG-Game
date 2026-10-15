@@ -1,6 +1,9 @@
 /* eslint-disable max-lines */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+import { AccountProfileSectionComponent } from '@app/components/account-profile-section/account-profile-section.component';
+import { AccountSecuritySectionComponent } from '@app/components/account-security-section/account-security-section.component';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
@@ -108,6 +111,35 @@ describe('AccountPageComponent', () => {
             const deepLinked = TestBed.createComponent(AccountPageComponent).componentInstance;
 
             expect(deepLinked.activeTab).toBe(AccountTab.Preferences);
+        });
+    });
+
+    describe('section wiring', () => {
+        it('should keep profile edits and validation in the parent state', () => {
+            component.usernameError = AuthMessages.UsernameTaken;
+            fixture.detectChanges();
+            const profileSection = fixture.debugElement.query(By.directive(AccountProfileSectionComponent))
+                .componentInstance as AccountProfileSectionComponent;
+
+            profileSection.usernameChanged.emit('NewName');
+
+            expect(component.editUsername).toBe('NewName');
+            expect(component.usernameError).toBeNull();
+        });
+
+        it('should keep password validation in the parent state', () => {
+            component.selectTab(AccountTab.Security);
+            fixture.detectChanges();
+            const securitySection = fixture.debugElement.query(By.directive(AccountSecuritySectionComponent))
+                .componentInstance as AccountSecuritySectionComponent;
+
+            securitySection.newPasswordChanged.emit('Valid123!');
+            securitySection.confirmPasswordChanged.emit('Valid123!');
+
+            expect(component.newPassword).toBe('Valid123!');
+            expect(component.confirmPassword).toBe('Valid123!');
+            expect(component.confirmPasswordError).toBeNull();
+            expect(component.isPasswordSaveDisabled).toBeFalse();
         });
     });
 
