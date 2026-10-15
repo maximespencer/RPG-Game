@@ -2,6 +2,7 @@ import { VIRTUAL_PLAYER_CONSTS } from '@app/constants/virtual-player.consts';
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { CombatModifiers } from '@common/constants/combat-modifiers.const';
 import { CombatChoice } from '@common/enums/combat-choice.enum';
 import { LogType } from '@common/enums/journal-log-type.enum';
@@ -11,6 +12,7 @@ import { CombatPlayer } from '@common/interfaces/combat/combat-player.interface'
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { Combat } from '@common/interfaces/combat/combat.interface';
 import { GameBoard } from '@common/interfaces/game-board.interface';
+import { Logger } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
@@ -18,11 +20,13 @@ import { Server } from 'socket.io';
 @WebSocketGateway({ cors: true })
 export class CombatGateway {
     @WebSocketServer() server: Server;
+    private readonly logger = new Logger(CombatGateway.name);
 
     constructor(
         private readonly combatCoordinator: CombatCoordinatorService,
         private readonly eventEmitter: EventEmitter2,
-        private readonly roomsService: RoomsService
+        private readonly roomsService: RoomsService,
+        private readonly userStatisticsService: UserStatisticsService,
     ) {}
 
     afterInit() {
@@ -56,7 +60,7 @@ export class CombatGateway {
     handleMakeChoice(@MessageBody() data: { combatRoomId: string; playerName: string; choice: CombatChoice }) {
         const board = this.combatCoordinator.getBoard(data.combatRoomId);
         if (!board) return;
-        this.combatCoordinator.makeChoice(data, (combat, report) => this.handleCombatRoundEnd(combat, board, report));
+        this.combatCoordinator.makeChoice(data, (combat, report) => this.dispatchCombatRoundEnd(combat, board, report));
     }
 
     @SubscribeMessage(CombatEvents.PopupClose)
@@ -78,7 +82,7 @@ export class CombatGateway {
             const botResult = this.combatCoordinator.startCombat(data,
                 (combatToStart, report) => {
                     setTimeout(() => {
-                        this.handleCombatRoundEnd(combatToStart, data.board, report);
+                        this.dispatchCombatRoundEnd(combatToStart, data.board, report);
                     }, VIRTUAL_PLAYER_CONSTS.handleCombatEndTimeout);
                 }
             );
@@ -98,7 +102,7 @@ export class CombatGateway {
         }
 
         const result = this.combatCoordinator.startCombat(data,
-            (combatToStart, report) => this.handleCombatRoundEnd(combatToStart, data.board, report)
+            (combatToStart, report) => this.dispatchCombatRoundEnd(combatToStart, data.board, report)
         );
         if (!result || result.type === 'IGNORED_SAME_TEAM') return;
         const combat = result.combat;
@@ -122,7 +126,7 @@ export class CombatGateway {
 
     }
 
-    handleCombatRoundEnd(combat: Combat, board: GameBoard, report: CombatRoundReport) {
+    async handleCombatRoundEnd(combat: Combat, board: GameBoard, report: CombatRoundReport) {
         this.server.to(combat.roomId).emit(CombatEvents.CombatRoundReport, { combat, report });
         const {attacker,defender}=combat;
         const attackerPlayer=attacker.player;
@@ -147,6 +151,12 @@ export class CombatGateway {
         const result = this.combatCoordinator.handleCombatRoundEnd(combat);
         if (result && result.type === 'GAME_OVER') {
             const gameWinner = result.payload;
+            const game = this.roomsService.findGameByRoomId(combat.roomId);
+            const winner = game && this.roomsService.findPlayer(game, gameWinner);
+            if (!game || !winner) return;
+
+            await this.userStatisticsService.completeGame(game, [winner.playerId]);
+
             this.server.to(combat.roomId).emit(
                 CombatEvents.GameOver,
                 { winner: gameWinner, roomId: combat.roomId, board }
@@ -172,6 +182,15 @@ export class CombatGateway {
 
         if (combat.isFinished) this.handleCombatEnd(combat, board);
         else this.handleStartNewRound(combat, board);
+    }
+
+    private dispatchCombatRoundEnd(combat: Combat, board: GameBoard, report: CombatRoundReport): void {
+        void Promise.resolve(this.handleCombatRoundEnd(combat, board, report)).catch((error) => {
+            this.logger.error(
+                `Failed to finalize combat round for room ${combat.roomId}`,
+                error instanceof Error ? error.stack : String(error),
+            );
+        });
     }
 
     private computeFinalStats(player: CombatPlayer): { atk: number; def: number } {
@@ -212,7 +231,7 @@ export class CombatGateway {
 
     private handleStartNewRound(combat: Combat, board: GameBoard) {
         const newCombat = this.combatCoordinator.startNewRound(combat, board, (endedCombat, report) =>
-            this.handleCombatRoundEnd(endedCombat, board, report),);
+            this.dispatchCombatRoundEnd(endedCombat, board, report),);
         this.server.to(combat.roomId).emit(CombatEvents.NewRound, newCombat);
     }
 

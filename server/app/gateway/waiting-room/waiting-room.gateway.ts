@@ -3,6 +3,7 @@ import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
 import { WaitingRoomService } from '@app/services/waiting-room/waiting-room.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
@@ -11,6 +12,7 @@ import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
+import { Inject } from '@nestjs/common';
 import { OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
@@ -18,6 +20,8 @@ import { Server, Socket } from 'socket.io';
 export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
+
+  @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
 
   constructor(
     private socketManager: SocketManagerService,
@@ -44,6 +48,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const { game, error } = this.characterFormService.createGame(client, map, data.player);
 
     if (error) return this.emitError(client, error.code, error.message);
+
+    this.userStatisticsService.registerParticipant(game.roomId, client.data.userId, data.player.playerId, client.id);
 
     this.enterGameChannel(client, game.roomId);
     this.socketManager.emitToSocket(client, WaitingRoomEvents.NewGameCreated, game);
@@ -78,11 +84,17 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     // Disconnect cleanup and removePlayer both assume one socket is one player in at most one room.
     if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
 
+    if (this.userStatisticsService.hasParticipant(data.roomId, client.data.userId)) {
+      return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.DuplicatePlayer);
+    }
+
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
     const { updatedGame, error } = this.characterFormService.joinGame(client, data.roomId, data.player, game);
 
     if (error) return this.emitError(client, error.code, error.message);
+
+    this.userStatisticsService.registerParticipant(updatedGame.roomId, client.data.userId, data.player.playerId, client.id);
 
     this.lockGame(updatedGame);
     this.enterGameChannel(client, updatedGame.roomId);
@@ -113,6 +125,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const { updatedGame, targetPlayer, error } = this.waitingRoomService.kickPlayer(client, data.roomId, data.targetPlayerId);
     if (error) return this.emitError(client, error.code, error.message);
 
+    this.userStatisticsService.removeWaitingParticipant(data.roomId, targetPlayer.playerId);
+
     if (!targetPlayer.isVirtual && targetPlayer.socketId) {
       const targetSocket = this.socketManager.getSocketById(targetPlayer.socketId);
       this.socketManager.notifyClient(targetPlayer.socketId, WaitingRoomEvents.KickedPlayer, Messages.PlayerKicked);
@@ -128,9 +142,12 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   @SubscribeMessage(WaitingRoomEvents.PlayerQuit)
   handlePlayerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
+    const quittingPlayer = this.roomsService.findGameByRoomId(data.roomId)?.players?.find((player) => player.socketId === socketId);
     const result = this.waitingRoomService.playerQuit(data.roomId, socketId);
 
     if (!result) return;
+
+    if (quittingPlayer) this.userStatisticsService.removeWaitingParticipant(data.roomId, quittingPlayer.playerId);
 
     const { isOrganizer, updatedGame } = result;
 
@@ -168,6 +185,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   private organizerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
     this.waitingRoomService.organizerQuit(data.roomId, socketId);
+    this.userStatisticsService.cancelGame(data.roomId);
     // Only the others are told: the organizer is the one leaving, and hearing it flashed an error on its screen.
     this.socketManager.emitToRoomExcept(data.roomId, [socketId], WaitingRoomEvents.OrganizerLeft, Messages.OrganizerLeft);
     this.socketManager.removeAllClients(data.roomId);

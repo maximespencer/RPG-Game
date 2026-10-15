@@ -9,6 +9,7 @@ import { RoomsModule } from '@app/modules/rooms/rooms.module';
 import { SocketManagerModule } from '@app/modules/socket-manager/socket-manager.module';
 import { TimerModule } from '@app/modules/timer/timer.module';
 import { TurnModule } from '@app/modules/turn/turn.module';
+import { UserStatisticsModule } from '@app/modules/user-statistics/user-statistics.module';
 import { WaitingRoomModule } from '@app/modules/waiting-room/waiting-room.module';
 import { Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -42,6 +43,7 @@ import { StatsModule } from './modules/stats/stats.module';
         ChatboxModule,
         FlagTransferModule,
         StatsModule,
+        UserStatisticsModule,
     ],
     providers: [
         Logger,

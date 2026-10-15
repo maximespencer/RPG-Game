@@ -1,7 +1,8 @@
 import { AuthEvents } from '@app/constants/auth-events';
+import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admin.service';
 import { InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 
@@ -65,6 +66,7 @@ describe('AuthService', () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 AuthService,
+                SupabaseAdminService,
                 {
                     provide: ConfigService,
                     useValue: { get: jest.fn().mockReturnValue('test-value') },
