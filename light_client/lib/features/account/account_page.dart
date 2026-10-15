@@ -248,7 +248,7 @@ class _AccountPageState extends State<AccountPage> {
       title: l10n.accountTitle,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
+          constraints: const BoxConstraints(maxWidth: 900),
           child: Column(
             children: [
               _TabStrip(active: _activeTab, onSelected: _selectTab),
@@ -325,22 +325,48 @@ class _TabStrip extends StatelessWidget {
       (AccountTab.preferences, l10n.accountTabPreferences),
       (AccountTab.account, l10n.accountTabAccount),
     ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final (tab, label) in tabs)
-            _TabButton(
-              key: ValueKey('account-tab-${tab.name}'),
-              label: label,
-              selected: tab == active,
-              palette: palette,
-              onTap: () => onSelected(tab),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        const minimumTabWidth = 112.0;
+        const horizontalPadding = 32.0;
+        final availableTabWidth =
+            (constraints.maxWidth -
+                horizontalPadding -
+                gap * (tabs.length - 1)) /
+            tabs.length;
+        final tabWidth = availableTabWidth < minimumTabWidth
+            ? minimumTabWidth
+            : availableTabWidth;
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: constraints.maxWidth - horizontalPadding,
             ),
-        ],
-      ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var index = 0; index < tabs.length; index++) ...[
+                  SizedBox(
+                    width: tabWidth,
+                    child: _TabButton(
+                      key: ValueKey('account-tab-${tabs[index].$1.name}'),
+                      label: tabs[index].$2,
+                      selected: tabs[index].$1 == active,
+                      palette: palette,
+                      onTap: () => onSelected(tabs[index].$1),
+                    ),
+                  ),
+                  if (index < tabs.length - 1) const SizedBox(width: gap),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
