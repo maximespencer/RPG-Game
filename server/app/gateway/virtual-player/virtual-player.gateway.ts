@@ -4,6 +4,7 @@ import { VirtualPlayerDecisionType } from '@app/enums/virtual-player-decision-ty
 import { CombatDecision } from '@app/interfaces/virtual-player/combat-decision.interface';
 import { MoveDecision } from '@app/interfaces/virtual-player/move-decision.interface';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { VirtualPlayerTurnService } from '@app/services/virtual-player-turn/virtual-player-turn.service';
 import { TILES_COST } from '@common/constants/tile-cost-consts';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
@@ -51,6 +52,7 @@ export class VirtualPlayerGateway {
         private readonly roomsService: RoomsService,
         private readonly virtualPlayerTurnService: VirtualPlayerTurnService,
         private readonly eventEmitter: EventEmitter2,
+        private readonly userStatisticsService: UserStatisticsService,
     ) {}
 
     @OnEvent(TurnEvents.VirtualPlayerTurnStarted)
@@ -275,6 +277,11 @@ export class VirtualPlayerGateway {
 
         const isVictory = this.virtualPlayerTurnService.checkCtfVictory(game, virtualPlayer);
         if (!isVictory) return false;
+
+        const winningTeam = game.teams?.find((team) => team.members.some((player) => player.playerId === virtualPlayer.playerId));
+        if (!winningTeam) return false;
+
+        await this.userStatisticsService.completeGame(game, winningTeam.members.map((player) => player.playerId));
 
         this.server.to(roomId).emit('gameOverCTF', virtualPlayer);
         this.roomsService.deleteGame(roomId);

@@ -6,6 +6,7 @@ import { VirtualPlayerDecisionType } from '@app/enums/virtual-player-decision-ty
 import { CombatDecision } from '@app/interfaces/virtual-player/combat-decision.interface';
 import { MoveDecision } from '@app/interfaces/virtual-player/move-decision.interface';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { VirtualPlayerTurnService } from '@app/services/virtual-player-turn/virtual-player-turn.service';
 import { mockGameSinglePlayer } from '@app/test-utils/game-mocks.test-utils';
 import { ProfileType } from '@common/enums/profile-type.enum';
@@ -14,6 +15,7 @@ import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { TurnEvents } from '@common/enums/socket-events/turn-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
+import { Team } from '@common/enums/team.enum';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { VirtualPlayer } from '@common/interfaces/virtual-player.interface';
@@ -93,6 +95,10 @@ describe('VirtualPlayerGateway', () => {
             emit: jest.fn(),
         };
 
+        const mockUserStatisticsService = {
+            completeGame: jest.fn().mockResolvedValue(undefined),
+        };
+
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 VirtualPlayerGateway,
@@ -107,6 +113,10 @@ describe('VirtualPlayerGateway', () => {
                 {
                     provide: EventEmitter2,
                     useValue: mockEventEmitter,
+                },
+                {
+                    provide: UserStatisticsService,
+                    useValue: mockUserStatisticsService,
                 },
             ],
         }).compile();
@@ -501,6 +511,7 @@ describe('VirtualPlayerGateway', () => {
         it('should check for CTF victory after each step', async () => {
             const game = mockGameSinglePlayer();
             const virtualPlayer = { ...mockVirtualPlayer, hasFlag: true };
+            game.teams = [{ name: Team.TeamA, members: [virtualPlayer, game.players[0]] }];
             const moveDecision = createMoveDecision({
                 path: [{ x: 1, y: 0 }],
                 usedAction: false,
@@ -518,6 +529,7 @@ describe('VirtualPlayerGateway', () => {
             });
 
             expect(virtualPlayerTurnService.checkCtfVictory).toHaveBeenCalledWith(game, virtualPlayer);
+            expect(gateway['userStatisticsService'].completeGame).toHaveBeenCalledWith(game, [virtualPlayer.playerId, game.players[0].playerId]);
             expect(mockServer.emit).toHaveBeenCalledWith('gameOverCTF', virtualPlayer);
             expect(roomsService.deleteGame).toHaveBeenCalledWith(mockRoomId);
         });

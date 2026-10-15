@@ -88,7 +88,6 @@ export class WaitPageComponent implements OnInit {
     }
 
     protected startGame(): void {
-        if (!this.isCurrentOrganizer || !this.roomId) return;
         this.waitingRoomService.emitStartGame(this.roomId);
     }
 

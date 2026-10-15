@@ -6,6 +6,7 @@ import { GameAiService } from '@app/services/game-ai/game-ai.service';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { TurnService } from '@app/services/turn/turn.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
@@ -40,6 +41,8 @@ describe('GameGateway', () => {
   let mockCombatCoordinator: jest.Mocked<Partial<CombatCoordinatorService>>;
   let mockEventEmitter: jest.Mocked<Partial<EventEmitter2>>;
   let mockServer: jest.Mocked<Partial<Server>>;
+  let mockUserStatisticsService: jest.Mocked<Partial<UserStatisticsService>>;
+  const organizerClient = { id: 'organizer-socket', data: { userId: 'user-1' } } as unknown as Socket;
 
   beforeEach(async () => {
     mockRoomsService = {
@@ -87,6 +90,12 @@ describe('GameGateway', () => {
       emit: jest.fn(),
     };
 
+    mockUserStatisticsService = {
+      startGame: jest.fn(),
+      markParticipantAbandoned: jest.fn(),
+      cancelGame: jest.fn(),
+    };
+
     mockServer = {
       to: jest.fn().mockReturnThis(),
       emit: jest.fn(),
@@ -102,6 +111,7 @@ describe('GameGateway', () => {
         { provide: FlagTransferService, useValue: mockFlagService },
         { provide: CombatCoordinatorService, useValue: mockCombatCoordinator },
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: UserStatisticsService, useValue: mockUserStatisticsService },
       ],
     }).compile();
 
@@ -112,12 +122,29 @@ describe('GameGateway', () => {
   });
 
   describe('handleStartGame', () => {
+    it('should reject a start request from a socket that does not own the organizer', async () => {
+      const game = {
+        players: [{ isOrganizer: true, socketId: organizerClient.id }],
+      } as Game;
+      (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
+
+      await gateway.handleStartGame('room1', { id: 'other-socket', data: { userId: 'user-2' } } as unknown as Socket);
+
+      expect(mockRoomsService.canStartGame).not.toHaveBeenCalled();
+      expect(mockGameService.initGame).not.toHaveBeenCalled();
+      expect(mockUserStatisticsService.startGame).not.toHaveBeenCalled();
+    });
+
     it('should return early when cannot start game', async () => {
-      const game = { players: [], board: {} as Board, isLocked: false } as unknown as Game;
+      const game = {
+        players: [{ isOrganizer: true, socketId: organizerClient.id }],
+        board: {} as Board,
+        isLocked: false,
+      } as unknown as Game;
       (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
       (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(false);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', organizerClient);
 
       expect(mockServer.emit).not.toHaveBeenCalledWith(
         WaitingRoomEvents.UnlockedGamesUpdated,
@@ -129,7 +156,7 @@ describe('GameGateway', () => {
     it('should lock game, init and emit events', async () => {
       const game: Game = {
         roomId: 'room1',
-        players: [{}, {}] as Player[],
+        players: [{ isOrganizer: true, socketId: organizerClient.id }, {}] as Player[],
         board: {} as GameBoard,
         isLocked: false,
         isDebug: false,
@@ -147,7 +174,7 @@ describe('GameGateway', () => {
         )
         .mockImplementation(async () => undefined);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', organizerClient);
 
       expect(game.isLocked).toBe(true);
       expect(mockGameService.initGame).toHaveBeenCalledWith(game.players, game.board);
@@ -160,13 +187,14 @@ describe('GameGateway', () => {
         GameStatsEvents.NewGameStart,
         game,
       );
+      expect(mockUserStatisticsService.startGame).toHaveBeenCalledWith(game);
       expect(startSpy).toHaveBeenCalledWith('room1');
     });
 
     it('should divide players into teams when in CTF mode', async () => {
       const game: Game = {
         roomId: 'room1',
-        players: [{}, {}] as Player[],
+        players: [{ isOrganizer: true, socketId: organizerClient.id }, {}] as Player[],
         board: {} as GameBoard,
         isLocked: false,
         isDebug: false,
@@ -179,7 +207,7 @@ describe('GameGateway', () => {
 
       (mockGameService.dividePlayers as jest.Mock).mockReturnValue([[], []]);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', organizerClient);
 
       expect(mockGameService.dividePlayers).toHaveBeenCalledWith(game.players);
       expect(game.teams).toEqual([[], []]);
@@ -780,6 +808,21 @@ describe('GameGateway', () => {
       );
     });
 
+    it('should mark the verified account abandoned and cancel tracking when no winner can remain', () => {
+      (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(nonOrganizerGame);
+      const client = {
+        id: 'socket1',
+        data: { userId: 'user-1' },
+        broadcast: mockBroadcast,
+      } as unknown as Socket;
+
+      gateway.handlePlayerAbandon(client, { roomId: 'room1' });
+
+      expect(mockUserStatisticsService.markParticipantAbandoned).toHaveBeenCalledWith('room1', 'user-1');
+      expect(mockUserStatisticsService.cancelGame).toHaveBeenCalledWith('room1');
+      expect(mockRoomsService.deleteGame).toHaveBeenCalledWith('room1');
+    });
+
     it('should call dropFlag when game mode is CTF', () => {
       const mockPlayer = {
         socketId: 'socket123',
@@ -952,7 +995,7 @@ describe('GameGateway', () => {
     it('should emit GameInaccessible then GameInitialization', async () => {
       const game: Game = {
         roomId: 'room1',
-        players: [{}, {}] as Player[],
+        players: [{ isOrganizer: true, socketId: organizerClient.id }, {}] as Player[],
         board: {} as GameBoard,
         isLocked: false,
         gameMode: GameType.Classic
@@ -962,7 +1005,7 @@ describe('GameGateway', () => {
       (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(true);
       (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue(['A']);
 
-      await gateway.handleStartGame('room1');
+      await gateway.handleStartGame('room1', organizerClient);
 
       expect(mockServer.to).toHaveBeenCalledWith('room1');
       expect(mockServer.emit).toHaveBeenCalledWith(

@@ -1,6 +1,7 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
@@ -11,6 +12,7 @@ import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { MovementEvents } from '@common/enums/socket-events/movement-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
+import { Team } from '@common/enums/team.enum';
 import { Character } from '@common/interfaces/character.interface';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
@@ -35,6 +37,9 @@ describe('MovementGateway', () => {
   const mockEventEmitter = {
     emit: jest.fn(),
   };
+  const mockUserStatisticsService = {
+    completeGame: jest.fn().mockResolvedValue(undefined),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -57,6 +62,10 @@ describe('MovementGateway', () => {
         {
           provide: EventEmitter2,
           useValue: mockEventEmitter,
+        },
+        {
+          provide: UserStatisticsService,
+          useValue: mockUserStatisticsService,
         },
 
       ],
@@ -378,8 +387,9 @@ describe('MovementGateway', () => {
     expect(roomsService.deleteGame).not.toHaveBeenCalled();
   });
 
-  it('should emit GameOverCTF when player returns flag to start', () => {
+  it('should persist the winning team before emitting GameOverCTF', async () => {
     const mockPlayerOne: Player = {
+      playerId: 'player-1',
       hasFlag: true,
       position: { x: 3, y: 3 },
       initPosition: { x: 3, y: 3 },
@@ -387,6 +397,7 @@ describe('MovementGateway', () => {
     } as Player;
 
     const mockPlayerTwo: Player = {
+      playerId: 'player-2',
       character: { characterName: 'PlayerTwo' } as Character,
     } as Player;
 
@@ -395,9 +406,12 @@ describe('MovementGateway', () => {
       gameMode: GameType.Ctf,
       currPlayer: mockPlayerOne,
       players: [mockPlayerOne, mockPlayerTwo],
+      teams: [{ name: Team.TeamA, members: [mockPlayerOne] }, { name: Team.TeamB, members: [mockPlayerTwo] }],
     } as Game;
 
-    gateway['handleCtfVictoryCheck'](mockGame);
+    await gateway['handleCtfVictoryCheck'](mockGame);
+
+    expect(mockUserStatisticsService.completeGame).toHaveBeenCalledWith(mockGame, [mockPlayerOne.playerId]);
 
     expect(mockServer.to).toHaveBeenCalledWith('room123');
     expect(mockServer.emit).toHaveBeenCalledWith(
@@ -406,6 +420,9 @@ describe('MovementGateway', () => {
     );
 
     expect(roomsService.deleteGame).toHaveBeenCalledWith('room123');
+    expect(mockUserStatisticsService.completeGame.mock.invocationCallOrder[0]).toBeLessThan(
+      roomsService.deleteGame.mock.invocationCallOrder[0],
+    );
   });
 
 });

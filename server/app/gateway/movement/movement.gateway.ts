@@ -1,6 +1,7 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { LogType } from '@common/enums/journal-log-type.enum';
 import { MoveType } from '@common/enums/move-type.enum';
@@ -28,10 +29,11 @@ export class MovementGateway {
     private readonly roomsService: RoomsService,
     private readonly gameService: GameService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly userStatisticsService: UserStatisticsService,
   ) {}
 
   @SubscribeMessage(MovementEvents.PlayerMoved)
-  handleMoveRequest(@MessageBody() data: { roomId: string, newPosition: Vec2, moveType: MoveType }) {
+  async handleMoveRequest(@MessageBody() data: { roomId: string, newPosition: Vec2, moveType: MoveType }) {
     const { roomId, newPosition, moveType } = data;
     const game = this.roomsService.findGameByRoomId(roomId);
 
@@ -59,11 +61,11 @@ export class MovementGateway {
         data: [this.formatBoardCoords(game, startPosition), this.formatBoardCoords(game, newPosition)],
       });
     }
-    this.handleCtfVictoryCheck(game);
+    await this.handleCtfVictoryCheck(game);
   }
 
   @SubscribeMessage(ActionEvents.UnboardSpaceShip)
-  handleUnboardRequest(@MessageBody() data: { roomId: string, newPosition: Vec2, moveType: MoveType }) {
+  async handleUnboardRequest(@MessageBody() data: { roomId: string, newPosition: Vec2, moveType: MoveType }) {
     const { roomId, newPosition, moveType } = data;
     const game = this.roomsService.findGameByRoomId(roomId);
 
@@ -78,7 +80,7 @@ export class MovementGateway {
     const unboardingTile = this.gameService.findTileFromPosition(newPosition, game.board);
     const linkedTile = game.board.tiles.find(tile => tile.teleportationData?.sharedId === unboardingTile.teleportationData?.sharedId);
     if (unboardingTile.type === TileType.Teleportation)
-      this.handleMoveRequest({
+      await this.handleMoveRequest({
         roomId,
         newPosition: linkedTile.position,
         moveType: MoveType.Teleportation
@@ -123,7 +125,7 @@ export class MovementGateway {
     });
   }
 
-  private handleCtfVictoryCheck(game: Game) {
+  private async handleCtfVictoryCheck(game: Game): Promise<void> {
     if (game.gameMode !== GameType.Ctf || !game.currPlayer.hasFlag) return;
 
     const { position, initPosition } = game.currPlayer;
@@ -132,6 +134,11 @@ export class MovementGateway {
       position.x === initPosition.x && position.y === initPosition.y;
 
     if (reachedStart) {
+      const winningTeam = game.teams?.find((team) => team.members.some((player) => player.playerId === game.currPlayer.playerId));
+      if (!winningTeam) return;
+
+      await this.userStatisticsService.completeGame(game, winningTeam.members.map((player) => player.playerId));
+
       this.server.to(game.roomId).emit(GameEvents.GameOverCTF, game.currPlayer);
       this.roomsService.deleteGame(game.roomId);
 

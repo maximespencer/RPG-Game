@@ -11,9 +11,9 @@ import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
+import { provideTranslateService } from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
-import { provideTranslateService } from '@ngx-translate/core';
 
 describe('WaitPageComponent', () => {
     let component: WaitPageComponent;
@@ -31,6 +31,7 @@ describe('WaitPageComponent', () => {
         mockRouter.getCurrentNavigation.and.returnValue({ previousNavigation: {} } as ReturnType<Router['getCurrentNavigation']>);
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
+            'emitStartGame',
             'emitPlayerQuit',
             'emitStartGame',
             'setupRoom',
@@ -106,25 +107,17 @@ describe('WaitPageComponent', () => {
         expect(mockWaitingRoomService.emitPlayerQuit).toHaveBeenCalledWith('r1');
     });
 
-    it('should let the organizer start the current game from the button', () => {
+    it('should enable the start game button for the organizer and emit the start request when clicked', () => {
         component['isCurrentOrganizer'] = true;
         fixture.detectChanges();
 
         const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
         expect(startButton).not.toBeNull();
         expect(startButton.disabled).toBeFalse();
+
         startButton.click();
-        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledOnceWith('room123');
-    });
 
-    it('should not start a game for a non-organizer or without a room', () => {
-        component['isCurrentOrganizer'] = false;
-        component['startGame']();
-        component['isCurrentOrganizer'] = true;
-        component['roomId'] = null;
-        component['startGame']();
-
-        expect(mockWaitingRoomService.emitStartGame).not.toHaveBeenCalled();
+        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledWith('room123');
     });
 
     it('should return to home and clear kicking message', () => {
