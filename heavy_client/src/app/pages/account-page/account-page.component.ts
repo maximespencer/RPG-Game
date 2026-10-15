@@ -12,10 +12,12 @@ import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
+import { UserGameModeStatistics, UserStatisticsGameMode } from '@app/interfaces/user-game-statistics.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { ThemeService } from '@app/services/theme/theme.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
@@ -25,6 +27,9 @@ import { Avatar } from '@common/interfaces/avatar.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
+
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE;
 
 @Component({
     selector: 'app-account-page',
@@ -43,6 +48,7 @@ import { firstValueFrom } from 'rxjs';
 })
 export class AccountPageComponent implements OnInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
+    private readonly userStatisticsService = inject(UserStatisticsService);
 
     protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
@@ -60,6 +66,11 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     activeTab: AccountTab = AccountTab.Profile;
 
     currentUser: UserProfile | null = null;
+
+    statistics: UserGameModeStatistics[] = [];
+    isLoadingStatistics = false;
+    statisticsLoadFailed = false;
+    private hasLoadedStatistics = false;
 
     editUsername = '';
     usernameError: string | null = null;
@@ -102,6 +113,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
 
     selectTab(tab: AccountTab): void {
         this.activeTab = tab;
+        if (tab === AccountTab.Statistics) void this.loadStatistics();
     }
 
     ngOnInit(): void {
@@ -114,6 +126,41 @@ export class AccountPageComponent implements OnInit, OnDestroy {
                 this.avatarTouched = false;
             }
         });
+        if (this.activeTab === AccountTab.Statistics) void this.loadStatistics();
+    }
+
+    async loadStatistics(force = false): Promise<void> {
+        if (this.isLoadingStatistics || (!force && this.hasLoadedStatistics)) return;
+
+        this.isLoadingStatistics = true;
+        this.statisticsLoadFailed = false;
+        try {
+            this.statistics = await firstValueFrom(this.userStatisticsService.getStatistics());
+            this.hasLoadedStatistics = true;
+        } catch {
+            this.statisticsLoadFailed = true;
+        } finally {
+            this.isLoadingStatistics = false;
+        }
+    }
+
+    statisticsFor(mode: UserStatisticsGameMode): UserGameModeStatistics {
+        return (
+            this.statistics.find((entry) => entry.mode === mode) ?? {
+                mode,
+                gamesPlayed: 0,
+                gamesWon: 0,
+                averageGameLengthSeconds: 0,
+            }
+        );
+    }
+
+    formatDuration(totalSeconds: number): string {
+        const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+        const hours = Math.floor(safeSeconds / SECONDS_PER_HOUR);
+        const minutes = Math.floor((safeSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
+        const seconds = safeSeconds % SECONDS_PER_MINUTE;
+        return [hours, minutes, seconds].map((part) => part.toString().padStart(2, '0')).join(':');
     }
 
     onUsernameBlur(): Promise<void> {

@@ -1,9 +1,11 @@
+/* eslint-disable max-lines */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
@@ -19,6 +21,7 @@ describe('AccountPageComponent', () => {
     let routerSpy: jasmine.SpyObj<Router>;
     let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
     let authStateSpy: jasmine.SpyObj<AuthStateService>;
+    let userStatisticsServiceSpy: jasmine.SpyObj<UserStatisticsService>;
     let currentUser$: BehaviorSubject<UserProfile | null>;
 
     const mockProfile: UserProfile = {
@@ -53,6 +56,13 @@ describe('AccountPageComponent', () => {
         supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
         authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser', 'logOut'], { currentUser$ });
         authStateSpy.logOut.and.resolveTo();
+        userStatisticsServiceSpy = jasmine.createSpyObj('UserStatisticsService', ['getStatistics']);
+        userStatisticsServiceSpy.getStatistics.and.returnValue(
+            of([
+                { mode: 'classic', gamesPlayed: 4, gamesWon: 2, averageGameLengthSeconds: 125 },
+                { mode: 'ctf', gamesPlayed: 3, gamesWon: 1, averageGameLengthSeconds: 3661 },
+            ]),
+        );
 
         await TestBed.configureTestingModule({
             imports: [AccountPageComponent],
@@ -60,6 +70,7 @@ describe('AccountPageComponent', () => {
                 { provide: Router, useValue: routerSpy },
                 { provide: SupabaseService, useValue: supabaseServiceSpy },
                 { provide: AuthStateService, useValue: authStateSpy },
+                { provide: UserStatisticsService, useValue: userStatisticsServiceSpy },
                 provideTranslateService(),
             ],
         }).compileComponents();
@@ -81,6 +92,9 @@ describe('AccountPageComponent', () => {
         });
 
         it('should switch the active tab when selectTab is called', () => {
+            component.selectTab(AccountTab.Statistics);
+            expect(component.activeTab).toBe(AccountTab.Statistics);
+
             component.selectTab(AccountTab.Security);
             expect(component.activeTab).toBe(AccountTab.Security);
 

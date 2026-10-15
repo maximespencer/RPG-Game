@@ -25,6 +25,16 @@
             type="button"
             role="tab"
             class="tab-button"
+            [class.active]="activeTab === accountTab.Statistics"
+            [attr.aria-selected]="activeTab === accountTab.Statistics"
+            (click)="selectTab(accountTab.Statistics)"
+        >
+            {{ 'account.tabStatistics' | translate }}
+        </button>
+        <button
+            type="button"
+            role="tab"
+            class="tab-button"
             [class.active]="activeTab === accountTab.Security"
             [attr.aria-selected]="activeTab === accountTab.Security"
             (click)="selectTab(accountTab.Security)"
@@ -84,6 +94,47 @@
                 (fileSelected)="onAvatarFileSelected($event)"
             ></app-profile-picture-selector>
             <button class="save-button" [disabled]="isAvatarSaveDisabled" (click)="saveAvatar()">{{ 'common.save' | translate }}</button>
+        </section>
+    </div>
+    } @if (activeTab === accountTab.Statistics) {
+    <div role="tabpanel" class="tab-panel">
+        <section class="account-section statistics-section">
+            <h2>{{ 'account.statisticsTitle' | translate }}</h2>
+            <p class="statistics-description">{{ 'account.statisticsDescription' | translate }}</p>
+
+            @if (isLoadingStatistics) {
+            <div class="statistics-status" role="status">
+                <span class="statistics-spinner" aria-hidden="true"></span>
+                {{ 'account.statisticsLoading' | translate }}
+            </div>
+            } @else if (statisticsLoadFailed) {
+            <div class="statistics-status statistics-error" role="alert">
+                <p>{{ 'account.statisticsError' | translate }}</p>
+                <button class="save-button" type="button" (click)="loadStatistics(true)">{{ 'account.statisticsRetry' | translate }}</button>
+            </div>
+            } @else {
+            <div class="statistics-grid">
+                @for (mode of ['classic', 'ctf']; track mode) {
+                <article class="mode-card">
+                    <h3>{{ (mode === 'classic' ? 'account.statisticsClassic' : 'account.statisticsCtf') | translate }}</h3>
+                    <dl>
+                        <div class="stat-row">
+                            <dt>{{ 'account.statisticsGamesPlayed' | translate }}</dt>
+                            <dd>{{ statisticsFor($any(mode)).gamesPlayed }}</dd>
+                        </div>
+                        <div class="stat-row">
+                            <dt>{{ 'account.statisticsGamesWon' | translate }}</dt>
+                            <dd>{{ statisticsFor($any(mode)).gamesWon }}</dd>
+                        </div>
+                        <div class="stat-row">
+                            <dt>{{ 'account.statisticsAverageDuration' | translate }}</dt>
+                            <dd>{{ formatDuration(statisticsFor($any(mode)).averageGameLengthSeconds) }}</dd>
+                        </div>
+                    </dl>
+                </article>
+                }
+            </div>
+            }
         </section>
     </div>
     } @if (activeTab === accountTab.Security) {

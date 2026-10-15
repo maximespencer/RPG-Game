@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/app/app.dart';
+import 'package:flutter_application_1/features/account/account_page.dart';
+import 'package:flutter_application_1/features/account/user_statistics_service.dart';
+import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
+import 'package:flutter_application_1/shared/locale/app_locale.dart';
+import 'package:flutter_application_1/shared/locale/app_locale_scope.dart';
+import 'package:flutter_application_1/shared/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -78,6 +87,49 @@ void main() {
 
     await tap(tester, 'account-tab-profile');
     expect(key('account-username-field'), findsOneWidget);
+  });
+
+  testWidgets('statistics tab reads and displays both game modes', (
+    tester,
+  ) async {
+    await auth.login(identifier: 'testName', password: 'password');
+    final statistics = UserStatisticsService(
+      client: MockClient(
+        (_) async => http.Response(
+          '[{"mode":"classic","gamesPlayed":4,"gamesWon":2,"averageGameLengthSeconds":125},'
+          '{"mode":"ctf","gamesPlayed":3,"gamesWon":1,"averageGameLengthSeconds":3661}]',
+          200,
+        ),
+      ),
+      accessToken: () => 'token-123',
+    );
+    addTearDown(statistics.dispose);
+
+    await tester.pumpWidget(
+      AuthScope(
+        state: auth,
+        child: AppLocaleScope(
+          locale: AppLocale(),
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('fr'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AccountPage(statisticsService: statistics),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tap(tester, 'account-tab-statistics');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Classique'), findsOneWidget);
+    expect(find.text('Capture du drapeau'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('01:01:01'), findsOneWidget);
   });
 
   testWidgets(
