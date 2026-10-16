@@ -11,9 +11,9 @@ import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
+import { provideTranslateService } from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
-import { provideTranslateService } from '@ngx-translate/core';
 
 describe('WaitPageComponent', () => {
     let component: WaitPageComponent;
@@ -31,6 +31,7 @@ describe('WaitPageComponent', () => {
         mockRouter.getCurrentNavigation.and.returnValue({ previousNavigation: {} } as ReturnType<Router['getCurrentNavigation']>);
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
+            'emitStartGame',
             'emitPlayerQuit',
             'emitStartGame',
             'setupRoom',

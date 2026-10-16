@@ -3,6 +3,7 @@ import { VIRTUAL_PLAYER_CONSTS } from '@app/constants/virtual-player.consts';
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { CombatModifiers } from '@common/constants/combat-modifiers.const';
 import { BoardSize } from '@common/enums/board-size.enum';
@@ -30,6 +31,7 @@ describe('CombatGateway', () => {
     let mockCombatCoordinator: jest.Mocked<Partial<CombatCoordinatorService>>;
     let mockRoomsService: jest.Mocked<RoomsService>;
     let mockEventEmitter: jest.Mocked<Partial<EventEmitter2>>;
+    let mockUserStatisticsService: jest.Mocked<Partial<UserStatisticsService>>;
 
     const mockPlayer1 = { ...mockPlayers[0] };
     const mockPlayer2 = { ...mockPlayers[2] };
@@ -105,6 +107,10 @@ describe('CombatGateway', () => {
             emit: jest.fn(),
         } as unknown as jest.Mocked<EventEmitter2>;
 
+        mockUserStatisticsService = {
+            completeGame: jest.fn().mockResolvedValue(undefined),
+        };
+
         mockCombatCoordinator.getCombatPlayerData = jest.fn().mockImplementation(
             (_roomId: string, role: 'attacker' | 'defender') => {
                 if (role === 'attacker') {
@@ -119,7 +125,8 @@ describe('CombatGateway', () => {
                 CombatGateway,
                 { provide: EventEmitter2, useValue: mockEventEmitter },
                 { provide: CombatCoordinatorService, useValue: mockCombatCoordinator },
-                { provide: RoomsService, useValue: mockRoomsService }
+                { provide: RoomsService, useValue: mockRoomsService },
+                { provide: UserStatisticsService, useValue: mockUserStatisticsService },
             ],
         }).compile();
 
@@ -350,25 +357,27 @@ describe('CombatGateway', () => {
             );
         });
 
-        it('should emit GameOver, GameStatsEvents.GameWinner, ChatEvents.SendLog (GameEnd) and cleanup when GAME_OVER', () => {
+        it('should persist the winner before emitting GameOver and cleaning up when GAME_OVER', async () => {
             mockCombatCoordinator.handleCombatRoundEnd = jest.fn().mockReturnValue({
                 type: 'GAME_OVER',
-                payload: 'Player1'
+                payload: 'Alice'
             });
             const mockDate = new Date();
             jest.spyOn(global, 'Date').mockImplementation(() => mockDate);
 
-            gateway.handleCombatRoundEnd(combat, mockBoard, report);
+            await gateway.handleCombatRoundEnd(combat, mockBoard, report);
+
+            expect(mockUserStatisticsService.completeGame).toHaveBeenCalledWith(expect.objectContaining({ roomId: combat.roomId }), ['p1']);
 
             expect(mockServer.emit).toHaveBeenCalledWith(
                 CombatEvents.GameOver,
-                { winner: 'Player1', roomId: combat.roomId, board: mockBoard }
+                { winner: 'Alice', roomId: combat.roomId, board: mockBoard }
             );
 
             expect(mockEventEmitter.emit).toHaveBeenCalledWith(
                 GameStatsEvents.GameWinner,
                 combat.roomId,
-                'Player1',
+                'Alice',
                 combat.attacker.player.playerId,
                 combat.defender.player.playerId
             );
@@ -384,6 +393,9 @@ describe('CombatGateway', () => {
             );
             expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.GameEndedTime, combat.roomId, mockDate);
             expect(mockCombatCoordinator.cleanupAfterGameEnd).toHaveBeenCalledWith(combat);
+            expect(mockUserStatisticsService.completeGame.mock.invocationCallOrder[0]).toBeLessThan(
+                mockCombatCoordinator.cleanupAfterGameEnd.mock.invocationCallOrder[0],
+            );
         });
 
         it('should call handleCombatEnd when combat.isFinished === true', () => {

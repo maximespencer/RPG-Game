@@ -1,4 +1,4 @@
-import { AuthenticatedRequest } from '@app/guards/supabase-auth.guard';
+import { AuthenticatedRequest } from '@app/interfaces/authenticated-request.interface';
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 // The caller's Supabase user id, set by SupabaseAuthGuard.

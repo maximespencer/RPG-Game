@@ -6,6 +6,7 @@ import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
@@ -41,13 +42,14 @@ export class GameGateway {
     @Inject(CombatCoordinatorService) private readonly combatCoordinator: CombatCoordinatorService;
     @Inject(TimerService) private readonly timerService: TimerService;
     @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
+    @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
     private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
     async handleStartGame(@MessageBody() roomId: string, @ConnectedSocket() client: Socket) {
         const game = this.roomsService.findGameByRoomId(roomId);
-        const organizer = game?.players?.find((player) => player.socketId === client.id);
-        if (!organizer?.isOrganizer) return;
+        const isOrganizer = game?.players.some((player) => player.isOrganizer && player.socketId === client?.id);
+        if (!client?.data?.userId || !isOrganizer) return;
         if (!this.roomsService.canStartGame(game)) return;
 
         game.isLocked = true;
@@ -64,6 +66,8 @@ export class GameGateway {
         if (game.gameMode === GameType.Ctf) {
             game.teams = this.gameService.dividePlayers(game.players);
         }
+
+        this.userStatisticsService.startGame(game);
 
         this.server.to(roomId).emit(GameEvents.GameInitialization, { game });
         this.eventEmitter.emit(GameStatsEvents.NewGameStart, game);
@@ -104,6 +108,10 @@ export class GameGateway {
         const player = game.players.find((playerItem) => playerItem.socketId === socketId);
         if (!player) return;
         const wasCurrentPlayer = game.currPlayer?.playerId === player.playerId;
+
+        if (client.data?.userId) {
+            this.userStatisticsService.markParticipantAbandoned(roomId, client.data.userId);
+        }
 
         const request = this.flagTransferService.getRequest(roomId);
         if (request) {
@@ -164,6 +172,7 @@ export class GameGateway {
         this.timerService.stopTimer(roomId);
         this.roomsChangingTurn.delete(roomId);
         this.socketManager.removeAllClients(roomId);
+        this.userStatisticsService.cancelGame(roomId);
         this.roomsService.deleteGame(roomId);
     }
 

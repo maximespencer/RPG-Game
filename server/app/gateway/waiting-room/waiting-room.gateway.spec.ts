@@ -4,6 +4,7 @@ import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
 import { WaitingRoomService } from '@app/services/waiting-room/waiting-room.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
@@ -57,6 +58,13 @@ describe('WaitingRoomGateway', () => {
     createVirtualPlayer: jest.fn(),
   };
 
+  const mockUserStatisticsService = {
+    registerParticipant: jest.fn(),
+    hasParticipant: jest.fn().mockReturnValue(false),
+    removeWaitingParticipant: jest.fn(),
+    cancelGame: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -66,6 +74,7 @@ describe('WaitingRoomGateway', () => {
         { provide: CharacterFormService, useValue: mockCharacterFormService },
         { provide: RoomsService, useValue: mockRoomsService },
         { provide: VirtualPlayerService, useValue: mockVirtualPlayerService },
+        { provide: UserStatisticsService, useValue: mockUserStatisticsService },
       ],
     }).compile();
 
@@ -166,10 +175,12 @@ describe('WaitingRoomGateway', () => {
 
   it('should create game successfully and call all socketManager and emit functions', async () => {
     const game = { roomId: 'room1' };
+    const player = { playerId: 'player-1' } as Player;
     mockCharacterFormService.createGame.mockReturnValue({ game });
 
-    await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player: {} as Player });
+    await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player });
 
+    expect(mockUserStatisticsService.registerParticipant).toHaveBeenCalledWith('room1', 'user1', 'player-1', 'socket123');
     expect(mockSocketManager.joinRoom).toHaveBeenCalledWith(mockClient, 'room1');
     expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(
       mockClient,
@@ -190,6 +201,16 @@ describe('WaitingRoomGateway', () => {
       SocketErrorCode.GAME_NOT_FOUND,
       Messages.GameNotFound
     );
+  });
+
+  it('should reject a second match participant for the authenticated account', () => {
+    mockRoomsService.findGameByRoomId.mockReturnValue({ isLocked: false });
+    mockUserStatisticsService.hasParticipant.mockReturnValueOnce(true);
+
+    gateway.handleJoinGame(mockClient, { roomId: 'room1', player: { playerId: 'player-new' } as Player });
+
+    expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.DuplicatePlayer);
+    expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
   });
 
   it('should emit GameInaccessible if game is locked', () => {
@@ -224,9 +245,11 @@ describe('WaitingRoomGateway', () => {
     };
     mockRoomsService.findGameByRoomId.mockReturnValue({ isLocked: false });
     mockCharacterFormService.joinGame.mockReturnValue({ updatedGame });
+    const player = { playerId: 'player-1' } as Player;
 
-    gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+    gateway.handleJoinGame(mockClient, { roomId: 'room1', player });
 
+    expect(mockUserStatisticsService.registerParticipant).toHaveBeenCalledWith('room1', 'user1', 'player-1', 'socket123');
     expect(gateway['lockGame']).toHaveBeenCalledWith(updatedGame);
     expect(mockSocketManager.joinRoom).toHaveBeenCalledWith(mockClient, 'room1');
     expect(gateway['emitPlayersAndAvatars']).toHaveBeenCalledWith(updatedGame);
@@ -247,7 +270,7 @@ describe('WaitingRoomGateway', () => {
 
   it('should handle successful kick', () => {
     const updatedGame = { roomId: 'r1', players: [], availableAvatars: [] };
-    const targetPlayer = { socketId: 'target1' };
+    const targetPlayer = { socketId: 'target1', playerId: 'player-target' };
     mockWaitingRoomService.kickPlayer.mockReturnValue({ updatedGame, targetPlayer });
     mockSocketManager.getSocketById.mockReturnValue({ id: 'target1' });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -258,6 +281,7 @@ describe('WaitingRoomGateway', () => {
 
     gateway.handleKickPlayer(mockClient, { roomId: 'r1', targetPlayerId: 'p1' });
 
+    expect(mockUserStatisticsService.removeWaitingParticipant).toHaveBeenCalledWith('r1', targetPlayer.playerId);
     expect(mockSocketManager.notifyClient).toHaveBeenCalledWith(
       'target1',
       WaitingRoomEvents.KickedPlayer,
@@ -448,6 +472,7 @@ describe('WaitingRoomGateway', () => {
     gateway['organizerQuit'](mockSocket, { roomId });
 
     expect(mockWaitingRoomService.organizerQuit).toHaveBeenCalledWith(roomId, mockSocket.id);
+    expect(mockUserStatisticsService.cancelGame).toHaveBeenCalledWith(roomId);
     // The organizer is the one leaving: telling it "the organizer left" flashed an error on its own screen.
     expect(mockSocketManager.emitToRoomExcept).toHaveBeenCalledWith(
       roomId,
