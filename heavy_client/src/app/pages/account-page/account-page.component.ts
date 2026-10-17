@@ -1,21 +1,24 @@
 import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { AccountManagementSectionComponent } from '@app/components/account-management-section/account-management-section.component';
+import { AccountPreferencesSectionComponent } from '@app/components/account-preferences-section/account-preferences-section.component';
+import { AccountProfileSectionComponent } from '@app/components/account-profile-section/account-profile-section.component';
+import { AccountSecuritySectionComponent } from '@app/components/account-security-section/account-security-section.component';
+import { AccountStatisticsSectionComponent } from '@app/components/account-statistics-section/account-statistics-section.component';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { DeleteAccountDialogComponent } from '@app/components/delete-account-dialog/delete-account-dialog.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
-import { PasswordChecklistComponent } from '@app/components/password-checklist/password-checklist.component';
-import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
-import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
+import { UserGameModeStatistics } from '@app/interfaces/user-game-statistics.interface';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { ThemeService } from '@app/services/theme/theme.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
 import { AvatarEnum } from '@common/enums/avatar.enum';
@@ -29,13 +32,14 @@ import { firstValueFrom } from 'rxjs';
 @Component({
     selector: 'app-account-page',
     imports: [
-        FormsModule,
-        ProfilePictureSelectorComponent,
+        AccountManagementSectionComponent,
+        AccountPreferencesSectionComponent,
+        AccountProfileSectionComponent,
+        AccountSecuritySectionComponent,
+        AccountStatisticsSectionComponent,
         AlertModalComponent,
         DeleteAccountDialogComponent,
         PageHeaderComponent,
-        PasswordChecklistComponent,
-        NoWhitespaceDirective,
         TranslatePipe,
     ],
     templateUrl: './account-page.component.html',
@@ -43,11 +47,11 @@ import { firstValueFrom } from 'rxjs';
 })
 export class AccountPageComponent implements OnInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
+    private readonly userStatisticsService = inject(UserStatisticsService);
 
     protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
     protected readonly accountTab = AccountTab;
-    protected readonly themeEnum = ThemeEnum;
     protected readonly themeOptions: readonly { value: ThemeEnum; label: string }[] = [
         { value: ThemeEnum.Dark, label: 'account.themeDark' },
         { value: ThemeEnum.Light, label: 'account.themeLight' },
@@ -60,6 +64,11 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     activeTab: AccountTab = AccountTab.Profile;
 
     currentUser: UserProfile | null = null;
+
+    statistics: UserGameModeStatistics[] = [];
+    isLoadingStatistics = false;
+    statisticsLoadFailed = false;
+    private hasLoadedStatistics = false;
 
     editUsername = '';
     usernameError: string | null = null;
@@ -102,6 +111,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
 
     selectTab(tab: AccountTab): void {
         this.activeTab = tab;
+        if (tab === AccountTab.Statistics) void this.loadStatistics();
     }
 
     ngOnInit(): void {
@@ -114,11 +124,36 @@ export class AccountPageComponent implements OnInit, OnDestroy {
                 this.avatarTouched = false;
             }
         });
+        if (this.activeTab === AccountTab.Statistics) void this.loadStatistics();
+    }
+
+    async loadStatistics(force = false): Promise<void> {
+        if (this.isLoadingStatistics || (!force && this.hasLoadedStatistics)) return;
+
+        this.isLoadingStatistics = true;
+        this.statisticsLoadFailed = false;
+        try {
+            this.statistics = await firstValueFrom(this.userStatisticsService.getStatistics());
+            this.hasLoadedStatistics = true;
+        } catch {
+            this.statisticsLoadFailed = true;
+        } finally {
+            this.isLoadingStatistics = false;
+        }
     }
 
     onUsernameBlur(): Promise<void> {
         this.usernameCheck = this.checkUsername();
         return this.usernameCheck;
+    }
+
+    // Editing after a blur-triggered check left usernameError/usernameAvailable stale (e.g. "taken"
+    // and Save disabled) until the next blur, even once the text no longer matches what was checked.
+    // Clearing both here keeps Save responsive to every keystroke; the next blur (or a save attempt,
+    // which awaits usernameCheck) still re-validates before anything is actually saved.
+    onUsernameInput(): void {
+        this.usernameError = null;
+        this.usernameAvailable = true;
     }
 
     get isUsernameSaveDisabled(): boolean {
@@ -130,6 +165,11 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         this.isSavingUsername = true;
 
         try {
+            // Always re-checks against the current value instead of awaiting whatever blur last
+            // queued: onUsernameInput() clears the stale verdict on every edit without starting a
+            // new check itself, so a click right after typing (no blur in between) must still run
+            // one here - otherwise an edited, never-checked username could slip through as "available".
+            this.usernameCheck = this.checkUsername();
             await this.usernameCheck;
             if (!this.canSaveUsername) return;
 

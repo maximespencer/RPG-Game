@@ -34,9 +34,7 @@
         <div class="start-game">
             @if (isCurrentOrganizer) {
             <div class="start-actions">
-                <button class="start-button" (click)="startGame()" [disabled]="disableStartButton()">
-                    {{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon>
-                </button>
+                <button class="start-button" (click)="startGame()">{{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon></button>
 
                 <button class="add-virtual-button" (click)="openVirtualPlayerForm()">
                     {{ 'wait.addVirtualPlayer' | translate }} <mat-icon>smart_toy</mat-icon>

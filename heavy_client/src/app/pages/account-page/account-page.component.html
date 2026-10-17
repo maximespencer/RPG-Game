@@ -25,6 +25,16 @@
             type="button"
             role="tab"
             class="tab-button"
+            [class.active]="activeTab === accountTab.Statistics"
+            [attr.aria-selected]="activeTab === accountTab.Statistics"
+            (click)="selectTab(accountTab.Statistics)"
+        >
+            {{ 'account.tabStatistics' | translate }}
+        </button>
+        <button
+            type="button"
+            role="tab"
+            class="tab-button"
             [class.active]="activeTab === accountTab.Security"
             [attr.aria-selected]="activeTab === accountTab.Security"
             (click)="selectTab(accountTab.Security)"
@@ -55,252 +65,67 @@
 
     @if (activeTab === accountTab.Profile) {
     <div role="tabpanel" class="tab-panel">
-        <section class="account-section">
-            <h2>{{ 'common.username' | translate }}</h2>
-            <div class="input-section">
-                <input type="text" maxlength="15" appNoWhitespace [(ngModel)]="editUsername" (blur)="onUsernameBlur()" />
-                @if (usernameError) {
-                <p class="field-error">{{ usernameError | translate }}</p>
-                }
-            </div>
-            <button class="save-button" [disabled]="isUsernameSaveDisabled" (click)="saveUsername()">{{ 'common.save' | translate }}</button>
-        </section>
-
-        <section class="account-section">
-            <h2>{{ 'common.avatar' | translate }}</h2>
-            <app-profile-picture-selector
-                [avatars]="avatars"
-                [selectedAvatar]="editAvatar"
-                [customPreviewUrl]="avatarPreviewUrl"
-                (avatarSelected)="selectAvatar($event)"
-                (fileSelected)="onAvatarFileSelected($event)"
-            ></app-profile-picture-selector>
-            <button class="save-button" [disabled]="isAvatarSaveDisabled" (click)="saveAvatar()">{{ 'common.save' | translate }}</button>
-        </section>
+        <app-account-profile-section
+            [avatars]="avatars"
+            [editUsername]="editUsername"
+            [usernameError]="usernameError"
+            [isUsernameSaveDisabled]="isUsernameSaveDisabled"
+            [editAvatar]="editAvatar"
+            [avatarPreviewUrl]="avatarPreviewUrl"
+            [isAvatarSaveDisabled]="isAvatarSaveDisabled"
+            (usernameChanged)="editUsername = $event; onUsernameInput()"
+            (usernameBlurred)="onUsernameBlur()"
+            (usernameSaveRequested)="saveUsername()"
+            (avatarSelected)="selectAvatar($event)"
+            (avatarFileSelected)="onAvatarFileSelected($event)"
+            (avatarSaveRequested)="saveAvatar()"
+        ></app-account-profile-section>
+    </div>
+    } @if (activeTab === accountTab.Statistics) {
+    <div role="tabpanel" class="tab-panel">
+        <app-account-statistics-section
+            [statistics]="statistics"
+            [isLoading]="isLoadingStatistics"
+            [loadFailed]="statisticsLoadFailed"
+            (retryRequested)="loadStatistics(true)"
+        ></app-account-statistics-section>
     </div>
     } @if (activeTab === accountTab.Security) {
     <div role="tabpanel" class="tab-panel">
-        <section class="account-section">
-            <h2>{{ 'account.newPassword' | translate }}</h2>
-            <div class="input-section">
-                <div class="input-wrapper password-wrapper">
-                    <input
-                        appNoWhitespace
-                        [type]="showPassword ? 'text' : 'password'"
-                        [placeholder]="'account.newPasswordHint' | translate"
-                        maxlength="72"
-                        autocomplete="new-password"
-                        [(ngModel)]="newPassword"
-                        (ngModelChange)="validateConfirmPassword()"
-                    />
-                    @if (isNewPasswordFieldValid) {
-                    <svg
-                        class="valid-check"
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="3"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    <span class="sr-only" aria-live="polite">{{ 'signup.passwordValid' | translate }}</span>
-                    } @else if (isNewPasswordFieldInvalid) {
-                    <span class="error-tooltip" tabindex="0">
-                        <svg
-                            class="invalid-x"
-                            aria-hidden="true"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="3"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        >
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                        <span class="tooltip-text" role="alert">{{ 'signup.passwordInvalid' | translate }}</span>
-                    </span>
-                    }
-                    <button
-                        type="button"
-                        class="toggle-visibility"
-                        (click)="togglePasswordVisibility()"
-                        [attr.aria-label]="(showPassword ? 'common.hidePassword' : 'common.showPassword') | translate"
-                    >
-                        @if (showPassword) {
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path
-                                d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
-                            />
-                            <line x1="1" y1="1" x2="23" y2="23" />
-                        </svg>
-                        } @else {
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                            <circle cx="12" cy="12" r="3" />
-                        </svg>
-                        }
-                    </button>
-                </div>
-                <app-password-checklist [password]="newPassword"></app-password-checklist>
-            </div>
-
-            <div class="input-section">
-                <div class="input-wrapper password-wrapper">
-                    <input
-                        appNoWhitespace
-                        [type]="showConfirmPassword ? 'text' : 'password'"
-                        [placeholder]="'account.confirmNewPasswordHint' | translate"
-                        maxlength="72"
-                        autocomplete="new-password"
-                        [(ngModel)]="confirmPassword"
-                        (ngModelChange)="validateConfirmPassword()"
-                    />
-                    @if (confirmPassword && !confirmPasswordError) {
-                    <svg
-                        class="valid-check"
-                        aria-hidden="true"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="3"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    <span class="sr-only" aria-live="polite">{{ 'signup.passwordsMatch' | translate }}</span>
-                    } @else if (confirmPassword && confirmPasswordError) {
-                    <span class="error-tooltip" tabindex="0">
-                        <svg
-                            class="invalid-x"
-                            aria-hidden="true"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="3"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        >
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                        <span class="tooltip-text" role="alert">{{ confirmPasswordError | translate }}</span>
-                    </span>
-                    }
-                    <button
-                        type="button"
-                        class="toggle-visibility"
-                        (click)="toggleConfirmPasswordVisibility()"
-                        [attr.aria-label]="(showConfirmPassword ? 'common.hidePassword' : 'common.showPassword') | translate"
-                    >
-                        @if (showConfirmPassword) {
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path
-                                d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"
-                            />
-                            <line x1="1" y1="1" x2="23" y2="23" />
-                        </svg>
-                        } @else {
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                            <circle cx="12" cy="12" r="3" />
-                        </svg>
-                        }
-                    </button>
-                </div>
-            </div>
-
-            <button class="save-button" [disabled]="isPasswordSaveDisabled" (click)="savePassword()">{{ 'common.save' | translate }}</button>
-        </section>
+        <app-account-security-section
+            [newPassword]="newPassword"
+            [confirmPassword]="confirmPassword"
+            [confirmPasswordError]="confirmPasswordError"
+            [showPassword]="showPassword"
+            [showConfirmPassword]="showConfirmPassword"
+            [isNewPasswordFieldValid]="isNewPasswordFieldValid"
+            [isNewPasswordFieldInvalid]="isNewPasswordFieldInvalid"
+            [isPasswordSaveDisabled]="isPasswordSaveDisabled"
+            (newPasswordChanged)="newPassword = $event; validateConfirmPassword()"
+            (confirmPasswordChanged)="confirmPassword = $event; validateConfirmPassword()"
+            (passwordVisibilityToggled)="togglePasswordVisibility()"
+            (confirmPasswordVisibilityToggled)="toggleConfirmPasswordVisibility()"
+            (passwordSaveRequested)="savePassword()"
+        ></app-account-security-section>
     </div>
     } @if (activeTab === accountTab.Preferences) {
     <div role="tabpanel" class="tab-panel">
-        <section class="account-section">
-            <h2>{{ 'account.themeSection' | translate }}</h2>
-            <div class="theme-option-list" role="radiogroup" [attr.aria-label]="'account.themeSection' | translate">
-                @for (option of themeOptions; track option.value) {
-                <button
-                    type="button"
-                    role="radio"
-                    class="theme-option"
-                    [class.selected]="currentUser?.theme === option.value"
-                    [attr.aria-checked]="currentUser?.theme === option.value"
-                    (click)="selectTheme(option.value)"
-                >
-                    <span class="radio-dot" aria-hidden="true"></span>
-                    {{ option.label | translate }}
-                </button>
-                }
-            </div>
-        </section>
-
-        <section class="account-section">
-            <h2>{{ 'account.languageSection' | translate }}</h2>
-            <div class="theme-option-list" role="radiogroup" [attr.aria-label]="'account.languageSection' | translate">
-                @for (option of languageOptions; track option.value) {
-                <button
-                    type="button"
-                    role="radio"
-                    class="theme-option"
-                    [class.selected]="languageService.current === option.value"
-                    [attr.aria-checked]="languageService.current === option.value"
-                    (click)="selectLanguage(option.value)"
-                >
-                    <span class="radio-dot" aria-hidden="true"></span>
-                    {{ option.label | translate }}
-                </button>
-                }
-            </div>
-        </section>
+        <app-account-preferences-section
+            [themeOptions]="themeOptions"
+            [languageOptions]="languageOptions"
+            [currentTheme]="currentUser?.theme ?? null"
+            [currentLanguage]="languageService.current"
+            (themeSelected)="selectTheme($event)"
+            (languageSelected)="selectLanguage($event)"
+        ></app-account-preferences-section>
     </div>
     } @if (activeTab === accountTab.Account) {
     <div role="tabpanel" class="tab-panel">
-        <section class="logout-section">
-            <button class="logout-button" (click)="logout()">{{ 'common.logout' | translate }}</button>
-        </section>
-
-        <section class="danger-zone">
-            <h2>{{ 'account.dangerZone' | translate }}</h2>
-            <p>{{ 'account.deleteIrreversible' | translate }}</p>
-            <button class="delete-button" [disabled]="isDeleting" (click)="openDeleteDialog()">{{ 'account.deleteAccount' | translate }}</button>
-        </section>
+        <app-account-management-section
+            [isDeleting]="isDeleting"
+            (logoutRequested)="logout()"
+            (deleteRequested)="openDeleteDialog()"
+        ></app-account-management-section>
     </div>
     }
 </div>

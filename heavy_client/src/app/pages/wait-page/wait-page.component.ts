@@ -100,6 +100,10 @@ export class WaitPageComponent implements OnInit {
         this.waitingRoomService.emitKickPlayer(this.roomId, targetPlayerId);
     }
 
+    protected startGame(): void {
+        this.waitingRoomService.emitStartGame(this.roomId);
+    }
+
     quit(): void {
         sessionStorage.removeItem(SessionStorageKeys.OrganiserSocketId);
         sessionStorage.removeItem(SessionStorageKeys.PlayerName);

@@ -1,0 +1,34 @@
+<section class="account-section">
+    <h2>{{ 'common.username' | translate }}</h2>
+    <div class="input-section">
+        <input
+            type="text"
+            maxlength="15"
+            appNoWhitespace
+            [ngModel]="editUsername"
+            (ngModelChange)="onUsernameChange($event)"
+            (blur)="usernameBlurred.emit()"
+            (keyup.enter)="usernameSaveRequested.emit()"
+        />
+        @if (usernameError) {
+        <p class="field-error">{{ usernameError | translate }}</p>
+        }
+    </div>
+    <button class="save-button" [disabled]="isUsernameSaveDisabled" (click)="usernameSaveRequested.emit()">
+        {{ 'common.save' | translate }}
+    </button>
+</section>
+
+<section class="account-section">
+    <h2>{{ 'common.avatar' | translate }}</h2>
+    <app-profile-picture-selector
+        [avatars]="avatars"
+        [selectedAvatar]="editAvatar"
+        [customPreviewUrl]="avatarPreviewUrl"
+        (avatarSelected)="avatarSelected.emit($event)"
+        (fileSelected)="avatarFileSelected.emit($event)"
+    ></app-profile-picture-selector>
+    <button class="save-button" [disabled]="isAvatarSaveDisabled" (click)="avatarSaveRequested.emit()">
+        {{ 'common.save' | translate }}
+    </button>
+</section>

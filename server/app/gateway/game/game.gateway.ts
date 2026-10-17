@@ -5,6 +5,7 @@ import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.s
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { TurnService } from '@app/services/turn/turn.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { LogType } from '@common/enums/journal-log-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
@@ -36,10 +37,13 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(EventEmitter2) private readonly eventEmitter: EventEmitter2;
     @Inject(CombatCoordinatorService) private readonly combatCoordinator: CombatCoordinatorService;
     @Inject(DropInDropOutService) private readonly dropInDropOutService: DropInDropOutService;
+    @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
-    async handleStartGame(@MessageBody() roomId: string) {
+    async handleStartGame(@MessageBody() roomId: string, @ConnectedSocket() client: Socket) {
         const game = this.roomsService.findGameByRoomId(roomId);
+        const isOrganizer = game?.players.some((player) => player.isOrganizer && player.socketId === client?.id);
+        if (!client?.data?.userId || !isOrganizer) return;
         if (!this.roomsService.canStartGame(game)) return;
 
         game.isLocked = true;
@@ -57,6 +61,8 @@ export class GameGateway implements OnGatewayDisconnect {
         if (game.gameMode === GameType.Ctf) {
             game.teams = this.gameService.dividePlayers(game.players);
         }
+
+        this.userStatisticsService.startGame(game);
 
         this.server.to(roomId).emit(GameEvents.GameInitialization, { game });
         this.eventEmitter.emit(GameStatsEvents.NewGameStart, game);
@@ -92,6 +98,10 @@ export class GameGateway implements OnGatewayDisconnect {
         // isActive: a player who already left (abandon, then disconnect) must not leave twice.
         const player = game.players.find(playerItem => playerItem.isActive && playerItem.socketId === socketId);
         if (!player) return;
+
+        if (client.data?.userId) {
+            this.userStatisticsService.markParticipantAbandoned(roomId, client.data.userId);
+        }
 
         const request = this.flagTransferService.getRequest(roomId);
         if (request) {
@@ -140,6 +150,20 @@ export class GameGateway implements OnGatewayDisconnect {
             type: LogType.PlayerAbandon,
             globalType: LogType.GameLog
         });
+
+        const activePlayers = game.players.filter(playerElement => playerElement.isActive);
+        const activeHumans = activePlayers.filter(humanPlayer => !humanPlayer.isVirtual);
+        if (activeHumans.length === 0) {
+            this.server.to(roomId).emit(GameEvents.GameTerminated, Messages.AbandonGame);
+            this.userStatisticsService.cancelGame(roomId);
+            this.roomsService.deleteGame(roomId);
+        }
+        else if (activePlayers.length === 1) {
+            this.server.to(roomId).emit(GameEvents.GameTerminated, Messages.AbandonGame);
+            this.userStatisticsService.cancelGame(roomId);
+            this.roomsService.deleteGame(roomId);
+        }
+        else this.startPlayerTurn(roomId);
 
         this.server.to(client.id).emit(GameEvents.AbandonGame, 'Tu as abandonné la partie.');
         this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId);

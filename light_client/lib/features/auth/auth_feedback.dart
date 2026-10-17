@@ -40,6 +40,13 @@ class _AuthFeedbackState extends State<AuthFeedback> {
           if (auth.error == null) _shownError = null;
         },
       );
+    } else if (auth.hasAccountDeletedNotice) {
+      auth.consumeAccountDeletedNotice();
+      _open(
+        AppLocalizations.of(context).accountDeletedMessage,
+        PixelAlertType.success,
+        () {},
+      );
     } else if (auth.hasLoggedOutNotice) {
       auth.consumeLoggedOutNotice();
       _open(

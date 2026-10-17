@@ -42,8 +42,12 @@
         "mapDeletedSuccess": "La carte a été supprimée avec succès.",
         "mapDeleteError": "Une erreur est survenue lors de la suppression de la carte.",
         "mapNotFound": "La carte demandée est introuvable.",
-        "mapVisibilityUpdated": "La visibilité a été mise à jour.",
-        "mapVisibilityError": "Une erreur est survenue lors du changement de visibilité de la carte.",
+        "mapStateUpdated": "L’état de la carte a été mis à jour.",
+        "mapStateError": "Une erreur est survenue lors du changement d’état de la carte.",
+        "mapDuplicated": "La carte a été dupliquée.",
+        "mapDuplicateError": "Une erreur est survenue lors de la duplication de la carte.",
+        "mapCopyAlreadyExists": "Une copie de cette carte existe déjà. Renommez-la ou supprimez-la avant de dupliquer à nouveau.",
+        "mapForbidden": "Vous n’avez pas la permission d’effectuer cette action sur cette carte.",
         "mapFetchError": "Impossible de récupérer les cartes depuis le serveur.",
         "mapCreateSuccess": "La carte a été créée avec succès.",
         "mapSaveSuccess": "La carte a été enregistrée avec succès.",
@@ -127,6 +131,22 @@
         "confirmDeleteMap": "Êtes-vous sûr de vouloir supprimer la carte {{name}} ?"
     },
 
+    "mapState": {
+        "public": "Public",
+        "private": "Privé",
+        "shared": "Privé-partagé"
+    },
+
+    "map": {
+        "stateSelect": "État de la carte",
+        "ownedBy": "Par",
+        "imageAlt": "Image du jeu",
+        "duplicate": "Dupliquer",
+        "duplicateAria": "Dupliquer la carte",
+        "delete": "Supprimer",
+        "deleteAria": "Supprimer la carte"
+    },
+
     "editor": {
         "title": "MODIFIER UNE CARTE",
         "confirmLeave": "Êtes-vous sûr de vouloir retourner en arrière ? Toutes les modifications seront perdues.",
@@ -175,6 +195,13 @@
     },
 
     "chat": {
+        "detach": "Détacher",
+        "attach": "Réintégrer",
+        "detachLabel": "Détacher le clavardage",
+        "attachLabel": "Réintégrer le clavardage",
+        "loading": "Chargement du clavardage…",
+        "windowError": "Impossible d’ouvrir la fenêtre de clavardage. Réessaie.",
+
         "open": "Ouvrir le chat",
         "close": "Fermer le chat",
         "general": "Général",
@@ -216,9 +243,20 @@
     "account": {
         "title": "Mon compte",
         "tabProfile": "Profil",
+        "tabStatistics": "Statistiques",
         "tabSecurity": "Sécurité",
         "tabPreferences": "Préférences",
         "tabAccount": "Compte",
+        "statisticsTitle": "Statistiques de jeu",
+        "statisticsDescription": "Vos résultats cumulés pour chaque mode de jeu.",
+        "statisticsClassic": "Classique",
+        "statisticsCtf": "Capture du drapeau",
+        "statisticsGamesPlayed": "Parties jouées",
+        "statisticsGamesWon": "Parties gagnées",
+        "statisticsAverageDuration": "Durée moyenne",
+        "statisticsLoading": "Chargement des statistiques…",
+        "statisticsError": "Impossible de charger les statistiques.",
+        "statisticsRetry": "Réessayer",
         "newPassword": "Mot de passe",
         "newPasswordHint": "Nouveau mot de passe",
         "confirmNewPasswordHint": "Confirmer le nouveau mot de passe",

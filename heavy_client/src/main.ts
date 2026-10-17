@@ -1,18 +1,20 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { LanguageEnum } from '@common/enums/language.enum';
+import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { enableProdMode, enableProfiling } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { Routes, provideRouter, withHashLocation } from '@angular/router';
-import { provideTranslateService } from '@ngx-translate/core';
-import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
-import { LanguageEnum } from '@common/enums/language.enum';
 import { authGuard } from '@app/classes-and-functions/guards/auth.guard';
 import { guestOnlyGuard } from '@app/classes-and-functions/guards/guest-only.guard';
 import { sessionGuard } from '@app/classes-and-functions/guards/session.guard';
+import { authTokenInterceptor } from '@app/classes-and-functions/interceptors/auth-token.interceptor';
 import { CharacterFormComponent } from '@app/components/character-form/character-form.component';
 import { AccountPageComponent } from '@app/pages/account-page/account-page.component';
 import { AdminPageComponent } from '@app/pages/admin-page/admin-page.component';
 import { AppComponent } from '@app/pages/app/app.component';
+import { ChatWindowComponent } from '@app/pages/chat-window/chat-window.component';
 import { CreationPageComponent } from '@app/pages/creation-page/creation-page.component';
 import { EditionPageComponent } from '@app/pages/edition-page/edition-page.component';
 import { GamePageComponent } from '@app/pages/game-page/game-page.component';
@@ -50,15 +52,20 @@ const routes: Routes = [
 ];
 
 enableProfiling();
-bootstrapApplication(AppComponent, {
-    providers: [
-        provideHttpClient(),
-        provideRouter(routes, withHashLocation()),
-        provideAnimations(),
-        provideTranslateService({
-            fallbackLang: LanguageEnum.French,
-            lang: LanguageEnum.French,
-            loader: provideTranslateHttpLoader({ prefix: 'assets/i18n/', suffix: '.json' }),
-        }),
-    ],
-});
+// Both renderers load only local translation assets. Only the main renderer boots auth/router/socket owners.
+const translationProviders = [
+    provideHttpClient(withInterceptors([authTokenInterceptor])),
+    provideTranslateService({
+        fallbackLang: LanguageEnum.French,
+        lang: LanguageEnum.French,
+        loader: provideTranslateHttpLoader({ prefix: 'assets/i18n/', suffix: '.json' }),
+    }),
+];
+// The preload, not a user-editable route/query parameter, selects the isolated chat renderer.
+if (window.chatWindowAPI?.role === 'detached') {
+    bootstrapApplication(ChatWindowComponent, { providers: translationProviders });
+} else {
+    bootstrapApplication(AppComponent, {
+        providers: [...translationProviders, provideRouter(routes, withHashLocation()), provideAnimations()],
+    });
+}

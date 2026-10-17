@@ -1,9 +1,14 @@
+/* eslint-disable max-lines */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+import { AccountProfileSectionComponent } from '@app/components/account-profile-section/account-profile-section.component';
+import { AccountSecuritySectionComponent } from '@app/components/account-security-section/account-security-section.component';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
@@ -19,6 +24,7 @@ describe('AccountPageComponent', () => {
     let routerSpy: jasmine.SpyObj<Router>;
     let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
     let authStateSpy: jasmine.SpyObj<AuthStateService>;
+    let userStatisticsServiceSpy: jasmine.SpyObj<UserStatisticsService>;
     let currentUser$: BehaviorSubject<UserProfile | null>;
 
     const mockProfile: UserProfile = {
@@ -53,6 +59,13 @@ describe('AccountPageComponent', () => {
         supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
         authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser', 'logOut'], { currentUser$ });
         authStateSpy.logOut.and.resolveTo();
+        userStatisticsServiceSpy = jasmine.createSpyObj('UserStatisticsService', ['getStatistics']);
+        userStatisticsServiceSpy.getStatistics.and.returnValue(
+            of([
+                { mode: 'classic', gamesPlayed: 4, gamesWon: 2, averageGameLengthSeconds: 125 },
+                { mode: 'ctf', gamesPlayed: 3, gamesWon: 1, averageGameLengthSeconds: 3661 },
+            ]),
+        );
 
         await TestBed.configureTestingModule({
             imports: [AccountPageComponent],
@@ -60,6 +73,7 @@ describe('AccountPageComponent', () => {
                 { provide: Router, useValue: routerSpy },
                 { provide: SupabaseService, useValue: supabaseServiceSpy },
                 { provide: AuthStateService, useValue: authStateSpy },
+                { provide: UserStatisticsService, useValue: userStatisticsServiceSpy },
                 provideTranslateService(),
             ],
         }).compileComponents();
@@ -81,6 +95,9 @@ describe('AccountPageComponent', () => {
         });
 
         it('should switch the active tab when selectTab is called', () => {
+            component.selectTab(AccountTab.Statistics);
+            expect(component.activeTab).toBe(AccountTab.Statistics);
+
             component.selectTab(AccountTab.Security);
             expect(component.activeTab).toBe(AccountTab.Security);
 
@@ -97,6 +114,35 @@ describe('AccountPageComponent', () => {
         });
     });
 
+    describe('section wiring', () => {
+        it('should keep profile edits and validation in the parent state', () => {
+            component.usernameError = AuthMessages.UsernameTaken;
+            fixture.detectChanges();
+            const profileSection = fixture.debugElement.query(By.directive(AccountProfileSectionComponent))
+                .componentInstance as AccountProfileSectionComponent;
+
+            profileSection.usernameChanged.emit('NewName');
+
+            expect(component.editUsername).toBe('NewName');
+            expect(component.usernameError).toBeNull();
+        });
+
+        it('should keep password validation in the parent state', () => {
+            component.selectTab(AccountTab.Security);
+            fixture.detectChanges();
+            const securitySection = fixture.debugElement.query(By.directive(AccountSecuritySectionComponent))
+                .componentInstance as AccountSecuritySectionComponent;
+
+            securitySection.newPasswordChanged.emit('Valid123!');
+            securitySection.confirmPasswordChanged.emit('Valid123!');
+
+            expect(component.newPassword).toBe('Valid123!');
+            expect(component.confirmPassword).toBe('Valid123!');
+            expect(component.confirmPasswordError).toBeNull();
+            expect(component.isPasswordSaveDisabled).toBeFalse();
+        });
+    });
+
     describe('username editing', () => {
         it('should disable save when the username is unchanged', () => {
             expect(component.isUsernameSaveDisabled).toBeTrue();
@@ -110,6 +156,17 @@ describe('AccountPageComponent', () => {
 
             expect(component.usernameError).toBe(AuthMessages.UsernameTaken);
             expect(component.isUsernameSaveDisabled).toBeTrue();
+        });
+
+        it('should clear a stale UsernameTaken error and re-enable save on edit', async () => {
+            component.editUsername = 'TakenName';
+            supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(false);
+            await component.onUsernameBlur();
+            expect(component.isUsernameSaveDisabled).toBeTrue();
+            component.editUsername = 'TakenNameX';
+            component.onUsernameInput();
+            expect(component.usernameError).toBeNull();
+            expect(component.isUsernameSaveDisabled).toBeFalse();
         });
 
         it('should save the new username and update auth state', async () => {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../account/account_page.dart';
 import '../auth/auth_scope.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
@@ -9,7 +10,6 @@ import '../join/join_game_page.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/space_background.dart';
-import '../settings/settings_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -49,6 +49,12 @@ class HomePage extends StatelessWidget {
 class _AccountActions extends StatelessWidget {
   const _AccountActions();
 
+  static void _openAccountPage(BuildContext context, AccountTab tab) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => AccountPage(initialTab: tab)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = AuthScope.of(context);
@@ -60,23 +66,32 @@ class _AccountActions extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Flexible(
-            child: Text(
-              user?.username ?? '',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppPalette.of(context).onBackground),
+            child: InkWell(
+              key: const ValueKey('account-profile-link'),
+              onTap: () => _openAccountPage(context, AccountTab.profile),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      user?.username ?? '',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppPalette.of(context).onBackground,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (user != null) _AccountAvatar(profile: user),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
-          if (user != null) ...[
-            _AccountAvatar(profile: user),
-            const SizedBox(width: 8),
-          ],
           IconButton(
             key: const ValueKey('settings-button'),
             tooltip: l10n.settingsTooltip,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-            ),
+            onPressed: () => _openAccountPage(context, AccountTab.preferences),
             icon: const Icon(Icons.settings),
           ),
           IconButton(

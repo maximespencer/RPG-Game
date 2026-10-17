@@ -1,15 +1,18 @@
 import { CreateMapDto } from '@app/model/dto/map/create-map.dto';
-import { ToggleVisibilityMapDto } from '@app/model/dto/map/toggle-visibility-map.dto';
 import { UpdateMapDto } from '@app/model/dto/map/update-map.dto';
 import { MapDocument } from '@app/model/schema/map.schema';
+import { AuthService } from '@app/services/auth/auth.service';
+import { mockMapDocs, mockMapModel } from '@app/utils/mocks';
+import { MapState } from '@common/enums/map-state.enum';
+import { MapEvents } from '@common/enums/socket-events/map-events.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Model } from 'mongoose';
+import { createStubInstance, SinonStubbedInstance } from 'sinon';
 import { MapService } from './map.service';
-import { mockMapDocs, mockMapModel } from '@app/utils/mocks';
 
 function mockExecReturn<T>(mockFn: jest.Mock, value: T) {
   mockFn.mockReturnValue({ exec: jest.fn().mockResolvedValue(value) });
@@ -20,9 +23,6 @@ function mockChainedQueryError(mockFn: jest.Mock, error: Error) {
     exec: jest.fn().mockRejectedValue(error),
   });
 }
-const mockMapGateway = {
-  sendMapsUpdated: jest.fn(),
-};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockChainedQuery = (returnValue: any) => ({  //used any because multiple return values possible
@@ -30,28 +30,46 @@ const mockChainedQuery = (returnValue: any) => ({  //used any because multiple r
   exec: jest.fn().mockResolvedValue(returnValue),
 });
 
+const VALID_ID = '64b7f0c2a1b2c3d4e5f60718';
+const OWNER = 'owner-1';
+const OTHER = 'other-1';
+const OWNER_2 = 'owner-2';
+
+const docOf = (fields: object) => ({
+  ...fields,
+  _id: { toString: () => VALID_ID },
+  toJSON: () => ({ ...fields, _id: VALID_ID }),
+});
+
+const contentDto: UpdateMapDto = {
+  name: 'Super BlackHole',
+  description: 'desc',
+  size: mockMaps[0].size,
+  mode: mockMaps[0].mode,
+  image: 'url',
+  board: { tiles: [] },
+};
+
 describe('MapService', () => {
   let service: MapService;
   let model: jest.Mocked<Model<MapDocument>>;
+  let authService: SinonStubbedInstance<AuthService>;
+  let eventEmitter: { emit: jest.Mock };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     jest.restoreAllMocks();
 
-    const mockEventEmitter = {
-      emit: jest.fn(),
-    };
+    eventEmitter = { emit: jest.fn() };
+    authService = createStubInstance(AuthService);
+    authService.getUsernamesByIds.resolves({ [OWNER]: 'alice', [OWNER_2]: 'bob' });
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MapService,
-        {
-          provide: getModelToken('Map'),
-          useFactory: mockMapModel,
-        },
-        {
-          provide: EventEmitter2,
-          useValue: mockEventEmitter,
-        },
+        { provide: getModelToken('Map'), useFactory: mockMapModel },
+        { provide: EventEmitter2, useValue: eventEmitter },
+        { provide: AuthService, useValue: authService },
       ],
     }).compile();
 
@@ -59,84 +77,325 @@ describe('MapService', () => {
     model = module.get(getModelToken('Map'));
   });
 
-  describe('getAllMaps', () => {
-    it('should return all maps', async () => {
+  describe('getManageableMaps', () => {
+    it('queries public-or-owned maps and attaches owner usernames', async () => {
       mockExecReturn(model.find as jest.Mock, mockMapDocs);
 
-      const result = await service.getAllMaps();
-      expect(result).toEqual(mockMaps);
+      const result = await service.getManageableMaps(OWNER);
+
+      expect(model.find).toHaveBeenCalledWith({ $or: [{ state: MapState.Public }, { ownerId: OWNER }] });
+      expect(result.find((m) => m._id === '2')?.ownerUsername).toBe('alice');
+      expect(result.find((m) => m._id === '1')?.ownerUsername).toBeNull(); // ownerless legacy map
+    });
+
+    it('looks every distinct owner up in a single call', async () => {
+      mockExecReturn(model.find as jest.Mock, mockMapDocs);
+
+      await service.getManageableMaps(OWNER);
+
+      expect(authService.getUsernamesByIds.callCount).toBe(1);
+      expect(authService.getUsernamesByIds.firstCall.args[0].sort()).toEqual([OWNER, OWNER_2]);
+    });
+
+    it('still returns maps with null usernames when the lookup fails', async () => {
+      mockExecReturn(model.find as jest.Mock, mockMapDocs);
+      authService.getUsernamesByIds.rejects(new Error('supabase down'));
+
+      const result = await service.getManageableMaps(OWNER);
+
+      expect(result).toHaveLength(mockMapDocs.length);
+      expect(result.every((m) => m.ownerUsername === null)).toBe(true);
+    });
+  });
+
+  describe('getPlayableMaps', () => {
+    it('queries not-private-or-owned maps', async () => {
+      mockExecReturn(model.find as jest.Mock, []);
+
+      await service.getPlayableMaps(OWNER);
+
+      expect(model.find).toHaveBeenCalledWith({ $or: [{ state: { $ne: MapState.Private } }, { ownerId: OWNER }] });
     });
   });
 
   describe('getMap', () => {
-    it('should return one map', async () => {
-      mockExecReturn(model.findOne as jest.Mock, mockMapDocs[0]);
+    it('returns one map regardless of the caller', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Private, ownerId: OWNER }));
 
-      const result = await service.getMap(mockMaps[0]._id);
-      expect(result).toEqual(mockMaps[0]);
+      await expect(service.getMap(VALID_ID)).resolves.toMatchObject({ _id: VALID_ID });
     });
 
-    it('should throw NotFoundException if map not found', async () => {
+    it('throws NotFoundException if map not found', async () => {
       mockExecReturn(model.findOne as jest.Mock, null);
 
-      await expect(service.getMap('not-found')).rejects.toThrow(NotFoundException);
+      await expect(service.getMap(VALID_ID)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getReadableMap', () => {
+    it('returns a readable map with its owner username', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Shared, ownerId: OWNER }));
+
+      await expect(service.getReadableMap(VALID_ID, OTHER)).resolves.toMatchObject({ _id: VALID_ID, ownerUsername: 'alice' });
+    });
+
+    it('hides another user\'s private map as not found', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Private, ownerId: OWNER }));
+
+      await expect(service.getReadableMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('treats a malformed id as not found without querying', async () => {
+      await expect(service.getReadableMap('not-an-objectid', OWNER)).rejects.toBeInstanceOf(NotFoundException);
+      expect(model.findOne).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('saveNewMap', () => {
+    it('forces owner and private state, ignoring client-sent values, and emits Created', async () => {
+      const body = { ...contentDto, state: MapState.Public, ownerId: 'someone-else' } as unknown as CreateMapDto;
+
+      await service.saveNewMap(body, OWNER);
+
+      expect(model.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Super BlackHole', ownerId: OWNER, state: MapState.Private }));
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Created);
+    });
+  });
+
+  describe('editMap', () => {
+    it('updates content only, never state/owner, without upsert, and emits Edited', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: OWNER }));
+      mockExecReturn(model.findOneAndUpdate as jest.Mock, {});
+
+      await service.editMap(VALID_ID, contentDto, OTHER); // public → anyone may edit
+
+      const [filter, update, options] = (model.findOneAndUpdate as jest.Mock).mock.calls[0];
+      expect(filter).toMatchObject({ _id: VALID_ID });
+      expect(update).toMatchObject({ name: contentDto.name, description: contentDto.description, board: contentDto.board });
+      expect(update).not.toHaveProperty('state');
+      expect(update).not.toHaveProperty('ownerId');
+      expect(update).not.toHaveProperty('isVisible');
+      expect(options?.upsert).toBeFalsy();
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Edited, VALID_ID);
+    });
+
+    it('repeats the access rule in the write filter, so a concurrent state change cannot slip through', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: OWNER }));
+      mockExecReturn(model.findOneAndUpdate as jest.Mock, {});
+
+      await service.editMap(VALID_ID, contentDto, OTHER);
+
+      expect((model.findOneAndUpdate as jest.Mock).mock.calls[0][0]).toEqual({
+        _id: VALID_ID,
+        $or: [{ state: MapState.Public }, { ownerId: OTHER }],
+      });
+    });
+
+    it('forbids the edit when the map turned privé-partagé between the check and the write', async () => {
+      (model.findOne as jest.Mock)
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(docOf({ state: MapState.Public, ownerId: OWNER })) })
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(docOf({ state: MapState.Shared, ownerId: OWNER })) });
+      mockExecReturn(model.findOneAndUpdate as jest.Mock, null);
+
+      await expect(service.editMap(VALID_ID, contentDto, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('reports not found when the map was deleted between the check and the write', async () => {
+      (model.findOne as jest.Mock)
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(docOf({ state: MapState.Public, ownerId: OWNER })) })
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(null) });
+      mockExecReturn(model.findOneAndUpdate as jest.Mock, null);
+
+      await expect(service.editMap(VALID_ID, contentDto, OTHER)).rejects.toBeInstanceOf(NotFoundException);
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('lets the owner edit their private map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Private, ownerId: OWNER }));
+      mockExecReturn(model.findOneAndUpdate as jest.Mock, {});
+
+      await expect(service.editMap(VALID_ID, contentDto, OWNER)).resolves.toBeUndefined();
+    });
+
+    it('forbids editing another user\'s privé-partagé map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Shared, ownerId: OWNER }));
+
+      await expect(service.editMap(VALID_ID, contentDto, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('404s an unknown map instead of creating one', async () => {
+      mockExecReturn(model.findOne as jest.Mock, null);
+
+      await expect(service.editMap(VALID_ID, contentDto, OWNER)).rejects.toBeInstanceOf(NotFoundException);
+      expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setMapState', () => {
+    it('lets the owner change the state and emits StateChanged', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Private, ownerId: OWNER }));
+      mockExecReturn(model.findOneAndUpdate as jest.Mock, docOf({ state: MapState.Shared, ownerId: OWNER }));
+
+      const result = await service.setMapState(VALID_ID, MapState.Shared, OWNER);
+
+      expect(model.findOneAndUpdate).toHaveBeenCalledWith({ _id: VALID_ID }, { state: MapState.Shared }, { new: true });
+      expect(result.state).toBe(MapState.Shared);
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.StateChanged, VALID_ID);
+    });
+
+    it('forbids a non-owner, even on a public map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: OWNER }));
+
+      await expect(service.setMapState(VALID_ID, MapState.Private, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('forbids everyone on an ownerless legacy map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: null }));
+
+      await expect(service.setMapState(VALID_ID, MapState.Private, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('hides another user\'s private map as not found', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Private, ownerId: OWNER }));
+
+      await expect(service.setMapState(VALID_ID, MapState.Public, OTHER)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
   describe('deleteMap', () => {
-    it('should delete map successfully', async () => {
+    it('lets anyone delete a public map and emits Deleted', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: OWNER }));
       mockExecReturn(model.deleteOne as jest.Mock, { deletedCount: 1 });
-      jest.spyOn(service, 'getAllMaps').mockReturnThis();
-      jest.spyOn(mockMapGateway, 'sendMapsUpdated').mockReturnThis();
 
-      await expect(service.deleteMap('123')).resolves.not.toThrow();
+      await service.deleteMap(VALID_ID, OTHER);
+
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Deleted, VALID_ID);
     });
 
-    it('should throw NotFoundException if no map deleted', async () => {
+    it('repeats the access rule in the delete filter', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: OWNER }));
+      mockExecReturn(model.deleteOne as jest.Mock, { deletedCount: 1 });
+
+      await service.deleteMap(VALID_ID, OTHER);
+
+      expect(model.deleteOne).toHaveBeenCalledWith({ _id: VALID_ID, $or: [{ state: MapState.Public }, { ownerId: OTHER }] });
+    });
+
+    it('forbids the delete when the map turned privé-partagé between the check and the write', async () => {
+      (model.findOne as jest.Mock)
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(docOf({ state: MapState.Public, ownerId: OWNER })) })
+        .mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(docOf({ state: MapState.Shared, ownerId: OWNER })) });
       mockExecReturn(model.deleteOne as jest.Mock, { deletedCount: 0 });
 
-      await expect(service.deleteMap('123')).rejects.toThrow(NotFoundException);
-      expect(mockMapGateway.sendMapsUpdated).not.toHaveBeenCalled();
+      await expect(service.deleteMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
     });
 
-  });
+    it('forbids deleting another user\'s privé-partagé map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Shared, ownerId: OWNER }));
 
-  describe('toggleMapVisibility', () => {
-    it('should update visibility', async () => {
-      const dto: ToggleVisibilityMapDto = { _id: mockMaps[0]._id, name: mockMaps[0].name, isVisible: false };
-      const updatedMap = { ...mockMaps[0], isVisible: false };
-
-      mockExecReturn(model.findOneAndUpdate as jest.Mock, updatedMap);
-      const emitSpy = jest.spyOn(service['eventEmitter'], 'emit');
-
-      const result = await service.toggleMapVisibility(dto);
-      expect(result).toEqual(updatedMap);
-      expect(emitSpy).toHaveBeenCalledWith('map.toggleVisibility', updatedMap);
-
+      await expect(service.deleteMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(model.deleteOne).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException if map not found', async () => {
-      const dto: ToggleVisibilityMapDto = { _id: '99', name: 'Nonexistent game', isVisible: true };
+    it('throws NotFoundException when the map vanished before the delete', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ state: MapState.Public, ownerId: OWNER }));
+      mockExecReturn(model.deleteOne as jest.Mock, { deletedCount: 0 });
 
-      mockExecReturn(model.findOneAndUpdate as jest.Mock, null);
-
-      await expect(service.toggleMapVisibility(dto)).rejects.toThrow(NotFoundException);
+      await expect(service.deleteMap(VALID_ID, OWNER)).rejects.toThrow(NotFoundException);
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
     });
   });
-  describe('getVisibleMaps', () => {
-    it('should return map with visibility property equals true only', async () => { //this test depends on the values of mockMaps
-      mockExecReturn(model.find as jest.Mock, [
-        mockMapDocs[0],
-        mockMapDocs[2],
-        mockMapDocs[3]
-      ]);
 
-      const result = await service.getVisibleMaps();
-      expect(result).toEqual([
-        mockMaps[0],
-        mockMaps[2],
-        mockMaps[3]
-      ]);
+  describe('duplicateMap', () => {
+    const original = { ...contentDto, name: 'Forest', state: MapState.Public, ownerId: OWNER, lastModified: '01/01/2020' };
+    const takenNames = (...names: string[]) => (model.find as jest.Mock).mockReturnValue(mockChainedQuery(names.map((name) => ({ name }))));
+
+    beforeEach(() => {
+      mockExecReturn(model.findOne as jest.Mock, docOf(original));
+      takenNames('Forest');
+      (model.create as jest.Mock).mockImplementation(async (fields: object) => docOf(fields));
+    });
+
+    it('copies the content under « _copie », private and owned by the duplicator, and emits Created (3.6.1.15–19)', async () => {
+      const result = await service.duplicateMap(VALID_ID, OTHER);
+
+      const created = (model.create as jest.Mock).mock.calls[0][0];
+      expect(created).toEqual(expect.objectContaining({
+        name: 'Forest_copie',
+        description: contentDto.description,
+        size: contentDto.size,
+        mode: contentDto.mode,
+        image: contentDto.image,
+        board: contentDto.board,
+        state: MapState.Private,
+        ownerId: OTHER,
+      }));
+      expect(created.lastModified).not.toBe(original.lastModified);
+      expect(result).toMatchObject({ name: 'Forest_copie', state: MapState.Private, ownerId: OTHER });
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Created);
+    });
+
+    it('duplicates an ownerless legacy public map', async () => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ ...original, ownerId: null }));
+
+      await expect(service.duplicateMap(VALID_ID, OTHER)).resolves.toMatchObject({ ownerId: OTHER });
+    });
+
+    it.each([
+      { what: 'its own privé-partagé map', state: MapState.Shared, userId: OWNER, error: ForbiddenException },
+      { what: 'another user\'s private map, hidden as missing', state: MapState.Private, userId: OTHER, error: NotFoundException },
+    ])('refuses to duplicate $what', async ({ state, userId, error }) => {
+      mockExecReturn(model.findOne as jest.Mock, docOf({ ...original, state }));
+
+      await expect(service.duplicateMap(VALID_ID, userId)).rejects.toBeInstanceOf(error);
+      expect(model.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses with a conflict when the copy name is already taken, in any case or spacing', async () => {
+      takenNames('Forest', 'forest _COPIE');
+
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ConflictException);
+      expect(model.create).not.toHaveBeenCalled();
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('turns a duplicate-key race on the unique name into a conflict, and lets other write failures through', async () => {
+      (model.create as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ConflictException);
+
+      (model.create as jest.Mock).mockRejectedValueOnce(new Error('mongo down'));
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toThrow('mongo down');
+      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteMapsOwnedBy', () => {
+    it('deletes every map of the user and emits their ids once', async () => {
+      (model.find as jest.Mock).mockReturnValue(mockChainedQuery([{ _id: { toString: () => 'a' } }, { _id: { toString: () => 'b' } }]));
+      mockExecReturn(model.deleteMany as jest.Mock, { deletedCount: 2 });
+
+      await service.deleteMapsOwnedBy(OWNER);
+
+      expect(model.find).toHaveBeenCalledWith({ ownerId: OWNER });
+      expect(model.deleteMany).toHaveBeenCalledWith({ ownerId: OWNER });
+      expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.OwnerMapsDeleted, ['a', 'b']);
+    });
+
+    it('does nothing when the user owns no map', async () => {
+      (model.find as jest.Mock).mockReturnValue(mockChainedQuery([]));
+
+      await service.deleteMapsOwnedBy(OWNER);
+
+      expect(model.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('never throws (account deletion already happened)', async () => {
+      mockChainedQueryError(model.find as jest.Mock, new Error('mongo down'));
+
+      await expect(service.deleteMapsOwnedBy(OWNER)).resolves.toBeUndefined();
     });
   });
 
@@ -169,58 +428,24 @@ describe('MapService', () => {
         .rejects.toEqual('Failed to check name: Error: Database failure');
     });
   });
-  describe('saveNewMap', () => {
-    it('should create a new map', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const createMock = jest.spyOn(model, 'create').mockResolvedValue(null as any); // used any because private
-      const newMap = { name: 'Super BlackHole', image: 'url' } as CreateMapDto;
 
-      await service.saveNewMap(newMap);
+  describe('migrateLegacyMaps', () => {
+    it('turns maps without a state into ownerless public maps and drops isVisible', async () => {
+      mockExecReturn(model.updateMany as jest.Mock, { modifiedCount: 2 });
 
-      expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
-        name: 'Super BlackHole',
-        isVisible: false,
-        image: 'url',
-      }));
-    });
-  });
-  describe('editMap', () => {
-    it('should update a map using another mock map values', async () => {
-      const sourceMap = mockMapDocs[0];
-      const targetMap = mockMapDocs[1];
+      await service.migrateLegacyMaps();
 
-      const fakeDate = new Date('2025-09-27');
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      jest.spyOn(service, 'generateDate' as any).mockReturnValue(fakeDate); // used any because private
-
-      const dto: UpdateMapDto = {
-        name: targetMap.name,
-        description: targetMap.description,
-        size: targetMap.size,
-        mode: targetMap.mode,
-        image: targetMap.image,
-        board: targetMap.board,
-      };
-
-      const updatedMap = { ...sourceMap, ...targetMap, isVisible: false, lastModified: fakeDate };
-      mockExecReturn(model.findOneAndUpdate as jest.Mock, updatedMap);
-
-      await service.editMap(sourceMap._id, dto);
-
-      expect(model.findOneAndUpdate).toHaveBeenCalledWith(
-        { _id: sourceMap._id },
-        {
-          name: targetMap.name,
-          description: targetMap.description,
-          size: targetMap.size,
-          mode: targetMap.mode,
-          isVisible: false,
-          image: targetMap.image,
-          board: targetMap.board,
-          lastModified: fakeDate,
-        },
-        { new: true, upsert: true }
+      expect(model.updateMany).toHaveBeenCalledWith(
+        { state: { $exists: false } },
+        { $set: { state: MapState.Public, ownerId: null }, $unset: { isVisible: '' } },
+        { strict: false },
       );
+    });
+
+    it('runs on module init', async () => {
+      const spy = jest.spyOn(service, 'migrateLegacyMaps').mockResolvedValue();
+      await service.onModuleInit();
+      expect(spy).toHaveBeenCalled();
     });
   });
 });

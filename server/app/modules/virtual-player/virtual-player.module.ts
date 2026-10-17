@@ -1,6 +1,7 @@
 import { VirtualPlayerGateway } from '@app/gateway/virtual-player/virtual-player.gateway';
 import { GameModule } from '@app/modules/game/game.module';
 import { RoomsModule } from '@app/modules/rooms/rooms.module';
+import { UserStatisticsModule } from '@app/modules/user-statistics/user-statistics.module';
 import { AggressiveVirtualPlayerService } from '@app/services/aggressive-virtual-player/aggressive-virtual-player.service';
 import { DefensiveVirtualPlayerService } from '@app/services/defensive-virtual-player/defensive-virtual-player.service';
 import { GameAiService } from '@app/services/game-ai/game-ai.service';
@@ -14,7 +15,7 @@ import { VirtualPlayerService } from '@app/services/virtual-player/virtual-playe
 import { forwardRef, Module } from '@nestjs/common';
 
 @Module({
-    imports: [RoomsModule, forwardRef(() => GameModule)],
+    imports: [RoomsModule, UserStatisticsModule, forwardRef(() => GameModule)],
     providers: [
         VirtualPlayerService,
         VirtualPlayerMovementService,

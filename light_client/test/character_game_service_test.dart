@@ -115,6 +115,25 @@ void main() {
     expect(socket.handlers['gameInaccessible'] ?? const [], isEmpty);
   });
 
+  test('fetches the selected map with the session token', () async {
+    http.Request? seen;
+    final authed = CharacterGameService(
+      appSocket: socket,
+      accessToken: () => 'tok',
+      client: MockClient((request) async {
+        seen = request;
+        return http.Response('', 404);
+      }),
+    );
+
+    await expectLater(
+      authed.save(draft: draft(), mapId: 'map1'),
+      throwsA(isA<StateError>()),
+    );
+    expect(seen?.url.path, '/api/maps/map1');
+    expect(seen?.headers['Authorization'], 'Bearer tok');
+  });
+
   test('creating a game still resolves on newGameCreated', () async {
     final create = service.save(draft: draft(), mapId: 'map1');
     await Future<void>.delayed(const Duration(milliseconds: 10));

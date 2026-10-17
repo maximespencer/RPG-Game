@@ -1,0 +1,37 @@
+<section class="account-section">
+    <h2>{{ 'account.themeSection' | translate }}</h2>
+    <div class="theme-option-list" role="radiogroup" [attr.aria-label]="'account.themeSection' | translate">
+        @for (option of themeOptions; track option.value) {
+        <button
+            type="button"
+            role="radio"
+            class="theme-option"
+            [class.selected]="currentTheme === option.value"
+            [attr.aria-checked]="currentTheme === option.value"
+            (click)="themeSelected.emit(option.value)"
+        >
+            <span class="radio-dot" aria-hidden="true"></span>
+            {{ option.label | translate }}
+        </button>
+        }
+    </div>
+</section>
+
+<section class="account-section">
+    <h2>{{ 'account.languageSection' | translate }}</h2>
+    <div class="theme-option-list" role="radiogroup" [attr.aria-label]="'account.languageSection' | translate">
+        @for (option of languageOptions; track option.value) {
+        <button
+            type="button"
+            role="radio"
+            class="theme-option"
+            [class.selected]="currentLanguage === option.value"
+            [attr.aria-checked]="currentLanguage === option.value"
+            (click)="languageSelected.emit(option.value)"
+        >
+            <span class="radio-dot" aria-hidden="true"></span>
+            {{ option.label | translate }}
+        </button>
+        }
+    </div>
+</section>

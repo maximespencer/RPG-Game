@@ -3,7 +3,7 @@ import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
 import { Board } from '@common/interfaces/board.interface';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class CreateMapDto {
   @ApiProperty({ required: true, maxLength: 50 })
@@ -29,11 +29,6 @@ export class CreateMapDto {
   @ApiProperty({ required: true, example: 'https://example.com/image.png' })
   @IsString()
   image: string;
-
-  @ApiProperty({ required: false, default: false })
-  @IsBoolean()
-  @IsOptional()
-  isVisible?: boolean;
 
   @ApiProperty({ required: true })
   @IsNotEmpty()

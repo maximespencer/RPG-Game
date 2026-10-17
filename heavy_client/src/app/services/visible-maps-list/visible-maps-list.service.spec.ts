@@ -26,28 +26,36 @@ describe('VisibleMapsService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('should return exactly what the server lists as playable, private maps included', () => {
+    service.fetchPlayableMaps().subscribe((maps) => {
+      expect(maps.map((map) => map._id)).toEqual(['2', '3']);
+    });
+
+    httpMock.expectOne(`${environment.serverUrl}/api/maps/playable`).flush([mockMaps[1], mockMaps[2]]);
+  });
+
   it('should return maps array from API', () => {
-    service.fetchVisibleMaps().subscribe((maps) => {
+    service.fetchPlayableMaps().subscribe((maps) => {
       expect(maps).toEqual(mockMaps);
     });
 
-    const req = httpMock.expectOne(`${environment.serverUrl}/api/maps/visible`);
+    const req = httpMock.expectOne(`${environment.serverUrl}/api/maps/playable`);
     expect(req.request.method).toBe('GET');
     req.flush(mockMaps);
   });
 
   it('should return empty array if API returns null', () => {
-    service.fetchVisibleMaps().subscribe((maps) => {
+    service.fetchPlayableMaps().subscribe((maps) => {
       expect(maps).toEqual([]);
       expect(maps.length).toBe(0);
     });
 
-    const req = httpMock.expectOne(`${environment.serverUrl}/api/maps/visible`);
+    const req = httpMock.expectOne(`${environment.serverUrl}/api/maps/playable`);
     req.flush(null);
   });
 
   it('should handle HTTP error and throw ServerProblem error', () => {
-    service.fetchVisibleMaps().subscribe({
+    service.fetchPlayableMaps().subscribe({
       next: () => fail('Expected an error, but got success response'),
       error: (error) => {
         expect(error).toBeInstanceOf(Error);
@@ -55,7 +63,7 @@ describe('VisibleMapsService', () => {
       },
     });
 
-    const req = httpMock.expectOne(`${environment.serverUrl}/api/maps/visible`);
+    const req = httpMock.expectOne(`${environment.serverUrl}/api/maps/playable`);
     expect(req.request.method).toBe('GET');
     req.flush({}, { status: 500, statusText: MapErrorResponses.ServerProblem });
   });

@@ -1,6 +1,7 @@
+import { AuthEvents } from '@app/constants/auth-events';
+import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admin.service';
 import { Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 // One authenticated login (one device). Distinct from the account: `userId` answers "who", and
 // `authSessionId` answers "which of that account's clients", which is what every session write
@@ -12,23 +13,25 @@ export interface SessionContext {
 
 @Injectable()
 export class AuthService {
-    private readonly supabaseAdmin: SupabaseClient;
 
-    constructor(private readonly config: ConfigService) {
-        this.supabaseAdmin = createClient(this.config.get<string>('SUPABASE_URL'), this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY'));
-    }
+    constructor(
+        private readonly eventEmitter: EventEmitter2,
+        private readonly supabaseAdmin: SupabaseAdminService,
+    ) {}
 
     // Requires the service_role key to permanently delete the auth.users row and free the email; must never run client-side.
     async deleteAccount(accessToken: string): Promise<void> {
         const user = await this.verifyAccessToken(accessToken);
 
-        const { error: deleteError } = await this.supabaseAdmin.auth.admin.deleteUser(user);
+        const { error: deleteError } = await this.supabaseAdmin.client.auth.admin.deleteUser(user);
 
         if (deleteError) {
             throw new InternalServerErrorException('Impossible de supprimer le compte');
         }
 
         await this.removeAvatarFiles(user);
+        // Maps live in Mongo, out of reach of Supabase cascades. The listener is best-effort and never throws.
+        this.eventEmitter.emit(AuthEvents.AccountDeleted, user);
     }
 
     // Storage objects are only path-prefixed by the user's id, not foreign-keyed to auth.users - so
@@ -37,15 +40,27 @@ export class AuthService {
     // an account that, in the end, was not actually deleted.
     private async removeAvatarFiles(userId: string): Promise<void> {
         try {
-            const { data, error } = await this.supabaseAdmin.storage.from('avatars').list(userId);
+            const { data, error } = await this.supabaseAdmin.client.storage.from('avatars').list(userId);
             if (error || !data?.length) {
                 return;
             }
 
-            await this.supabaseAdmin.storage.from('avatars').remove(data.map((file) => `${userId}/${file.name}`));
+            await this.supabaseAdmin.client.storage.from('avatars').remove(data.map((file) => `${userId}/${file.name}`));
         } catch {
             // Best-effort: an orphaned file under a now-unreachable id is an acceptable trade-off.
         }
+    }
+
+    // Map owners are shown by username, which users can change: resolved on every read, never copied into Mongo.
+    async getUsernamesByIds(ids: string[]): Promise<Record<string, string>> {
+        if (ids.length === 0) return {};
+
+        const { data, error } = await this.supabaseAdmin.client.from('profiles').select('id, username').in('id', ids);
+        if (error) {
+            throw new InternalServerErrorException('Impossible de récupérer les pseudonymes');
+        }
+
+        return Object.fromEntries((data ?? []).map((row: { id: string; username: string }) => [row.id, row.username]));
     }
 
     async verifyAccessToken(accessToken: string): Promise<string> {
@@ -56,7 +71,7 @@ export class AuthService {
         const {
             data: { user },
             error: getUserError,
-        } = await this.supabaseAdmin.auth.getUser(accessToken);
+        } = await this.supabaseAdmin.client.auth.getUser(accessToken);
 
         if (getUserError || !user) {
             throw new UnauthorizedException('Jeton de session invalide');
@@ -72,7 +87,7 @@ export class AuthService {
     }
 
     async isCurrentSession(userId: string, authSessionId: string | null): Promise<boolean> {
-        const { data, error } = await this.supabaseAdmin.rpc('is_current_session', {
+        const { data, error } = await this.supabaseAdmin.client.rpc('is_current_session', {
             /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
             p_user_id: userId,
             p_auth_session_id: authSessionId,
@@ -94,7 +109,7 @@ export class AuthService {
             return [];
         }
 
-        const { data, error } = await this.supabaseAdmin.rpc('touch_sessions', {
+        const { data, error } = await this.supabaseAdmin.client.rpc('touch_sessions', {
             // eslint-disable-next-line @typescript-eslint/naming-convention -- p_sessions is the Postgres RPC's parameter name
             p_sessions: sessions.map(({ userId, authSessionId }) => ({ userId, authSessionId })),
         });
@@ -107,7 +122,7 @@ export class AuthService {
     }
 
     async releaseSessionForUser(userId: string, authSessionId: string | null): Promise<void> {
-        const { error } = await this.supabaseAdmin.rpc('release_session_for', {
+        const { error } = await this.supabaseAdmin.client.rpc('release_session_for', {
             /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
             p_user_id: userId,
             p_auth_session_id: authSessionId,

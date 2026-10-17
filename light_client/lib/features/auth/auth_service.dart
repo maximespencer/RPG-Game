@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +11,16 @@ import 'registration_result.dart';
 import 'registration_rules.dart';
 import 'user_profile.dart';
 import 'session_presence.dart';
+
+/// What changed after an avatar update: a predefined pick clears any custom
+/// photo (both fields null), so [avatar] is the one to apply; an uploaded
+/// photo only ever changes the custom path/URL, leaving the predefined
+/// fallback as whatever it already was (so [avatar] stays null here).
+typedef AvatarUpdateResult = ({
+  String? avatar,
+  String? customAvatarPath,
+  String? customAvatarUrl,
+});
 
 /// Use one instance for the application's registration/login/logout operations.
 /// Supabase owns the tokens; this service tracks only a confirmed claim.
@@ -184,6 +195,7 @@ class AuthService {
           username: username,
           avatar: storedAvatar,
           isOnline: false,
+          customAvatarPath: uploadedAvatarPath,
           customAvatarUrl: uploadedAvatarPath == null
               ? null
               : _client.storage
@@ -204,7 +216,7 @@ class AuthService {
       }
       if (accessToken != null) {
         try {
-          await _rollbackRegistration(accessToken);
+          await _deleteServerAccount(accessToken);
           accountMayExist = false;
         } catch (rollbackError) {
           rollbackCode = _mapError(rollbackError).code;
@@ -227,7 +239,10 @@ class AuthService {
     }
   }
 
-  Future<void> _rollbackRegistration(String accessToken) async {
+  /// The server-side half of account removal: deletes the Supabase auth user
+  /// itself. Used both to roll back a failed registration and, once signed
+  /// in, by [deleteAccount].
+  Future<void> _deleteServerAccount(String accessToken) async {
     final uri = Uri.parse('$_serverBaseUrl/api/auth/delete-account');
     final headers = {'Authorization': 'Bearer $accessToken'};
     final response = await (_rollbackClient != null
@@ -322,6 +337,145 @@ class AuthService {
     } catch (error) {
       throw _mapError(error);
     }
+  }
+
+  /// Renames the caller's own account. The `profiles.username` unique index
+  /// is the final word on availability — a caller should still check with
+  /// [checkUsernameAvailable] first for immediate feedback.
+  Future<void> updateUsername(String username) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    try {
+      await _client
+          .from('profiles')
+          .update({'username': username})
+          .eq('id', userId);
+    } on PostgrestException catch (error) {
+      if (error.code == '23505' &&
+          error.message.contains('profiles_username_active_unique_idx')) {
+        throw const AuthServiceException(AuthErrorCode.usernameAlreadyUsed);
+      }
+      throw _mapError(error);
+    } catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  /// Switches to a predefined avatar, clearing any custom photo that was
+  /// active — `profiles.avatar` is NOT NULL, so this is also the fallback a
+  /// later captured photo renders behind until it loads. [previousCustomAvatarPath]
+  /// (if any) is removed from Storage only once the swap is safe.
+  Future<AvatarUpdateResult> updateAvatarPredefined(
+    String avatarPath, {
+    String? previousCustomAvatarPath,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    try {
+      await _client
+          .from('profiles')
+          .update({'avatar': avatarPath, 'custom_avatar_path': null})
+          .eq('id', userId);
+    } catch (error) {
+      throw _mapError(error);
+    }
+    if (previousCustomAvatarPath != null) {
+      // Best-effort: the swap already succeeded; losing the old photo isn't
+      // worth failing this operation over.
+      await _client.storage
+          .from('avatars')
+          .remove([previousCustomAvatarPath])
+          .catchError((_) => <FileObject>[]);
+    }
+    return (avatar: avatarPath, customAvatarPath: null, customAvatarUrl: null);
+  }
+
+  /// Uploads a captured photo and makes it the account's active avatar.
+  /// [previousCustomAvatarPath] (if any) is removed from Storage only once
+  /// the swap is safe, so a failed upload never leaves the account without a
+  /// working avatar.
+  Future<AvatarUpdateResult> updateAvatarUploaded(
+    Uint8List bytes, {
+    String? previousCustomAvatarPath,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    // A unique key per upload: reusing a fixed path would keep the same
+    // public URL after a replacement, and browsers would keep serving the
+    // old cached image for it.
+    final path = '$userId/avatar-${DateTime.now().microsecondsSinceEpoch}.jpg';
+    try {
+      await _client.storage
+          .from('avatars')
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+    } catch (_) {
+      throw const AuthServiceException(AuthErrorCode.avatarUploadFailed);
+    }
+    try {
+      await _client
+          .from('profiles')
+          .update({'custom_avatar_path': path})
+          .eq('id', userId);
+    } catch (error) {
+      await _client.storage
+          .from('avatars')
+          .remove([path])
+          .catchError((_) => <FileObject>[]);
+      throw _mapError(error);
+    }
+    if (previousCustomAvatarPath != null) {
+      // Best-effort: the swap already succeeded: losing the old photo isn't
+      // worth failing this operation over.
+      await _client.storage
+          .from('avatars')
+          .remove([previousCustomAvatarPath])
+          .catchError((_) => <FileObject>[]);
+    }
+    return (
+      avatar: null,
+      customAvatarPath: path,
+      customAvatarUrl: _client.storage.from('avatars').getPublicUrl(path),
+    );
+  }
+
+  Future<void> updatePassword(String newPassword) async {
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  /// Soft-deletes the profile, then asks the server to remove the Supabase
+  /// auth user itself (the same endpoint a failed registration rolls back
+  /// with), and finally signs out locally. Mirrors the heavy client's
+  /// confirmDelete flow.
+  Future<void> deleteAccount() async {
+    final session = _client.auth.currentSession;
+    if (session == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    try {
+      await _client.rpc('soft_delete_own_profile');
+    } catch (error) {
+      throw _mapError(error);
+    }
+    await _deleteServerAccount(session.accessToken);
+    final failure = await _closeSession();
+    if (failure != null) throw failure;
   }
 
   Future<void> logout() async {

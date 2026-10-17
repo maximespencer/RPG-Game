@@ -1,5 +1,8 @@
+import { AuthEvents } from '@app/constants/auth-events';
+import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admin.service';
 import { InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 
@@ -8,6 +11,9 @@ const deleteUser = jest.fn();
 const update = jest.fn();
 const updateEq = jest.fn();
 const rpc = jest.fn();
+const from = jest.fn();
+const select = jest.fn();
+const selectIn = jest.fn();
 const storageList = jest.fn();
 const storageRemove = jest.fn();
 
@@ -17,9 +23,10 @@ jest.mock('@supabase/supabase-js', () => ({
             getUser,
             admin: { deleteUser },
         },
-        from: jest.fn(() => ({
-            update,
-        })),
+        from: (table: string) => {
+            from(table);
+            return { update, select };
+        },
         storage: {
             from: jest.fn(() => ({
                 list: storageList,
@@ -36,6 +43,7 @@ const tokenWithClaims = (claims: Record<string, unknown>): string =>
 
 describe('AuthService', () => {
     let service: AuthService;
+    const eventEmitter = { emit: jest.fn() };
 
     beforeEach(async () => {
         getUser.mockReset();
@@ -43,6 +51,11 @@ describe('AuthService', () => {
         update.mockReset();
         updateEq.mockReset();
         rpc.mockReset();
+        eventEmitter.emit.mockReset();
+        from.mockReset();
+        select.mockReset();
+        selectIn.mockReset();
+        select.mockReturnValue({ in: selectIn });
         storageList.mockReset();
         storageRemove.mockReset();
         update.mockReturnValue({ eq: updateEq });
@@ -53,10 +66,12 @@ describe('AuthService', () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 AuthService,
+                SupabaseAdminService,
                 {
                     provide: ConfigService,
                     useValue: { get: jest.fn().mockReturnValue('test-value') },
                 },
+                { provide: EventEmitter2, useValue: eventEmitter },
             ],
         }).compile();
 
@@ -75,6 +90,23 @@ describe('AuthService', () => {
 
         expect(getUser).toHaveBeenCalledWith('valid-token');
         expect(deleteUser).toHaveBeenCalledWith('user-1');
+    });
+
+    it('should announce the deleted account so its maps are removed (3.6.2.20)', async () => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        deleteUser.mockResolvedValue({ error: null });
+
+        await service.deleteAccount('valid-token');
+
+        expect(eventEmitter.emit).toHaveBeenCalledWith(AuthEvents.AccountDeleted, 'user-1');
+    });
+
+    it('should not announce anything when Supabase refuses the deletion', async () => {
+        getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+        deleteUser.mockResolvedValue({ error: { message: 'failed' } });
+
+        await expect(service.deleteAccount('valid-token')).rejects.toThrow(InternalServerErrorException);
+        expect(eventEmitter.emit).not.toHaveBeenCalled();
     });
 
     it('should throw UnauthorizedException when the token cannot be resolved to a user', async () => {
@@ -253,6 +285,26 @@ describe('AuthService', () => {
             rpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
 
             await expect(service.releaseSessionForUser('user-1', 'auth-session-1')).rejects.toThrow(InternalServerErrorException);
+        });
+    });
+    describe('getUsernamesByIds', () => {
+        it('returns an id → username record from one profiles query', async () => {
+            selectIn.mockResolvedValue({ data: [{ id: 'u1', username: 'alice' }, { id: 'u2', username: 'bob' }], error: null });
+
+            await expect(service.getUsernamesByIds(['u1', 'u2'])).resolves.toEqual({ u1: 'alice', u2: 'bob' });
+            expect(from).toHaveBeenCalledWith('profiles');
+            expect(select).toHaveBeenCalledWith('id, username');
+            expect(selectIn).toHaveBeenCalledWith('id', ['u1', 'u2']);
+        });
+
+        it('skips the query when there are no ids', async () => {
+            await expect(service.getUsernamesByIds([])).resolves.toEqual({});
+            expect(from).not.toHaveBeenCalled();
+        });
+
+        it('throws when Supabase fails', async () => {
+            selectIn.mockResolvedValue({ data: null, error: { message: 'down' } });
+            await expect(service.getUsernamesByIds(['u1'])).rejects.toBeInstanceOf(InternalServerErrorException);
         });
     });
 });

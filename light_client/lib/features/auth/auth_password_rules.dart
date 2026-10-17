@@ -11,6 +11,11 @@ class AuthPasswordRules extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The card behind this (auth pages, and AccountPage's own glass panel)
+    // stays dark-toned in both app themes, so plain white reads reliably
+    // here regardless of theme — no need to darken for light mode.
+    const metColor = AuthVisuals.green;
+    const unmetColor = Colors.white70;
     // Same five requirements as the heavy client. Whitespace has no line: the
     // field never accepts any (RegistrationRules.noWhitespaceInput).
     final requirements = [
@@ -39,7 +44,7 @@ class AuthPasswordRules extends StatelessWidget {
                   Icon(
                     met ? Icons.check : Icons.close,
                     size: 16,
-                    color: met ? AuthVisuals.green : AuthVisuals.gray,
+                    color: met ? metColor : unmetColor,
                   ),
                   const SizedBox(width: 4),
                   Expanded(
@@ -47,7 +52,7 @@ class AuthPasswordRules extends StatelessWidget {
                       label,
                       style: TextStyle(
                         fontSize: 12,
-                        color: met ? AuthVisuals.green : AuthVisuals.gray,
+                        color: met ? metColor : unmetColor,
                       ),
                     ),
                   ),

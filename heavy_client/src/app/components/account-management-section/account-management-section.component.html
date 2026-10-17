@@ -1,0 +1,11 @@
+<section class="logout-section">
+    <button class="logout-button" (click)="logoutRequested.emit()">{{ 'common.logout' | translate }}</button>
+</section>
+
+<section class="danger-zone">
+    <h2>{{ 'account.dangerZone' | translate }}</h2>
+    <p>{{ 'account.deleteIrreversible' | translate }}</p>
+    <button class="delete-button" [disabled]="isDeleting" (click)="deleteRequested.emit()">
+        {{ 'account.deleteAccount' | translate }}
+    </button>
+</section>
