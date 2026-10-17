@@ -25,4 +25,6 @@ export enum WaitingRoomEvents {
     SelectAvatar = 'selectAvatar',
     UnlockedGamesList = 'UnlockedGamesList',
     OrganizerLeft = 'organizerLeft',
+    SetDropInDropOut = 'setDropInDropOut',
+    DropInDropOutUpdated = 'dropInDropOutUpdated',
 }

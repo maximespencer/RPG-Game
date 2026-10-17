@@ -323,4 +323,28 @@ describe('StatsService', () => {
       expect(result).toBe(nVirtualPlayers);
     });
   });
+
+  describe('drop-in', () => {
+    const game = { roomId: 'dropin', players: [], board: { tiles: [] }, gameMode: undefined } as unknown as Game;
+
+    beforeEach(() => service.createNewGameStats(game));
+    afterEach(() => service.destroyStats('dropin'));
+
+    it('should add a stats line for a newcomer, once', () => {
+      const player = { playerId: 'new', character: { characterName: 'Dave', avatarSelected: null } } as unknown as Player;
+      service.addPlayerStats('dropin', player);
+      service.addPlayerStats('dropin', player);
+      const stats = service.findStatsWithRoomId('dropin');
+      expect(stats.playersStats.size).toBe(1);
+      expect(stats.playersStats.get('new').nVictories).toBe(0);
+    });
+
+    it('should lower the retrieval count without going below zero', () => {
+      service.increaseRetrievalCount('dropin');
+      service.decreaseRetrievalCount('dropin');
+      service.decreaseRetrievalCount('dropin');
+      expect(service.getRetrievalCount('dropin')).toBe(0);
+    });
+  });
+
 });

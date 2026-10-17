@@ -15,6 +15,7 @@ import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
+import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { mockPlayers } from '@common/mocks/player-mocks';
 import { Subject } from 'rxjs';
@@ -39,6 +40,7 @@ describe('GameEventOrchestratorService', () => {
   let playersUpdatedSubject: Subject<Player[]>;
   let boardUpdatedSubject: Subject<GameBoard>;
   let gameOverCTFSubject: Subject<Player>;
+  let teamsUpdatedSubject: Subject<TeamInfo[]>;
   let debugModeSubject: Subject<{ newState: boolean }>;
   let movePlayerSubject: Subject<{ board: GameBoard; newPosition: { x: number; y: number }; moveType: MoveType }>;
   let toggleDoorSubject: Subject<{ updatedBoard: GameBoard }>;
@@ -63,7 +65,8 @@ describe('GameEventOrchestratorService', () => {
         'toggleDebugMode',
         'updateDebugMode',
         'updateAfterMove',
-        'updatePlayerAfterSanctuary'
+        'updatePlayerAfterSanctuary',
+        'setTeams'
       ],
       {
         roomId: 'room123',
@@ -113,6 +116,7 @@ describe('GameEventOrchestratorService', () => {
     boardSapceShip = new Subject();
     unboardSpaceShip = new Subject();
     gameOverCTFSubject = new Subject();
+    teamsUpdatedSubject = new Subject();
     sanctuaryStates = new Subject();
     normalSanctuarySubject = new Subject();
 
@@ -135,7 +139,8 @@ describe('GameEventOrchestratorService', () => {
       'onPlayersUpdated',
       'onBoardUpdated',
       'onDebugMode',
-      'onGameOverCTF'
+      'onGameOverCTF',
+      'onTeamsUpdated'
     ]);
 
     gameSocketSpy.onAbandonGame.and.returnValue(abandonGameSubject.asObservable());
@@ -144,6 +149,7 @@ describe('GameEventOrchestratorService', () => {
     gameSocketSpy.onBoardUpdated.and.returnValue(boardUpdatedSubject.asObservable());
     gameSocketSpy.onDebugMode.and.returnValue(debugModeSubject.asObservable());
     gameSocketSpy.onGameOverCTF.and.returnValue(gameOverCTFSubject.asObservable());
+    gameSocketSpy.onTeamsUpdated.and.returnValue(teamsUpdatedSubject.asObservable());
 
     attributeServiceSpy = jasmine.createSpyObj('AttributeService', ['getLifeAttribute']);
     actionServiceSpy = jasmine.createSpyObj('ActionService', [], { sanctuaryType: 'HealingSanctuary' });
@@ -523,4 +529,12 @@ describe('GameEventOrchestratorService', () => {
     });
   });
 
+  it('should replace the teams when a player drops into a CTF game', () => {
+    service.initializeListeners();
+    const teams = [{ name: 'A', members: [] }] as unknown as TeamInfo[];
+
+    teamsUpdatedSubject.next(teams);
+
+    expect(gameFacadeSpy.setTeams).toHaveBeenCalledWith(teams);
+  });
 });

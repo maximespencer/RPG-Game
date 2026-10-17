@@ -124,6 +124,7 @@ class _GameCard extends StatelessWidget {
               _GameHeader(game: game),
               Expanded(child: _GameBody(game: game)),
               _GameMode(mode: game.mode),
+              if (game.isDropInDropOut) const _DropInBadge(),
               _GameFooter(onJoin: onJoin),
             ],
           ),
@@ -272,6 +273,31 @@ class _GameMode extends StatelessWidget {
           color: AppTheme.textMuted,
           fontSize: 20,
           fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _DropInBadge extends StatelessWidget {
+  const _DropInBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('drop-in-badge'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: AppTheme.purple,
+        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      ),
+      child: Text(
+        AppLocalizations.of(context).dropInDropOutLabel,
+        style: GoogleFonts.spaceMono(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );

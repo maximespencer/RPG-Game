@@ -11,6 +11,8 @@ abstract final class SocketEvents {
   static const kickPlayer = 'kickPlayer';
   static const kickedPlayer = 'kickedPlayer';
   static const organizerLeft = 'organizerLeft';
+  static const setDropInDropOut = 'setDropInDropOut';
+  static const dropInDropOutUpdated = 'dropInDropOutUpdated';
   static const gameInaccessible = 'gameInaccessible';
   static const gameAccessible = 'gameAccessible';
   static const mapDeleted = 'mapDeleted';

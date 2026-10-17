@@ -158,6 +158,10 @@
   "mePrefix": "(Moi) ",
   "kickPlayerTooltip": "Exclure ce joueur",
   "roomLoadError": "Impossible de charger la salle.",
+  "dropInDropOutLabel": "Drop-in / Drop-out",
+  "dropInDropOutHint": "Les joueurs peuvent prendre une place libre ou quitter pendant la partie. Non modifiable une fois la partie lancée.",
+  "dropInDropOutOn": "Drop-in / Drop-out : activé",
+  "dropInDropOutOff": "Drop-in / Drop-out : désactivé",
 
   "characterFormTitle": "CREER UN PERSONNAGE",
   "characterNameEmptyError": "Veuillez entrer le nom du personnage",

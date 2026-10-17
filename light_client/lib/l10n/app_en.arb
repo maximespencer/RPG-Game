@@ -146,6 +146,10 @@
   "mePrefix": "(Me) ",
   "kickPlayerTooltip": "Remove this player",
   "roomLoadError": "Couldn’t load the room.",
+  "dropInDropOutLabel": "Drop-in / Drop-out",
+  "dropInDropOutHint": "Players can join a free seat or leave while the game is running. Cannot be changed once the game starts.",
+  "dropInDropOutOn": "Drop-in / Drop-out: enabled",
+  "dropInDropOutOff": "Drop-in / Drop-out: disabled",
 
   "characterFormTitle": "CREATE A CHARACTER",
   "characterNameEmptyError": "Please enter the character’s name",

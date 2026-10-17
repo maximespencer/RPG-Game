@@ -72,6 +72,21 @@ export class StatsStateService {
         }
     }
 
+    // A drop-in arriving after the start: its line starts empty, like everyone's did.
+    addPlayerStats(roomId: string, player: Player): void {
+        const gameStats = this.findStatsWithRoomId(roomId);
+        if (!gameStats || gameStats.playersStats.has(player.playerId)) return;
+        gameStats.playersStats.set(player.playerId, this.createNewPlayerStats(player));
+    }
+
+    // A player counted as gone (PlayerQuit) came back, and will retrieve the stats themselves.
+    decreaseRetrievalCount(roomId: string): void {
+        const stats = this.gamesStats.get(roomId);
+        if (stats && stats.nStatsRetrieval > 0) {
+            stats.nStatsRetrieval--;
+        }
+    }
+
     private createPlayerStatsMap(players: Player[]): Map<string, PlayerStats> {
         const newMap: Map<string, PlayerStats> = new Map<string, PlayerStats>();
 

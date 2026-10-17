@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
-import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
+import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { DropInOutcome, JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { Game } from '@common/interfaces/game.interface';
+import { Player } from '@common/interfaces/player.interface';
 import { BehaviorSubject, Observer, of, Subject } from 'rxjs';
 import { JoinGamePageComponent } from './join-game-page.component';
 import { provideTranslateService } from '@ngx-translate/core';
@@ -13,6 +15,7 @@ describe('JoinGamePageComponent', () => {
     let fixture: ComponentFixture<JoinGamePageComponent>;
     let mockRouter: jasmine.SpyObj<Router>;
     let mockJoinGameSocketService: jasmine.SpyObj<JoinGameSocketService>;
+    let mockCoordinator: jasmine.SpyObj<GameCoordinatorService>;
 
     const mockGames: Game[] = [
         { roomId: 'r1', mapId: 'm1', players: [], isLocked: false, maxPlayers: 4 } as unknown as Game,
@@ -21,7 +24,8 @@ describe('JoinGamePageComponent', () => {
 
     beforeEach(async () => {
         mockRouter = jasmine.createSpyObj('Router', ['navigate']);
-        mockJoinGameSocketService = jasmine.createSpyObj('JoinGameSocketService', ['getUnlockedGames']);
+        mockJoinGameSocketService = jasmine.createSpyObj('JoinGameSocketService', ['getUnlockedGames', 'requestDropIn']);
+        mockCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['enterGameInProgress']);
 
         await TestBed.configureTestingModule({
             imports: [JoinGamePageComponent],
@@ -29,6 +33,7 @@ describe('JoinGamePageComponent', () => {
                 provideTranslateService(),
                 { provide: Router, useValue: mockRouter },
                 { provide: JoinGameSocketService, useValue: mockJoinGameSocketService },
+                { provide: GameCoordinatorService, useValue: mockCoordinator },
                 // The page header renders the user badge; no signed-in user keeps it empty.
                 { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
                 { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['getAvatarPublicUrl']) },
@@ -56,7 +61,7 @@ describe('JoinGamePageComponent', () => {
         const maxPlayers = 4;
         const game = { roomId: 'room123', maxPlayers } as Game;
         component.joinRoom(game);
-        expect(mockRouter.navigate).toHaveBeenCalledWith(['/join/form', 'room123', maxPlayers]);
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/join/form', 'room123', maxPlayers], { queryParams: {} });
     });
 
     it('should still render the following cards when a listed room has no players', () => {
@@ -104,4 +109,53 @@ describe('JoinGamePageComponent', () => {
 
         component.ngOnInit();
     });
+
+    describe('game in progress', () => {
+        const maxPlayers = 4;
+        const live = { roomId: 'live', maxPlayers, hasStarted: true, players: [] } as unknown as Game;
+
+        it('should put a returning player straight back into the game', () => {
+            const game = { roomId: 'live', mapId: 'map1' } as Game;
+            const player = { playerId: 'old' } as Player;
+            mockJoinGameSocketService.requestDropIn.and.returnValue(of<DropInOutcome>({ type: 'accepted', game, player }));
+
+            component.joinRoom(live);
+
+            expect(mockJoinGameSocketService.requestDropIn).toHaveBeenCalledWith('live');
+            expect(mockCoordinator.enterGameInProgress).toHaveBeenCalledWith(game, player);
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/game', 'live', 'map1']);
+        });
+
+        it('should open the form in drop-in mode for a newcomer', () => {
+            mockJoinGameSocketService.requestDropIn.and.returnValue(of<DropInOutcome>({ type: 'needsCharacter' }));
+
+            component.joinRoom(live);
+
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/join/form', 'live', maxPlayers], { queryParams: { inProgress: true } });
+        });
+
+        it('should stay on the list when refused', () => {
+            mockJoinGameSocketService.requestDropIn.and.returnValue(of<DropInOutcome>({ type: 'refused', message: 'La partie est verrouillée.' }));
+
+            component.joinRoom(live);
+
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        });
+
+        it('should not send a second request while one is pending', () => {
+            mockJoinGameSocketService.requestDropIn.and.returnValue(new Subject<DropInOutcome>());
+
+            component.joinRoom(live);
+            component.joinRoom(live);
+
+            expect(mockJoinGameSocketService.requestDropIn).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('should only count the players still in a game in progress', () => {
+        const players = [{ isActive: true }, { isActive: false }] as Player[];
+        expect(component['activePlayers']({ hasStarted: true, players } as unknown as Game).length).toBe(1);
+        expect(component['activePlayers']({ hasStarted: false, players } as unknown as Game).length).toBe(2);
+    });
+
 });

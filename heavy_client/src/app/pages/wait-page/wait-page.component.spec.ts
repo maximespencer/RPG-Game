@@ -5,13 +5,15 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
+import { GameType } from '@common/enums/game-type.enum';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
@@ -22,6 +24,7 @@ describe('WaitPageComponent', () => {
     let mockWaitingRoomService: jasmine.SpyObj<WaitingRoomSocketService>;
     let mockGameCoordinator: jasmine.SpyObj<GameCoordinatorService>;
     let mockSocketService: jasmine.SpyObj<SocketClientService>;
+    let gameType$: Subject<GameType | null>;
 
     const nMaxPlayerRoute = 4;
 
@@ -34,7 +37,10 @@ describe('WaitPageComponent', () => {
             'emitPlayerQuit',
             'setupRoom',
             'initializeConnection',
+            'emitStartGame',
+            'emitSetDropInDropOut',
         ]);
+        gameType$ = new Subject<GameType | null>();
         mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame']);
 
         mockSocketService = jasmine.createSpyObj('SocketClientService', ['onObservable', 'send']);
@@ -52,6 +58,7 @@ describe('WaitPageComponent', () => {
                 { provide: WaitingRoomSocketService, useValue: mockWaitingRoomService },
                 { provide: GameCoordinatorService, useValue: mockGameCoordinator },
                 { provide: SocketClientService, useValue: mockSocketService },
+                { provide: JoinGameSocketService, useValue: { getGameType: () => gameType$.asObservable() } },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -129,6 +136,7 @@ describe('WaitPageComponent', () => {
             onKicked: jasmine.any(Function),
             onOrganizerLeft: jasmine.any(Function),
             onGameInit: jasmine.any(Function),
+            onDropInDropOut: jasmine.any(Function),
         });
     });
 
@@ -255,4 +263,43 @@ describe('WaitPageComponent', () => {
             expect(result.length).toBe(component['nMaxPlayers'] - component.players.length);
         });
     });
+
+    describe('start and drop-in/drop-out', () => {
+        const someone = (name: string) => ({ ...mockPlayers[0], character: { ...mockPlayers[0].character, characterName: name } }) as Player;
+
+        it('should send StartGame for its room', () => {
+            component['roomId'] = 'room123';
+            component.startGame();
+            expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledWith('room123');
+        });
+
+        it('should keep Start disabled below two players', () => {
+            component.players = [someone('a')];
+            expect(component['disableStartButton']()).toBeTrue();
+            component.players = [someone('a'), someone('b')];
+            expect(component['disableStartButton']()).toBeFalse();
+        });
+
+        it('should need an even number of players in CTF, even once the room left the list', () => {
+            gameType$.next(GameType.Ctf);
+            gameType$.next(null);
+            component.players = [someone('a'), someone('b'), someone('c')];
+            expect(component['disableStartButton']()).toBeTrue();
+        });
+
+        it('should send the organizer choice for its room', () => {
+            component['roomId'] = 'room123';
+            component['toggleDropInDropOut'](true);
+            expect(mockWaitingRoomService.emitSetDropInDropOut).toHaveBeenCalledWith('room123', true);
+        });
+
+        it('should show the option the server reports', () => {
+            component['roomId'] = 'room123';
+            component.initializeSockets();
+            const handlers = mockWaitingRoomService.setupRoom.calls.mostRecent().args[2];
+            handlers.onDropInDropOut?.(true);
+            expect(component['isDropInDropOut']).toBeTrue();
+        });
+    });
+
 });

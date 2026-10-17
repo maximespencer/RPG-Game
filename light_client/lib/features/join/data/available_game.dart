@@ -8,6 +8,8 @@ class AvailableGame {
     required this.maxPlayers,
     required this.avatarImages,
     required this.mode,
+    this.hasStarted = false,
+    this.isDropInDropOut = false,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
@@ -39,6 +41,8 @@ class AvailableGame {
       maxPlayers: int.parse(json['maxPlayers'].toString()),
       avatarImages: avatars,
       mode: json['gameMode'] as String? ?? '',
+      hasStarted: json['hasStarted'] == true,
+      isDropInDropOut: json['isDropInDropOut'] == true,
     );
   }
 
@@ -50,6 +54,8 @@ class AvailableGame {
   final int maxPlayers;
   final List<String> avatarImages;
   final String mode;
+  final bool hasStarted;
+  final bool isDropInDropOut;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;

@@ -275,6 +275,10 @@ export class GameStateFacadeService {
     this.playerState.setPlayers(players);
   }
 
+  setTeams(teams: TeamInfo[]): void {
+    this.playerState.setTeams(structuredClone(teams));
+  }
+
   updateBoard(board: GameBoard): void {
     this.boardState.updateBoard(board);
   }

@@ -30,14 +30,66 @@ export class GameService {
      * Initialisez game by placing players on starting points,
      * removing unused starting points and
      * ordering players
+     * @returns the positions of the starting points nobody got, kept for drop-ins
      */
-    initGame(players: Player[], board: GameBoard): void {
+    initGame(players: Player[], board: GameBoard): Vec2[] {
 
         const startingPoints: GameTile[] = this.findAllStartingPoints(board);
         this.placePlayersOnStartingPoints(players, startingPoints);
+        const freeStartingPoints = startingPoints.filter(tile => !tile.player).map(tile => structuredClone(tile.position));
         this.removeUnusedStartingPoints(startingPoints);
 
         this.orderPlayers(players);
+        return freeStartingPoints;
+    }
+
+    /**
+     * Gives a leaving player's starting point back to the pool used by drop-ins
+     */
+    releaseStartingPoint(game: Game, player: Player): void {
+        if (!player.initPosition) return;
+        game.freeStartingPoints ??= [];
+        const isAlreadyFree = game.freeStartingPoints.some(position => this.isSamePosition(position, player.initPosition));
+        if (!isAlreadyFree) game.freeStartingPoints.push(structuredClone(player.initPosition));
+    }
+
+    /**
+     * Places a player joining a started game: on an unused starting point, which becomes theirs,
+     * or on the nearest free tile when someone is standing on it.
+     * @returns false when the board has no free tile left
+     */
+    placeDroppedInPlayer(game: Game, player: Player): boolean {
+        const freePoints = game.freeStartingPoints ?? [];
+        const startIndex = Math.floor(Math.random() * freePoints.length);
+        const startingPoint = freePoints[startIndex];
+        const origin = startingPoint ?? this.findBoardCenter(game.board);
+
+        const originTile = this.findTileFromPosition(origin, game.board);
+        const isOriginFree = !!originTile && !originTile.player && originTile.items.length === 0;
+        const tile = isOriginFree ? originTile : this.findNearestFreeTile(origin, game.board, game.roomId);
+        if (!tile) return false;
+
+        if (startingPoint) {
+            freePoints.splice(startIndex, 1);
+            if (originTile && !this.tileHasitem(ObjectType.StartingPoint, originTile)) originTile.items.push({ type: ObjectType.StartingPoint });
+        }
+
+        player.initPosition = structuredClone(startingPoint ?? tile.position);
+        player.position = structuredClone(tile.position);
+        tile.player = player;
+        return true;
+    }
+
+    /**
+     * Puts a CTF drop-in in the smaller team; a returning player is still in theirs.
+     */
+    assignTeam(game: Game, player: Player): void {
+        if (game.gameMode !== GameType.Ctf || !game.teams?.length) return;
+        if (game.teams.some(team => team.members.includes(player))) return;
+        const isActiveMember = (member: Player) => member.isActive;
+        const smallerTeam = game.teams.reduce((smallest, team) =>
+            team.members.filter(isActiveMember).length < smallest.members.filter(isActiveMember).length ? team : smallest);
+        smallerTeam.members.push(player);
     }
 
     updatePosition(game: Game, newPosition: Vec2) {
@@ -273,6 +325,15 @@ export class GameService {
                 array[currIndex],
             ];
         }
+    }
+
+    private isSamePosition(first: Vec2, second: Vec2): boolean {
+        return first.x === second.x && first.y === second.y;
+    }
+
+    private findBoardCenter(board: GameBoard): Vec2 {
+        const center = Math.floor(Math.sqrt(board.tiles.length) / 2);
+        return { x: center, y: center };
     }
 
     private clearInitTile(player: Player, board: GameBoard) {

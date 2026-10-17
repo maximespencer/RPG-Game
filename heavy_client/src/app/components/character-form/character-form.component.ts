@@ -13,11 +13,13 @@ import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
+import { Player } from '@common/interfaces/player.interface';
 import { AttributeComponent } from 'src/app/components/attribute/attribute.component';
 import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avatar-selector.component';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -46,6 +48,7 @@ export class CharacterFormComponent implements OnInit {
     private mapId: string | null = null;
     private roomId: string | null = null;
     private readonly destroyRef = inject(DestroyRef);
+    private readonly gameCoordinator = inject(GameCoordinatorService);
 
     private submitClickCount = 0;
 
@@ -57,6 +60,8 @@ export class CharacterFormComponent implements OnInit {
     protected alertType = AlertType;
 
     private isJoinMode: boolean = false;
+    // Joining a game already running: the server seats the player in it, no waiting room.
+    private isDropIn: boolean = false;
     isLocked = false;
     isOrganizerLeft = false;
 
@@ -143,7 +148,7 @@ export class CharacterFormComponent implements OnInit {
 
         this.submitClickCount++;
         this.characterFormService
-            .submitCharacter(this.character, this.isJoinMode, this.roomId, this.mapId)
+            .submitCharacter(this.character, this.isJoinMode, this.roomId, this.mapId, this.isDropIn)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (game: Game | null) => {
@@ -168,6 +173,8 @@ export class CharacterFormComponent implements OnInit {
 
     retry(): void {
         this.gameLockedMessage = null;
+        // A refused drop-in did not seat anyone: the same character can be sent again.
+        if (this.isDropIn) this.submitClickCount = 0;
     }
 
     validateName(): void {
@@ -176,6 +183,8 @@ export class CharacterFormComponent implements OnInit {
 
     private handleSuccess(): void {
         sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
+        // Navigation waits for the server to seat the player (handleDropInAccepted).
+        if (this.isDropIn) return;
         if (this.successMessage) {
             const maxPlayers = this.route.snapshot.paramMap.get('maxPlayers');
             this.router.navigate(['/wait', this.roomId, maxPlayers]);
@@ -195,6 +204,7 @@ export class CharacterFormComponent implements OnInit {
         this.mapId = this.route.snapshot.paramMap.get(SessionStorageKeys.GameId);
         this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
         this.isJoinMode = !!this.roomId;
+        this.isDropIn = this.isJoinMode && this.route.snapshot.queryParamMap.get('inProgress') === 'true';
     }
 
     private initializeSockets(): void {
@@ -208,6 +218,27 @@ export class CharacterFormComponent implements OnInit {
             onGameUnlocked: () => this.handleGameUnlocked(),
             onMapDeleted: (deletedMapId) => this.handleMapDeleted(deletedMapId),
         });
+
+        if (!this.isDropIn) return;
+        this.characterFormSocket
+            .onDropInAccepted()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(({ game, player }) => this.handleDropInAccepted(game, player));
+        this.characterFormSocket
+            .onError()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((error) => this.handleDropInRefused(error.message));
+    }
+
+    private handleDropInAccepted(game: Game, player: Player): void {
+        this.gameCoordinator.enterGameInProgress(game, player);
+        this.router.navigate(['/game', game.roomId, game.mapId]);
+    }
+
+    private handleDropInRefused(message: string): void {
+        this.successMessage = null;
+        this.errorMessage = message;
+        this.submitClickCount = 0;
     }
 
     private handleMapDeleted(deletedMapId: string): void {

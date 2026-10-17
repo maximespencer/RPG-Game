@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { TurnPhase } from '@app/enums/turn-phases.enum';
 import { GameOpsHandlerService } from '@app/services/game-ops-handler/game-ops-handler.service';
 import { GameEventOrchestratorService } from '@app/services/game-orchestrator/game-event-orchestrator.service';
@@ -72,6 +73,16 @@ export class GameCoordinatorService {
    * Delegates game initialization to game service
    */
   initGame(game: Game): void {
+    this.gameState.initGame(game);
+  }
+
+  /**
+   * Starts playing a game already running, as the player the server seated: a returning player gets
+   * their previous entry back, with its own playerId.
+   */
+  enterGameInProgress(game: Game, player: Player): void {
+    sessionStorage.setItem(SessionStorageKeys.PlayerName, player.character.characterName ?? '');
+    this.gameState.initializeMyPlayer(player);
     this.gameState.initGame(game);
   }
 

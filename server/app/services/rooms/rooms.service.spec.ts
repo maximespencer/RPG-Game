@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { BoardSize } from '@common/enums/board-size.enum';
@@ -443,6 +444,65 @@ describe('RoomsService', () => {
       expect(service.canStartGame({} as Game)).toBe(false);
     });
 
+  });
+
+  describe('drop-in / drop-out', () => {
+    const player = (playerId: string, isActive: boolean, socketId = `socket-${playerId}`) => ({ playerId, isActive, socketId }) as Player;
+    let started: Game;
+
+    beforeEach(() => {
+      started = {
+        ...service['games'][0],
+        roomId: 'started',
+        maxPlayers: 4,
+        hasStarted: true,
+        isDropInDropOut: true,
+        players: [player('a', true), player('b', true), player('c', false)],
+      };
+      const waiting = { ...service['games'][0], roomId: 'waiting', isLocked: false, currPlayer: undefined, players: [] };
+      service['games'] = [service['games'][0], waiting, started];
+    });
+
+    it('should list open waiting rooms and started drop-in games with a free seat', () => {
+      expect(service.sendUnlockedGames().map((game) => game.roomId)).toEqual(['waiting', 'started']);
+    });
+
+    it('should not list a started game without the option', () => {
+      started.isDropInDropOut = false;
+      expect(service.canDropIn(started)).toBe(false);
+      expect(service.sendUnlockedGames().map((game) => game.roomId)).toEqual(['waiting']);
+    });
+
+    it('should only count active players against the seats', () => {
+      expect(service.countActivePlayers(started)).toBe(2);
+      started.maxPlayers = 2;
+      expect(service.canDropIn(started)).toBe(false);
+    });
+
+    it('should find a started game only through an active player socket', () => {
+      expect(service.findStartedGameBySocketId('socket-a')).toBe(started);
+      expect(service.findStartedGameBySocketId('socket-c')).toBeUndefined();
+    });
+
+    it('should hand a recorded departure back once', () => {
+      service.recordDeparture('started', 'user', 'c');
+      expect(service.takeDeparture('started', 'user')).toBe('c');
+      expect(service.takeDeparture('started', 'user')).toBeUndefined();
+    });
+
+    it('should forget departures with the game', () => {
+      service.recordDeparture('started', 'user', 'c');
+      service.deleteGame('started');
+      expect(service.takeDeparture('started', 'user')).toBeUndefined();
+    });
+
+    it('should not count the excluded player name as taken', () => {
+      const returning = { character: { characterName: 'Bob' } } as Player;
+      started.players = [returning];
+      const incoming = { character: { characterName: 'Bob' } } as Player;
+      service.setPlayerName(incoming, started, returning);
+      expect(incoming.character.characterName).toBe('Bob');
+    });
   });
 
 });

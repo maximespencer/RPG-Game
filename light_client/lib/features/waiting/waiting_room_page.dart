@@ -32,6 +32,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   String? _alert;
   bool _showingForcedDeparture = false;
   bool _left = false;
+  bool _dropInDropOut = false;
 
   @override
   void initState() {
@@ -43,6 +44,11 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     _subscriptions.add(
       _service.players.listen((players) {
         if (mounted) setState(() => _players = players);
+      }),
+    );
+    _subscriptions.add(
+      _service.dropInDropOut.listen((enabled) {
+        if (mounted) setState(() => _dropInDropOut = enabled);
       }),
     );
     _subscriptions.add(
@@ -172,6 +178,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
                 : _emptyCard(palette),
           ),
         ),
+        _dropInDropOutRow(),
         if (widget.session.isOrganizer)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -201,6 +208,51 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       ],
     );
   }
+
+  // Organizer: a checkbox, as on the heavy wait page. Everyone else: the state.
+  Widget _dropInDropOutRow() {
+    final l10n = AppLocalizations.of(context);
+    final style = GoogleFonts.spaceMono(
+      color: Colors.white,
+      fontWeight: FontWeight.bold,
+    );
+    if (!widget.session.isOrganizer) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          _dropInDropOut ? l10n.dropInDropOutOn : l10n.dropInDropOutOff,
+          key: const ValueKey('drop-in-status'),
+          style: style,
+        ),
+      );
+    }
+    return Tooltip(
+      message: l10n.dropInDropOutHint,
+      child: InkWell(
+        onTap: () => _setDropInDropOut(!_dropInDropOut),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                key: const ValueKey('drop-in-toggle'),
+                value: _dropInDropOut,
+                onChanged: (value) => _setDropInDropOut(value ?? false),
+                activeColor: AppTheme.purple,
+                side: const BorderSide(color: Colors.white, width: 2),
+              ),
+              Text(l10n.dropInDropOutLabel, style: style),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // The box follows the server's answer, not the tap.
+  void _setDropInDropOut(bool enabled) =>
+      _service.setDropInDropOut(widget.session.roomId, enabled);
 
   Future<void> _addBot() async {
     final profile = await showVirtualPlayerForm(context);

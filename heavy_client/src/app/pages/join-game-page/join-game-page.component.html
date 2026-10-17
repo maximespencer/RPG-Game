@@ -12,15 +12,20 @@
                 </div>
                 <div class="header-right">
                     <h2>{{ game.boardSize }}X{{ game.boardSize }}</h2>
+                    @if (game.hasStarted) {
+                    <span class="badge in-progress">{{ 'join.inProgress' | translate }}</span>
+                    } @else if (game.isDropInDropOut) {
+                    <span class="badge">{{ 'join.dropInDropOut' | translate }}</span>
+                    }
                 </div>
             </div>
 
             <div class="game-body">
                 <p>
-                    <strong>{{ 'join.players' | translate }}</strong> {{ game.players.length }} / {{ game.maxPlayers }}
+                    <strong>{{ 'join.players' | translate }}</strong> {{ activePlayers(game).length }} / {{ game.maxPlayers }}
                 </p>
                 <div class="avatars">
-                    @for (player of game.players; track player.playerId) {
+                    @for (player of activePlayers(game); track player.playerId) {
                     <ng-container>
                         <img [src]="player.character.avatarSelected?.avatar" />
                     </ng-container>

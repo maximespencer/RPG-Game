@@ -34,12 +34,25 @@
         <div class="start-game">
             @if (isCurrentOrganizer) {
             <div class="start-actions">
-                <button class="start-button" disabled>{{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon></button>
+                <button class="start-button" (click)="startGame()" [disabled]="disableStartButton()">
+                    {{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon>
+                </button>
 
                 <button class="add-virtual-button" (click)="openVirtualPlayerForm()">
                     {{ 'wait.addVirtualPlayer' | translate }} <mat-icon>smart_toy</mat-icon>
                 </button>
             </div>
+            <label class="drop-in-toggle" [title]="'wait.dropInDropOutHint' | translate">
+                <input
+                    type="checkbox"
+                    id="drop-in-drop-out"
+                    [checked]="isDropInDropOut"
+                    (change)="toggleDropInDropOut($any($event.target).checked)"
+                />
+                {{ 'wait.dropInDropOut' | translate }}
+            </label>
+            } @else {
+            <p class="drop-in-status">{{ (isDropInDropOut ? 'wait.dropInDropOutOn' : 'wait.dropInDropOutOff') | translate }}</p>
             }
         </div>
     </div>

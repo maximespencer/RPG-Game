@@ -108,6 +108,22 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     this.broadcastUnlockedGames();
   }
 
+  // The organizer decides before the start; the game keeps that choice to the end.
+  @SubscribeMessage(WaitingRoomEvents.SetDropInDropOut)
+  handleSetDropInDropOut(client: Socket, data: { roomId: string, enabled: boolean }) {
+    const game = this.roomsService.findGameByRoomId(data?.roomId);
+    if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+
+    const isOrganizer = game.players.some((player) => player.isOrganizer && player.socketId === client.id);
+    if (!isOrganizer) return this.emitError(client, SocketErrorCode.NOT_ORGANIZER, Messages.NotOrganizer);
+
+    if (game.hasStarted) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.DropInDropOutLocked);
+
+    game.isDropInDropOut = data.enabled === true;
+    this.socketManager.emitToRoom(game.roomId, WaitingRoomEvents.DropInDropOutUpdated, game.isDropInDropOut);
+    this.broadcastUnlockedGames();
+  }
+
   @SubscribeMessage(WaitingRoomEvents.KickPlayer)
   handleKickPlayer(client: Socket, data: { roomId: string, targetPlayerId: string }) {
     const { updatedGame, targetPlayer, error } = this.waitingRoomService.kickPlayer(client, data.roomId, data.targetPlayerId);
@@ -150,6 +166,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
     this.socketManager.emitToSocket(client, WaitingRoomEvents.PlayersUpdated, game.players);
+    this.socketManager.emitToSocket(client, WaitingRoomEvents.DropInDropOutUpdated, !!game.isDropInDropOut);
   }
 
   @SubscribeMessage(WaitingRoomEvents.GetUnlockedGames)
