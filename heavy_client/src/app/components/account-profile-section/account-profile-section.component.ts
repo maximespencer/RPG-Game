@@ -1,0 +1,34 @@
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ProfilePictureSelectorComponent } from '@app/components/profile-picture-selector/profile-picture-selector.component';
+import { NoWhitespaceDirective } from '@app/directives/no-whitespace/no-whitespace.directive';
+import { Avatar } from '@common/interfaces/avatar.interface';
+import { TranslatePipe } from '@ngx-translate/core';
+
+@Component({
+    selector: 'app-account-profile-section',
+    imports: [FormsModule, ProfilePictureSelectorComponent, NoWhitespaceDirective, TranslatePipe],
+    templateUrl: './account-profile-section.component.html',
+    styleUrl: './account-profile-section.component.scss',
+})
+export class AccountProfileSectionComponent {
+    @Input() avatars: Avatar[] = [];
+    @Input() editUsername = '';
+    @Input() usernameError: string | null = null;
+    @Input() isUsernameSaveDisabled = true;
+    @Input() editAvatar: Avatar | null = null;
+    @Input() avatarPreviewUrl: string | null = null;
+    @Input() isAvatarSaveDisabled = true;
+
+    @Output() usernameChanged = new EventEmitter<string>();
+    @Output() usernameBlurred = new EventEmitter<void>();
+    @Output() usernameSaveRequested = new EventEmitter<void>();
+    @Output() avatarSelected = new EventEmitter<Avatar>();
+    @Output() avatarFileSelected = new EventEmitter<File>();
+    @Output() avatarSaveRequested = new EventEmitter<void>();
+
+    protected onUsernameChange(value: string): void {
+        this.editUsername = value;
+        this.usernameChanged.emit(value);
+    }
+}

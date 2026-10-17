@@ -1,0 +1,52 @@
+:host {
+    display: block;
+}
+
+.logout-section {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.logout-button,
+.delete-button {
+    font-family: var(--font-text);
+    font-size: 16px;
+    color: var(--white);
+    border: 3px solid var(--black);
+    box-shadow: 3px 3px 0 var(--black);
+    font-weight: 750;
+    cursor: pointer;
+}
+
+.logout-button {
+    padding: 10px 30px;
+    background: var(--mid-blue);
+}
+
+.logout-button:hover,
+.delete-button:not(:disabled):hover {
+    translate: 1.5px 1.5px;
+    box-shadow: 1.5px 1.5px 0 var(--black);
+}
+
+.danger-zone {
+    border: 3px solid var(--warning-pink);
+    border-radius: 15px;
+    padding: 20px;
+    text-align: center;
+}
+
+.danger-zone h2 {
+    color: var(--warning-pink);
+    margin-top: 0;
+}
+
+.delete-button {
+    padding: 10px 20px;
+    background: var(--warning-pink);
+}
+
+.delete-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

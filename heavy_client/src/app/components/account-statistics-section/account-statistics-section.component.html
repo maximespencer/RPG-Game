@@ -1,0 +1,38 @@
+<section class="account-section">
+    <h2>{{ 'account.statisticsTitle' | translate }}</h2>
+    <p class="statistics-description">{{ 'account.statisticsDescription' | translate }}</p>
+
+    @if (isLoading) {
+    <div class="statistics-status" role="status">
+        <span class="statistics-spinner" aria-hidden="true"></span>
+        {{ 'account.statisticsLoading' | translate }}
+    </div>
+    } @else if (loadFailed) {
+    <div class="statistics-status statistics-error" role="alert">
+        <p>{{ 'account.statisticsError' | translate }}</p>
+        <button class="save-button" type="button" (click)="retryRequested.emit()">{{ 'account.statisticsRetry' | translate }}</button>
+    </div>
+    } @else {
+    <div class="statistics-grid">
+        @for (mode of ['classic', 'ctf']; track mode) {
+        <article class="mode-card">
+            <h3>{{ (mode === 'classic' ? 'account.statisticsClassic' : 'account.statisticsCtf') | translate }}</h3>
+            <dl>
+                <div class="stat-row">
+                    <dt>{{ 'account.statisticsGamesPlayed' | translate }}</dt>
+                    <dd>{{ statisticsFor($any(mode)).gamesPlayed }}</dd>
+                </div>
+                <div class="stat-row">
+                    <dt>{{ 'account.statisticsGamesWon' | translate }}</dt>
+                    <dd>{{ statisticsFor($any(mode)).gamesWon }}</dd>
+                </div>
+                <div class="stat-row">
+                    <dt>{{ 'account.statisticsAverageDuration' | translate }}</dt>
+                    <dd>{{ formatDuration(statisticsFor($any(mode)).averageGameLengthSeconds) }}</dd>
+                </div>
+            </dl>
+        </article>
+        }
+    </div>
+    }
+</section>

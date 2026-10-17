@@ -17,11 +17,12 @@ import '../auth/avatar_selection.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
 import 'delete_account_dialog.dart';
+import 'user_statistics_service.dart';
 
 /// Which section of [AccountPage] opens first. Mirrors the heavy client's
 /// AccountTab: the username/avatar leads here on Profile, the settings gear
 /// on Preferences.
-enum AccountTab { profile, security, preferences, account }
+enum AccountTab { profile, statistics, security, preferences, account }
 
 /// Why the username field's inline message is showing, resolved to actual
 /// text only at render time (see [_ProfileTab]) - like heavy's `usernameError`
@@ -40,9 +41,14 @@ const _fieldBorder = Color(0x66636463);
 /// (logout, delete account), reached from the home page's username or gear
 /// icon.
 class AccountPage extends StatefulWidget {
-  const AccountPage({this.initialTab = AccountTab.profile, super.key});
+  const AccountPage({
+    this.initialTab = AccountTab.profile,
+    this.statisticsService,
+    super.key,
+  });
 
   final AccountTab initialTab;
+  final UserStatisticsService? statisticsService;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -50,7 +56,14 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   late AccountTab _activeTab = widget.initialTab;
+  late final UserStatisticsService _statisticsService =
+      widget.statisticsService ?? UserStatisticsService();
+  late final bool _ownsStatisticsService = widget.statisticsService == null;
   bool _prefilled = false;
+
+  List<UserGameModeStatistics>? _statistics;
+  bool _loadingStatistics = false;
+  bool _statisticsLoadFailed = false;
 
   final _username = TextEditingController();
   _UsernameIssue? _usernameIssue;
@@ -74,6 +87,7 @@ class _AccountPageState extends State<AccountPage> {
       _prefilled = true;
       final user = AuthScope.of(context).user;
       if (user != null) _username.text = user.username;
+      if (_activeTab == AccountTab.statistics) _loadStatistics();
     }
   }
 
@@ -82,10 +96,32 @@ class _AccountPageState extends State<AccountPage> {
     _username.dispose();
     _newPassword.dispose();
     _confirmNewPassword.dispose();
+    if (_ownsStatisticsService) _statisticsService.dispose();
     super.dispose();
   }
 
-  void _selectTab(AccountTab tab) => setState(() => _activeTab = tab);
+  void _selectTab(AccountTab tab) {
+    setState(() => _activeTab = tab);
+    if (tab == AccountTab.statistics) _loadStatistics();
+  }
+
+  Future<void> _loadStatistics({bool force = false}) async {
+    if (_loadingStatistics || (!force && _statistics != null)) return;
+    setState(() {
+      _loadingStatistics = true;
+      _statisticsLoadFailed = false;
+    });
+    try {
+      final statistics = await _statisticsService.fetchStatistics();
+      if (!mounted) return;
+      setState(() => _statistics = statistics);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _statisticsLoadFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingStatistics = false);
+    }
+  }
 
   Future<void> _showResult(bool success) => showPixelAlert(
     context,
@@ -212,7 +248,7 @@ class _AccountPageState extends State<AccountPage> {
       title: l10n.accountTitle,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
+          constraints: const BoxConstraints(maxWidth: 900),
           child: Column(
             children: [
               _TabStrip(active: _activeTab, onSelected: _selectTab),
@@ -231,6 +267,12 @@ class _AccountPageState extends State<AccountPage> {
                           setState(() => _pendingAvatar = value),
                       isAvatarSaveDisabled: _isAvatarSaveDisabled,
                       onSaveAvatar: _saveAvatar,
+                    ),
+                    AccountTab.statistics => _StatisticsTab(
+                      statistics: _statistics,
+                      isLoading: _loadingStatistics,
+                      loadFailed: _statisticsLoadFailed,
+                      onRetry: () => _loadStatistics(force: true),
                     ),
                     AccountTab.security => _SecurityTab(
                       newPasswordController: _newPassword,
@@ -278,29 +320,53 @@ class _TabStrip extends StatelessWidget {
     final palette = AppPalette.of(context);
     final tabs = [
       (AccountTab.profile, l10n.accountTabProfile),
+      (AccountTab.statistics, l10n.accountTabStatistics),
       (AccountTab.security, l10n.accountTabSecurity),
       (AccountTab.preferences, l10n.accountTabPreferences),
       (AccountTab.account, l10n.accountTabAccount),
     ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Row(
-        children: [
-          for (final (tab, label) in tabs)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: _TabButton(
-                  key: ValueKey('account-tab-${tab.name}'),
-                  label: label,
-                  selected: tab == active,
-                  palette: palette,
-                  onTap: () => onSelected(tab),
-                ),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        const minimumTabWidth = 112.0;
+        const horizontalPadding = 32.0;
+        final availableTabWidth =
+            (constraints.maxWidth -
+                horizontalPadding -
+                gap * (tabs.length - 1)) /
+            tabs.length;
+        final tabWidth = availableTabWidth < minimumTabWidth
+            ? minimumTabWidth
+            : availableTabWidth;
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: constraints.maxWidth - horizontalPadding,
             ),
-        ],
-      ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var index = 0; index < tabs.length; index++) ...[
+                  SizedBox(
+                    width: tabWidth,
+                    child: _TabButton(
+                      key: ValueKey('account-tab-${tabs[index].$1.name}'),
+                      label: tabs[index].$2,
+                      selected: tabs[index].$1 == active,
+                      palette: palette,
+                      onTap: () => onSelected(tabs[index].$1),
+                    ),
+                  ),
+                  if (index < tabs.length - 1) const SizedBox(width: gap),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -345,12 +411,10 @@ class _TabButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: selected ? Colors.white : palette.onBackgroundMuted,
                   fontWeight: FontWeight.bold,
@@ -542,6 +606,229 @@ class _ProfileTab extends StatelessWidget {
   AvatarSelection? _currentAvatarSelection(UserProfile? user) {
     if (user == null) return null;
     return PredefinedAvatar(user.avatar);
+  }
+}
+
+class _StatisticsTab extends StatelessWidget {
+  const _StatisticsTab({
+    required this.statistics,
+    required this.isLoading,
+    required this.loadFailed,
+    required this.onRetry,
+  });
+
+  final List<UserGameModeStatistics>? statistics;
+  final bool isLoading;
+  final bool loadFailed;
+  final VoidCallback onRetry;
+
+  UserGameModeStatistics _forMode(String mode) =>
+      statistics?.where((entry) => entry.mode == mode).firstOrNull ??
+      UserGameModeStatistics(
+        mode: mode,
+        gamesPlayed: 0,
+        gamesWon: 0,
+        averageGameLengthSeconds: 0,
+      );
+
+  String _formatDuration(int totalSeconds) {
+    final safeSeconds = totalSeconds < 0 ? 0 : totalSeconds;
+    final hours = safeSeconds ~/ 3600;
+    final minutes = (safeSeconds % 3600) ~/ 60;
+    final seconds = safeSeconds % 60;
+    return [
+      hours,
+      minutes,
+      seconds,
+    ].map((part) => part.toString().padLeft(2, '0')).join(':');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _AccountSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionLabel(l10n.statisticsTitle),
+          Text(
+            l10n.statisticsDescription,
+            style: TextStyle(
+              color: AppPalette.of(context).onBackgroundMuted,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (isLoading)
+            SizedBox(
+              height: 160,
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      l10n.statisticsLoading,
+                      style: TextStyle(
+                        color: AppPalette.of(context).onBackgroundMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (loadFailed)
+            SizedBox(
+              height: 160,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    l10n.statisticsError,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppPalette.of(context).onBackgroundMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _SaveButton(
+                    buttonKey: const ValueKey('statistics-retry'),
+                    onPressed: onRetry,
+                    label: l10n.statisticsRetry,
+                  ),
+                ],
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cards = [
+                  _StatisticsModeCard(
+                    title: l10n.statisticsClassic,
+                    statistics: _forMode('classic'),
+                    formatDuration: _formatDuration,
+                  ),
+                  _StatisticsModeCard(
+                    title: l10n.statisticsCtf,
+                    statistics: _forMode('ctf'),
+                    formatDuration: _formatDuration,
+                  ),
+                ];
+                if (constraints.maxWidth < 500) {
+                  return Column(
+                    children: [
+                      cards.first,
+                      const SizedBox(height: 16),
+                      cards.last,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: cards.first),
+                    const SizedBox(width: 16),
+                    Expanded(child: cards.last),
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatisticsModeCard extends StatelessWidget {
+  const _StatisticsModeCard({
+    required this.title,
+    required this.statistics,
+    required this.formatDuration,
+  });
+
+  final String title;
+  final UserGameModeStatistics statistics;
+  final String Function(int) formatDuration;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _fieldFill,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _fieldBorder, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppTheme.accentCool,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _StatisticRow(
+            label: l10n.statisticsGamesPlayed,
+            value: statistics.gamesPlayed.toString(),
+          ),
+          _StatisticRow(
+            label: l10n.statisticsGamesWon,
+            value: statistics.gamesWon.toString(),
+          ),
+          _StatisticRow(
+            label: l10n.statisticsAverageDuration,
+            value: formatDuration(statistics.averageGameLengthSeconds),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatisticRow extends StatelessWidget {
+  const _StatisticRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0x4D636463))),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(color: palette.onBackgroundMuted),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: palette.onBackground,
+              fontWeight: FontWeight.bold,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

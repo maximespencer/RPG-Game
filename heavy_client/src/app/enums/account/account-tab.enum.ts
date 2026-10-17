@@ -1,6 +1,7 @@
 export enum AccountTab {
-  Profile = 'profile',
-  Security = 'security',
-  Preferences = 'preferences',
-  Account = 'account',
+    Profile = 'profile',
+    Statistics = 'statistics',
+    Security = 'security',
+    Preferences = 'preferences',
+    Account = 'account',
 }
