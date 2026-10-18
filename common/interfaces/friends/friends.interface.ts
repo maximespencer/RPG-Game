@@ -29,6 +29,6 @@ export interface FriendSearchResult extends FriendProfileSummary {
 
 export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'friendRemoved';
 
-export interface FriendsChangedPayload {
-    kind: FriendsChangeKind;
-}
+export type FriendsChangedPayload =
+    | { kind: 'requestReceived'; requestId: string }
+    | { kind: Exclude<FriendsChangeKind, 'requestReceived'> };

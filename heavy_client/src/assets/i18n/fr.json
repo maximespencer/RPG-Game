@@ -89,6 +89,9 @@
             "requestAccepted": "Une demande d’amitié a été acceptée.",
             "requestRejected": "Une demande d’amitié a été refusée.",
             "friendRemoved": "Une amitié a été retirée."
+        },
+        "notifications": {
+            "requestReceived": "{{username}} vous a envoyé une demande d’amitié."
         }
     },
 

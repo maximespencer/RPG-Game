@@ -66,7 +66,10 @@ describe('FriendshipsService', () => {
         expect(repository.createRequest).toHaveBeenCalledTimes(1);
         expect(repository.createRequest).toHaveBeenCalledWith(USER_ID, OTHER_ID);
         expect(presence.emitToUser).toHaveBeenCalledTimes(1);
-        expect(presence.emitToUser).toHaveBeenCalledWith(OTHER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestReceived' });
+        expect(presence.emitToUser).toHaveBeenCalledWith(OTHER_ID, FRIENDS_CHANGED_EVENT, {
+            kind: 'requestReceived',
+            requestId: REQUEST_ID,
+        });
     });
 
     it.each([

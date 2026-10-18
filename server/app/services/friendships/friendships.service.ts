@@ -41,7 +41,10 @@ export class FriendshipsService {
         const result = await this.repository.createRequest(userId, targetUserId);
         switch (result.kind) {
             case 'created':
-                this.notify(targetUserId, 'requestReceived');
+                this.presence.emitToUser(targetUserId, FRIENDS_CHANGED_EVENT, {
+                    kind: 'requestReceived',
+                    requestId: result.request.id,
+                } satisfies FriendsChangedPayload);
                 return result.request;
             case 'targetNotFound':
                 throw new NotFoundException('Ce profil est introuvable');
@@ -85,12 +88,12 @@ export class FriendshipsService {
         return this.repository.areFriends(userIdA, userIdB);
     }
 
-    private notifyBoth(userIdA: string, userIdB: string, kind: FriendsChangeKind): void {
+    private notifyBoth(userIdA: string, userIdB: string, kind: Exclude<FriendsChangeKind, 'requestReceived'>): void {
         this.notify(userIdA, kind);
         this.notify(userIdB, kind);
     }
 
-    private notify(userId: string, kind: FriendsChangeKind): void {
+    private notify(userId: string, kind: Exclude<FriendsChangeKind, 'requestReceived'>): void {
         const payload: FriendsChangedPayload = { kind };
         this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, payload);
     }

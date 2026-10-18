@@ -1,0 +1,5 @@
+@for (notification of store.requestNotifications().slice(0, 1); track notification.id) {
+<aside class="friend-request-toast" role="status" aria-live="polite">
+    {{ 'friends.notifications.requestReceived' | translate: { username: notification.username } }}
+</aside>
+}

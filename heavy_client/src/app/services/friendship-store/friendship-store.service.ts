@@ -14,6 +14,11 @@ export const FRIEND_SEARCH_DEBOUNCE_MS = 275;
 
 type MutationKind = 'send' | 'accept' | 'reject' | 'remove';
 
+export interface FriendRequestNotification {
+    id: string;
+    username: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class FriendshipStoreService {
     readonly snapshot = signal<FriendsSnapshot | null>(null);
@@ -22,6 +27,7 @@ export class FriendshipStoreService {
     readonly pendingIncomingCount = computed(() => this.snapshot()?.incomingRequests.length ?? 0);
     readonly mutationErrorKey = signal<string | null>(null);
     readonly changeNoticeKey = signal<string | null>(null);
+    readonly requestNotifications = signal<readonly FriendRequestNotification[]>([]);
 
     readonly searchTerm = signal('');
     readonly searchResults = signal<FriendSearchResult[]>([]);
@@ -56,8 +62,8 @@ export class FriendshipStoreService {
         void this.refreshSnapshot();
     }
 
-    async refreshSnapshot(): Promise<void> {
-        if (!this.activeUserId) return;
+    async refreshSnapshot(): Promise<FriendsSnapshot | null> {
+        if (!this.activeUserId) return null;
         const generation = this.lifecycleGeneration;
         const requestVersion = ++this.snapshotRequestVersion;
         this.snapshotLoading.set(true);
@@ -65,8 +71,10 @@ export class FriendshipStoreService {
         try {
             const snapshot = await firstValueFrom(this.api.getSnapshot());
             if (generation === this.lifecycleGeneration && requestVersion === this.snapshotRequestVersion) this.snapshot.set(snapshot);
+            return generation === this.lifecycleGeneration ? snapshot : null;
         } catch {
             if (generation === this.lifecycleGeneration && requestVersion === this.snapshotRequestVersion) this.snapshotError.set(true);
+            return null;
         } finally {
             if (generation === this.lifecycleGeneration && requestVersion === this.snapshotRequestVersion) this.snapshotLoading.set(false);
         }
@@ -142,6 +150,10 @@ export class FriendshipStoreService {
         this.changeNoticeKey.set(null);
     }
 
+    dismissRequestNotification(id: string): void {
+        this.requestNotifications.update((notifications) => notifications.filter((notification) => notification.id !== id));
+    }
+
     private start(userId: string): void {
         this.stop();
         this.activeUserId = userId;
@@ -150,8 +162,7 @@ export class FriendshipStoreService {
             this.socket.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).subscribe((payload) => {
                 if (generation !== this.lifecycleGeneration) return;
                 this.changeNoticeKey.set(this.noticeKey(payload.kind));
-                void this.refreshSnapshot();
-                if (this.searchActive()) void this.rerunCurrentSearch();
+                void this.handleFriendsChanged(payload, generation);
             }),
         );
         this.lifecycleSubscription.add(this.sessionPresence.reconnected$.subscribe(() => void this.refreshAfterReconnect(generation)));
@@ -175,6 +186,7 @@ export class FriendshipStoreService {
         this.mutationKeys.set(new Set());
         this.mutationErrorKey.set(null);
         this.changeNoticeKey.set(null);
+        this.requestNotifications.set([]);
         this.searchTerm.set('');
         this.searchResults.set([]);
         this.searchLoading.set(false);
@@ -197,6 +209,23 @@ export class FriendshipStoreService {
         } finally {
             this.setMutationPending(key, false);
         }
+    }
+
+    private async handleFriendsChanged(payload: FriendsChangedPayload, generation: number): Promise<void> {
+        const snapshot = await this.refreshSnapshot();
+        if (generation !== this.lifecycleGeneration) return;
+
+        if (payload.kind === 'requestReceived') {
+            const request = snapshot?.incomingRequests.find((incomingRequest) => incomingRequest.id === payload.requestId);
+            if (request) {
+                this.requestNotifications.update((notifications) =>
+                    notifications.some((notification) => notification.id === request.id)
+                        ? notifications
+                        : [...notifications, { id: request.id, username: request.profile.username }],
+                );
+            }
+        }
+        if (this.searchActive()) await this.rerunCurrentSearch();
     }
 
     private async refreshAfterReconnect(generation: number): Promise<void> {

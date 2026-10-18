@@ -111,13 +111,32 @@ describe('FriendshipStoreService', () => {
         tick();
         api.getSnapshot.calls.reset();
 
-        friendshipChanges$.next({ kind: 'requestReceived' });
+        friendshipChanges$.next({ kind: 'requestReceived', requestId: 'request-1' });
         tick();
         reconnected$.next();
         tick();
 
         expect(api.getSnapshot).toHaveBeenCalledTimes(2);
         expect(store.changeNoticeKey()).toBe('friends.notices.requestReceived');
+    }));
+
+    it('queues the requester username from an incoming request event until dismissed', fakeAsync(() => {
+        const incomingRequest = {
+            id: 'request-1',
+            profile: { id: 'sender-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true },
+            createdAt: '2026-10-18T15:00:00Z',
+        };
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, incomingRequests: [incomingRequest] }));
+        currentUser$.next(user);
+        tick();
+
+        friendshipChanges$.next({ kind: 'requestReceived', requestId: incomingRequest.id });
+        tick();
+
+        expect(store.requestNotifications()).toEqual([{ id: incomingRequest.id, username: 'Alice' }]);
+
+        store.dismissRequestNotification(incomingRequest.id);
+        expect(store.requestNotifications()).toEqual([]);
     }));
 
     it('clears private state and active subscriptions on logout', fakeAsync(() => {
