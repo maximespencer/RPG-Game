@@ -101,6 +101,70 @@
   "settingsTooltip": "Paramètres",
   "joinGameButton": "Joindre une partie",
   "createGameButton": "Créer une partie",
+  "friendsTitle": "Amis",
+  "friendsNavigationLabel": "Sections de la page des amis",
+  "friendsTabFriends": "Amis",
+  "friendsTabRequests": "Demandes",
+  "friendsTabSearch": "Recherche",
+  "friendsPendingCount": "{count} demandes d’amitié en attente",
+  "@friendsPendingCount": {
+    "placeholders": { "count": {"type": "int"} }
+  },
+  "friendsLoading": "Chargement de vos amis…",
+  "friendsLoadError": "Impossible de charger vos amis.",
+  "friendsRefreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
+  "friendsHeading": "Vos amis",
+  "friendsNoFriends": "Vous n’avez pas encore d’amis. Recherchez un pseudonyme pour ajouter quelqu’un.",
+  "friendsIncomingHeading": "Demandes reçues",
+  "friendsOutgoingHeading": "Demandes envoyées",
+  "friendsNoIncoming": "Aucune demande reçue.",
+  "friendsNoOutgoing": "Aucune demande envoyée.",
+  "friendsSearchHeading": "Trouver des joueurs",
+  "friendsSearchLabel": "Rechercher par pseudonyme",
+  "friendsSearchPlaceholder": "Entrez au moins 2 caractères",
+  "friendsSearchHint": "Entrez au moins deux caractères pour rechercher.",
+  "friendsSearching": "Recherche…",
+  "friendsSearchError": "La recherche n’a pas pu être effectuée.",
+  "friendsNoResults": "Aucun joueur correspondant.",
+  "friendsOnline": "En ligne",
+  "friendsOffline": "Hors ligne",
+  "friendsPending": "En attente",
+  "friendsAccept": "Accepter",
+  "friendsReject": "Refuser",
+  "friendsAdd": "Ajouter",
+  "friendsSending": "Envoi…",
+  "friendsRemove": "Retirer",
+  "friendsRemoving": "Retrait…",
+  "friendsRespondInRequests": "Voir la demande",
+  "friendsConfirmRemove": "Retirer cette personne de vos amis ?",
+  "friendsAcceptSemantic": "Accepter la demande d’amitié de {username}",
+  "@friendsAcceptSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsRejectSemantic": "Refuser la demande d’amitié de {username}",
+  "@friendsRejectSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsAddSemantic": "Envoyer une demande d’amitié à {username}",
+  "@friendsAddSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsRemoveSemantic": "Retirer {username} des amis",
+  "@friendsRemoveSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsErrorRequestAlreadySent": "Vous avez déjà envoyé une demande d’amitié à cet utilisateur.",
+  "friendsErrorRequestAlreadyReceived": "Cet utilisateur vous a déjà envoyé une demande d’amitié. Acceptez-la ou refusez-la dans Demandes.",
+  "friendsErrorAlreadyFriends": "Cet utilisateur fait déjà partie de vos amis.",
+  "friendsErrorActionFailed": "L’action d’amitié n’a pas pu être effectuée. Réessayez.",
+  "friendsNoticeRequestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
+  "friendsNoticeRequestAccepted": "Une demande d’amitié a été acceptée.",
+  "friendsNoticeRequestRejected": "Une demande d’amitié a été refusée.",
+  "friendsNoticeFriendRemoved": "Une amitié a été retirée.",
+  "friendRequestToast": "{username} vous a envoyé une demande d’amitié.",
+  "@friendRequestToast": {
+    "placeholders": { "username": {"type": "String"} }
+  },
   "avatarSemanticLabelOf": "Avatar de {username}",
   "@avatarSemanticLabelOf": {
     "placeholders": { "username": {"type": "String"} }

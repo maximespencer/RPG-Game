@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../creation/creation_page.dart';
+import '../friends/friends_page.dart';
+import '../friends/friends_scope.dart';
 import '../join/join_game_page.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
@@ -47,19 +49,105 @@ class _AccountActions extends StatelessWidget {
   const _AccountActions();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: AccountBadge(
-        keyPrefix: 'home',
-        accountButtonKey: ValueKey('account-profile-link'),
-        avatarKey: ValueKey('account-avatar'),
-        settingsButtonKey: ValueKey('settings-button'),
-        logoutButtonKey: ValueKey('logout-button'),
+  Widget build(BuildContext context) {
+    final friends = FriendsScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          _FriendsButton(
+            count: friends.pendingIncomingCount,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
+            ),
+          ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: AccountBadge(
+                keyPrefix: 'home',
+                accountButtonKey: ValueKey('account-profile-link'),
+                avatarKey: ValueKey('account-avatar'),
+                settingsButtonKey: ValueKey('settings-button'),
+                logoutButtonKey: ValueKey('logout-button'),
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _FriendsButton extends StatelessWidget {
+  const _FriendsButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      button: true,
+      label: count > 0 ? l10n.friendsPendingCount(count) : l10n.friendsTitle,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
+              border: Border.all(color: AppTheme.midBlue, width: 2),
+              boxShadow: const [
+                BoxShadow(color: AppTheme.midBlue, blurRadius: 14),
+              ],
+            ),
+            child: IconButton(
+              key: const ValueKey('friends-button'),
+              tooltip: l10n.friendsTitle,
+              onPressed: onPressed,
+              icon: const Icon(Icons.group, size: 30),
+            ),
+          ),
+          if (count > 0)
+            Positioned(
+              top: -6,
+              right: -6,
+              child: ExcludeSemantics(
+                child: Container(
+                  key: const ValueKey('friends-count-badge'),
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF72585),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: Color(0xFFF72585), blurRadius: 12),
+                    ],
+                  ),
+                  child: Text(
+                    '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Title extends StatelessWidget {

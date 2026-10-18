@@ -10,6 +10,9 @@ import '../features/auth/welcome_page.dart';
 import '../features/auth/signup_page.dart';
 import '../features/chat/chat_shell.dart';
 import '../features/chat/general_chat_session.dart';
+import '../features/friends/friend_request_toast.dart';
+import '../features/friends/friends_scope.dart';
+import '../features/friends/friends_state.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../shared/background/session_keep_alive.dart';
 import '../shared/locale/app_locale.dart';
@@ -23,6 +26,7 @@ class InvasionApp extends StatefulWidget {
     this.authState,
     this.chatSocket,
     this.appLocale,
+    this.friendsState,
     this.keepAlive = const NoSessionKeepAlive(),
     super.key,
   });
@@ -32,6 +36,7 @@ class InvasionApp extends StatefulWidget {
   final AppSocket? chatSocket;
 
   final AppLocale? appLocale;
+  final FriendsState? friendsState;
 
   /// Held for as long as the user is signed in (see SessionKeepAlive).
   final SessionKeepAlive keepAlive;
@@ -44,6 +49,7 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
   late final AuthState _auth;
   AuthService? _ownedService;
   late final GeneralChatSession _chat;
+  late final FriendsState _friends;
   late final AppLocale _appLocale;
   bool _keepingAlive = false;
 
@@ -54,6 +60,9 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
         widget.authState ?? AuthState(service: _ownedService = AuthService());
     _appLocale = widget.appLocale ?? AppLocale();
     _chat = GeneralChatSession(auth: _auth, socket: widget.chatSocket);
+    _friends =
+        widget.friendsState ??
+        FriendsState(auth: _auth, socket: widget.chatSocket);
     _auth.addListener(_syncKeepAlive);
     _auth.addListener(_syncLocaleFromAccount);
     WidgetsBinding.instance.addObserver(this);
@@ -109,6 +118,7 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
     _auth.removeListener(_syncLocaleFromAccount);
     if (_keepingAlive) unawaited(widget.keepAlive.stop());
     _chat.dispose();
+    if (widget.friendsState == null) _friends.dispose();
     if (widget.authState == null) _auth.dispose();
     if (widget.appLocale == null) _appLocale.dispose();
     _ownedService?.dispose();
@@ -121,36 +131,41 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
       locale: _appLocale,
       child: AuthScope(
         state: _auth,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([_auth, _appLocale]),
-          builder: (context, _) => MaterialApp(
-            // Drop every pushed route and dialog when access changes. Merely
-            // replacing `home` would leave authenticated pages in the back
-            // stack.
-            key: ValueKey(_auth.sessionRevision),
-            title: 'Invasion',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.themeFor(_auth.user?.theme),
-            locale: _appLocale.locale,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            initialRoute: '/',
-            home: _auth.isAuthenticated
-                ? const HomePage()
-                : const WelcomePage(),
-            routes: _auth.isAuthenticated
-                ? const {}
-                : {
-                    '/login': (_) => const LoginPage(),
-                    '/signup': (_) => const SignupPage(),
-                  },
-            builder: (context, child) => Overlay.wrap(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ?child,
-                  if (_auth.isAuthenticated) ChatShell(session: _chat),
-                ],
+        child: FriendsScope(
+          state: _friends,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_auth, _appLocale]),
+            builder: (context, _) => MaterialApp(
+              // Drop every pushed route and dialog when access changes. Merely
+              // replacing `home` would leave authenticated pages in the back
+              // stack.
+              key: ValueKey(_auth.sessionRevision),
+              title: 'Invasion',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.themeFor(_auth.user?.theme),
+              locale: _appLocale.locale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              initialRoute: '/',
+              home: _auth.isAuthenticated
+                  ? const HomePage()
+                  : const WelcomePage(),
+              routes: _auth.isAuthenticated
+                  ? const {}
+                  : {
+                      '/login': (_) => const LoginPage(),
+                      '/signup': (_) => const SignupPage(),
+                    },
+              builder: (context, child) => Overlay.wrap(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ?child,
+                    if (_auth.isAuthenticated) ChatShell(session: _chat),
+                    if (_auth.isAuthenticated)
+                      FriendRequestToast(state: _friends),
+                  ],
+                ),
               ),
             ),
           ),

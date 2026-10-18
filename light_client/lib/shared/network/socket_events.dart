@@ -100,6 +100,7 @@ abstract final class SocketEvents {
   static const joinGeneralChannel = 'joinGeneralChannel';
   static const generalChannelJoined = 'generalChannelJoined';
   static const generalChannelJoinRejected = 'generalChannelJoinRejected';
+  static const friendsChanged = 'friendsChanged';
   // No payload: refetch the playable maps (3.6.2.26).
   static const mapsChanged = 'maps.changed';
 }
