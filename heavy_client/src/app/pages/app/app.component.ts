@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { ChatShellComponent } from '@app/components/chat-shell/chat-shell.component';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ElectronBridgeService } from '@app/services/electron-bridge/electron-bridge.service';
+import { FriendshipStoreService } from '@app/services/friendship-store/friendship-store.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
@@ -26,6 +27,8 @@ export class AppComponent {
         inject(ThemeService);
         // Same for the language: restores the stored/account language on boot, whatever the route.
         inject(LanguageService);
+        // Root-owned private friendship state follows the confirmed authentication lifecycle.
+        inject(FriendshipStoreService);
 
         // window:beforeunload can't tell a real app close apart from a page refresh, and its
         // handler must return synchronously - the async signOut() calls never get a chance to

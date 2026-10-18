@@ -4,11 +4,12 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { from, switchMap } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
-const MAP_API_PREFIX = `${environment.serverUrl}/api/maps`;
+const APPLICATION_API_PREFIX = `${environment.serverUrl}/api/`;
 
-// Scoped to the map API: Supabase calls carry their own auth and must not receive our header.
+// Scoped to this application's exact API origin/prefix: Supabase and third-party calls carry
+// their own authentication and must never receive the account's Bearer token.
 export const authTokenInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!request.url.startsWith(MAP_API_PREFIX)) return next(request);
+  if (!request.url.startsWith(APPLICATION_API_PREFIX)) return next(request);
 
   const supabase = inject(SupabaseService);
   return from(supabase.getSession()).pipe(

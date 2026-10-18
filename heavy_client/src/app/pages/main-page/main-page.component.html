@@ -1,4 +1,22 @@
 <div class="container justified">
+    <div class="friends-corner">
+        <button
+            class="friends-icon-button"
+            [class.has-notifications]="friendshipStore.pendingIncomingCount() > 0"
+            (click)="goToFriends()"
+            [title]="'home.friends' | translate"
+            [attr.aria-label]="
+                friendshipStore.pendingIncomingCount() > 0
+                    ? ('friends.pendingCount' | translate: { count: friendshipStore.pendingIncomingCount() })
+                    : ('home.friends' | translate)
+            "
+        >
+            <mat-icon aria-hidden="true">group</mat-icon>
+            @if (friendshipStore.pendingIncomingCount() > 0) {
+            <span class="friend-badge" aria-hidden="true">{{ friendshipStore.pendingIncomingCount() }}</span>
+            }
+        </button>
+    </div>
     <div class="user-badge-corner">
         <app-user-badge></app-user-badge>
     </div>

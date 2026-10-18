@@ -33,7 +33,63 @@
     "home": {
         "joinGame": "Joindre une partie",
         "createGame": "Créer une partie",
-        "adminGames": "Administrer les jeux"
+        "adminGames": "Administrer les jeux",
+        "friends": "Amis"
+    },
+
+    "friends": {
+        "title": "Amis",
+        "navigationLabel": "Sections de la page des amis",
+        "tabs": {
+            "friends": "Amis",
+            "requests": "Demandes",
+            "search": "Recherche"
+        },
+        "pendingCount": "{{count}} demandes d’amitié en attente",
+        "loading": "Chargement de vos amis…",
+        "loadError": "Impossible de charger vos amis.",
+        "refreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
+        "friendsHeading": "Vos amis",
+        "noFriends": "Vous n’avez pas encore d’amis. Recherchez un pseudonyme pour ajouter quelqu’un.",
+        "incomingHeading": "Demandes reçues",
+        "outgoingHeading": "Demandes envoyées",
+        "noIncoming": "Aucune demande reçue.",
+        "noOutgoing": "Aucune demande envoyée.",
+        "searchHeading": "Trouver des joueurs",
+        "searchLabel": "Rechercher par pseudonyme",
+        "searchPlaceholder": "Entrez au moins 2 caractères",
+        "searchHint": "Entrez au moins deux caractères pour rechercher.",
+        "searching": "Recherche…",
+        "searchError": "La recherche n’a pas pu être effectuée.",
+        "noResults": "Aucun joueur correspondant.",
+        "online": "En ligne",
+        "offline": "Hors ligne",
+        "pending": "En attente",
+        "accept": "Accepter",
+        "reject": "Refuser",
+        "add": "Ajouter",
+        "sending": "Envoi…",
+        "remove": "Retirer",
+        "removing": "Retrait…",
+        "respondInRequests": "Voir la demande",
+        "confirmRemove": "Retirer cette personne de vos amis?",
+        "avatarAlt": "Avatar de {{username}}",
+        "acceptAria": "Accepter la demande d’amitié de {{username}}",
+        "rejectAria": "Refuser la demande d’amitié de {{username}}",
+        "addAria": "Envoyer une demande d’amitié à {{username}}",
+        "removeAria": "Retirer {{username}} de vos amis",
+        "errors": {
+            "requestAlreadySent": "Vous avez déjà envoyé une demande d’amitié à cet utilisateur.",
+            "requestAlreadyReceived": "Cet utilisateur vous a déjà envoyé une demande d’amitié. Acceptez-la ou refusez-la dans Demandes.",
+            "alreadyFriends": "Cet utilisateur fait déjà partie de vos amis.",
+            "actionFailed": "L’action d’amitié n’a pas pu être effectuée. Réessayez."
+        },
+        "notices": {
+            "requestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
+            "requestAccepted": "Une demande d’amitié a été acceptée.",
+            "requestRejected": "Une demande d’amitié a été refusée.",
+            "friendRemoved": "Une amitié a été retirée."
+        }
     },
 
     "alert": {
