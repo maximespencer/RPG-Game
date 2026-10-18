@@ -3,6 +3,7 @@ import { AuthModule } from '@app/modules/auth/auth.module';
 import { ChatboxModule } from '@app/modules/chatbox/chatbox.module';
 import { CombatModule } from '@app/modules/combat/combat.module';
 import { GameModule } from '@app/modules/game/game.module';
+import { FriendshipsModule } from '@app/modules/friendships/friendships.module';
 import { MapModule } from '@app/modules/map/map.module';
 import { MovementModule } from '@app/modules/movement/movement.module';
 import { RoomsModule } from '@app/modules/rooms/rooms.module';
@@ -30,6 +31,7 @@ import { StatsModule } from './modules/stats/stats.module';
         }),
         EventEmitterModule.forRoot(),
         AuthModule,
+        FriendshipsModule,
         MapModule,
         GameModule,
         TurnModule,

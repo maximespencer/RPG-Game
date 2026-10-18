@@ -1,0 +1,101 @@
+import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
+import { FriendshipErrorCode } from '@common/enums/friendship-error-code.enum';
+import {
+    FriendProfileSummary,
+    FriendRequestSummary,
+    FriendSearchResult,
+    FriendsChangedPayload,
+    FriendsChangeKind,
+    FriendsSnapshot,
+} from '@common/interfaces/friends/friends.interface';
+import { FriendshipsRepository } from '@app/services/friendships/friendships.repository';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+
+const MINIMUM_SEARCH_LENGTH = 2;
+
+@Injectable()
+export class FriendshipsService {
+    constructor(
+        private readonly repository: FriendshipsRepository,
+        private readonly presence: SessionPresenceService,
+    ) {}
+
+    getSnapshot(userId: string): Promise<FriendsSnapshot> {
+        return this.repository.getSnapshot(userId);
+    }
+
+    searchProfiles(userId: string, rawTerm: string): Promise<FriendSearchResult[]> {
+        const term = rawTerm.trim();
+        if (term.length < MINIMUM_SEARCH_LENGTH) {
+            throw new BadRequestException('La recherche doit contenir au moins deux caractères visibles');
+        }
+        return this.repository.searchProfiles(userId, term);
+    }
+
+    async sendRequest(userId: string, targetUserId: string): Promise<FriendRequestSummary> {
+        if (userId === targetUserId) {
+            throw new BadRequestException('Vous ne pouvez pas vous envoyer une demande d’amitié');
+        }
+
+        const result = await this.repository.createRequest(userId, targetUserId);
+        switch (result.kind) {
+            case 'created':
+                this.notify(targetUserId, 'requestReceived');
+                return result.request;
+            case 'targetNotFound':
+                throw new NotFoundException('Ce profil est introuvable');
+            case 'requestAlreadySent':
+                throw this.conflict(FriendshipErrorCode.RequestAlreadySent, 'Une demande d’amitié a déjà été envoyée à cet utilisateur');
+            case 'requestAlreadyReceived':
+                throw this.conflict(
+                    FriendshipErrorCode.RequestAlreadyReceived,
+                    'Cet utilisateur vous a déjà envoyé une demande d’amitié. Acceptez-la ou refusez-la dans Demandes.',
+                );
+            case 'alreadyFriends':
+                throw this.conflict(FriendshipErrorCode.AlreadyFriends, 'Cet utilisateur fait déjà partie de vos amis');
+        }
+    }
+
+    async acceptRequest(userId: string, requestId: string): Promise<FriendProfileSummary> {
+        const result = await this.repository.acceptRequest(userId, requestId);
+        if (result.kind === 'notFound') throw new NotFoundException('Cette demande d’amitié est introuvable ou a déjà été traitée');
+
+        this.notifyBoth(userId, result.friend.id, 'requestAccepted');
+        return result.friend;
+    }
+
+    async rejectRequest(userId: string, requestId: string): Promise<void> {
+        const result = await this.repository.rejectRequest(userId, requestId);
+        if (result.kind === 'notFound') throw new NotFoundException('Cette demande d’amitié est introuvable ou a déjà été traitée');
+
+        this.notifyBoth(userId, result.requesterId, 'requestRejected');
+    }
+
+    async removeFriend(userId: string, friendId: string): Promise<void> {
+        if (userId === friendId) throw new BadRequestException('Un compte ne peut pas être son propre ami');
+
+        const result = await this.repository.removeFriend(userId, friendId);
+        if (result.kind === 'notFound') throw new NotFoundException('Cette relation d’amitié est introuvable');
+
+        this.notifyBoth(userId, friendId, 'friendRemoved');
+    }
+
+    areFriends(userIdA: string, userIdB: string): Promise<boolean> {
+        return this.repository.areFriends(userIdA, userIdB);
+    }
+
+    private notifyBoth(userIdA: string, userIdB: string, kind: FriendsChangeKind): void {
+        this.notify(userIdA, kind);
+        this.notify(userIdB, kind);
+    }
+
+    private notify(userId: string, kind: FriendsChangeKind): void {
+        const payload: FriendsChangedPayload = { kind };
+        this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, payload);
+    }
+
+    private conflict(code: FriendshipErrorCode, message: string): ConflictException {
+        return new ConflictException({ statusCode: 409, code, message });
+    }
+}

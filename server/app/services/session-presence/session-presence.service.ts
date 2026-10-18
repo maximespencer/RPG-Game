@@ -27,6 +27,19 @@ export class SessionPresenceService implements OnModuleDestroy {
 
     constructor(private readonly authService: AuthService) {}
 
+    emitToUser<T>(userId: string, event: string, payload: T): void {
+        const presence = this.presenceByUser.get(userId);
+        for (const socket of presence?.sockets.values() ?? []) {
+            try {
+                socket.emit(event, payload);
+            } catch (error) {
+                // Persistence has already committed by the time account notifications are sent.
+                // One broken socket must not fail the command or prevent the user's other sockets
+                // from receiving their invalidation event.
+                this.logger.warn(`Socket notification failed for ${userId}/${socket.id}: ${error}`);
+            }
+        }
+    }
 
     async identify(client: Socket, accessToken: string): Promise<boolean> {
         const result = await this.identifySession(client, accessToken);

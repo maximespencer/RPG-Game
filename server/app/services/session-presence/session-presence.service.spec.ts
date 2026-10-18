@@ -333,4 +333,40 @@ describe('SessionPresenceService', () => {
             expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
         });
     });
+
+    describe('emitToUser', () => {
+        it('emits only to every authenticated socket registered to the target account', async () => {
+            authService.verifySession.mockImplementation((token: string) => Promise.resolve(sessionOf(token)));
+            const secondTargetSocket = otherSocket('socket456', { emit: jest.fn() });
+            const otherUserSocket = otherSocket('socket789', { emit: jest.fn() });
+            await presence.identify(mockClient as Socket, 'user-1');
+            await presence.identify(secondTargetSocket, 'user-1');
+            await presence.identify(otherUserSocket, 'user-2');
+
+            presence.emitToUser('user-1', 'friendsChanged', { kind: 'requestAccepted' });
+
+            expect(mockClient.emit).toHaveBeenCalledWith('friendsChanged', { kind: 'requestAccepted' });
+            expect(secondTargetSocket.emit).toHaveBeenCalledWith('friendsChanged', { kind: 'requestAccepted' });
+            expect(otherUserSocket.emit).not.toHaveBeenCalledWith('friendsChanged', expect.anything());
+        });
+
+        it('does nothing when the target account has no online socket', () => {
+            expect(() => presence.emitToUser('offline-user', 'friendsChanged', { kind: 'requestReceived' })).not.toThrow();
+        });
+
+        it('continues to other sockets when one socket notification fails', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            mockClient.emit = jest.fn(() => {
+                throw new Error('closed transport');
+            });
+            const healthySocket = otherSocket('socket456', { emit: jest.fn() });
+            const warning = jest.spyOn(presence['logger'], 'warn').mockImplementation(() => undefined);
+            await presence.identify(mockClient as Socket, 'valid-token');
+            await presence.identify(healthySocket, 'valid-token');
+
+            expect(() => presence.emitToUser('user-1', 'friendsChanged', { kind: 'friendRemoved' })).not.toThrow();
+            expect(healthySocket.emit).toHaveBeenCalledWith('friendsChanged', { kind: 'friendRemoved' });
+            expect(warning).toHaveBeenCalled();
+        });
+    });
 });
