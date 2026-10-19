@@ -204,6 +204,12 @@ export class GamePageComponent implements OnInit, OnDestroy {
 
   // ==== HELPERS FOR HTML TEMPLATE ==== //
 
+  // Players still in the game first, those who left below; each group keeps its turn order.
+  protected get orderedPlayers(): Player[] {
+    const players = this.players ?? [];
+    return [...players.filter(player => player.isActive), ...players.filter(player => !player.isActive)];
+  }
+
   protected isCurrentPlayer(player: Player): boolean {
     return player.playerId === this.gameCoordinator.currPlayer?.playerId;
   }

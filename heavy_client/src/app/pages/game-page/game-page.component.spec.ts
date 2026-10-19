@@ -446,6 +446,20 @@ describe('GamePageComponent', () => {
     });
 
     describe('helpers', () => {
+        it('should list players who left after the active ones, keeping their order', () => {
+            const left = { ...players[0], isActive: false };
+            const second = { ...players[1], isActive: true };
+            const third = { ...players[2], isActive: true };
+            component['players'] = [left, second, third];
+
+            expect(component['orderedPlayers']).toEqual([second, third, left]);
+        });
+
+        it('should list no players when there are none', () => {
+            component['players'] = null;
+            expect(component['orderedPlayers']).toEqual([]);
+        });
+
         it('should check if player is current player', () => {
             Object.defineProperty(mockGameCoordinator, 'currPlayer', {
                 get: () => players[0],
