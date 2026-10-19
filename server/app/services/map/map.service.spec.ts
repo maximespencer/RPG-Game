@@ -6,7 +6,7 @@ import { mockMapDocs, mockMapModel } from '@app/utils/mocks';
 import { MapState } from '@common/enums/map-state.enum';
 import { MapEvents } from '@common/enums/socket-events/map-events.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -319,20 +319,10 @@ describe('MapService', () => {
       (model.create as jest.Mock).mockImplementation(async (fields: object) => docOf(fields));
     });
 
-    it('copies the content under « _copie », private and owned by the duplicator, and emits Created (3.6.1.15–19)', async () => {
+    it('copies the content under « _copie », private and owned by the duplicator, and emits Created (3.6.1.12–17)', async () => {
       const result = await service.duplicateMap(VALID_ID, OTHER);
-
       const created = (model.create as jest.Mock).mock.calls[0][0];
-      expect(created).toEqual(expect.objectContaining({
-        name: 'Forest_copie',
-        description: contentDto.description,
-        size: contentDto.size,
-        mode: contentDto.mode,
-        image: contentDto.image,
-        board: contentDto.board,
-        state: MapState.Private,
-        ownerId: OTHER,
-      }));
+      expect(created).toEqual(expect.objectContaining({ ...contentDto, name: 'Forest_copie', state: MapState.Private, ownerId: OTHER }));
       expect(created.lastModified).not.toBe(original.lastModified);
       expect(result).toMatchObject({ name: 'Forest_copie', state: MapState.Private, ownerId: OTHER });
       expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Created);
@@ -340,7 +330,6 @@ describe('MapService', () => {
 
     it('duplicates an ownerless legacy public map', async () => {
       mockExecReturn(model.findOne as jest.Mock, docOf({ ...original, ownerId: null }));
-
       await expect(service.duplicateMap(VALID_ID, OTHER)).resolves.toMatchObject({ ownerId: OTHER });
     });
 
@@ -349,25 +338,33 @@ describe('MapService', () => {
       { what: 'another user\'s private map, hidden as missing', state: MapState.Private, userId: OTHER, error: NotFoundException },
     ])('refuses to duplicate $what', async ({ state, userId, error }) => {
       mockExecReturn(model.findOne as jest.Mock, docOf({ ...original, state }));
-
       await expect(service.duplicateMap(VALID_ID, userId)).rejects.toBeInstanceOf(error);
       expect(model.create).not.toHaveBeenCalled();
     });
 
-    it('refuses with a conflict when the copy name is already taken, in any case or spacing', async () => {
-      takenNames('Forest', 'forest _COPIE');
-
-      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ConflictException);
-      expect(model.create).not.toHaveBeenCalled();
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+    it.each([
+      { taken: ['Forest_copie'], expected: 'Forest_copie2' },
+      { taken: ['forest _COPIE', 'FOREST_copie 2'], expected: 'Forest_copie3' },
+      { taken: ['Forest_copie', 'Forest_copie3'], expected: 'Forest_copie2' },
+    ])('numbers the copy $expected when $taken is taken (3.6.1.14)', async ({ taken, expected }) => {
+      takenNames('Forest', ...taken);
+      await expect(service.duplicateMap(VALID_ID, OTHER)).resolves.toMatchObject({ name: expected });
     });
 
-    it('turns a duplicate-key race on the unique name into a conflict, and lets other write failures through', async () => {
-      (model.create as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
-      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBeInstanceOf(ConflictException);
+    it('takes the next number when a concurrent duplication grabs the free name first', async () => {
+      // The first lookup still sees « _copie » free; the retry sees the concurrent copy.
+      takenNames('Forest', 'Forest_copie').mockReturnValueOnce(mockChainedQuery([{ name: 'Forest' }]));
+      (model.create as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
+      await expect(service.duplicateMap(VALID_ID, OTHER)).resolves.toMatchObject({ name: 'Forest_copie2' });
+    });
 
-      (model.create as jest.Mock).mockRejectedValueOnce(new Error('mongo down'));
-      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toThrow('mongo down');
+    it.each([
+      { what: 'after name races keep happening', error: Object.assign(new Error('E11000'), { code: 11000 }), retries: true },
+      { what: 'at once on another write failure', error: new Error('mongo down'), retries: false },
+    ])('gives up $what', async ({ error, retries }) => {
+      (model.create as jest.Mock).mockRejectedValue(error);
+      await expect(service.duplicateMap(VALID_ID, OTHER)).rejects.toBe(error);
+      expect((model.create as jest.Mock).mock.calls.length > 1).toBe(retries);
       expect(eventEmitter.emit).not.toHaveBeenCalled();
     });
   });

@@ -7,13 +7,14 @@ import { AuthService } from '@app/services/auth/auth.service';
 import { canChangeState, canDuplicate, canManage, canRead, manageableFilter, playableFilter } from '@app/services/map/map-access';
 import { MapState } from '@common/enums/map-state.enum';
 import { MapEvents } from '@common/enums/socket-events/map-events.enum';
-import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, isValidObjectId, Model } from 'mongoose';
 
 const COPY_SUFFIX = '_copie';
 const DUPLICATE_KEY_ERROR = 11000;
+const MAX_COPY_ATTEMPTS = 5;
 
 
 @Injectable()
@@ -111,32 +112,33 @@ export class MapService implements OnModuleInit {
         return this.toDto(updated);
     }
 
-    // 3.6.1.15–19. The SRS fixes the copy's name, so a taken one is refused rather than renamed (3.6.1.20).
+    // 3.6.1.12–17. The copy is « <name>_copie », or « _copie2 », « _copie3 »… when that one is taken (3.6.1.14).
     async duplicateMap(mapId: string, userId: string): Promise<MapDto> {
         const original = await this.findAuthorized(mapId, userId, canDuplicate);
-        const name = `${original.name}${COPY_SUFFIX}`;
-        if (!(await this.isNameAvailable(name))) throw this.copyNameTaken(name);
 
-        let copy: MapDocument;
-        try {
-            copy = await this.mapModel.create({
-                name,
-                description: original.description,
-                size: original.size,
-                mode: original.mode,
-                image: original.image,
-                board: original.board,
-                state: MapState.Private,
-                ownerId: userId,
-                lastModified: this.generateDate(),
-            });
-        } catch (error) {
-            // Two duplications racing past the name check: the unique index rejects the second one.
-            if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) throw this.copyNameTaken(name);
-            throw error;
+        for (let attempt = 1; ; attempt++) {
+            const name = await this.nextCopyName(original.name);
+            try {
+                const copy = await this.mapModel.create({
+                    name,
+                    description: original.description,
+                    size: original.size,
+                    mode: original.mode,
+                    image: original.image,
+                    board: original.board,
+                    state: MapState.Private,
+                    ownerId: userId,
+                    lastModified: this.generateDate(),
+                });
+                this.eventEmitter.emit(MapEvents.Created);
+                return this.toDto(copy);
+            } catch (error) {
+                // Two duplications racing for the same free name: the unique index rejects the second one,
+                // which then picks the next free number.
+                const isNameRace = (error as { code?: number }).code === DUPLICATE_KEY_ERROR;
+                if (!isNameRace || attempt >= MAX_COPY_ATTEMPTS) throw error;
+            }
         }
-        this.eventEmitter.emit(MapEvents.Created);
-        return this.toDto(copy);
     }
 
     async deleteMap(mapId: string, userId: string): Promise<void> {
@@ -229,8 +231,17 @@ export class MapService implements OnModuleInit {
         return { ...map.toJSON<Map>(), _id: map._id.toString() } as MapDto;
     }
 
-    private copyNameTaken(name: string): ConflictException {
-        return new ConflictException(`Map name "${name}" is already taken`);
+    // Same comparison as isNameAvailable, so the copy never collides with a name differing only in case or spacing.
+    private async nextCopyName(originalName: string): Promise<string> {
+        const maps = await this.mapModel.find().select('name -_id').exec();
+        const takenNames = new Set(maps.map((map) => this.normalizeName(map.name)));
+        const baseName = `${originalName}${COPY_SUFFIX}`;
+
+        let name = baseName;
+        for (let copyNumber = 2; takenNames.has(this.normalizeName(name)); copyNumber++) {
+            name = `${baseName}${copyNumber}`;
+        }
+        return name;
     }
 
     private notFound(mapId: string): NotFoundException {

@@ -46,7 +46,6 @@
         "mapStateError": "Une erreur est survenue lors du changement d’état de la carte.",
         "mapDuplicated": "La carte a été dupliquée.",
         "mapDuplicateError": "Une erreur est survenue lors de la duplication de la carte.",
-        "mapCopyAlreadyExists": "Une copie de cette carte existe déjà. Renommez-la ou supprimez-la avant de dupliquer à nouveau.",
         "mapForbidden": "Vous n’avez pas la permission d’effectuer cette action sur cette carte.",
         "mapFetchError": "Impossible de récupérer les cartes depuis le serveur.",
         "mapCreateSuccess": "La carte a été créée avec succès.",
