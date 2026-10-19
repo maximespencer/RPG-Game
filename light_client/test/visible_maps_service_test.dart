@@ -25,9 +25,11 @@ void main() {
       'mode': 'Classique',
       'state': 'shared',
       'ownerId': 'u1',
+      'ownerUsername': 'Elias',
     });
     expect(map.state, 'shared');
     expect(map.ownerId, 'u1');
+    expect(map.ownerUsername, 'Elias');
   });
 
   test('treats a map without a state as public', () {
@@ -39,6 +41,7 @@ void main() {
     });
     expect(map.state, 'public');
     expect(map.ownerId, isNull);
+    expect(map.ownerUsername, isNull);
   });
 
   test('loads playable maps with the session token', () async {
