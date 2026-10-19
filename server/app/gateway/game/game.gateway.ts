@@ -151,22 +151,8 @@ export class GameGateway implements OnGatewayDisconnect {
             globalType: LogType.GameLog
         });
 
-        const activePlayers = game.players.filter(playerElement => playerElement.isActive);
-        const activeHumans = activePlayers.filter(humanPlayer => !humanPlayer.isVirtual);
-        if (activeHumans.length === 0) {
-            this.server.to(roomId).emit(GameEvents.GameTerminated, Messages.AbandonGame);
-            this.userStatisticsService.cancelGame(roomId);
-            this.roomsService.deleteGame(roomId);
-        }
-        else if (activePlayers.length === 1) {
-            this.server.to(roomId).emit(GameEvents.GameTerminated, Messages.AbandonGame);
-            this.userStatisticsService.cancelGame(roomId);
-            this.roomsService.deleteGame(roomId);
-        }
-        else this.startPlayerTurn(roomId);
-
         this.server.to(client.id).emit(GameEvents.AbandonGame, 'Tu as abandonné la partie.');
-        this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId);
+        this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId, player.playerId);
 
         if (this.endGameIfNotEnoughPlayers(game)) return;
 
@@ -201,6 +187,7 @@ export class GameGateway implements OnGatewayDisconnect {
         if (error) return this.emitError(client, error.code, error.message);
         if (needsCharacter) return client.emit(GameEvents.DropInNeedsCharacter, { roomId: game.roomId, maxPlayers: game.maxPlayers });
 
+        this.userStatisticsService.joinStartedGame(game.roomId, userId, player.playerId, client.id);
         client.join(game.roomId);
         client.emit(GameEvents.DropInAccepted, { game, player });
 
@@ -249,6 +236,7 @@ export class GameGateway implements OnGatewayDisconnect {
 
         const message = hasHuman ? Messages.LastPlayerRemaining : Messages.AbandonGame;
         this.server.to(game.roomId).emit(GameEvents.GameTerminated, message);
+        this.userStatisticsService.cancelGame(game.roomId);
         this.roomsService.deleteGame(game.roomId);
         this.broadcastJoinableGames();
         return true;

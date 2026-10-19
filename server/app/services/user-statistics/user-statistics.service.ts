@@ -77,6 +77,25 @@ export class UserStatisticsService {
         }
     }
 
+    /**
+     * Counts a player seated after the start (drop-in) in the game's results like any other player, or,
+     * for one coming back after a drop-out, no longer as having abandoned it.
+     */
+    joinStartedGame(roomId: string, userId: string, playerId: string, socketId: string): void {
+        const started = this.startedParticipants.get(roomId);
+        if (!started) {
+            return;
+        }
+
+        const participants = this.participantRegistry.get(roomId) ?? new Map<string, GameParticipantIdentity>();
+        const seated = { playerId, currentSocketId: socketId, isConnected: true, hasAbandoned: false };
+        const participant = Object.assign(started.get(userId) ?? participants.get(userId) ?? { userId, ...seated }, seated);
+
+        participants.set(userId, participant);
+        this.participantRegistry.set(roomId, participants);
+        started.set(userId, participant);
+    }
+
     startGame(game: Game): void {
         if (this.startedAt.has(game.roomId)) {
             throw new ConflictException('Le suivi de cette partie a déjà commencé');

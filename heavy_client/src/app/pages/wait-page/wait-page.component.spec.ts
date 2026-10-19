@@ -15,7 +15,6 @@ import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { provideTranslateService } from '@ngx-translate/core';
-import { BehaviorSubject } from 'rxjs';
 import { WaitPageComponent } from './wait-page.component';
 
 describe('WaitPageComponent', () => {
@@ -35,9 +34,7 @@ describe('WaitPageComponent', () => {
         mockRouter.getCurrentNavigation.and.returnValue({ previousNavigation: {} } as ReturnType<Router['getCurrentNavigation']>);
         mockWaitingRoomService = jasmine.createSpyObj('WaitingRoomSocketService', [
             'emitKickPlayer',
-            'emitStartGame',
             'emitPlayerQuit',
-            'emitStartGame',
             'setupRoom',
             'initializeConnection',
             'emitStartGame',
@@ -276,7 +273,7 @@ describe('WaitPageComponent', () => {
 
         it('should send StartGame for its room', () => {
             component['roomId'] = 'room123';
-            component.startGame();
+            component['startGame']();
             expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledWith('room123');
         });
 

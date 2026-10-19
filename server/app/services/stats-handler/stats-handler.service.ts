@@ -138,14 +138,17 @@ export class StatsHandlerService {
     }
 
     @OnEvent(GameStatsEvents.PlayerQuit)
-    handlePlayerQuit(roomId: string) {
+    handlePlayerQuit(roomId: string, playerId?: string) {
         this.addRetrievalCount(roomId);
+        if (playerId) this.statsState.setPlayerLeft(roomId, playerId, true);
     }
 
     @OnEvent(GameStatsEvents.PlayerJoined)
     handlePlayerJoined(roomId: string, player: Player, isReturning: boolean) {
-        if (isReturning) this.statsState.decreaseRetrievalCount(roomId);
-        else this.statsState.addPlayerStats(roomId, player);
+        if (isReturning) {
+            this.statsState.decreaseRetrievalCount(roomId);
+            this.statsState.setPlayerLeft(roomId, player.playerId, false);
+        } else this.statsState.addPlayerStats(roomId, player);
     }
 
     @OnEvent(GameStatsEvents.FlagHolder)

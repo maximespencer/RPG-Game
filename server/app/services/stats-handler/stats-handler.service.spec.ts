@@ -441,6 +441,12 @@ describe('StatsHandlerService', () => {
       expect(addRetrievalCountSpy).toHaveBeenCalledWith(roomId);
       expect(mockStatsState.increaseRetrievalCount).toHaveBeenCalledWith(roomId);
     });
+
+    it('should mark the leaving player in the stats', () => {
+      mockStatsState.setPlayerLeft = jest.fn();
+      service.handlePlayerQuit('room', 'player1');
+      expect(mockStatsState.setPlayerLeft).toHaveBeenCalledWith('room', 'player1', true);
+    });
   });
 
   describe('handleFlagHolder', () => {
@@ -507,8 +513,10 @@ describe('StatsHandlerService', () => {
 
     it('should stop counting a returning player as gone', () => {
       mockStatsState.decreaseRetrievalCount = jest.fn();
+      mockStatsState.setPlayerLeft = jest.fn();
       service.handlePlayerJoined('room', { playerId: 'back' } as Player, true);
       expect(mockStatsState.decreaseRetrievalCount).toHaveBeenCalledWith('room');
+      expect(mockStatsState.setPlayerLeft).toHaveBeenCalledWith('room', 'back', false);
     });
   });
 

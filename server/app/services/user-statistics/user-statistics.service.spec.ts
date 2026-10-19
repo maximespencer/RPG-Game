@@ -167,4 +167,48 @@ describe('UserStatisticsService', () => {
         await expect(service.getStatistics('user-1')).resolves.toBe(statistics);
         expect(getStatistics).toHaveBeenCalledWith('user-1');
     });
+
+    describe('joinStartedGame', () => {
+        it('saves a player who dropped in after the start like any other player, and lets them win', async () => {
+            const startedGame = game([player('player-1')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.startGame(startedGame);
+
+            service.joinStartedGame('room-1', 'user-3', 'player-3', 'socket-3');
+            expect(service.hasParticipant('room-1', 'user-3')).toBe(true);
+            await service.completeGame(startedGame, ['player-3'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-3'], ['user-3']);
+        });
+
+        it('keeps a player who dropped in then out in games played, like a regular player who left', async () => {
+            const startedGame = game([player('player-1')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.startGame(startedGame);
+            service.joinStartedGame('room-1', 'user-3', 'player-3', 'socket-3');
+
+            service.markParticipantAbandoned('room-1', 'user-3');
+            await service.completeGame(startedGame, ['player-1'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-3'], ['user-1']);
+        });
+
+        it('no longer counts a player coming back after a drop-out as having abandoned', async () => {
+            const startedGame = game([player('player-1'), player('player-2')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.registerParticipant('room-1', 'user-2', 'player-2', 'socket-2');
+            service.startGame(startedGame);
+            service.markParticipantAbandoned('room-1', 'user-2');
+
+            service.joinStartedGame('room-1', 'user-2', 'player-2', 'socket-back');
+            await service.completeGame(startedGame, ['player-2'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-2'], ['user-2']);
+        });
+
+        it('ignores a game that has not started', () => {
+            service.joinStartedGame('room-1', 'user-3', 'player-3', 'socket-3');
+            expect(service.hasParticipant('room-1', 'user-3')).toBe(false);
+        });
+    });
 });

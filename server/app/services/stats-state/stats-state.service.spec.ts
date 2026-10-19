@@ -339,6 +339,21 @@ describe('StatsService', () => {
       expect(stats.playersStats.get('new').nVictories).toBe(0);
     });
 
+    it('should mark a player as having left, then back', () => {
+      const player = { playerId: 'p', character: { characterName: 'Dave', avatarSelected: null } } as unknown as Player;
+      service.addPlayerStats('dropin', player);
+
+      service.setPlayerLeft('dropin', 'p', true);
+      expect(service.findStatsWithRoomId('dropin').playersStats.get('p').hasLeft).toBe(true);
+
+      service.setPlayerLeft('dropin', 'p', false);
+      expect(service.findStatsWithRoomId('dropin').playersStats.get('p').hasLeft).toBe(false);
+    });
+
+    it('should ignore an unknown player when marking departures', () => {
+      expect(() => service.setPlayerLeft('dropin', 'nobody', true)).not.toThrow();
+    });
+
     it('should lower the retrieval count without going below zero', () => {
       service.increaseRetrievalCount('dropin');
       service.decreaseRetrievalCount('dropin');

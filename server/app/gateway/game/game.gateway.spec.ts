@@ -105,6 +105,7 @@ describe('GameGateway', () => {
       startGame: jest.fn(),
       markParticipantAbandoned: jest.fn(),
       cancelGame: jest.fn(),
+      joinStartedGame: jest.fn(),
     };
 
     mockServer = {
@@ -820,6 +821,7 @@ describe('GameGateway', () => {
       expect(mockEventEmitter.emit).toHaveBeenCalledWith(
         GameStatsEvents.PlayerQuit,
         organizerGame.roomId,
+        organizerGame.players[0].playerId,
       );
     });
 
@@ -829,6 +831,7 @@ describe('GameGateway', () => {
         id: 'socket1',
         data: { userId: 'user-1' },
         broadcast: mockBroadcast,
+        leave: jest.fn(),
       } as unknown as Socket;
 
       gateway.handlePlayerAbandon(client, { roomId: 'room1' });
@@ -1237,6 +1240,7 @@ describe('GameGateway', () => {
         expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.PlayersUpdated, game.players);
         expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.BoardUpdated, game.board);
         expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.PlayerJoined, 'room1', seated, false);
+        expect(mockUserStatisticsService.joinStartedGame).toHaveBeenCalledWith('room1', 'user4', seated.playerId, 's4');
         expect(mockServer.except).not.toHaveBeenCalled();
       });
 

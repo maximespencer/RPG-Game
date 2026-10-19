@@ -8,4 +8,6 @@ export interface PlayerStats {
     nTotalLostHP: number,
     nTotalTakenHP: number,
     visitedTiles: Set<string> //string is a stringify tile position
+    // Left the game and was not back in it when it ended.
+    hasLeft?: boolean
 }

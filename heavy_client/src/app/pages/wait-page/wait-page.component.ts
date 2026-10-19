@@ -110,9 +110,6 @@ export class WaitPageComponent implements OnInit {
         this.waitingRoomService.emitPlayerQuit(this.roomId);
     }
 
-    startGame(): void {
-        this.waitingRoomService.emitStartGame(this.roomId);
-    }
 
     protected disableStartButton(): boolean {
         if (this.players.length < 2) return true;

@@ -79,6 +79,11 @@ export class StatsStateService {
         gameStats.playersStats.set(player.playerId, this.createNewPlayerStats(player));
     }
 
+    setPlayerLeft(roomId: string, playerId: string, hasLeft: boolean): void {
+        const playerStats = this.findStatsWithRoomId(roomId)?.playersStats.get(playerId);
+        if (playerStats) playerStats.hasLeft = hasLeft;
+    }
+
     // A player counted as gone (PlayerQuit) came back, and will retrieve the stats themselves.
     decreaseRetrievalCount(roomId: string): void {
         const stats = this.gamesStats.get(roomId);
