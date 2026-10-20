@@ -7,5 +7,4 @@ export enum MapErrorResponses {
     MapAlreadyDeleted = 'La carte a déjà été supprimée.',
     NoMapsAvailable = 'Aucune carte disponible.',
     Forbidden = 'Action non permise sur cette carte.',
-    CopyAlreadyExists = 'Une copie de cette carte existe déjà.',
 }

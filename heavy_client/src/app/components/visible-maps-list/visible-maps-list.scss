@@ -86,6 +86,14 @@
     color: var(--light-gray);
 }
 
+.owner {
+    font-family: var(--font-text);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--light-gray);
+    margin-top: 2px;
+}
+
 .footer {
     font-size: 16px;
     display: flex;

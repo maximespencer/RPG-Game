@@ -151,7 +151,6 @@ export class AdminPageComponent implements OnInit, OnDestroy {
             [MapErrorResponses.Forbidden]: AlertMessage.MapForbidden,
             [MapErrorResponses.MapNotFound]: AlertMessage.MapNotFound,
             [MapErrorResponses.MapAlreadyDeleted]: AlertMessage.MapAlreadyDeleted,
-            [MapErrorResponses.CopyAlreadyExists]: AlertMessage.MapCopyAlreadyExists,
         };
         this.alertService.showAlert(messages[error.message] ?? fallback, AlertType.Error);
         this.refreshMaps();

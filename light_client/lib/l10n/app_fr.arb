@@ -137,6 +137,10 @@
   "@lastModifiedLabel": {
     "placeholders": { "date": {"type": "String"} }
   },
+  "mapOwnedBy": "Par {owner}",
+  "@mapOwnedBy": {
+    "placeholders": { "owner": {"type": "String"} }
+  },
 
   "joinTitle": "JOINDRE UNE PARTIE",
   "noGamesAvailable": "Aucune partie disponible",

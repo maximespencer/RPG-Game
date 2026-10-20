@@ -10,7 +10,6 @@ export enum AlertMessage {
     MapStateError = 'alert.mapStateError',
     MapDuplicated = 'alert.mapDuplicated',
     MapDuplicateError = 'alert.mapDuplicateError',
-    MapCopyAlreadyExists = 'alert.mapCopyAlreadyExists',
     MapForbidden = 'alert.mapForbidden',
     MapFetchError = 'alert.mapFetchError',
     MapCreateSuccess = 'alert.mapCreateSuccess',

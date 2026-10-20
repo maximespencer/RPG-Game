@@ -9,6 +9,7 @@ class VisibleMap {
     required this.lastModified,
     this.state = 'public',
     this.ownerId,
+    this.ownerUsername,
   });
 
   factory VisibleMap.fromJson(Map<String, dynamic> json) {
@@ -22,6 +23,7 @@ class VisibleMap {
       lastModified: json['lastModified'] as String? ?? '',
       state: json['state'] as String? ?? 'public',
       ownerId: json['ownerId'] as String?,
+      ownerUsername: json['ownerUsername'] as String?,
     );
   }
 
@@ -36,4 +38,7 @@ class VisibleMap {
   /// 'public', 'private' or 'shared' (privé-partagé).
   final String state;
   final String? ownerId;
+
+  /// Null for legacy maps without an owner, or when the server could not look the name up.
+  final String? ownerUsername;
 }

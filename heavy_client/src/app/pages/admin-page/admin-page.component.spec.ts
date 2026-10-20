@@ -202,16 +202,6 @@ describe('AdminPageComponent', () => {
             tick(TIMEOUT_DURATION);
         }));
 
-        it('should explain that a copy already exists', fakeAsync(() => {
-            mockAdminServiceSpy.duplicateMap.and.returnValue(throwError(() => new Error(MapErrorResponses.CopyAlreadyExists)));
-
-            component.onDuplicateMap('1');
-
-            expect(component['alertMessage']).toBe(AlertMessage.MapCopyAlreadyExists);
-            expect(component['alertType']).toBe(AlertType.Error);
-            tick(TIMEOUT_DURATION);
-        }));
-
         it('should alert and refetch when the map is no longer public', fakeAsync(() => {
             mockAdminServiceSpy.fetchManageableMaps.calls.reset();
             mockAdminServiceSpy.duplicateMap.and.returnValue(throwError(() => new Error(MapErrorResponses.Forbidden)));
