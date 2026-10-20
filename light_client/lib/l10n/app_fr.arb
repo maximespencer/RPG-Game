@@ -411,5 +411,21 @@
   "deleteConfirmInstructionsSuffix": "ci-dessous :",
   "deleteConfirmKeyword": "SUPPRIMER",
   "deletePermanentlyButton": "Supprimer définitivement",
-  "profileUpdateSuccessMessage": "Profil mis à jour"
+  "profileUpdateSuccessMessage": "Profil mis à jour",
+
+  "boutiqueTitle": "Boutique",
+  "boutiqueNavigationLabel": "Sections de la boutique",
+  "boutiqueTabGameAvatar": "Avatars de jeu",
+  "boutiqueTabProfileAvatar": "Avatars de profil",
+  "boutiqueTabNameColor": "Couleurs de pseudonyme",
+  "boutiquePriceLabel": "{price} pièces",
+  "@boutiquePriceLabel": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "boutiqueBought": "Acheté",
+  "boutiqueConfirmPurchase": "Acheter {name} pour {price} pièces ?",
+  "@boutiqueConfirmPurchase": {
+    "placeholders": { "name": {"type": "String"}, "price": {"type": "int"} }
+  },
+  "boutiqueComingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
 }

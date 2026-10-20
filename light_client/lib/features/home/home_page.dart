@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../boutique/boutique_page.dart';
 import '../creation/creation_page.dart';
 import '../friends/friends_page.dart';
 import '../friends/friends_scope.dart';
@@ -59,6 +60,12 @@ class _AccountActions extends StatelessWidget {
             count: friends.pendingIncomingCount,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
+            ),
+          ),
+          const SizedBox(width: 16),
+          _BoutiqueButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
             ),
           ),
           const SizedBox(width: 16),
@@ -145,6 +152,37 @@ class _FriendsButton extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _BoutiqueButton extends StatelessWidget {
+  const _BoutiqueButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      button: true,
+      label: l10n.boutiqueTitle,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
+          border: Border.all(color: AppTheme.midBlue, width: 2),
+          boxShadow: const [BoxShadow(color: AppTheme.midBlue, blurRadius: 14)],
+        ),
+        child: IconButton(
+          key: const ValueKey('boutique-button'),
+          tooltip: l10n.boutiqueTitle,
+          onPressed: onPressed,
+          icon: const Icon(Icons.storefront, size: 30),
+        ),
       ),
     );
   }

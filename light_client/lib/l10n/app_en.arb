@@ -342,5 +342,15 @@
   "deleteConfirmInstructionsSuffix": "below:",
   "deleteConfirmKeyword": "DELETE",
   "deletePermanentlyButton": "Delete permanently",
-  "profileUpdateSuccessMessage": "Profile updated"
+  "profileUpdateSuccessMessage": "Profile updated",
+
+  "boutiqueTitle": "Boutique",
+  "boutiqueNavigationLabel": "Boutique sections",
+  "boutiqueTabGameAvatar": "Game avatars",
+  "boutiqueTabProfileAvatar": "Profile avatars",
+  "boutiqueTabNameColor": "Username colors",
+  "boutiquePriceLabel": "{price} coins",
+  "boutiqueBought": "Bought",
+  "boutiqueConfirmPurchase": "Buy {name} for {price} coins?",
+  "boutiqueComingSoonNotice": "Purchases aren’t connected to your wallet yet — buying is free for now."
 }
