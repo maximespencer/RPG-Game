@@ -1,7 +1,8 @@
 .gallery {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 30px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    // Shrinks with a narrow window (down to the app's minimum width) instead of widening the form.
+    gap: clamp(12px, 2vw, 30px);
     justify-items: center;
     margin-bottom: 30px;
 }
@@ -16,8 +17,9 @@
         outline-offset: 2px;
     }
 
-    width: 100px;
-    height: 100px;
+    width: min(100px, 100%);
+    height: auto;
+    aspect-ratio: 1;
     border-radius: 50%;
     overflow: hidden;
     cursor: pointer;
