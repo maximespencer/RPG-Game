@@ -7,6 +7,7 @@ import { SessionPresenceService } from '@app/services/session-presence/session-p
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { FriendsChangedPayload, FriendsSnapshot } from '@common/interfaces/friends/friends.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -17,7 +18,7 @@ describe('FriendshipStoreService', () => {
     const user: UserProfile = {
         id: 'user-1',
         username: 'Player',
-        avatar: AvatarEnum.Avatar1,
+        avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
         language: LanguageEnum.French,

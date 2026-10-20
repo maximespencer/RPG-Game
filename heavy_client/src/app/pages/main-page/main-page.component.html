@@ -17,6 +17,16 @@
             }
         </button>
     </div>
+    <div class="boutique-corner">
+        <button
+            class="friends-icon-button boutique-icon-button"
+            (click)="goToBoutique()"
+            [title]="'home.boutique' | translate"
+            [attr.aria-label]="'home.boutique' | translate"
+        >
+            <mat-icon aria-hidden="true">storefront</mat-icon>
+        </button>
+    </div>
     <div class="user-badge-corner">
         <app-user-badge></app-user-badge>
     </div>

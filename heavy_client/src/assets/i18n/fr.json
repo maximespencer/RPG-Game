@@ -34,7 +34,8 @@
         "joinGame": "Joindre une partie",
         "createGame": "Créer une partie",
         "adminGames": "Administrer les jeux",
-        "friends": "Amis"
+        "friends": "Amis",
+        "boutique": "Boutique"
     },
 
     "friends": {
@@ -95,6 +96,20 @@
             "requestReceived": "{{username}} vous a envoyé une demande d’amitié.",
             "friendOnline": "{{username}} est maintenant en ligne."
         }
+    },
+
+    "boutique": {
+        "title": "Boutique",
+        "navigationLabel": "Sections de la boutique",
+        "tabs": {
+            "gameAvatar": "Avatars de jeu",
+            "profileAvatar": "Avatars de profil",
+            "nameColor": "Couleurs de pseudonyme"
+        },
+        "priceLabel": "{{price}} pièces",
+        "bought": "Acheté",
+        "confirmPurchase": "Acheter {{name}} pour {{price}} pièces ?",
+        "comingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
     },
 
     "alert": {

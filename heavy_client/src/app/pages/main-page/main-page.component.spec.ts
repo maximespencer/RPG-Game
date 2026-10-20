@@ -60,4 +60,11 @@ describe('MainPageComponent', () => {
         expect(button.classList).toContain('has-notifications');
         expect(button.getAttribute('aria-label')).toBe('friends.pendingCount');
     });
+
+    it('should navigate to /boutique', () => {
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('.boutique-icon-button');
+        button.click();
+
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/boutique']);
+    });
 });

@@ -33,4 +33,8 @@ export class MainPageComponent {
     goToFriends() {
         this.router.navigate(['/friends']);
     }
+
+    goToBoutique() {
+        this.router.navigate(['/boutique']);
+    }
 }
