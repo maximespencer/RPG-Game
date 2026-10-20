@@ -54,25 +54,61 @@ class _BoutiquePageState extends State<BoutiquePage> {
         animation: _boutique,
         builder: (context, _) => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              _Notice(text: l10n.boutiqueComingSoonNotice),
-              const SizedBox(height: 16),
-              _SectionTabs(
-                active: _activeSection,
-                onSelected: (section) =>
-                    setState(() => _activeSection = section),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: _BoutiqueBox(
+                child: Column(
+                  children: [
+                    _Notice(text: l10n.boutiqueComingSoonNotice),
+                    const SizedBox(height: 16),
+                    _SectionTabs(
+                      active: _activeSection,
+                      onSelected: (section) =>
+                          setState(() => _activeSection = section),
+                    ),
+                    const SizedBox(height: 16),
+                    _ItemGrid(
+                      items: _boutique.itemsByType(_activeSection),
+                      isOwned: _boutique.isOwned,
+                      onBuy: _requestPurchase,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
-              _ItemGrid(
-                items: _boutique.itemsByType(_activeSection),
-                isOwned: _boutique.isOwned,
-                onBuy: _requestPurchase,
-              ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Mirrors heavy's `.boutique-page` container: a single centered glass panel
+/// holding the notice, tabs and item grid together, instead of leaving them
+/// stacked loose against the background.
+class _BoutiqueBox extends StatelessWidget {
+  const _BoutiqueBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final glassAlphaMult = Theme.of(context).brightness == Brightness.dark
+        ? 1.0
+        : 0.3;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: palette.glassBase.withValues(alpha: 0.78 * glassAlphaMult),
+        border: Border.all(
+          color: palette.glassBorder.withValues(alpha: 0.55),
+          width: 2,
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: child,
     );
   }
 }
@@ -115,18 +151,20 @@ class _SectionTabs extends StatelessWidget {
       BoutiqueItemType.profileAvatar: l10n.boutiqueTabProfileAvatar,
       BoutiqueItemType.nameColor: l10n.boutiqueTabNameColor,
     };
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 10,
-      runSpacing: 10,
+    final entries = labels.entries.toList();
+    return Row(
       children: [
-        for (final entry in labels.entries)
-          _TabButton(
-            buttonKey: ValueKey('boutique-tab-${entry.key.name}'),
-            label: entry.value,
-            isActive: entry.key == active,
-            onPressed: () => onSelected(entry.key),
+        for (final (index, entry) in entries.indexed) ...[
+          if (index > 0) const SizedBox(width: 10),
+          Expanded(
+            child: _TabButton(
+              buttonKey: ValueKey('boutique-tab-${entry.key.name}'),
+              label: entry.value,
+              isActive: entry.key == active,
+              onPressed: () => onSelected(entry.key),
+            ),
           ),
+        ],
       ],
     );
   }
@@ -148,38 +186,28 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final glassAlphaMult = Theme.of(context).brightness == Brightness.dark
-        ? 1.0
-        : 0.3;
-    return Transform.translate(
-      offset: isActive ? const Offset(1.5, 1.5) : Offset.zero,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black,
-              offset: isActive ? const Offset(1.5, 1.5) : const Offset(3, 3),
-            ),
-          ],
-        ),
-        child: ElevatedButton(
-          key: buttonKey,
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isActive
-                ? AppTheme.purple
-                : palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
-            foregroundColor: isActive
-                ? AppTheme.white
-                : palette.onBackgroundMuted,
-            elevation: 0,
-            shape: const RoundedRectangleBorder(
-              side: BorderSide(color: Colors.black, width: 3),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            textStyle: const TextStyle(fontWeight: FontWeight.bold),
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        key: buttonKey,
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isActive
+              ? AppTheme.purple
+              : palette.onBackground.withValues(alpha: 0.08),
+          foregroundColor: isActive ? AppTheme.white : palette.onBackground,
+          elevation: 0,
+          minimumSize: const Size.fromHeight(44),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: AppTheme.midBlue, width: 2),
           ),
-          child: Text(label),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          textStyle: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1),
         ),
       ),
     );
@@ -197,16 +225,41 @@ class _ItemGrid extends StatelessWidget {
   final bool Function(String itemId) isOwned;
   final ValueChanged<BoutiqueItem> onBuy;
 
+  // Mirrors heavy's `repeat(auto-fill, minmax(190px, 1fr))`: as many equal,
+  // flexible columns as fit at >=190px each, instead of fixed-width cards
+  // that leave the row narrower than the tabs above it.
+  static const _minColumnWidth = 190.0;
+  static const _spacing = 16.0;
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 16,
-      runSpacing: 16,
-      children: [
-        for (final item in items)
-          _ItemCard(item: item, owned: isOwned(item.id), onBuy: onBuy),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final rawCount =
+            ((constraints.maxWidth + _spacing) /
+                    (_minColumnWidth + _spacing))
+                .floor();
+        final crossAxisCount = rawCount.clamp(1, items.length.clamp(1, 999));
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            mainAxisSpacing: _spacing,
+            crossAxisSpacing: _spacing,
+            childAspectRatio: 1,
+          ),
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return _ItemCard(
+              item: item,
+              owned: isOwned(item.id),
+              onBuy: onBuy,
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -233,7 +286,6 @@ class _ItemCard extends StatelessWidget {
         ? 1.0
         : 0.3;
     return Container(
-      width: 170,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
@@ -277,30 +329,24 @@ class _ItemCard extends StatelessWidget {
               ),
             )
           else
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                boxShadow: [
-                  BoxShadow(color: Colors.black, offset: Offset(3, 3)),
-                ],
-              ),
-              child: ElevatedButton(
-                key: ValueKey('boutique-price-${item.id}'),
-                onPressed: () => onBuy(item),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.purple,
-                  foregroundColor: AppTheme.white,
-                  elevation: 0,
-                  shape: const RoundedRectangleBorder(
-                    side: BorderSide(color: Colors.black, width: 3),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  textStyle: const TextStyle(fontWeight: FontWeight.bold),
+            ElevatedButton(
+              key: ValueKey('boutique-price-${item.id}'),
+              onPressed: () => onBuy(item),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.purple,
+                foregroundColor: AppTheme.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: AppTheme.purple, width: 2),
                 ),
-                child: Text(l10n.boutiquePriceLabel(item.price)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.bold),
               ),
+              child: Text(l10n.boutiquePriceLabel(item.price)),
             ),
         ],
       ),
@@ -323,11 +369,14 @@ class _Preview extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(color: _ItemCard._gold, width: 3),
-          image: DecorationImage(
-            image: AssetImage(previewAsset),
-            fit: BoxFit.cover,
-          ),
+          boxShadow: [
+            BoxShadow(
+              color: _ItemCard._gold.withValues(alpha: 0.5),
+              blurRadius: 10,
+            ),
+          ],
         ),
+        child: ClipOval(child: Image.asset(previewAsset, fit: BoxFit.cover)),
       );
     }
     return Container(
@@ -337,6 +386,13 @@ class _Preview extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppPalette.of(context).glassBase.withValues(alpha: 0.4),
+        border: Border.all(color: _ItemCard._gold, width: 3),
+        boxShadow: [
+          BoxShadow(
+            color: _ItemCard._gold.withValues(alpha: 0.5),
+            blurRadius: 10,
+          ),
+        ],
       ),
       child: Text(
         'Aa',
