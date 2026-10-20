@@ -109,6 +109,25 @@ void main() {
     expect(state.toastNotifications, isEmpty);
   });
 
+  test('keeps the rejecting username in the change notice', () async {
+    api.snapshot = FriendsSnapshot(
+      friends: const [],
+      incomingRequests: const [],
+      outgoingRequests: [aliceRequest],
+    );
+    await login();
+    api.snapshot = FriendsSnapshot.empty;
+
+    socket.receive(SocketEvents.friendsChanged, {
+      'kind': 'requestRejected',
+      'requestId': aliceRequest.id,
+    });
+    await Future<void>.delayed(Duration.zero);
+
+    expect(state.changeNotice, FriendsChangeKind.requestRejected);
+    expect(state.changeNoticeUsername, 'Alice');
+  });
+
   test('refreshes an offline friend when their presence changes', () async {
     api.snapshot = const FriendsSnapshot(
       friends: [bob],

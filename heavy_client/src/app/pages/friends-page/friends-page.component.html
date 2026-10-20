@@ -2,183 +2,213 @@
 
 <main class="friends-page">
     <nav class="section-tabs" [attr.aria-label]="'friends.navigationLabel' | translate">
-        <button [class.active]="activeSection === 'friends'" [attr.aria-current]="activeSection === 'friends' ? 'page' : null" (click)="selectSection('friends')">
+        <button
+            [class.active]="activeSection === 'friends'"
+            [attr.aria-current]="activeSection === 'friends' ? 'page' : null"
+            (click)="selectSection('friends')"
+        >
             {{ 'friends.tabs.friends' | translate }}
         </button>
-        <button [class.active]="activeSection === 'requests'" [attr.aria-current]="activeSection === 'requests' ? 'page' : null" (click)="selectSection('requests')">
+        <button
+            [class.active]="activeSection === 'requests'"
+            [attr.aria-current]="activeSection === 'requests' ? 'page' : null"
+            (click)="selectSection('requests')"
+        >
             {{ 'friends.tabs.requests' | translate }}
             @if (store.pendingIncomingCount() > 0) {
-            <span class="count-badge" [attr.aria-label]="'friends.pendingCount' | translate: { count: store.pendingIncomingCount() }">
-                {{ store.pendingIncomingCount() }}
-            </span>
+                <span class="count-badge" [attr.aria-label]="'friends.pendingCount' | translate: { count: store.pendingIncomingCount() }">
+                    {{ store.pendingIncomingCount() }}
+                </span>
             }
         </button>
-        <button [class.active]="activeSection === 'search'" [attr.aria-current]="activeSection === 'search' ? 'page' : null" (click)="selectSection('search')">
+        <button
+            [class.active]="activeSection === 'search'"
+            [attr.aria-current]="activeSection === 'search' ? 'page' : null"
+            (click)="selectSection('search')"
+        >
             {{ 'friends.tabs.search' | translate }}
         </button>
     </nav>
 
     @if (store.changeNoticeKey(); as notice) {
-    <div class="message success" role="status">
-        <span>{{ notice | translate }}</span>
-        <button (click)="store.clearMessages()" [attr.aria-label]="'common.close' | translate">×</button>
-    </div>
+        <div class="message success" role="status">
+            <span>{{ notice | translate: store.changeNoticeParams() }}</span>
+            <button (click)="store.clearMessages()" [attr.aria-label]="'common.close' | translate">×</button>
+        </div>
     }
     @if (store.mutationErrorKey(); as error) {
-    <div class="message error" role="alert">
-        <span>{{ error | translate }}</span>
-        <button (click)="store.clearMessages()" [attr.aria-label]="'common.close' | translate">×</button>
-    </div>
+        <div class="message error" role="alert">
+            <span>{{ error | translate }}</span>
+            <button (click)="store.clearMessages()" [attr.aria-label]="'common.close' | translate">×</button>
+        </div>
     }
 
     @if (store.snapshotLoading() && !store.snapshot()) {
-    <p class="state" role="status">{{ 'friends.loading' | translate }}</p>
+        <p class="state" role="status">{{ 'friends.loading' | translate }}</p>
     } @else if (store.snapshotError() && !store.snapshot()) {
-    <div class="state error-state" role="alert">
-        <p>{{ 'friends.loadError' | translate }}</p>
-        <button class="action primary" (click)="store.retrySnapshot()">{{ 'common.retry' | translate }}</button>
-    </div>
+        <div class="state error-state" role="alert">
+            <p>{{ 'friends.loadError' | translate }}</p>
+            <button class="action primary" (click)="store.retrySnapshot()">{{ 'common.retry' | translate }}</button>
+        </div>
     } @else if (store.snapshot(); as snapshot) {
         @if (store.snapshotError()) {
-        <div class="message error" role="alert">
-            <span>{{ 'friends.refreshError' | translate }}</span>
-            <button (click)="store.retrySnapshot()">{{ 'common.retry' | translate }}</button>
-        </div>
+            <div class="message error" role="alert">
+                <span>{{ 'friends.refreshError' | translate }}</span>
+                <button (click)="store.retrySnapshot()">{{ 'common.retry' | translate }}</button>
+            </div>
         }
 
         @if (activeSection === 'friends') {
-        <section aria-labelledby="friends-list-title">
-            <h2 id="friends-list-title">{{ 'friends.friendsHeading' | translate }}</h2>
-            @if (snapshot.friends.length === 0) {
-            <p class="state">{{ 'friends.noFriends' | translate }}</p>
-            } @else {
-            <div class="profile-list">
-                @for (friend of snapshot.friends; track friend.id) {
-                <article class="profile-card">
-                    <img [src]="avatarUrl(friend)" [alt]="'friends.avatarAlt' | translate: { username: friend.username }" />
-                    <div class="profile-details">
-                        <strong>{{ friend.username }}</strong>
-                        <span class="presence" [class.online]="friend.isOnline">
-                            <span class="presence-dot" aria-hidden="true"></span>
-                            {{ (friend.isOnline ? 'friends.online' : 'friends.offline') | translate }}
-                        </span>
+            <section aria-labelledby="friends-list-title">
+                <h2 id="friends-list-title">{{ 'friends.friendsHeading' | translate }}</h2>
+                @if (snapshot.friends.length === 0) {
+                    <p class="state">{{ 'friends.noFriends' | translate }}</p>
+                } @else {
+                    <div class="profile-list">
+                        @for (friend of snapshot.friends; track friend.id) {
+                            <article class="profile-card">
+                                <img [src]="avatarUrl(friend)" [alt]="'friends.avatarAlt' | translate: { username: friend.username }" />
+                                <div class="profile-details">
+                                    <strong>{{ friend.username }}</strong>
+                                    <span class="presence" [class.online]="friend.isOnline">
+                                        <span class="presence-dot" aria-hidden="true"></span>
+                                        {{ (friend.isOnline ? 'friends.online' : 'friends.offline') | translate }}
+                                    </span>
+                                </div>
+                                <button
+                                    class="action danger"
+                                    [disabled]="store.isMutationPending('remove', friend.id)"
+                                    (click)="requestRemoval(friend)"
+                                    [attr.aria-label]="'friends.removeAria' | translate: { username: friend.username }"
+                                >
+                                    {{ (store.isMutationPending('remove', friend.id) ? 'friends.removing' : 'friends.remove') | translate }}
+                                </button>
+                            </article>
+                        }
                     </div>
-                    <button
-                        class="action danger"
-                        [disabled]="store.isMutationPending('remove', friend.id)"
-                        (click)="requestRemoval(friend)"
-                        [attr.aria-label]="'friends.removeAria' | translate: { username: friend.username }"
-                    >
-                        {{ (store.isMutationPending('remove', friend.id) ? 'friends.removing' : 'friends.remove') | translate }}
-                    </button>
-                </article>
                 }
-            </div>
-            }
-        </section>
+            </section>
         } @else if (activeSection === 'requests') {
-        <section aria-labelledby="incoming-title">
-            <h2 id="incoming-title">{{ 'friends.incomingHeading' | translate }}</h2>
-            @if (snapshot.incomingRequests.length === 0) {
-            <p class="state">{{ 'friends.noIncoming' | translate }}</p>
-            } @else {
-            <div class="profile-list">
-                @for (request of snapshot.incomingRequests; track request.id) {
-                <article class="profile-card">
-                    <img [src]="avatarUrl(request.profile)" [alt]="'friends.avatarAlt' | translate: { username: request.profile.username }" />
-                    <div class="profile-details"><strong>{{ request.profile.username }}</strong></div>
-                    <div class="actions">
-                        <button
-                            class="action primary"
-                            [disabled]="store.isMutationPending('accept', request.id) || store.isMutationPending('reject', request.id)"
-                            (click)="store.acceptRequest(request.id)"
-                            [attr.aria-label]="'friends.acceptAria' | translate: { username: request.profile.username }"
-                        >{{ 'friends.accept' | translate }}</button>
-                        <button
-                            class="action secondary"
-                            [disabled]="store.isMutationPending('accept', request.id) || store.isMutationPending('reject', request.id)"
-                            (click)="store.rejectRequest(request.id)"
-                            [attr.aria-label]="'friends.rejectAria' | translate: { username: request.profile.username }"
-                        >{{ 'friends.reject' | translate }}</button>
+            <section aria-labelledby="incoming-title">
+                <h2 id="incoming-title">{{ 'friends.incomingHeading' | translate }}</h2>
+                @if (snapshot.incomingRequests.length === 0) {
+                    <p class="state">{{ 'friends.noIncoming' | translate }}</p>
+                } @else {
+                    <div class="profile-list">
+                        @for (request of snapshot.incomingRequests; track request.id) {
+                            <article class="profile-card">
+                                <img
+                                    [src]="avatarUrl(request.profile)"
+                                    [alt]="'friends.avatarAlt' | translate: { username: request.profile.username }"
+                                />
+                                <div class="profile-details">
+                                    <strong>{{ request.profile.username }}</strong>
+                                </div>
+                                <div class="actions">
+                                    <button
+                                        class="action primary"
+                                        [disabled]="store.isMutationPending('accept', request.id) || store.isMutationPending('reject', request.id)"
+                                        (click)="store.acceptRequest(request.id)"
+                                        [attr.aria-label]="'friends.acceptAria' | translate: { username: request.profile.username }"
+                                    >
+                                        {{ 'friends.accept' | translate }}
+                                    </button>
+                                    <button
+                                        class="action secondary"
+                                        [disabled]="store.isMutationPending('accept', request.id) || store.isMutationPending('reject', request.id)"
+                                        (click)="store.rejectRequest(request.id)"
+                                        [attr.aria-label]="'friends.rejectAria' | translate: { username: request.profile.username }"
+                                    >
+                                        {{ 'friends.reject' | translate }}
+                                    </button>
+                                </div>
+                            </article>
+                        }
                     </div>
-                </article>
                 }
-            </div>
-            }
-        </section>
+            </section>
 
-        <section aria-labelledby="outgoing-title">
-            <h2 id="outgoing-title">{{ 'friends.outgoingHeading' | translate }}</h2>
-            @if (snapshot.outgoingRequests.length === 0) {
-            <p class="state">{{ 'friends.noOutgoing' | translate }}</p>
-            } @else {
-            <div class="profile-list">
-                @for (request of snapshot.outgoingRequests; track request.id) {
-                <article class="profile-card">
-                    <img [src]="avatarUrl(request.profile)" [alt]="'friends.avatarAlt' | translate: { username: request.profile.username }" />
-                    <div class="profile-details"><strong>{{ request.profile.username }}</strong></div>
-                    <span class="pending-label">{{ 'friends.pending' | translate }}</span>
-                </article>
-                }
-            </div>
-            }
-        </section>
-        } @else {
-        <section aria-labelledby="search-title">
-            <h2 id="search-title">{{ 'friends.searchHeading' | translate }}</h2>
-            <label for="friend-search">{{ 'friends.searchLabel' | translate }}</label>
-            <input
-                id="friend-search"
-                type="search"
-                autocomplete="off"
-                [value]="store.searchTerm()"
-                (input)="onSearchInput($event)"
-                [placeholder]="'friends.searchPlaceholder' | translate"
-            />
-            @if (store.searchTerm().trim().length < 2) {
-            <p class="state">{{ 'friends.searchHint' | translate }}</p>
-            } @else if (store.searchLoading()) {
-            <p class="state" role="status">{{ 'friends.searching' | translate }}</p>
-            } @else if (store.searchError()) {
-            <div class="state error-state" role="alert">
-                <p>{{ 'friends.searchError' | translate }}</p>
-                <button class="action primary" (click)="store.activateSearch()">{{ 'common.retry' | translate }}</button>
-            </div>
-            } @else if (store.searchResults().length === 0) {
-            <p class="state">{{ 'friends.noResults' | translate }}</p>
-            } @else {
-            <div class="profile-list search-results">
-                @for (result of store.searchResults(); track result.id) {
-                <article class="profile-card">
-                    <img [src]="avatarUrl(result)" [alt]="'friends.avatarAlt' | translate: { username: result.username }" />
-                    <div class="profile-details">
-                        <strong>{{ result.username }}</strong>
-                        <span class="presence" [class.online]="result.isOnline">
-                            <span class="presence-dot" aria-hidden="true"></span>
-                            {{ (result.isOnline ? 'friends.online' : 'friends.offline') | translate }}
-                        </span>
+            <section aria-labelledby="outgoing-title">
+                <h2 id="outgoing-title">{{ 'friends.outgoingHeading' | translate }}</h2>
+                @if (snapshot.outgoingRequests.length === 0) {
+                    <p class="state">{{ 'friends.noOutgoing' | translate }}</p>
+                } @else {
+                    <div class="profile-list">
+                        @for (request of snapshot.outgoingRequests; track request.id) {
+                            <article class="profile-card">
+                                <img
+                                    [src]="avatarUrl(request.profile)"
+                                    [alt]="'friends.avatarAlt' | translate: { username: request.profile.username }"
+                                />
+                                <div class="profile-details">
+                                    <strong>{{ request.profile.username }}</strong>
+                                </div>
+                                <span class="pending-label">{{ 'friends.pending' | translate }}</span>
+                            </article>
+                        }
                     </div>
-                    @if (result.pendingRelationship === 'incoming') {
-                    <button class="action secondary" (click)="selectSection('requests')">{{ 'friends.respondInRequests' | translate }}</button>
-                    } @else if (result.pendingRelationship === 'outgoing') {
-                    <span class="pending-label">{{ 'friends.pending' | translate }}</span>
-                    } @else {
-                    <button
-                        class="action primary"
-                        [disabled]="store.isMutationPending('send', result.id)"
-                        (click)="store.sendRequest(result.id)"
-                        [attr.aria-label]="'friends.addAria' | translate: { username: result.username }"
-                    >{{ (store.isMutationPending('send', result.id) ? 'friends.sending' : 'friends.add') | translate }}</button>
-                    }
-                </article>
                 }
-            </div>
-            }
-        </section>
+            </section>
+        } @else {
+            <section aria-labelledby="search-title">
+                <h2 id="search-title">{{ 'friends.searchHeading' | translate }}</h2>
+                <label for="friend-search">{{ 'friends.searchLabel' | translate }}</label>
+                <input
+                    id="friend-search"
+                    type="search"
+                    autocomplete="off"
+                    [value]="store.searchTerm()"
+                    (input)="onSearchInput($event)"
+                    [placeholder]="'friends.searchPlaceholder' | translate"
+                />
+                @if (store.searchTerm().trim().length < 2) {
+                    <p class="state">{{ 'friends.searchHint' | translate }}</p>
+                } @else if (store.searchLoading()) {
+                    <p class="state" role="status">{{ 'friends.searching' | translate }}</p>
+                } @else if (store.searchError()) {
+                    <div class="state error-state" role="alert">
+                        <p>{{ 'friends.searchError' | translate }}</p>
+                        <button class="action primary" (click)="store.activateSearch()">{{ 'common.retry' | translate }}</button>
+                    </div>
+                } @else if (store.searchResults().length === 0) {
+                    <p class="state">{{ 'friends.noResults' | translate }}</p>
+                } @else {
+                    <div class="profile-list search-results">
+                        @for (result of store.searchResults(); track result.id) {
+                            <article class="profile-card">
+                                <img [src]="avatarUrl(result)" [alt]="'friends.avatarAlt' | translate: { username: result.username }" />
+                                <div class="profile-details">
+                                    <strong>{{ result.username }}</strong>
+                                    <span class="presence" [class.online]="result.isOnline">
+                                        <span class="presence-dot" aria-hidden="true"></span>
+                                        {{ (result.isOnline ? 'friends.online' : 'friends.offline') | translate }}
+                                    </span>
+                                </div>
+                                @if (result.pendingRelationship === 'incoming') {
+                                    <button class="action secondary" (click)="selectSection('requests')">
+                                        {{ 'friends.respondInRequests' | translate }}
+                                    </button>
+                                } @else if (result.pendingRelationship === 'outgoing') {
+                                    <span class="pending-label">{{ 'friends.pending' | translate }}</span>
+                                } @else {
+                                    <button
+                                        class="action primary"
+                                        [disabled]="store.isMutationPending('send', result.id)"
+                                        (click)="store.sendRequest(result.id)"
+                                        [attr.aria-label]="'friends.addAria' | translate: { username: result.username }"
+                                    >
+                                        {{ (store.isMutationPending('send', result.id) ? 'friends.sending' : 'friends.add') | translate }}
+                                    </button>
+                                }
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
         }
     }
 </main>
 
 @if (friendToRemove) {
-<app-destructive-dialog message="friends.confirmRemove" (okClicked)="confirmRemoval()" (cancelClicked)="cancelRemoval()"></app-destructive-dialog>
+    <app-destructive-dialog message="friends.confirmRemove" (okClicked)="confirmRemoval()" (cancelClicked)="cancelRemoval()"></app-destructive-dialog>
 }

@@ -73,7 +73,9 @@ export class FriendshipsService {
         const result = await this.repository.rejectRequest(userId, requestId);
         if (result.kind === 'notFound') throw new NotFoundException('Cette demande d’amitié est introuvable ou a déjà été traitée');
 
-        this.notifyBoth(userId, result.requesterId, 'requestRejected');
+        const payload = { kind: 'requestRejected', requestId } satisfies FriendsChangedPayload;
+        this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, payload);
+        this.presence.emitToUser(result.requesterId, FRIENDS_CHANGED_EVENT, payload);
     }
 
     async removeFriend(userId: string, friendId: string): Promise<void> {
@@ -97,12 +99,12 @@ export class FriendshipsService {
         }
     }
 
-    private notifyBoth(userIdA: string, userIdB: string, kind: Exclude<FriendsChangeKind, 'requestReceived'>): void {
+    private notifyBoth(userIdA: string, userIdB: string, kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected'>): void {
         this.notify(userIdA, kind);
         this.notify(userIdB, kind);
     }
 
-    private notify(userId: string, kind: Exclude<FriendsChangeKind, 'requestReceived'>): void {
+    private notify(userId: string, kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected'>): void {
         const payload: FriendsChangedPayload = { kind };
         this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, payload);
     }

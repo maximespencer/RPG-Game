@@ -39,6 +39,7 @@ class FriendsState extends ChangeNotifier {
   bool snapshotError = false;
   FriendsErrorCode? mutationError;
   FriendsChangeKind? changeNotice;
+  String? changeNoticeUsername;
   List<FriendsToastNotification> toastNotifications = const [];
 
   String searchTerm = '';
@@ -155,6 +156,7 @@ class FriendsState extends ChangeNotifier {
   void clearMessages() {
     mutationError = null;
     changeNotice = null;
+    changeNoticeUsername = null;
     _notify();
   }
 
@@ -184,6 +186,13 @@ class FriendsState extends ChangeNotifier {
       final payload = _parseChange(data);
       if (payload != null && generation == _generation) {
         changeNotice = payload.$1;
+        changeNoticeUsername = payload.$1 == FriendsChangeKind.requestRejected
+            ? snapshot?.outgoingRequests
+                  .where((request) => request.id == payload.$2)
+                  .firstOrNull
+                  ?.profile
+                  .username
+            : null;
         _notify();
         unawaited(_handleFriendsChanged(payload.$1, payload.$2, generation));
       }
@@ -240,7 +249,9 @@ class FriendsState extends ChangeNotifier {
     };
     if (kind == null) return null;
     final requestId = map['requestId'];
-    if (kind == FriendsChangeKind.requestReceived && requestId is! String) {
+    if ((kind == FriendsChangeKind.requestReceived ||
+            kind == FriendsChangeKind.requestRejected) &&
+        requestId is! String) {
       return null;
     }
     return (kind, requestId as String?);
@@ -355,6 +366,7 @@ class FriendsState extends ChangeNotifier {
     snapshotError = false;
     mutationError = null;
     changeNotice = null;
+    changeNoticeUsername = null;
     toastNotifications = const [];
     searchTerm = '';
     searchResults = const [];

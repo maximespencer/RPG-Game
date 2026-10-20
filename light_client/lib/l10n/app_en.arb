@@ -142,6 +142,10 @@
   "friendsNoticeRequestReceived": "You received a new friend request.",
   "friendsNoticeRequestAccepted": "A friend request was accepted.",
   "friendsNoticeRequestRejected": "A friend request was rejected.",
+  "friendsNoticeRequestRejectedBy": "{username} rejected your friend request.",
+  "@friendsNoticeRequestRejectedBy": {
+    "placeholders": { "username": {"type": "String"} }
+  },
   "friendsNoticeFriendRemoved": "A friendship was removed.",
   "friendRequestToast": "{username} sent you a friend request.",
   "friendOnlineToast": "{username} is now online.",

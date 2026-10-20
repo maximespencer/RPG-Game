@@ -292,4 +292,33 @@ void main() {
 
     expect(find.text('Bob est maintenant en ligne.'), findsOneWidget);
   });
+
+  testWidgets('names the user who rejected an outgoing request', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      FriendsSnapshot(
+        friends: const [],
+        incomingRequests: const [],
+        outgoingRequests: [aliceRequest],
+      ),
+    );
+    expect(friends.snapshot!.outgoingRequests.single.profile.username, 'Alice');
+    await tester.tap(find.byKey(const ValueKey('friends-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    api.snapshot = FriendsSnapshot.empty;
+
+    socket.receive(SocketEvents.friendsChanged, {
+      'kind': 'requestRejected',
+      'requestId': aliceRequest.id,
+    });
+    await tester.pump();
+    await tester.pump();
+
+    expect(friends.changeNotice, FriendsChangeKind.requestRejected);
+    expect(friends.changeNoticeUsername, 'Alice');
+    expect(find.text('Alice a refusé votre demande d’amitié.'), findsOneWidget);
+  });
 }

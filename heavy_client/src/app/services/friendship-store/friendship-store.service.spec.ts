@@ -137,6 +137,24 @@ describe('FriendshipStoreService', () => {
         expect(store.toastNotifications()).toEqual([jasmine.objectContaining({ kind: 'friendOnline', username: 'Alice' })]);
     }));
 
+    it('includes the rejecting username in the change notice parameters', fakeAsync(() => {
+        const outgoingRequest = {
+            id: 'request-1',
+            profile: { id: 'alice-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true },
+            createdAt: '2026-10-18T15:00:00Z',
+        };
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, outgoingRequests: [outgoingRequest] }));
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.and.returnValue(of(emptySnapshot));
+
+        friendshipChanges$.next({ kind: 'requestRejected', requestId: outgoingRequest.id });
+        tick();
+
+        expect(store.changeNoticeKey()).toBe('friends.notices.requestRejectedBy');
+        expect(store.changeNoticeParams()).toEqual({ username: 'Alice' });
+    }));
+
     it('queues the requester username from an incoming request event until dismissed', fakeAsync(() => {
         const incomingRequest = {
             id: 'request-1',

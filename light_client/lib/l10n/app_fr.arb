@@ -160,6 +160,10 @@
   "friendsNoticeRequestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
   "friendsNoticeRequestAccepted": "Une demande d’amitié a été acceptée.",
   "friendsNoticeRequestRejected": "Une demande d’amitié a été refusée.",
+  "friendsNoticeRequestRejectedBy": "{username} a refusé votre demande d’amitié.",
+  "@friendsNoticeRequestRejectedBy": {
+    "placeholders": { "username": {"type": "String"} }
+  },
   "friendsNoticeFriendRemoved": "Une amitié a été retirée.",
   "friendRequestToast": "{username} vous a envoyé une demande d’amitié.",
   "@friendRequestToast": {

@@ -116,8 +116,8 @@ describe('FriendshipsService', () => {
 
         await expect(service.rejectRequest(USER_ID, REQUEST_ID)).resolves.toBeUndefined();
         expect(presence.emitToUser.mock.calls).toEqual([
-            [USER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestRejected' }],
-            [OTHER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestRejected' }],
+            [USER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestRejected', requestId: REQUEST_ID }],
+            [OTHER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestRejected', requestId: REQUEST_ID }],
         ]);
     });
 

@@ -121,7 +121,11 @@ class _FriendsPageState extends State<FriendsPage> {
                   ),
                   if (store.changeNotice != null)
                     _StatusMessage(
-                      message: _noticeText(l10n, store.changeNotice!),
+                      message: _noticeText(
+                        l10n,
+                        store.changeNotice!,
+                        store.changeNoticeUsername,
+                      ),
                       error: false,
                       onClose: store.clearMessages,
                     ),
@@ -212,13 +216,19 @@ class _FriendsPageState extends State<FriendsPage> {
     );
   }
 
-  String _noticeText(AppLocalizations l10n, FriendsChangeKind kind) =>
-      switch (kind) {
-        FriendsChangeKind.requestReceived => l10n.friendsNoticeRequestReceived,
-        FriendsChangeKind.requestAccepted => l10n.friendsNoticeRequestAccepted,
-        FriendsChangeKind.requestRejected => l10n.friendsNoticeRequestRejected,
-        FriendsChangeKind.friendRemoved => l10n.friendsNoticeFriendRemoved,
-      };
+  String _noticeText(
+    AppLocalizations l10n,
+    FriendsChangeKind kind,
+    String? username,
+  ) => switch (kind) {
+    FriendsChangeKind.requestReceived => l10n.friendsNoticeRequestReceived,
+    FriendsChangeKind.requestAccepted => l10n.friendsNoticeRequestAccepted,
+    FriendsChangeKind.requestRejected =>
+      username == null
+          ? l10n.friendsNoticeRequestRejected
+          : l10n.friendsNoticeRequestRejectedBy(username),
+    FriendsChangeKind.friendRemoved => l10n.friendsNoticeFriendRemoved,
+  };
 
   String _errorText(AppLocalizations l10n, FriendsErrorCode code) =>
       switch (code) {

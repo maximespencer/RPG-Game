@@ -30,6 +30,7 @@ export class FriendshipStoreService {
     readonly pendingIncomingCount = computed(() => this.snapshot()?.incomingRequests.length ?? 0);
     readonly mutationErrorKey = signal<string | null>(null);
     readonly changeNoticeKey = signal<string | null>(null);
+    readonly changeNoticeParams = signal<Record<string, string>>({});
     readonly toastNotifications = signal<readonly FriendsToastNotification[]>([]);
 
     readonly searchTerm = signal('');
@@ -152,6 +153,7 @@ export class FriendshipStoreService {
     clearMessages(): void {
         this.mutationErrorKey.set(null);
         this.changeNoticeKey.set(null);
+        this.changeNoticeParams.set({});
     }
 
     dismissToastNotification(id: string): void {
@@ -165,7 +167,14 @@ export class FriendshipStoreService {
         this.lifecycleSubscription.add(
             this.socket.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).subscribe((payload) => {
                 if (generation !== this.lifecycleGeneration) return;
-                if (payload.kind !== 'presenceChanged') this.changeNoticeKey.set(this.noticeKey(payload.kind));
+                if (payload.kind !== 'presenceChanged') {
+                    const rejectedUsername =
+                        payload.kind === 'requestRejected'
+                            ? this.snapshot()?.outgoingRequests.find((request) => request.id === payload.requestId)?.profile.username
+                            : undefined;
+                    this.changeNoticeKey.set(rejectedUsername ? 'friends.notices.requestRejectedBy' : this.noticeKey(payload.kind));
+                    this.changeNoticeParams.set(rejectedUsername ? { username: rejectedUsername } : {});
+                }
                 void this.handleFriendsChanged(payload, generation);
             }),
         );
@@ -190,6 +199,7 @@ export class FriendshipStoreService {
         this.mutationKeys.set(new Set());
         this.mutationErrorKey.set(null);
         this.changeNoticeKey.set(null);
+        this.changeNoticeParams.set({});
         this.toastNotifications.set([]);
         this.searchTerm.set('');
         this.searchResults.set([]);

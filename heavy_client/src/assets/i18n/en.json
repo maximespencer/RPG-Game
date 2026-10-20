@@ -85,6 +85,7 @@
             "requestReceived": "You received a new friend request.",
             "requestAccepted": "A friend request was accepted.",
             "requestRejected": "A friend request was rejected.",
+            "requestRejectedBy": "{{username}} rejected your friend request.",
             "friendRemoved": "A friendship was removed."
         },
         "notifications": {

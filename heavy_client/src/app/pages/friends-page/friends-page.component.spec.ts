@@ -26,6 +26,7 @@ describe('FriendsPageComponent', () => {
         pendingIncomingCount: ReturnType<typeof signal<number>>;
         mutationErrorKey: ReturnType<typeof signal<string | null>>;
         changeNoticeKey: ReturnType<typeof signal<string | null>>;
+        changeNoticeParams: ReturnType<typeof signal<Record<string, string>>>;
         searchTerm: ReturnType<typeof signal<string>>;
         searchResults: ReturnType<typeof signal<never[]>>;
         searchLoading: ReturnType<typeof signal<boolean>>;
@@ -50,6 +51,7 @@ describe('FriendsPageComponent', () => {
             pendingIncomingCount: signal(1),
             mutationErrorKey: signal(null),
             changeNoticeKey: signal(null),
+            changeNoticeParams: signal({}),
             searchTerm: signal(''),
             searchResults: signal([]),
             searchLoading: signal(false),
@@ -123,8 +125,6 @@ describe('FriendsPageComponent', () => {
     });
 
     it('uses the public storage URL for a custom avatar', () => {
-        expect(component.avatarUrl({ ...friend, customAvatarPath: 'friend-1/avatar.webp' })).toBe(
-            'https://avatars.test/friend-1/avatar.webp',
-        );
+        expect(component.avatarUrl({ ...friend, customAvatarPath: 'friend-1/avatar.webp' })).toBe('https://avatars.test/friend-1/avatar.webp');
     });
 });
