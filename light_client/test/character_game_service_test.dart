@@ -77,9 +77,9 @@ void main() {
         join,
         throwsA(
           isA<GameRequestException>().having(
-            (e) => e.message,
-            'message',
-            'Cet avatar a déjà été choisi.',
+            (e) => e.code,
+            'code',
+            GameRequestErrorCode.avatarTaken,
           ),
         ),
       );
@@ -96,9 +96,9 @@ void main() {
       join,
       throwsA(
         isA<GameRequestException>().having(
-          (e) => e.message,
-          'message',
-          'La partie est verrouillée.',
+          (e) => e.code,
+          'code',
+          GameRequestErrorCode.locked,
         ),
       ),
     );
@@ -148,19 +148,19 @@ void main() {
 
   group('form events, as the heavy character form hears them', () {
     test('an organizer departure is reported', () async {
-      final departures = <String>[];
-      service.organizerDepartures.listen(departures.add);
+      var departures = 0;
+      service.organizerDepartures.listen((_) => departures++);
       await service.watch();
 
       socket.receive('organizerLeft', 'L’organisateur a quitté la salle.');
       await Future<void>.delayed(Duration.zero);
 
-      expect(departures, ['L’organisateur a quitté la salle.']);
+      expect(departures, 1);
     });
 
-    test('a lock is reported with its message, plain or wrapped', () async {
-      final locks = <String>[];
-      service.gameLocks.listen(locks.add);
+    test('a lock is reported for plain or wrapped payloads', () async {
+      var locks = 0;
+      service.gameLocks.listen((_) => locks++);
       await service.watch();
 
       socket.receive('gameInaccessible', 'La partie est verrouillée.');
@@ -170,7 +170,7 @@ void main() {
       });
       await Future<void>.delayed(Duration.zero);
 
-      expect(locks, ['La partie est verrouillée.', 'La partie a commencé.']);
+      expect(locks, 2);
     });
 
     test('an unlock is reported', () async {

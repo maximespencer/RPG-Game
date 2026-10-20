@@ -7,7 +7,6 @@ import { GameStateFacadeService } from '@app/services/game-state-facade/game-sta
 import { TileService } from '@app/services/tile-service/tile.service';
 import { DIRECTIONS } from '@common/constants/directions.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
-import { MoveType } from '@common/enums/move-type.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
@@ -17,7 +16,6 @@ import { mockPlayers } from '@common/mocks/player-mocks';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { gameTile } from 'src/test-utils/tile-no-item-generator.function.test-utils';
 import { GameOpsHandlerService } from './game-ops-handler.service';
-import { GameType } from '@common/enums/game-type.enum';
 
 describe('GameOpsHandlerService', () => {
   let service: GameOpsHandlerService;
@@ -45,15 +43,14 @@ describe('GameOpsHandlerService', () => {
     ]);
 
     mockPlayerMovesService = jasmine.createSpyObj('PlayerMovesService', [
-      'handlePlayerMove',
+      'requestMove',
       'handleJump',
-      'findAllAccessibleTiles',
-      'isTileAccessible',
+      'getAuthoritativeAccessibleTiles',
     ]);
 
     mockActionService = jasmine.createSpyObj('ActionService', [
       'hasHandledActionRequest',
-      'hasActionableNeighbor',
+      'hasAvailableInteraction',
     ]);
 
     tileServiceSpy = jasmine.createSpyObj('TileService', [
@@ -107,21 +104,13 @@ describe('GameOpsHandlerService', () => {
         configurable: true
       });
 
-      service.handleMove(direction, accessibleTiles, MoveType.ArrowMove);
+      service.handleMove(direction, accessibleTiles);
 
-      expect(mockPlayerMovesService.handlePlayerMove).not.toHaveBeenCalled();
+      expect(mockPlayerMovesService.requestMove).not.toHaveBeenCalled();
     });
 
     it('should handle a valid move request', () => {
       mockBoard.tiles = [tileMoon1, tileMoon2] as GameTile[];
-      const context = {
-        currPosition: playerPosition,
-        direction,
-        accessibleTiles,
-        roomId: '123',
-        tiles: mockBoard.tiles,
-        moveType: MoveType.ArrowMove,
-      };
       Object.defineProperty(mockGameState, 'currentBoard', {
         get: () => mockBoard,
         configurable: true
@@ -129,9 +118,9 @@ describe('GameOpsHandlerService', () => {
 
       accessibleTiles.push(tileMoon1);
 
-      service.handleMove(direction, accessibleTiles, MoveType.ArrowMove);
+      service.handleMove(direction, accessibleTiles);
 
-      expect(mockPlayerMovesService.handlePlayerMove).toHaveBeenCalledWith(context);
+      expect(mockPlayerMovesService.requestMove).toHaveBeenCalledWith('123', direction);
     });
 
     it('should not handle move if player position is undefined', () => {
@@ -141,15 +130,15 @@ describe('GameOpsHandlerService', () => {
         configurable: true
       });
 
-      service.handleMove(direction, accessibleTiles, MoveType.ArrowMove);
+      service.handleMove(direction, accessibleTiles);
 
-      expect(mockPlayerMovesService.handlePlayerMove).not.toHaveBeenCalled();
+      expect(mockPlayerMovesService.requestMove).not.toHaveBeenCalled();
     });
 
     it('should not handle move if accessibleTiles is empty', () => {
-      service.handleMove(direction, [], MoveType.ArrowMove);
+      service.handleMove(direction, []);
 
-      expect(mockPlayerMovesService.handlePlayerMove).not.toHaveBeenCalled();
+      expect(mockPlayerMovesService.requestMove).not.toHaveBeenCalled();
     });
   });
 
@@ -234,18 +223,13 @@ describe('GameOpsHandlerService', () => {
       });
     });
 
-    it('should call findAllAccessibleTiles and return tiles when my turn and player position', () => {
+    it('should return the server-confirmed accessible tiles', () => {
       accessibleTiles.push(tileMoon1);
-      mockPlayerMovesService.findAllAccessibleTiles.and.returnValue(accessibleTiles);
+      mockPlayerMovesService.getAuthoritativeAccessibleTiles.and.returnValue(accessibleTiles);
 
       const result = service.getAccessibleTiles();
 
-      expect(mockPlayerMovesService.findAllAccessibleTiles).toHaveBeenCalledWith(
-        nMoves + SPACESHIP_BONUS,
-        mockBoard,
-        playerPosition,
-        MoveType.ArrowMove
-      );
+      expect(mockPlayerMovesService.getAuthoritativeAccessibleTiles).toHaveBeenCalledWith(mockBoard);
       expect(result).toEqual(accessibleTiles);
     });
 
@@ -257,7 +241,7 @@ describe('GameOpsHandlerService', () => {
 
       const result = service.getAccessibleTiles();
 
-      expect(mockPlayerMovesService.findAllAccessibleTiles).not.toHaveBeenCalled();
+      expect(mockPlayerMovesService.getAuthoritativeAccessibleTiles).not.toHaveBeenCalled();
       expect(result).toEqual([]);
     });
 
@@ -269,7 +253,7 @@ describe('GameOpsHandlerService', () => {
 
       const result = service.getAccessibleTiles();
 
-      expect(mockPlayerMovesService.findAllAccessibleTiles).not.toHaveBeenCalled();
+      expect(mockPlayerMovesService.getAuthoritativeAccessibleTiles).not.toHaveBeenCalled();
       expect(result).toEqual([]);
     });
   });
@@ -277,31 +261,16 @@ describe('GameOpsHandlerService', () => {
   describe('isTileAccessible', () => {
     it('should return true if tile is accessible', () => {
       accessibleTiles.push(tileMoon1);
-      mockPlayerMovesService.isTileAccessible.and.returnValue(true);
-
-      const result = service.isTileAccessible(tileMoon1, accessibleTiles);
-
-      expect(mockPlayerMovesService.isTileAccessible).toHaveBeenCalledWith(
-        accessibleTiles,
-        tileMoon1.position
-      );
-      expect(result).toBeTrue();
+      expect(service.isTileAccessible(tileMoon1, accessibleTiles)).toBeTrue();
     });
 
     it('should return false if tile is not accessible', () => {
       accessibleTiles.push(tileMoon2);
-      mockPlayerMovesService.isTileAccessible.and.returnValue(false);
-
-      const result = service.isTileAccessible(tileMoon1, accessibleTiles);
-
-      expect(result).toBeFalse();
+      expect(service.isTileAccessible(tileMoon1, accessibleTiles)).toBeFalse();
     });
 
     it('should return false if accessible tiles list is empty', () => {
-      const result = service.isTileAccessible(tileMoon1, []);
-
-      expect(mockPlayerMovesService.isTileAccessible).not.toHaveBeenCalled();
-      expect(result).toBeFalse();
+      expect(service.isTileAccessible(tileMoon1, [])).toBeFalse();
     });
   });
 
@@ -335,12 +304,13 @@ describe('GameOpsHandlerService', () => {
       });
     });
 
-    it('should handle action on tile and decrease action if action completed', () => {
+    it('should wait for the authoritative server result after sending an action', () => {
       mockActionService.hasHandledActionRequest.and.returnValue(true);
 
       service.handleActionOnTile(tileMoon1);
-      expect(mockGameState.decreaseAction).toHaveBeenCalled();
-      expect(mockGameState.setActionMode).toHaveBeenCalledWith(false);
+      expect(mockActionService.hasHandledActionRequest).toHaveBeenCalled();
+      expect(mockGameState.decreaseAction).not.toHaveBeenCalled();
+      expect(mockGameState.setActionMode).not.toHaveBeenCalled();
     });
 
     it('should not decrease action if action is not completed', () => {
@@ -419,8 +389,6 @@ describe('GameOpsHandlerService', () => {
   });
 
   describe('isActionPossible', () => {
-    const playerPosition: Vec2 = { x: 0, y: 0 };
-
     beforeEach(() => {
       Object.defineProperty(mockGameState, 'isMyTurn', {
         get: () => true,
@@ -430,47 +398,15 @@ describe('GameOpsHandlerService', () => {
         get: () => 1,
         configurable: true
       });
-      Object.defineProperty(mockGameState, 'currentPlayer', {
-        get: () => ({ ...mockPlayer1, position: playerPosition }),
-        configurable: true
-      });
-      Object.defineProperty(mockGameState, 'currentBoard', {
-        get: () => mockBoard,
-        configurable: true
-      });
     });
 
-    it('should return true if hasShuttleAction is true', () => {
-      const position = { x: 0, y: 0 };
-      
-      Object.defineProperty(mockGameState, 'currentPlayer', {
-        get: () => ({ ...mockPlayer1, position }),
-        configurable: true
-      });
-      Object.defineProperty(mockGameState, 'isMyTurn', {
-        get: () => true,
-        configurable: true
-      });
-      Object.defineProperty(mockGameState, 'nActionsRemaining', {
-        get: () => 1,
-        configurable: true
-      });
-      Object.defineProperty(mockGameState, 'currentBoard', {
-        get: () => mockBoard,
-        configurable: true
-      });
-    
-      tileServiceSpy.findNeighboringTiles.and.returnValue([]);
-      mockGameState.isOnSpaceShip.and.returnValue(false);
-    
-      mockActionService.hasActionableNeighbor.and.returnValue(true);
-    
+    it('should use the server-confirmed interaction availability', () => {
+      mockActionService.hasAvailableInteraction.and.returnValue(true);
       expect(service.isActionPossible()).toBeTrue();
     });
 
-    it('should return false if hasActionableNeighbor is false', () => {
-      mockActionService.hasActionableNeighbor.and.returnValue(false);
-
+    it('should return false when the server reports no interaction', () => {
+      mockActionService.hasAvailableInteraction.and.returnValue(false);
       expect(service.isActionPossible()).toBeFalse();
     });
 
@@ -481,7 +417,7 @@ describe('GameOpsHandlerService', () => {
       });
 
       expect(service.isActionPossible()).toBeFalse();
-      expect(mockActionService.hasActionableNeighbor).not.toHaveBeenCalled();
+      expect(mockActionService.hasAvailableInteraction).not.toHaveBeenCalled();
     });
 
     it('should return false if no actions remaining', () => {
@@ -491,39 +427,7 @@ describe('GameOpsHandlerService', () => {
       });
 
       expect(service.isActionPossible()).toBeFalse();
-      expect(mockActionService.hasActionableNeighbor).not.toHaveBeenCalled();
-    });
-
-    it('should return false if current player position is undefined', () => {
-      Object.defineProperty(mockGameState, 'currentPlayer', {
-        get: () => ({ ...mockPlayer1, position: undefined }),
-        configurable: true
-      });
-
-      expect(service.isActionPossible()).toBeFalse();
-      expect(mockActionService.hasActionableNeighbor).not.toHaveBeenCalled();
-    });
-
-    it('should return hasCtfAction result when game mode is CTF', () => {
-      const neighbors: GameTile[] = [
-        { type: TileType.Moon, player: undefined } as GameTile
-      ];
-    
-      Object.defineProperty(mockGameState, 'gameMode', {
-        get: () => GameType.Ctf,
-        configurable: true
-      });
-    
-      tileServiceSpy.findNeighboringTiles.and.returnValue(neighbors);
-    
-      mockActionService.hasActionableNeighbor.and.returnValue(false);
-    
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Needed to spy private hasCtfAction
-      spyOn(service as any, 'hasCtfAction').and.returnValue(true);
-    
-      const result = service.isActionPossible();
-    
-      expect(result).toBeTrue();
+      expect(mockActionService.hasAvailableInteraction).not.toHaveBeenCalled();
     });
   });
 
@@ -549,140 +453,6 @@ describe('GameOpsHandlerService', () => {
 
   });
 
-  describe('canInteractWithPlayer (private)', () => {
-    let callCanInteract: (player: Player) => boolean;
-
-    beforeEach(() => {
-      callCanInteract = (service as unknown as {
-        canInteractWithPlayer: (player: Player) => boolean;
-      }).canInteractWithPlayer.bind(service);
-
-      Object.defineProperty(mockGameState, 'teams', {
-        value: [
-          {
-            name: 'A',
-            members: [
-              { character: { characterName: 'Alice' } },
-              { character: { characterName: 'Bob' } }
-            ]
-          },
-          {
-            name: 'B',
-            members: [
-              { character: { characterName: 'Charlie' } },
-              { character: { characterName: 'David' } }
-            ]
-          }
-        ]
-      });
-    });
-
-    it('should return false if currentPlayer is null', () => {
-      Object.defineProperty(mockGameState, 'currentPlayer', { value: null });
-
-      const result = callCanInteract({
-        character: { characterName: 'Bob' },
-        hasFlag: false
-      } as Player);
-
-      expect(result).toBeFalse();
-    });
-
-    it('should return true if players are from different teams', () => {
-      Object.defineProperty(mockGameState, 'currentPlayer', {
-        value: { character: { characterName: 'Alice' }, hasFlag: false }
-      });
-
-      const result = callCanInteract({
-        character: { characterName: 'Charlie' },
-        hasFlag: false
-      } as Player);
-
-      expect(result).toBeTrue();
-    });
-
-    it('should return true if same team but one has flag', () => {
-      Object.defineProperty(mockGameState, 'currentPlayer', {
-        value: { character: { characterName: 'Alice' }, hasFlag: true }
-      });
-
-      const result = callCanInteract({
-        character: { characterName: 'Bob' },
-        hasFlag: false
-      } as Player);
-
-      expect(result).toBeTrue();
-    });
-
-    it('should return false if same team and no one has flag', () => {
-      Object.defineProperty(mockGameState, 'currentPlayer', {
-        value: { character: { characterName: 'Alice' }, hasFlag: false }
-      });
-
-      const result = callCanInteract({
-        character: { characterName: 'Bob' },
-        hasFlag: false
-      } as Player);
-
-      expect(result).toBeFalse();
-    });
-  });
-
-  describe('hasCtfAction (private)', () => {
-    let callHasCtfAction: (tiles: GameTile[]) => boolean;
-
-    beforeEach(() => {
-
-      callHasCtfAction = (service as unknown as {
-        hasCtfAction: (tiles: GameTile[]) => boolean;
-      }).hasCtfAction.bind(service);
-    });
-
-    it('should return true if one tile is a door tile', () => {
-      tileServiceSpy.isDoorTile.and.returnValue(true);
-
-      const tiles = [
-        { type: 'Moon', player: null } as unknown as GameTile
-      ];
-
-      const result = callHasCtfAction(tiles);
-
-      expect(result).toBeTrue();
-    });
-
-    it('should return true if canInteractWithPlayer returns true', () => {
-      tileServiceSpy.isDoorTile.and.returnValue(false);
-
-      spyOn(service as unknown as {
-        canInteractWithPlayer: (player: Player) => boolean;
-      }, 'canInteractWithPlayer').and.returnValue(true);
-
-
-      const tiles = [
-        { type: 'Moon', player: { character: { characterName: 'Bob' } } } as GameTile
-      ];
-
-      const result = callHasCtfAction(tiles);
-
-      expect(result).toBeTrue();
-    });
-
-    it('should return false if no interaction or door is found', () => {
-      tileServiceSpy.isDoorTile.and.returnValue(false);
-      spyOn(service as unknown as {
-        canInteractWithPlayer: (player: Player) => boolean;
-      }, 'canInteractWithPlayer').and.returnValue(false);
-
-      const tiles = [
-        { type: 'Moon', player: null } as unknown as GameTile
-      ];
-
-      const result = callHasCtfAction(tiles);
-
-      expect(result).toBeFalse();
-    });
-  });
-
   it('should set isSanctuaryAction to false if clearSanctuaryAction is called', () => {
     mockActionService.isSanctuaryAction = true;
     service.clearSanctuaryAction();
@@ -691,7 +461,7 @@ describe('GameOpsHandlerService', () => {
 
   });
 
-  it('should set isSanctuaryAction to true when tile is a sanctuary', () => {
+  it('should not decide sanctuary state locally before the server response', () => {
     const sanctuaryTile = { items: {}, type: TileType.Moon } as GameTile;
 
     tileServiceSpy.hasSanctuary.and.returnValue(true);
@@ -703,30 +473,19 @@ describe('GameOpsHandlerService', () => {
     Object.defineProperty(mockGameState, 'roomId', { get: () => '123' });
     Object.defineProperty(mockGameState, 'currentBoard', { get: () => mockBoard });
 
+    const previousSanctuaryState = service.isSanctuaryAction;
     service.handleActionOnTile(sanctuaryTile);
 
-    expect(service.isSanctuaryAction).toBeTrue();
+    expect(service.isSanctuaryAction).toBe(previousSanctuaryState);
   });
 
-  it('should use MoveType.Riding when player is on a spaceship', () => {
-    const position: Vec2 = { x: 0, y: 0 };
-  
+  it('should always use the accessible tiles confirmed by the server', () => {
     Object.defineProperty(mockGameState, 'isMyTurn', { get: () => true });
-    Object.defineProperty(mockGameState, 'currentPlayer', { get: () => ({ ...mockPlayer1, position }) });
+    Object.defineProperty(mockGameState, 'currentPlayer', { get: () => ({ ...mockPlayer1, position: { x: 0, y: 0 } }) });
     Object.defineProperty(mockGameState, 'currentBoard', { get: () => mockBoard });
-    Object.defineProperty(mockGameState, 'movesRemaining', { get: () => 1 });
-    Object.defineProperty(mockGameState, 'bonusMovesRemaining', { get: () => 1 });
-  
-    mockGameState.isOnSpaceShip.and.returnValue(true);
-    mockPlayerMovesService.findAllAccessibleTiles.and.returnValue([tileMoon1]);
-  
-    service.getAccessibleTiles();
-  
-    expect(mockPlayerMovesService.findAllAccessibleTiles).toHaveBeenCalledWith(
-      2,          
-      mockBoard,
-      position,
-      MoveType.Riding   
-    );
+    mockPlayerMovesService.getAuthoritativeAccessibleTiles.and.returnValue([tileMoon1]);
+
+    expect(service.getAccessibleTiles()).toEqual([tileMoon1]);
+    expect(mockPlayerMovesService.getAuthoritativeAccessibleTiles).toHaveBeenCalled();
   });
 });

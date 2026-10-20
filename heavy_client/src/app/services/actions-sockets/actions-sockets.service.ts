@@ -8,12 +8,43 @@ import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
 import { Vec2 } from '@common/interfaces/vec2';
+import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 
 @Injectable({
     providedIn: 'root',
 })
 export class ActionSocketService {
     constructor(private socketClientService: SocketClientService) {}
+
+    sendInteraction(roomId: string, targetPosition: Vec2, sanctuaryMode?: SanctuaryMode): void {
+        this.socketClientService.send(ActionEvents.InteractionIntent, {
+            roomId,
+            targetPosition,
+            ...(sanctuaryMode ? { sanctuaryMode } : {}),
+        });
+    }
+
+    onInteractionResolved() {
+        return this.socketClientService.onObservable<{
+            kind: string;
+            actionsRemaining?: number;
+            targetPosition?: Vec2;
+            sanctuaryType?: ObjectType;
+            sanctuaryId?: string;
+        }>(ActionEvents.InteractionResolved);
+    }
+
+    onInteractionRejected() {
+        return this.socketClientService.onObservable<{ message: string }>(ActionEvents.InteractionRejected);
+    }
+
+    requestInteractionState(roomId: string): void {
+        this.socketClientService.send(ActionEvents.GetInteractionState, roomId);
+    }
+
+    onInteractionState() {
+        return this.socketClientService.onObservable<{ actionablePositions: Vec2[] }>(ActionEvents.InteractionState);
+    }
 
     sendSanctuaryAction(
         roomId: string,

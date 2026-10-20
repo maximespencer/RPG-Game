@@ -6,7 +6,6 @@ import { GameStateFacadeService } from '@app/services/game-state-facade/game-sta
 import { DIRECTIONS } from '@common/constants/directions.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
-import { MoveType } from '@common/enums/move-type.enum';
 import { Team } from '@common/enums/team.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
@@ -63,7 +62,8 @@ describe('GameCoordinatorService', () => {
       'initializeListeners',
       'unsubscribeEvents',
       'sanctuaryAction',
-      'resetActionService'
+      'resetActionService',
+      'requestInteractionState'
     ]);
 
     mockOpsHandler = jasmine.createSpyObj('GameOpsHandlerService', [
@@ -301,7 +301,7 @@ describe('GameCoordinatorService', () => {
       mockOpsHandler.handleMove.and.returnValue();
       service.handleMove(direction, accessibleTiles);
 
-      expect(mockOpsHandler.handleMove).toHaveBeenCalledWith(direction, accessibleTiles, MoveType.ArrowMove);
+      expect(mockOpsHandler.handleMove).toHaveBeenCalledWith(direction, accessibleTiles);
     });
 
     it('should call handleDebugJump', () => {
@@ -410,14 +410,13 @@ describe('GameCoordinatorService', () => {
       expect(stopTurnSpy).not.toHaveBeenCalled();
     });
 
-    it('should not stop turn if possible action', () => {
-      mockGameState.shouldTurnEnd.and.returnValue(true);
-      mockOpsHandler.isActionPossible.and.returnValue(true);
+    it('should not stop during a transient empty movement state while an action remains', () => {
+      Object.defineProperty(mockGameState, 'nActionsRemaining', { get: () => 1, configurable: true });
 
-      service.handleIfTurnShouldEnd(accessibleTiles);
+      service.handleIfTurnShouldEnd([]);
 
-      expect(mockGameState.shouldTurnEnd).toHaveBeenCalledWith(accessibleTiles);
-      expect(mockOpsHandler.isActionPossible).toHaveBeenCalled();
+      expect(mockGameState.shouldTurnEnd).not.toHaveBeenCalled();
+      expect(mockOpsHandler.isActionPossible).not.toHaveBeenCalled();
       expect(stopTurnSpy).not.toHaveBeenCalled();
     });
   });

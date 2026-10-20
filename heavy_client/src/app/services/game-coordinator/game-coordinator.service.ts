@@ -5,7 +5,6 @@ import { GameEventOrchestratorService } from '@app/services/game-orchestrator/ga
 import { GameStateFacadeService as GameState } from '@app/services/game-state-facade/game-state-facade.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
-import { MoveType } from '@common/enums/move-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
@@ -112,6 +111,7 @@ export class GameCoordinatorService {
 
   activateActionMode(): void {
     this.gameState.setActionMode(true);
+    this.eventOrchestrator.requestInteractionState();
   }
 
   disableActionMode(): void {
@@ -122,10 +122,7 @@ export class GameCoordinatorService {
   // Delegates to opsHandler
 
   handleMove(direction: Vec2, accessibleTiles: GameTile[]): void {
-    const moveType = this.isOnSpaceShip()
-      ? MoveType.Riding
-      : MoveType.ArrowMove;
-    this.opsHandler.handleMove(direction, accessibleTiles, moveType);
+    this.opsHandler.handleMove(direction, accessibleTiles);
   }
 
   handleDebugJump(tileId: string): void {
@@ -171,6 +168,10 @@ export class GameCoordinatorService {
 
   handleIfTurnShouldEnd(accessibleTiles: GameTile[]): void {
     if (!this.gameState.isMyTurn) return;
+    // Board, movement and interaction updates are delivered independently.
+    // An empty tile list is transient at turn start and must not end the turn
+    // while the server still grants an action to the current player.
+    if (this.gameState.nActionsRemaining > 0) return;
     const shouldEnd = this.gameState.shouldTurnEnd(accessibleTiles) && !this.opsHandler.isActionPossible();
     if (shouldEnd) this.stopTurn();
   }

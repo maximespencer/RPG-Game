@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
+import 'package:flutter_application_1/features/game/game_page.dart';
+import 'package:flutter_application_1/features/home/home_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_service.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
@@ -27,7 +29,7 @@ void main() {
     addTearDown(auth.dispose);
   });
 
-  Future<void> openRoom(WidgetTester tester) async {
+  Future<void> openRoom(WidgetTester tester, {bool isOrganizer = false}) async {
     tester.view.physicalSize = const Size(2560, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -39,12 +41,12 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: WaitingRoomPage(
-            session: const GameSession(
+            session: GameSession(
               roomId: 'room1',
               maxPlayers: 2,
               playerId: 'p1',
               playerName: 'Bob',
-              isOrganizer: false,
+              isOrganizer: isOrganizer,
             ),
             service: WaitingRoomService(appSocket: socket),
           ),
@@ -96,4 +98,118 @@ void main() {
     expect(quitSent(), isTrue);
     expect(authService.logoutCalls, 1);
   });
+
+  testWidgets('organizer starts once two players are present', (tester) async {
+    await openRoom(tester, isOrganizer: true);
+    socket.receive('playersUpdated', [_serverPlayer, _otherPlayer]);
+    await tester.pumpAndSettle();
+
+    final startButton = find.byKey(const ValueKey('start-game'));
+    expect(tester.widget<OutlinedButton>(startButton).enabled, isTrue);
+    await tester.tap(startButton);
+
+    expect(socket.sent.last.event, 'startGame');
+    expect(socket.sent.last.data, 'room1');
+  });
+
+  testWidgets('game initialization redirects without playerQuit', (
+    tester,
+  ) async {
+    await openRoom(tester);
+
+    socket.receive('gameInitialization', _gameInitialization());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GamePage), findsOneWidget);
+    expect(find.text('Jeu en cours...'), findsOneWidget);
+    expect(quitSent(), isFalse);
+  });
+
+  testWidgets('initialization from another room is ignored', (tester) async {
+    await openRoom(tester);
+    final payload = _gameInitialization(roomId: 'other-room');
+
+    socket.receive('gameInitialization', payload);
+    await tester.pump();
+
+    expect(find.byType(WaitingRoomPage), findsOneWidget);
+    expect(find.byType(GamePage), findsNothing);
+  });
+
+  testWidgets('organizer departure returns a guest to home after the alert', (
+    tester,
+  ) async {
+    await openRoom(tester);
+    final expectedMessage = AppLocalizations.of(
+      tester.element(find.byType(WaitingRoomPage)),
+    ).waitingOrganizerLeftMessage;
+
+    socket.receive('organizerLeft', 'L\u2019organisateur a quittÃ© la salle.');
+    await tester.pumpAndSettle();
+    expect(find.text(expectedMessage), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(WaitingRoomPage), findsNothing);
+  });
 }
+
+const _serverPlayer = {
+  'character': {
+    'characterName': 'Bob',
+    'avatarSelected': {'avatar': 'assets/images/avatar1.webp', 'isTaken': true},
+    'bonusPlus2': 'speed',
+    'diceBonus': 'attack',
+  },
+  'isOrganizer': true,
+  'isActive': true,
+  'socketId': 'socket-1',
+  'playerId': 'p1',
+  'nWins': 0,
+  'nLifePoints': 4,
+  'position': {'x': 0, 'y': 0},
+  'initPosition': {'x': 0, 'y': 0},
+};
+
+const _otherPlayer = {
+  'character': {
+    'characterName': 'Alice',
+    'avatarSelected': {'avatar': 'assets/images/avatar2.webp', 'isTaken': true},
+    'bonusPlus2': 'life',
+    'diceBonus': 'defense',
+  },
+  'isOrganizer': false,
+  'isActive': true,
+  'socketId': 'socket-2',
+  'playerId': 'p2',
+  'nWins': 0,
+  'nLifePoints': 4,
+  'position': {'x': 1, 'y': 0},
+  'initPosition': {'x': 1, 'y': 0},
+};
+
+Map<String, dynamic> _gameInitialization({String roomId = 'room1'}) => {
+  'game': {
+    'roomId': roomId,
+    'mapId': 'map1',
+    'maxPlayers': 2,
+    'isLocked': true,
+    'board': {
+      'tiles': [
+        {
+          'type': 'Moon',
+          'position': {'x': 0, 'y': 0},
+          'items': <dynamic>[],
+          'player': _serverPlayer,
+        },
+      ],
+    },
+    'boardSize': 10,
+    'isDebug': false,
+    'gameMode': 'Classique',
+    'players': [_serverPlayer, _otherPlayer],
+    'currPlayer': _serverPlayer,
+  },
+};

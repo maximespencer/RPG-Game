@@ -19,4 +19,7 @@ export interface Game {
     gameMode: GameType,
     teams?: TeamInfo[];
     sanctuaryStates?: Record<string, SanctuaryData>
+    movesRemaining?: number;
+    bonusMovesRemaining?: number;
+    actionsRemaining?: number;
 }

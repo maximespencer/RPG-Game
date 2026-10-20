@@ -46,6 +46,21 @@ describe('GameEventOrchestratorService', () => {
   let unboardSpaceShip: Subject<{ board: GameBoard, newPosition: Vec2, moveType: MoveType }>;
   let sanctuaryStates: Subject<Record<string, SanctuaryData>>;
   let normalSanctuarySubject: Subject<{ currPlayer: Player }>;
+  let interactionResolvedSubject: Subject<{
+    kind: string;
+    actionsRemaining?: number;
+    targetPosition?: Vec2;
+    sanctuaryType?: ObjectType;
+    sanctuaryId?: string;
+  }>;
+  let interactionRejectedSubject: Subject<{ message: string }>;
+  let interactionStateSubject: Subject<{ actionablePositions: Vec2[] }>;
+  let movementStateSubject: Subject<{
+    playerId: string;
+    movesRemaining: number;
+    accessiblePositions: Vec2[];
+  }>;
+  let movementRejectedSubject: Subject<{ message: string }>;
 
   const mockBoard: GameBoard = { tiles: [] } as GameBoard;
   const mockPlayers1 = structuredClone(mockPlayers);
@@ -63,7 +78,11 @@ describe('GameEventOrchestratorService', () => {
         'toggleDebugMode',
         'updateDebugMode',
         'updateAfterMove',
-        'updatePlayerAfterSanctuary'
+        'updateAfterServerMove',
+        'updatePlayerAfterSanctuary',
+        'setMovementRemaining',
+        'setActionsRemaining',
+        'setActionMode'
       ],
       {
         roomId: 'room123',
@@ -115,6 +134,11 @@ describe('GameEventOrchestratorService', () => {
     gameOverCTFSubject = new Subject();
     sanctuaryStates = new Subject();
     normalSanctuarySubject = new Subject();
+    interactionResolvedSubject = new Subject();
+    interactionRejectedSubject = new Subject();
+    interactionStateSubject = new Subject();
+    movementStateSubject = new Subject();
+    movementRejectedSubject = new Subject();
 
     turnSocketSpy = jasmine.createSpyObj('TurnSocketService', [
       'endTurn',
@@ -146,9 +170,20 @@ describe('GameEventOrchestratorService', () => {
     gameSocketSpy.onGameOverCTF.and.returnValue(gameOverCTFSubject.asObservable());
 
     attributeServiceSpy = jasmine.createSpyObj('AttributeService', ['getLifeAttribute']);
-    actionServiceSpy = jasmine.createSpyObj('ActionService', [], { sanctuaryType: 'HealingSanctuary' });
-    movementSocketSpy = jasmine.createSpyObj('MovementSocketService', ['onMovePlayer']);
+    actionServiceSpy = jasmine.createSpyObj(
+      'ActionService',
+      ['setInteractionState', 'beginInteractionStateRequest', 'prepareSanctuary', 'reset', 'hasUsedSameTypeSanctuary'],
+      { sanctuaryType: 'HealingSanctuary' }
+    );
+    movementSocketSpy = jasmine.createSpyObj('MovementSocketService', [
+      'onMovePlayer',
+      'onMovementState',
+      'onMovementRejected',
+      'requestMovementState',
+    ]);
     movementSocketSpy.onMovePlayer.and.returnValue(movePlayerSubject.asObservable());
+    movementSocketSpy.onMovementState.and.returnValue(movementStateSubject.asObservable());
+    movementSocketSpy.onMovementRejected.and.returnValue(movementRejectedSubject.asObservable());
 
     actionSocketSpy = jasmine.createSpyObj('ActionSocketService', [
       'onToggleDoor',
@@ -156,15 +191,23 @@ describe('GameEventOrchestratorService', () => {
       'onSpaceShipUnBoarded',
       'onSanctuaryAction',
       'sendSanctuaryAction',
-      'onSanctuaryUpdate'
+      'onSanctuaryUpdate',
+      'sendInteraction',
+      'onInteractionResolved',
+      'onInteractionRejected',
+      'requestInteractionState',
+      'onInteractionState'
     ]);
     actionSocketSpy.onToggleDoor.and.returnValue(toggleDoorSubject.asObservable());
     actionSocketSpy.onSpaceShipBoarded.and.returnValue(boardSapceShip.asObservable());
     actionSocketSpy.onSpaceShipUnBoarded.and.returnValue(unboardSpaceShip.asObservable());
     actionSocketSpy.onSanctuaryAction.and.returnValue(normalSanctuarySubject.asObservable());
     actionSocketSpy.onSanctuaryUpdate.and.returnValue(sanctuaryStates.asObservable());
+    actionSocketSpy.onInteractionResolved.and.returnValue(interactionResolvedSubject.asObservable());
+    actionSocketSpy.onInteractionRejected.and.returnValue(interactionRejectedSubject.asObservable());
+    actionSocketSpy.onInteractionState.and.returnValue(interactionStateSubject.asObservable());
 
-    playerMovesServiceSpy = jasmine.createSpyObj('PlayerMovesService', ['getMoveCountAfterMove']);
+    playerMovesServiceSpy = jasmine.createSpyObj('PlayerMovesService', ['setAccessiblePositions']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -362,19 +405,14 @@ describe('GameEventOrchestratorService', () => {
       };
 
       service.playerMoved$.subscribe(() => {
-        expect(gameFacadeSpy.updateAfterMove).toHaveBeenCalledWith(
-          mockBoard,
-          { x: 1, y: 1 },
-          MoveType.ArrowMove,
-          jasmine.any(Function)
-        );
+        expect(gameFacadeSpy.updateAfterServerMove).toHaveBeenCalledWith(mockBoard, { x: 1, y: 1 });
         done();
       });
 
       movePlayerSubject.next(payload);
     });
 
-    it('should pass getMoveCountAfterMove function to updateAfterMove', () => {
+    it('should apply a server-confirmed move', () => {
       const payload = {
         board: mockBoard,
         newPosition: { x: 1, y: 1 },
@@ -383,7 +421,7 @@ describe('GameEventOrchestratorService', () => {
 
       movePlayerSubject.next(payload);
 
-      expect(gameFacadeSpy.updateAfterMove).toHaveBeenCalled();
+      expect(gameFacadeSpy.updateAfterServerMove).toHaveBeenCalled();
     });
   });
 
@@ -440,7 +478,7 @@ describe('GameEventOrchestratorService', () => {
 
     it('should emit playerMoved$ when player moves', (done) => {
       service.playerMoved$.subscribe(() => {
-        expect(gameFacadeSpy.updateAfterMove).toHaveBeenCalled();
+        expect(gameFacadeSpy.updateAfterServerMove).toHaveBeenCalled();
         done();
       });
 
@@ -506,18 +544,13 @@ describe('GameEventOrchestratorService', () => {
 
   describe('sanctuaryAction', () => {
     it('should send sanctuary action with correct params', () => {
-      const LIFE_ATTRIBUTE = 4;
-
-      attributeServiceSpy.getLifeAttribute.and.returnValue(LIFE_ATTRIBUTE);
-      actionServiceSpy.sanctuaryType = ObjectType.HealingSanctuary;
-      actionServiceSpy.sanctuaryId = '123';
+      actionServiceSpy.sanctuaryPosition = { x: 2, y: 3 };
 
       service.sanctuaryAction(SanctuaryMode.Gamble);
 
-      expect(actionSocketSpy.sendSanctuaryAction).toHaveBeenCalledWith(
+      expect(actionSocketSpy.sendInteraction).toHaveBeenCalledWith(
         'room123',
-        ObjectType.HealingSanctuary,
-        '123',
+        { x: 2, y: 3 },
         SanctuaryMode.Gamble
       );
     });
