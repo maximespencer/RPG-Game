@@ -17,36 +17,13 @@ void main() {
     final draft = CharacterDraft();
     for (var i = 0; i < 100; i++) {
       draft.randomize();
-      expect(draft.nameError, isNull);
       expect(draft.avatar, inInclusiveRange(1, 12));
       expect(draft.bonus, isNotNull);
       expect(draft.combat, isNotNull);
     }
     draft.reset();
-    expect(draft.name, isEmpty);
     expect(draft.avatar, isNull);
     expect(draft.bonus, isNull);
     expect(draft.combat, isNull);
-  });
-
-  test('name validation follows heavy client rules', () {
-    final draft = CharacterDraft();
-    for (final name in [
-      '',
-      'ab',
-      '123',
-      'null',
-      'un defined',
-      ' Name',
-      'Name ',
-      'Two  Spaces',
-      'Élias',
-      'abcdefghijklmno',
-    ]) {
-      draft.name = name;
-      expect(draft.nameError, isNotNull, reason: name);
-    }
-    draft.name = 'Elias 42';
-    expect(draft.nameError, isNull);
   });
 }

@@ -35,19 +35,9 @@
             }
         </div>
 
-        <div class="input-section">
-            <input
-                type="text"
-                [placeholder]="'character.nameHint' | translate"
-                maxlength="15"
-                appTrimOnPaste
-                [(ngModel)]="character.characterName"
-                (ngModelChange)="validateName()"
-            />
-            @if (nameError){
-            <p class="field-error">{{ nameError | translate }}</p>
-            }
-        </div>
+        <p class="playing-as">
+            {{ 'character.playingAs' | translate }} <strong>{{ username }}</strong>
+        </p>
 
         <app-attribute [(bonusPlus2)]="character.bonusPlus2" [(diceBonus)]="character.diceBonus"></app-attribute>
 

@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
-import { CHARACTER_NAME_MAX_LENGTH, CHARACTER_NAME_MIN_LENGTH, CHARACTER_NAMES } from '@app/consts/character-consts';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AttributeService } from '@app/services/attributes/attribute.service';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { SessionStorageService } from '@app/services/session-storage/session-storage.service';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
@@ -30,45 +30,22 @@ export class CharacterFormService {
         private characterFormSocket: CharacterFormSocketService,
         private attributeService: AttributeService,
         private readonly gameCoordinator: GameCoordinatorService,
+        private readonly authState: AuthStateService,
     ) {}
 
     generateRandomCharacter(availableAvatars: Avatar[], character: Character) {
         const avatarsSource = (availableAvatars && availableAvatars.length > 0 ? availableAvatars : this.avatars).filter((avatar) => !avatar.isTaken);
         character.avatarSelected = this.getRandom(avatarsSource);
-        character.characterName = this.getRandom(CHARACTER_NAMES);
         character.bonusPlus2 = this.getRandom([AttributeEnum.Life, AttributeEnum.Speed]);
         character.diceBonus = this.getRandom([AttributeEnum.Attack, AttributeEnum.Defense]);
     }
 
-    validateCharacterName(name: string): CharacterFormMessages | null {
-        if (!name) return CharacterFormMessages.NameRequired;
-
-        const trimmed = name.trim();
-
-        if (!trimmed) return CharacterFormMessages.NameRequired;
-
-        if (/^\s|\s$/.test(name)) return CharacterFormMessages.NameInvalidChars;
-
-        if (/\s{2,}/.test(trimmed)) return CharacterFormMessages.NameInvalidChars;
-
-        const normalized = trimmed.replace(/\s+/g, '').toLowerCase();
-
-        if (normalized === 'null' || normalized === 'undefined') return CharacterFormMessages.NameInvalidKeyword;
-
-        if (normalized.length < CHARACTER_NAME_MIN_LENGTH) return CharacterFormMessages.NameTooShort;
-
-        if (normalized.length >= CHARACTER_NAME_MAX_LENGTH) return CharacterFormMessages.NameTooLong;
-
-        if (!/^[a-zA-Z0-9 ]+$/.test(trimmed)) return CharacterFormMessages.NameInvalidChars;
-
-        if (/^\d+$/.test(normalized)) return CharacterFormMessages.NameOnlyNumbers;
-
-        return null;
+    // A player plays under its account's username (3.5.1.9): there is no name to fill in.
+    get username(): string {
+        return this.authState.currentUser$.value?.username ?? '';
     }
 
     validate(character: Character): CharacterFormMessages | null {
-        const nameError = this.validateCharacterName(character.characterName ?? '');
-        if (nameError) return nameError;
         if (!character.diceBonus || !character.bonusPlus2) return CharacterFormMessages.AttributesRequired;
         if (!character.avatarSelected) return CharacterFormMessages.AvatarRequired;
         return null;
@@ -155,7 +132,9 @@ export class CharacterFormService {
     }
 
     private createPlayer(character: Character, isOrganizer: boolean): Player {
-        sessionStorage.setItem(SessionStorageKeys.PlayerName, character.characterName || '');
+        // The server sets the same name from the account; sending it keeps this client's copy consistent.
+        character.characterName = this.username;
+        sessionStorage.setItem(SessionStorageKeys.PlayerName, character.characterName);
         const nLifePoints = this.attributeService.getLifeAttribute(character.bonusPlus2);
         return {
             socketId: '',

@@ -11,6 +11,11 @@ export interface SessionContext {
     authSessionId: string | null;
 }
 
+export interface AccountIdentity {
+    username: string;
+    avatar: string;
+}
+
 @Injectable()
 export class AuthService {
 
@@ -61,6 +66,25 @@ export class AuthService {
         }
 
         return Object.fromEntries((data ?? []).map((row: { id: string; username: string }) => [row.id, row.username]));
+    }
+
+    // What a player is shown as in a game (3.5.1.9, 3.4.1.4): read from the account on every
+    // create/join, never taken from the client. The avatar is the uploaded photo's public URL when
+    // there is one, the predefined avatar's path otherwise.
+    async getAccountIdentity(userId: string): Promise<AccountIdentity> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('profiles')
+            .select('username, avatar, custom_avatar_path')
+            .eq('id', userId)
+            .maybeSingle();
+        if (error || !data) {
+            throw new InternalServerErrorException('Impossible de récupérer le profil');
+        }
+
+        const avatar = data.custom_avatar_path
+            ? this.supabaseAdmin.client.storage.from('avatars').getPublicUrl(data.custom_avatar_path).data.publicUrl
+            : data.avatar;
+        return { username: data.username, avatar };
     }
 
     async verifyAccessToken(accessToken: string): Promise<string> {

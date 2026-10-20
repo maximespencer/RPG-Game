@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../auth/account_avatar.dart';
 import '../auth/auth_scope.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
@@ -209,6 +210,60 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     }
   }
 
+  /// A human shows its account (3.4.1.4) and, as a badge, the character it
+  /// picked (3.5.6.14 keeps those unique per room). A virtual player has no
+  /// account: its character is all there is.
+  Widget _playerAvatar(WaitingPlayer player) {
+    final account = accountAvatarImage(player.accountAvatar);
+    Widget framed(Widget child) => Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: Colors.black, width: 2),
+      ),
+      child: child,
+    );
+    return SizedBox(
+      width: 54,
+      height: double.infinity,
+      child: account == null
+          ? framed(Image.asset(player.avatarPath, fit: BoxFit.cover))
+          : Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [
+                framed(
+                  Image(
+                    key: ValueKey('account-avatar-${player.playerId}'),
+                    image: account,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.person, color: Colors.black54),
+                  ),
+                ),
+                Positioned(
+                  // Inside the card's bottom edge, as on the heavy client.
+                  right: -8,
+                  bottom: 2,
+                  child: Semantics(
+                    label: AppLocalizations.of(context).characterAvatarLabel,
+                    image: true,
+                    child: CircleAvatar(
+                      key: ValueKey('character-avatar-${player.playerId}'),
+                      radius: 13,
+                      backgroundColor: Colors.black,
+                      child: CircleAvatar(
+                        radius: 11,
+                        backgroundColor: Colors.white,
+                        backgroundImage: AssetImage(player.avatarPath),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
   Widget _playerCard(WaitingPlayer player) {
     final isMe =
         player.playerId == widget.session.playerId ||
@@ -222,17 +277,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 54,
-            height: double.infinity,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.black, width: 2),
-              ),
-              child: Image.asset(player.avatarPath, fit: BoxFit.cover),
-            ),
-          ),
+          _playerAvatar(player),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

@@ -13,7 +13,6 @@ void main() {
   late CharacterGameService service;
 
   CharacterDraft draft() => CharacterDraft()
-    ..name = 'Bob'
     ..avatar = 3
     ..bonus = AttributeBonus.life
     ..combat = CombatBonus.attack;
@@ -133,6 +132,20 @@ void main() {
     expect(seen?.url.path, '/api/maps/map1');
     expect(seen?.headers['Authorization'], 'Bearer tok');
   });
+
+  test(
+    'the player is named by the server after its account (3.5.1.9)',
+    () async {
+      final join = service.save(draft: draft(), roomId: 'room1', maxPlayers: 4);
+      await Future<void>.delayed(Duration.zero);
+      final sent = (socket.sent.last.data as Map)['player'] as Map;
+      expect((sent['character'] as Map)['characterName'], isNull);
+
+      socket.receive('playersUpdated', [listed(sentPlayerId())]);
+
+      expect((await join).playerName, 'Bob');
+    },
+  );
 
   test('creating a game still resolves on newGameCreated', () async {
     final create = service.save(draft: draft(), mapId: 'map1');

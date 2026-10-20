@@ -1,3 +1,4 @@
+import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
@@ -22,6 +23,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   server: Server;
 
   @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
+  @Inject(AuthService) private readonly authService: AuthService;
 
   constructor(
     private socketManager: SocketManagerService,
@@ -42,10 +44,13 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const map = await this.characterFormService.findPlayableMap(data?.selectedMap?._id, client.data.userId);
     if (!map) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.MapUnavailable);
 
+    const identity = await this.findIdentity(client);
+    if (!identity) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.ProfileUnavailable);
+
     // Checked after the await so two quick CreateGame from one socket cannot both get through.
     if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
 
-    const { game, error } = this.characterFormService.createGame(client, map, data.player);
+    const { game, error } = this.characterFormService.createGame(client, map, data.player, identity);
 
     if (error) return this.emitError(client, error.code, error.message);
 
@@ -75,8 +80,12 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   }
 
   @SubscribeMessage(WaitingRoomEvents.JoinGame)
-  handleJoinGame(client: Socket, data: { roomId: string, player: Player }) {
+  async handleJoinGame(client: Socket, data: { roomId: string, player: Player }) {
     if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
+    // Before every other check, so none of them can go stale while the profile is read.
+    const identity = await this.findIdentity(client);
+    if (!identity) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.ProfileUnavailable);
 
     const game = this.roomsService.findGameByRoomId(data.roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
@@ -90,7 +99,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
-    const { updatedGame, error } = this.characterFormService.joinGame(client, data.roomId, data.player, game);
+    const { updatedGame, error } = this.characterFormService.joinGame(client, data.roomId, data.player, game, identity);
 
     if (error) return this.emitError(client, error.code, error.message);
 
@@ -192,6 +201,14 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     this.socketManager.emitToRoom(data.roomId, WaitingRoomEvents.PlayersUpdated, []);
     this.broadcastUnlockedGames();
+  }
+
+  private async findIdentity(client: Socket): Promise<AccountIdentity | null> {
+    try {
+      return await this.authService.getAccountIdentity(client.data.userId);
+    } catch {
+      return null;
+    }
   }
 
   // SessionPresenceService sets userId once the socket's access token checks out (JoinGeneralChannel),

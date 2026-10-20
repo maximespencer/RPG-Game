@@ -15,6 +15,7 @@ describe('CharacterFormService', () => {
   let roomsService: jest.Mocked<RoomsService>;
   const mapService = { getMap: jest.fn() };
   const mockClient = { id: 'socket123' } as Socket;
+  const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp' };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -37,8 +38,8 @@ describe('CharacterFormService', () => {
   });
 
   it('should return error if map or player is missing', () => {
-    const result1 = service.createGame(mockClient, undefined, {} as Player);
-    const result2 = service.createGame(mockClient, {} as Map, undefined);
+    const result1 = service.createGame(mockClient, undefined, {} as Player, identity);
+    const result2 = service.createGame(mockClient, {} as Map, undefined, identity);
 
     expect(result1.error).toEqual({
       code: SocketErrorCode.INVALID_DATA,
@@ -57,7 +58,7 @@ describe('CharacterFormService', () => {
 
     roomsService.createGame.mockReturnValue(mockGame);
 
-    const result = service.createGame(mockClient, mockMap, mockPlayer);
+    const result = service.createGame(mockClient, mockMap, mockPlayer, identity);
 
     expect(result.game).toBe(mockGame);
     expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer);
@@ -77,7 +78,7 @@ describe('CharacterFormService', () => {
 
     roomsService.createGame.mockReturnValue(mockGame);
 
-    const result = service.createGame(mockClient, mockMap, mockPlayer);
+    const result = service.createGame(mockClient, mockMap, mockPlayer, identity);
 
     expect(result.game).toBe(mockGame);
     expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer);
@@ -89,7 +90,7 @@ describe('CharacterFormService', () => {
     const player = { playerId: 'p1', character: {}, isOrganizer: false } as unknown as Player;
     roomsService.createGame.mockReturnValue({ roomId: 'r1' } as Game);
 
-    service.createGame(mockClient, {} as Map, player);
+    service.createGame(mockClient, {} as Map, player, identity);
 
     expect(player.isOrganizer).toBe(true);
   });
@@ -98,13 +99,13 @@ describe('CharacterFormService', () => {
     const player = { playerId: 'p1', character: {}, isOrganizer: true } as unknown as Player;
     roomsService.joinGame.mockReturnValue({ roomId: 'r1' } as Game);
 
-    service.joinGame(mockClient, 'r1', player, { players: [], availableAvatars: [] } as unknown as Game);
+    service.joinGame(mockClient, 'r1', player, { players: [], availableAvatars: [] } as unknown as Game, identity);
 
     expect(player.isOrganizer).toBe(false);
   });
 
   it('should return error if player is missing', () => {
-    const result = service.joinGame(mockClient, 'room1', undefined, {} as unknown as Game);
+    const result = service.joinGame(mockClient, 'room1', undefined, {} as unknown as Game, identity);
     expect(result.error).toEqual({
       code: SocketErrorCode.INVALID_DATA,
       message: Messages.InvalidData,
@@ -114,7 +115,7 @@ describe('CharacterFormService', () => {
   it('should return error if requested avatar not found', () => {
     const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
     const game = { players: [], availableAvatars: [{ avatar: 'A2', isTaken: false }] } as unknown as Game;
-    const result = service.joinGame(mockClient, 'room1', player, game);
+    const result = service.joinGame(mockClient, 'room1', player, game, identity);
     expect(result.error).toEqual({
       code: SocketErrorCode.INVALID_DATA,
       message: 'AvatarNotFound',
@@ -124,7 +125,7 @@ describe('CharacterFormService', () => {
   it('should return error if requested avatar is already taken', () => {
     const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
     const game = { players: [], availableAvatars: [{ avatar: 'A1', isTaken: true }] } as unknown as Game;
-    const result = service.joinGame(mockClient, 'room1', player, game);
+    const result = service.joinGame(mockClient, 'room1', player, game, identity);
     expect(result.error).toEqual({
       code: SocketErrorCode.INVALID_DATA,
       message: 'AvatarNotFound',
@@ -136,7 +137,7 @@ describe('CharacterFormService', () => {
     const game = { players: [], availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
     roomsService.joinGame.mockReturnValue(null);
 
-    const result = service.joinGame(mockClient, 'room1', player, game);
+    const result = service.joinGame(mockClient, 'room1', player, game, identity);
     expect(game.availableAvatars[0].isTaken).toBe(true);
     expect(result.error).toEqual({
       code: SocketErrorCode.GAME_NOT_FOUND,
@@ -151,7 +152,7 @@ describe('CharacterFormService', () => {
     const mockUpdatedGame = { id: 'game1' } as unknown as Game;
     roomsService.joinGame.mockReturnValue(mockUpdatedGame);
 
-    const result = service.joinGame(mockClient, 'room1', player, game);
+    const result = service.joinGame(mockClient, 'room1', player, game, identity);
 
     expect(result.updatedGame).toBe(mockUpdatedGame);
     expect(roomsService.joinGame).toHaveBeenCalledWith('room1', player);
@@ -201,7 +202,7 @@ describe('CharacterFormService', () => {
     it.each([undefined, '', '   ', true])('should refuse to create a game with playerId %p', (playerId) => {
       const player = { playerId, character: {} } as unknown as Player;
 
-      const result = service.createGame(mockClient, {} as Map, player);
+      const result = service.createGame(mockClient, {} as Map, player, identity);
 
       expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData });
       expect(roomsService.createGame).not.toHaveBeenCalled();
@@ -210,7 +211,7 @@ describe('CharacterFormService', () => {
     it('should refuse to join without a playerId', () => {
       const player = { character: {} } as unknown as Player;
 
-      const result = service.joinGame(mockClient, 'room1', player, { players: [], availableAvatars: [] } as unknown as Game);
+      const result = service.joinGame(mockClient, 'room1', player, { players: [], availableAvatars: [] } as unknown as Game, identity);
 
       expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData });
       expect(roomsService.joinGame).not.toHaveBeenCalled();
@@ -220,11 +221,41 @@ describe('CharacterFormService', () => {
       const player = { playerId: 'p1', character: { avatarSelected: { avatar: 'A1' } } } as unknown as Player;
       const game = { players: [{ playerId: 'p1' }], availableAvatars: [{ avatar: 'A1', isTaken: false }] } as unknown as Game;
 
-      const result = service.joinGame(mockClient, 'room1', player, game);
+      const result = service.joinGame(mockClient, 'room1', player, game, identity);
 
       expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.DuplicatePlayer });
       expect(game.availableAvatars[0].isTaken).toBe(false);
       expect(roomsService.joinGame).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('account identity (3.5.1.9, 3.4.1.4)', () => {
+    it('should name the organizer after its account and attach its avatar, whatever the client sent', () => {
+      const player = { playerId: 'p1', character: { characterName: 'Zylar Vex' }, accountAvatar: 'forged' } as unknown as Player;
+      roomsService.createGame.mockReturnValue({ roomId: 'r1' } as Game);
+
+      service.createGame(mockClient, {} as Map, player, identity);
+
+      expect(player.character.characterName).toBe('alice');
+      expect(player.accountAvatar).toBe(identity.avatar);
+    });
+
+    it('should name a joining player after its account before the room checks its name', () => {
+      const player = { playerId: 'p1', character: { characterName: 'Zylar Vex' } } as unknown as Player;
+      roomsService.joinGame.mockImplementation((_roomId, joined) => {
+        expect(joined.character.characterName).toBe('alice');
+        return { roomId: 'r1' } as Game;
+      });
+
+      service.joinGame(mockClient, 'r1', player, { players: [], availableAvatars: [] } as unknown as Game, identity);
+
+      expect(player.accountAvatar).toBe(identity.avatar);
+    });
+
+    it('should refuse a player without a character', () => {
+      const result = service.createGame(mockClient, {} as Map, { playerId: 'p1' } as unknown as Player, identity);
+
+      expect(result.error).toEqual({ code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData });
     });
   });
 
@@ -235,7 +266,7 @@ describe('CharacterFormService', () => {
 
     roomsService.joinGame.mockReturnValue(mockUpdatedGame);
 
-    const result = service.joinGame(mockClient, 'room1', player, game);
+    const result = service.joinGame(mockClient, 'room1', player, game, identity);
 
     expect(result.updatedGame).toBe(mockUpdatedGame);
     expect(game.availableAvatars[0].isTaken).toBe(false);

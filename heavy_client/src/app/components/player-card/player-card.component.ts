@@ -20,6 +20,8 @@ export class PlayerCardComponent {
     @Output() removePlayer = new EventEmitter<string>();
 
     protected botType = ProfileType;
+    // A photo that fails to load (removed since): the card shows the character alone, as for a bot.
+    protected brokenAccountAvatar: string | null = null;
 
     protected isVirtualPlayer(cardPlayer: Player | VirtualPlayer): cardPlayer is VirtualPlayer {
         return cardPlayer.isVirtual === true;

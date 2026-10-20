@@ -58,38 +58,14 @@
     object-position: center;
 }
 
-.input-section {
-    position: relative;
-    width: 100%;
-    max-width: 400px;
-    margin-bottom: 15px;
-}
-
-input {
-    width: 100%;
-    max-width: 400px;
-    background: rgba(255, 255, 255, 0.08);
-    color: white;
-    border-radius: 10px;
-    text-indent: 20px;
-    font-size: large;
-    height: 30px;
+.playing-as {
     margin: 15px 0;
-}
+    font-size: large;
+    color: var(--on-background-muted);
 
-.field-error {
-    position: absolute;
-    left: 50%;
-    bottom: -2em;
-    transform: translateX(-50%);
-
-    color: var(--warning-pink);
-    font-size: 0.9rem;
-    background: rgba(0, 0, 0, 0.4);
-    padding: 2px 6px;
-    border-radius: 4px;
-    z-index: 100;
-    white-space: nowrap;
+    strong {
+        color: var(--on-background);
+    }
 }
 
 .form-button {

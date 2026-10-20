@@ -7,7 +7,18 @@
         'virtual-card': player.isVirtual
     }"
 >
+    <!-- A human shows its account (3.4.1.4) and, as a badge, the character it picked (3.5.6.14 keeps
+         those unique per room). A virtual player has no account: its character is all there is. -->
+    @if (player.accountAvatar && player.accountAvatar !== brokenAccountAvatar) {
+    <div class="avatar-stack">
+        <img class="account-avatar" [src]="player.accountAvatar" alt="Avatar" (error)="brokenAccountAvatar = player.accountAvatar" />
+        @if (player.character.avatarSelected?.avatar) {
+        <img class="character-avatar" [src]="player.character.avatarSelected?.avatar" [attr.alt]="'wait.characterAvatar' | translate" />
+        }
+    </div>
+    } @else {
     <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
+    }
     <span class="player-name" [class.admin-name]="player.isOrganizer">
         @if(isMe) { <strong>{{ 'wait.mePrefix' | translate }} </strong> }
         {{ player.character.characterName }}

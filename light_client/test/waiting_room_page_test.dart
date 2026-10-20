@@ -59,6 +59,42 @@ void main() {
   const leaveWarning =
       'Tu es sur le point de quitter la salle d’attente. Continuer ?';
 
+  testWidgets(
+    'a human shows its account avatar with its character as a badge (3.4.1.4)',
+    (tester) async {
+      await openRoom(tester);
+      socket.receive('playersUpdated', [
+        {
+          'playerId': 'p1',
+          'isOrganizer': true,
+          'accountAvatar': 'assets/profile-avatars/profile5.webp',
+          'character': {
+            'characterName': 'Bob',
+            'avatarSelected': {'avatar': 'assets/images/avatar3.webp'},
+          },
+        },
+        {
+          'playerId': 'bot',
+          'isVirtual': true,
+          'character': {
+            'characterName': 'Starblaze',
+            'avatarSelected': {'avatar': 'assets/images/avatar8.webp'},
+          },
+        },
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('account-avatar-p1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('character-avatar-p1')), findsOneWidget);
+      // A virtual player has no account: only its character is shown.
+      expect(find.byKey(const ValueKey('account-avatar-bot')), findsNothing);
+      expect(
+        find.image(const AssetImage('assets/avatars/avatar8.webp')),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('logout asks first, like the heavy wait page', (tester) async {
     await openRoom(tester);
 
