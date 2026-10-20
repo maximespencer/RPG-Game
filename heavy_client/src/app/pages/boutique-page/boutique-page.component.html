@@ -1,0 +1,59 @@
+<app-page-header title="boutique.title" returnPath="/home" [showUserBadge]="true"></app-page-header>
+
+<main class="boutique-page">
+    <p class="notice">{{ 'boutique.comingSoonNotice' | translate }}</p>
+
+    <nav class="section-tabs" [attr.aria-label]="'boutique.navigationLabel' | translate">
+        <button
+            [class.active]="activeSection === 'gameAvatar'"
+            [attr.aria-current]="activeSection === 'gameAvatar' ? 'page' : null"
+            (click)="selectSection('gameAvatar')"
+        >
+            {{ 'boutique.tabs.gameAvatar' | translate }}
+        </button>
+        <button
+            [class.active]="activeSection === 'profileAvatar'"
+            [attr.aria-current]="activeSection === 'profileAvatar' ? 'page' : null"
+            (click)="selectSection('profileAvatar')"
+        >
+            {{ 'boutique.tabs.profileAvatar' | translate }}
+        </button>
+        <button
+            [class.active]="activeSection === 'nameColor'"
+            [attr.aria-current]="activeSection === 'nameColor' ? 'page' : null"
+            (click)="selectSection('nameColor')"
+        >
+            {{ 'boutique.tabs.nameColor' | translate }}
+        </button>
+    </nav>
+
+    <div class="item-grid">
+        @for (item of store.itemsByType(activeSection); track item.id) {
+            <article class="item-card" [class.owned]="store.isOwned(item.id)">
+                @if (item.previewAsset) {
+                    <img class="item-preview" [src]="item.previewAsset" alt="" />
+                } @else {
+                    <span class="item-preview name-color-preview" [style.color]="item.colorValue">Aa</span>
+                }
+
+                <strong class="item-name">{{ item.name }}</strong>
+
+                @if (store.isOwned(item.id)) {
+                    <span class="status-badge bought">{{ 'boutique.bought' | translate }}</span>
+                } @else {
+                    <button class="price-tag" (click)="requestPurchase(item)">
+                        {{ 'boutique.priceLabel' | translate: { price: item.price } }}
+                    </button>
+                }
+            </article>
+        }
+    </div>
+</main>
+
+<app-alert-modal
+    [message]="purchaseConfirmationMessage"
+    [type]="alertType.Info"
+    [buttons]="[{ label: 'common.cancel', action: 'cancel' }, { label: 'common.confirm', action: 'confirm' }]"
+    (action)="handlePurchaseAction($event)"
+>
+</app-alert-modal>

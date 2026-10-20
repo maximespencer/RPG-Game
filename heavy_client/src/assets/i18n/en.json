@@ -32,7 +32,8 @@
         "joinGame": "Join a game",
         "createGame": "Create a game",
         "adminGames": "Manage games",
-        "friends": "Friends"
+        "friends": "Friends",
+        "boutique": "Boutique"
     },
     "friends": {
         "title": "Friends",
@@ -92,6 +93,19 @@
             "requestReceived": "{{username}} sent you a friend request.",
             "friendOnline": "{{username}} is now online."
         }
+    },
+    "boutique": {
+        "title": "Boutique",
+        "navigationLabel": "Boutique sections",
+        "tabs": {
+            "gameAvatar": "Game avatars",
+            "profileAvatar": "Profile avatars",
+            "nameColor": "Username colors"
+        },
+        "priceLabel": "{{price}} coins",
+        "bought": "Bought",
+        "confirmPurchase": "Buy {{name}} for {{price}} coins?",
+        "comingSoonNotice": "Purchases aren’t connected to your wallet yet — buying is free for now."
     },
     "alert": {
         "noMapsAvailable": "No maps available.",

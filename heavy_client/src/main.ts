@@ -14,6 +14,7 @@ import { CharacterFormComponent } from '@app/components/character-form/character
 import { AccountPageComponent } from '@app/pages/account-page/account-page.component';
 import { AdminPageComponent } from '@app/pages/admin-page/admin-page.component';
 import { AppComponent } from '@app/pages/app/app.component';
+import { BoutiquePageComponent } from '@app/pages/boutique-page/boutique-page.component';
 import { ChatWindowComponent } from '@app/pages/chat-window/chat-window.component';
 import { CreationPageComponent } from '@app/pages/creation-page/creation-page.component';
 import { EditionPageComponent } from '@app/pages/edition-page/edition-page.component';
@@ -40,6 +41,7 @@ const routes: Routes = [
     { path: 'account', component: AccountPageComponent, canActivate: [sessionGuard] },
     { path: 'home', component: MainPageComponent, canActivate: [sessionGuard] },
     { path: 'friends', component: FriendsPageComponent, canActivate: [sessionGuard] },
+    { path: 'boutique', component: BoutiquePageComponent, canActivate: [sessionGuard] },
     { path: 'admin', component: AdminPageComponent, canActivate: [sessionGuard] },
     { path: 'creation', component: CreationPageComponent, canActivate: [sessionGuard] },
     { path: 'join', component: JoinGamePageComponent, canActivate: [sessionGuard] },
