@@ -136,6 +136,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('friends-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('page-header-title')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('page-header-title'))).data,
+      'Amis',
+    );
+    expect(
+      find.byKey(const ValueKey('page-header-account-button')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('page-header-settings-button')),
+      findsOneWidget,
+    );
     expect(find.text('Vos amis'), findsOneWidget);
     expect(find.text('Bob'), findsOneWidget);
 

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
-import '../../shared/widgets/space_background.dart';
+import '../../shared/widgets/game_selection_scaffold.dart';
 import 'friend_avatar.dart';
 import 'friends_api.dart';
 import 'friends_models.dart';
@@ -94,58 +94,45 @@ class _FriendsPageState extends State<FriendsPage> {
     final store = FriendsScope.of(context);
     final l10n = AppLocalizations.of(context);
     final palette = AppPalette.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          l10n.friendsTitle,
-          style: TextStyle(
-            color: palette.onBackground,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        iconTheme: IconThemeData(color: palette.onBackground),
-      ),
-      extendBodyBehindAppBar: true,
-      body: SpaceBackground(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 56, 16, 16),
-            child: Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 920),
-                decoration: BoxDecoration(
-                  color: palette.glassBase.withValues(alpha: 0.88),
-                  border: Border.all(
-                    color: palette.glassBorder.withValues(alpha: 0.7),
-                    width: 2,
+    return GameSelectionScaffold(
+      title: l10n.friendsTitle,
+      showAccountBadge: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+        child: Center(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 920),
+            decoration: BoxDecoration(
+              color: palette.glassBase.withValues(alpha: 0.88),
+              border: Border.all(
+                color: palette.glassBorder.withValues(alpha: 0.7),
+                width: 2,
+              ),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) => Column(
+                children: [
+                  _SectionTabs(
+                    selected: _section,
+                    pendingCount: store.pendingIncomingCount,
+                    onSelected: _select,
                   ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: AnimatedBuilder(
-                  animation: store,
-                  builder: (context, _) => Column(
-                    children: [
-                      _SectionTabs(
-                        selected: _section,
-                        pendingCount: store.pendingIncomingCount,
-                        onSelected: _select,
-                      ),
-                      if (store.changeNotice != null)
-                        _StatusMessage(
-                          message: _noticeText(l10n, store.changeNotice!),
-                          error: false,
-                          onClose: store.clearMessages,
-                        ),
-                      if (store.mutationError != null)
-                        _StatusMessage(
-                          message: _errorText(l10n, store.mutationError!),
-                          error: true,
-                          onClose: store.clearMessages,
-                        ),
-                      Expanded(child: _content(context, store)),
-                    ],
-                  ),
-                ),
+                  if (store.changeNotice != null)
+                    _StatusMessage(
+                      message: _noticeText(l10n, store.changeNotice!),
+                      error: false,
+                      onClose: store.clearMessages,
+                    ),
+                  if (store.mutationError != null)
+                    _StatusMessage(
+                      message: _errorText(l10n, store.mutationError!),
+                      error: true,
+                      onClose: store.clearMessages,
+                    ),
+                  Expanded(child: _content(context, store)),
+                ],
               ),
             ),
           ),
