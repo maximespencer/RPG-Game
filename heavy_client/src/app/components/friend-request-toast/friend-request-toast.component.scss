@@ -1,0 +1,61 @@
+.friend-request-toast {
+    position: fixed;
+    z-index: 10000;
+    top: 18px;
+    left: 50%;
+    width: min(460px, calc(100vw - 32px));
+    padding: 18px 24px;
+    box-sizing: border-box;
+    border: 2px solid var(--mid-blue);
+    border-radius: 8px;
+    color: var(--on-background);
+    background: rgba(var(--glass-base-rgb), 0.96);
+    box-shadow:
+        0 0 12px var(--mid-blue),
+        0 10px 30px rgba(0, 0, 0, 0.45);
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+    animation: friend-request-toast-lifecycle 3.5s ease-in-out both;
+}
+
+@keyframes friend-request-toast-lifecycle {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, calc(-100% - 24px));
+    }
+
+    12%,
+    86% {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, calc(-100% - 24px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .friend-request-toast {
+        animation-name: friend-request-toast-fade;
+    }
+}
+
+@keyframes friend-request-toast-fade {
+    0%,
+    100% {
+        opacity: 0;
+        transform: translate(-50%, 0);
+    }
+
+    10%,
+    90% {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}

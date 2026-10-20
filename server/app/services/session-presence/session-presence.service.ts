@@ -1,9 +1,11 @@
 import { AuthService, SessionContext } from '@app/services/auth/auth.service';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Socket } from 'socket.io';
 
 export const DISCONNECT_GRACE_PERIOD_MS = 5000;
+export const SESSION_PRESENCE_CHANGED_EVENT = 'sessionPresence.changed';
 // Must stay well under public.session_ttl() (8 s): four ticks may be missed before a lease held
 // by a live client expires underneath it. Change the two together, never one alone.
 export const SESSION_HEARTBEAT_INTERVAL_MS = 2000;
@@ -25,8 +27,24 @@ export class SessionPresenceService implements OnModuleDestroy {
     private readonly logger = new Logger(SessionPresenceService.name);
     private heartbeat: ReturnType<typeof setInterval> | null = null;
 
-    constructor(private readonly authService: AuthService) {}
+    constructor(
+        private readonly authService: AuthService,
+        private readonly eventEmitter: EventEmitter2,
+    ) {}
 
+    emitToUser<T>(userId: string, event: string, payload: T): void {
+        const presence = this.presenceByUser.get(userId);
+        for (const socket of presence?.sockets.values() ?? []) {
+            try {
+                socket.emit(event, payload);
+            } catch (error) {
+                // Persistence has already committed by the time account notifications are sent.
+                // One broken socket must not fail the command or prevent the user's other sockets
+                // from receiving their invalidation event.
+                this.logger.warn(`Socket notification failed for ${userId}/${socket.id}: ${error}`);
+            }
+        }
+    }
 
     async identify(client: Socket, accessToken: string): Promise<boolean> {
         const result = await this.identifySession(client, accessToken);
@@ -100,10 +118,17 @@ export class SessionPresenceService implements OnModuleDestroy {
         this.startHeartbeat();
 
         if (isFirstSocket) {
-            this.authService.touchSessions([session]).catch((error) => {
-                // The next tick will retry; the lease still has its full TTL from claim_session().
-                this.logger.warn(`Initial session renewal failed for ${session.userId}: ${error}`);
-            });
+            this.authService
+                .touchSessions([session])
+                .then((refused) => {
+                    if (!refused.includes(session.userId)) {
+                        this.eventEmitter.emit(SESSION_PRESENCE_CHANGED_EVENT, session.userId);
+                    }
+                })
+                .catch((error) => {
+                    // The next tick will retry; the lease still has its full TTL from claim_session().
+                    this.logger.warn(`Initial session renewal failed for ${session.userId}: ${error}`);
+                });
         }
     }
 
@@ -122,9 +147,12 @@ export class SessionPresenceService implements OnModuleDestroy {
             userId,
             setTimeout(() => {
                 this.pendingReleases.delete(userId);
-                this.authService.releaseSessionForUser(userId, authSessionId).catch((error) => {
-                    this.logger.warn(`Deferred session release failed for ${userId}: ${error}`);
-                });
+                this.authService
+                    .releaseSessionForUser(userId, authSessionId)
+                    .then(() => this.eventEmitter.emit(SESSION_PRESENCE_CHANGED_EVENT, userId))
+                    .catch((error) => {
+                        this.logger.warn(`Deferred session release failed for ${userId}: ${error}`);
+                    });
             }, DISCONNECT_GRACE_PERIOD_MS),
         );
     }

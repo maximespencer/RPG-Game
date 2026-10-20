@@ -12,7 +12,8 @@ describe('UserStatisticsController', () => {
     let app: INestApplication;
 
     beforeEach(async () => {
-        jest.clearAllMocks();
+
+        jest.resetAllMocks();
         verifyAccessToken.mockImplementation(async (accessToken: string | null) => {
             if (!accessToken) throw new UnauthorizedException('Jeton de session manquant');
             return 'verified-user';

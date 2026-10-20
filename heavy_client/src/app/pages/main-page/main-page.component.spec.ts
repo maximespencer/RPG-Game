@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { FriendshipStoreService } from '@app/services/friendship-store/friendship-store.service';
 import { provideTranslateService } from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
 import { MainPageComponent } from './main-page.component';
@@ -20,6 +22,7 @@ describe('MainPageComponent', () => {
                 { provide: Router, useValue: routerSpy },
                 { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
                 { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
+                { provide: FriendshipStoreService, useValue: { pendingIncomingCount: signal(2) } },
                 provideTranslateService(),
             ],
         }).compileComponents();
@@ -46,5 +49,15 @@ describe('MainPageComponent', () => {
     it('should navigate to /join', () => {
         component.goToJoinGame();
         expect(routerSpy.navigate).toHaveBeenCalledWith(['/join']);
+    });
+
+    it('should navigate to /friends and display the pending request count', () => {
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('.friends-icon-button');
+        button.click();
+
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/friends']);
+        expect(fixture.nativeElement.querySelector('.friend-badge').textContent.trim()).toBe('2');
+        expect(button.classList).toContain('has-notifications');
+        expect(button.getAttribute('aria-label')).toBe('friends.pendingCount');
     });
 });

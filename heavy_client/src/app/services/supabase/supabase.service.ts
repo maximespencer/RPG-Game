@@ -2,8 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
-import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { AuthChangeEvent, createClient, Session, SupabaseClient } from '@supabase/supabase-js';
@@ -16,6 +16,7 @@ import { environment } from 'src/environments/environment';
 export class SupabaseService {
     private supabaseClient?: SupabaseClient;
     private authOperationInProgress = false;
+    private realtimeChannelSequence = 0;
 
     constructor(private readonly http: HttpClient) {}
 
@@ -106,6 +107,20 @@ export class SupabaseService {
     // An uploaded photo replaces the predefined avatar wherever the account is shown (3.4.2.2).
     getProfileAvatarUrl(user: UserProfile): string {
         return user.customAvatarPath ? this.getAvatarPublicUrl(user.customAvatarPath) : user.avatar;
+    }
+
+    watchProfileChanges(onChange: () => void, onSubscribed: () => void): () => void {
+        const channel = this.client
+            .channel(`friend-profile-search-${++this.realtimeChannelSequence}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'profiles' }, onChange)
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, onChange)
+            .subscribe((status) => {
+                if (status === 'SUBSCRIBED') onSubscribed();
+            });
+
+        return () => {
+            void this.client.removeChannel(channel);
+        };
     }
 
     private async uploadAvatarFile(userId: string, file: File): Promise<string> {

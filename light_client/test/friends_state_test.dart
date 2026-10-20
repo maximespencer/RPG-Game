@@ -1,0 +1,194 @@
+import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/features/friends/friends_api.dart';
+import 'package:flutter_application_1/features/friends/friends_models.dart';
+import 'package:flutter_application_1/features/friends/friends_state.dart';
+import 'package:flutter_application_1/shared/network/socket_events.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/fake_app_socket.dart';
+import 'helpers/fake_auth_service.dart';
+import 'helpers/fake_friends.dart';
+
+void main() {
+  late FakeAuthService authService;
+  late AuthState auth;
+  late FakeFriendsApi api;
+  late FakeAppSocket socket;
+  late FakeFriendProfileChanges profileChanges;
+  late FriendsState state;
+
+  setUp(() {
+    authService = FakeAuthService();
+    auth = AuthState(service: authService);
+    api = FakeFriendsApi();
+    socket = FakeAppSocket();
+    profileChanges = FakeFriendProfileChanges();
+    state = FriendsState(
+      auth: auth,
+      api: api,
+      socket: socket,
+      profileChanges: profileChanges,
+    );
+  });
+
+  tearDown(() async {
+    state.dispose();
+    auth.dispose();
+    await authService.events.close();
+  });
+
+  Future<void> login() async {
+    await auth.login(identifier: 'testName', password: 'password');
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  test(
+    'loads once per authenticated lifecycle and clears private state on logout',
+    () async {
+      api.snapshot = FriendsSnapshot(
+        friends: const [],
+        incomingRequests: [aliceRequest],
+        outgoingRequests: const [],
+      );
+
+      await login();
+
+      expect(api.snapshotCalls, 1);
+      expect(state.pendingIncomingCount, 1);
+      expect(socket.handlers[SocketEvents.friendsChanged], isNotEmpty);
+
+      await auth.logout();
+
+      expect(state.snapshot, isNull);
+      expect(state.toastNotifications, isEmpty);
+      expect(socket.handlers[SocketEvents.friendsChanged], isEmpty);
+    },
+  );
+
+  test(
+    'refreshes a live request, resolves its sender and queues one toast',
+    () async {
+      await login();
+      api.snapshot = FriendsSnapshot(
+        friends: const [],
+        incomingRequests: [aliceRequest],
+        outgoingRequests: const [],
+      );
+
+      socket.receive(SocketEvents.friendsChanged, {
+        'kind': 'requestReceived',
+        'requestId': aliceRequest.id,
+      });
+      await Future<void>.delayed(Duration.zero);
+      socket.receive(SocketEvents.friendsChanged, {
+        'kind': 'requestReceived',
+        'requestId': aliceRequest.id,
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state.pendingIncomingCount, 1);
+      expect(state.toastNotifications, hasLength(1));
+      expect(state.toastNotifications.single.username, 'Alice');
+      expect(
+        state.toastNotifications.single.kind,
+        FriendsToastKind.requestReceived,
+      );
+      expect(state.changeNotice, FriendsChangeKind.requestReceived);
+    },
+  );
+
+  test('refreshes after reconnection without replaying a toast', () async {
+    await login();
+    final initialCalls = api.snapshotCalls;
+
+    socket.receive('connect');
+    socket.receive('connect');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(api.snapshotCalls, initialCalls + 1);
+    expect(state.toastNotifications, isEmpty);
+  });
+
+  test('keeps the rejecting username in the change notice', () async {
+    api.snapshot = FriendsSnapshot(
+      friends: const [],
+      incomingRequests: const [],
+      outgoingRequests: [aliceRequest],
+    );
+    await login();
+    api.snapshot = FriendsSnapshot.empty;
+
+    socket.receive(SocketEvents.friendsChanged, {
+      'kind': 'requestRejected',
+      'requestId': aliceRequest.id,
+    });
+    await Future<void>.delayed(Duration.zero);
+
+    expect(state.changeNotice, FriendsChangeKind.requestRejected);
+    expect(state.changeNoticeUsername, 'Alice');
+  });
+
+  test('refreshes an offline friend when their presence changes', () async {
+    api.snapshot = const FriendsSnapshot(
+      friends: [bob],
+      incomingRequests: [],
+      outgoingRequests: [],
+    );
+    await login();
+    expect(state.snapshot!.friends.single.isOnline, isFalse);
+
+    api.snapshot = const FriendsSnapshot(
+      friends: [
+        FriendProfile(
+          id: 'bob-id',
+          username: 'Bob',
+          avatar: 'assets/images/avatar2.webp',
+          isOnline: true,
+        ),
+      ],
+      incomingRequests: [],
+      outgoingRequests: [],
+    );
+    socket.receive(SocketEvents.friendsChanged, {'kind': 'presenceChanged'});
+    await Future<void>.delayed(Duration.zero);
+
+    expect(state.snapshot!.friends.single.isOnline, isTrue);
+    expect(state.changeNotice, isNull);
+    expect(state.toastNotifications.single.username, 'Bob');
+    expect(state.toastNotifications.single.kind, FriendsToastKind.friendOnline);
+  });
+
+  test('debounces search and reruns it after a profile invalidation', () async {
+    await login();
+    state.activateSearch();
+    state.setSearchTerm('al');
+    state.setSearchTerm('alice');
+
+    await Future<void>.delayed(friendSearchDebounce);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(api.searchCalls, 1);
+    expect(api.lastSearch, 'alice');
+
+    profileChanges.onChange!();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.searchCalls, 2);
+  });
+
+  test(
+    'preserves reverse-request feedback and refreshes the snapshot',
+    () async {
+      await login();
+      api.mutationError = const FriendsApiException(
+        FriendsErrorCode.requestAlreadyReceived,
+      );
+      final callsBeforeMutation = api.snapshotCalls;
+
+      await state.sendRequest('alice-id');
+
+      expect(state.mutationError, FriendsErrorCode.requestAlreadyReceived);
+      expect(api.snapshotCalls, callsBeforeMutation + 1);
+      expect(state.isMutationPending('send', 'alice-id'), isFalse);
+    },
+  );
+}

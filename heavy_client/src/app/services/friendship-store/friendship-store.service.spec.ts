@@ -1,0 +1,253 @@
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { SocketClientService } from '@app/services/client-socket/socket-client.service';
+import { FRIEND_SEARCH_DEBOUNCE_MS, FriendshipStoreService } from '@app/services/friendship-store/friendship-store.service';
+import { FriendshipsApiService } from '@app/services/friendships-api/friendships-api.service';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { AvatarEnum } from '@common/enums/avatar.enum';
+import { LanguageEnum } from '@common/enums/language.enum';
+import { ThemeEnum } from '@common/enums/theme.enum';
+import { FriendsChangedPayload, FriendsSnapshot } from '@common/interfaces/friends/friends.interface';
+import { UserProfile } from '@common/interfaces/user-profile.interface';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+
+describe('FriendshipStoreService', () => {
+    const emptySnapshot: FriendsSnapshot = { friends: [], incomingRequests: [], outgoingRequests: [] };
+    const user: UserProfile = {
+        id: 'user-1',
+        username: 'Player',
+        avatar: AvatarEnum.Avatar1,
+        isOnline: true,
+        theme: ThemeEnum.Dark,
+        language: LanguageEnum.French,
+    };
+
+    let store: FriendshipStoreService;
+    let currentUser$: BehaviorSubject<UserProfile | null>;
+    let friendshipChanges$: Subject<FriendsChangedPayload>;
+    let reconnected$: Subject<void>;
+    let api: jasmine.SpyObj<FriendshipsApiService>;
+    let supabase: jasmine.SpyObj<SupabaseService>;
+    let profileChanged: () => void;
+    let realtimeSubscribed: () => void;
+    let stopRealtime: jasmine.Spy;
+
+    beforeEach(() => {
+        currentUser$ = new BehaviorSubject<UserProfile | null>(null);
+        friendshipChanges$ = new Subject();
+        reconnected$ = new Subject();
+        stopRealtime = jasmine.createSpy('stopRealtime');
+        api = jasmine.createSpyObj('FriendshipsApiService', [
+            'getSnapshot',
+            'search',
+            'sendRequest',
+            'acceptRequest',
+            'rejectRequest',
+            'removeFriend',
+        ]);
+        api.getSnapshot.and.returnValue(of(emptySnapshot));
+        api.search.and.returnValue(of([]));
+        api.sendRequest.and.returnValue(
+            of({ id: 'request-1', profile: { id: 'target-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true }, createdAt: '' }),
+        );
+        api.acceptRequest.and.returnValue(of({ id: 'target-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true }));
+        api.rejectRequest.and.returnValue(of(undefined));
+        api.removeFriend.and.returnValue(of(undefined));
+        supabase = jasmine.createSpyObj('SupabaseService', ['watchProfileChanges']);
+        supabase.watchProfileChanges.and.callFake((onChange, onSubscribed) => {
+            profileChanged = onChange;
+            realtimeSubscribed = onSubscribed;
+            return stopRealtime;
+        });
+
+        TestBed.configureTestingModule({
+            providers: [
+                FriendshipStoreService,
+                { provide: AuthStateService, useValue: { currentUser$ } },
+                { provide: FriendshipsApiService, useValue: api },
+                { provide: SocketClientService, useValue: { onObservable: () => friendshipChanges$.asObservable() } },
+                { provide: SessionPresenceService, useValue: { reconnected$: reconnected$.asObservable() } },
+                { provide: SupabaseService, useValue: supabase },
+            ],
+        });
+        store = TestBed.inject(FriendshipStoreService);
+    });
+
+    it('loads once when a confirmed authenticated lifecycle starts and exposes the pending count', fakeAsync(() => {
+        const snapshot = {
+            ...emptySnapshot,
+            incomingRequests: [{ id: 'request-1', profile: {} as never, createdAt: '2026-10-18T15:00:00Z' }],
+        };
+        api.getSnapshot.and.returnValue(of(snapshot));
+
+        currentUser$.next(user);
+        tick();
+        currentUser$.next({ ...user, username: 'Renamed' });
+        tick();
+
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.snapshot()).toBe(snapshot);
+        expect(store.pendingIncomingCount()).toBe(1);
+    }));
+
+    it('keeps an initial failure visible and retryable', fakeAsync(() => {
+        api.getSnapshot.and.returnValue(throwError(() => new Error('offline')));
+        currentUser$.next(user);
+        tick();
+
+        expect(store.snapshot()).toBeNull();
+        expect(store.snapshotError()).toBeTrue();
+
+        api.getSnapshot.and.returnValue(of(emptySnapshot));
+        store.retrySnapshot();
+        tick();
+        expect(store.snapshot()).toBe(emptySnapshot);
+        expect(store.snapshotError()).toBeFalse();
+    }));
+
+    it('refreshes after socket invalidation and authenticated reconnection', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+
+        friendshipChanges$.next({ kind: 'requestReceived', requestId: 'request-1' });
+        tick();
+        reconnected$.next();
+        tick();
+
+        expect(api.getSnapshot).toHaveBeenCalledTimes(2);
+        expect(store.changeNoticeKey()).toBe('friends.notices.requestReceived');
+    }));
+
+    it('refreshes presence changes without showing a relationship notice', fakeAsync(() => {
+        const offlineFriend = { id: 'friend-1', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: false };
+        const onlineFriend = { ...offlineFriend, isOnline: true };
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, friends: [offlineFriend] }));
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, friends: [onlineFriend] }));
+
+        friendshipChanges$.next({ kind: 'presenceChanged' });
+        tick();
+
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.changeNoticeKey()).toBeNull();
+        expect(store.toastNotifications()).toEqual([jasmine.objectContaining({ kind: 'friendOnline', username: 'Alice' })]);
+    }));
+
+    it('includes the rejecting username in the change notice parameters', fakeAsync(() => {
+        const outgoingRequest = {
+            id: 'request-1',
+            profile: { id: 'alice-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true },
+            createdAt: '2026-10-18T15:00:00Z',
+        };
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, outgoingRequests: [outgoingRequest] }));
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.and.returnValue(of(emptySnapshot));
+
+        friendshipChanges$.next({ kind: 'requestRejected', requestId: outgoingRequest.id });
+        tick();
+
+        expect(store.changeNoticeKey()).toBe('friends.notices.requestRejectedBy');
+        expect(store.changeNoticeParams()).toEqual({ username: 'Alice' });
+    }));
+
+    it('queues the requester username from an incoming request event until dismissed', fakeAsync(() => {
+        const incomingRequest = {
+            id: 'request-1',
+            profile: { id: 'sender-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true },
+            createdAt: '2026-10-18T15:00:00Z',
+        };
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, incomingRequests: [incomingRequest] }));
+        currentUser$.next(user);
+        tick();
+
+        friendshipChanges$.next({ kind: 'requestReceived', requestId: incomingRequest.id });
+        tick();
+
+        expect(store.toastNotifications()).toEqual([{ kind: 'requestReceived', id: incomingRequest.id, username: 'Alice' }]);
+
+        store.dismissToastNotification(incomingRequest.id);
+        expect(store.toastNotifications()).toEqual([]);
+    }));
+
+    it('clears private state and active subscriptions on logout', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        store.activateSearch();
+        expect(supabase.watchProfileChanges).toHaveBeenCalled();
+
+        currentUser$.next(null);
+        tick();
+
+        expect(stopRealtime).toHaveBeenCalled();
+        expect(store.snapshot()).toBeNull();
+        expect(store.searchResults()).toEqual([]);
+        expect(store.searchActive()).toBeFalse();
+    }));
+
+    it('debounces searches and ignores an obsolete response', fakeAsync(() => {
+        const oldResponse = new Subject<never[]>();
+        const newResult = { id: 'new-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true, pendingRelationship: 'none' } as const;
+        const newResponse = new Subject<(typeof newResult)[]>();
+        api.search.and.callFake((term) => (term === 'al' ? oldResponse : newResponse) as unknown as Observable<never[]>);
+        currentUser$.next(user);
+        tick();
+        store.activateSearch();
+
+        store.setSearchTerm('al');
+        tick(FRIEND_SEARCH_DEBOUNCE_MS);
+        store.setSearchTerm('ali');
+        tick(FRIEND_SEARCH_DEBOUNCE_MS);
+        newResponse.next([newResult]);
+        newResponse.complete();
+        tick();
+        oldResponse.next([]);
+        oldResponse.complete();
+        tick();
+
+        expect(api.search).toHaveBeenCalledWith('al');
+        expect(api.search).toHaveBeenCalledWith('ali');
+        expect(store.searchResults()).toEqual([newResult]);
+    }));
+
+    it('reruns the authoritative search on profile changes and Realtime reconnection', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        store.setSearchTerm('alice');
+        store.activateSearch();
+        tick();
+        api.search.calls.reset();
+
+        profileChanged();
+        tick();
+        realtimeSubscribed();
+        realtimeSubscribed();
+        tick();
+
+        expect(api.search).toHaveBeenCalledTimes(2);
+        expect(api.search).toHaveBeenCalledWith('alice');
+    }));
+
+    it('prevents duplicate mutation clicks and refreshes after success', fakeAsync(() => {
+        const mutation = new Subject<never>();
+        api.sendRequest.and.returnValue(mutation);
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+
+        void store.sendRequest('target-id');
+        void store.sendRequest('target-id');
+        expect(api.sendRequest).toHaveBeenCalledTimes(1);
+        expect(store.isMutationPending('send', 'target-id')).toBeTrue();
+
+        mutation.next({} as never);
+        mutation.complete();
+        tick();
+        expect(store.isMutationPending('send', 'target-id')).toBeFalse();
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+    }));
+});
