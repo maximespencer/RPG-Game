@@ -110,6 +110,7 @@
 
   "generalChannel": "General",
   "partyChannel": "Party",
+  "deletedSenderLabel": "[deleted]",
   "connectingToChat": "Connecting to chat…",
   "chatErrorSessionUnavailable": "Session unavailable. Please log in again.",
   "chatErrorDisconnected": "Chat connection interrupted.",

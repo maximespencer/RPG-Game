@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
+import '../auth/auth_scope.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
 import 'general_chat_session.dart';
@@ -348,6 +349,7 @@ class _ChatShellState extends State<ChatShell> {
                       key: ObjectKey(service),
                       roomId: generalChannelId,
                       playerName: widget.session.username ?? '',
+                      playerAvatar: AuthScope.of(context).user?.displayAvatar,
                       service: service,
                       enabled: widget.session.canSend,
                       onMount: _onGeneralChatMount,
@@ -366,6 +368,7 @@ class _ChatShellState extends State<ChatShell> {
                 key: _partyChatKey,
                 roomId: room.roomId,
                 playerName: room.playerName,
+                playerAvatar: AuthScope.of(context).user?.displayAvatar,
               ),
             ),
           ),

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
+import '../auth/account_avatar.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
 
@@ -13,6 +14,7 @@ class ChatPanel extends StatefulWidget {
   const ChatPanel({
     required this.roomId,
     required this.playerName,
+    this.playerAvatar,
     this.service,
     this.enabled = true,
     this.onMount,
@@ -22,6 +24,9 @@ class ChatPanel extends StatefulWidget {
 
   final String roomId;
   final String playerName;
+
+  /// Sent with each message so others see it next to [playerName] (3.4.1.3).
+  final String? playerAvatar;
   final ChatService? service;
   final bool enabled;
 
@@ -46,6 +51,7 @@ class ChatPanelState extends State<ChatPanel> {
   final _scrollController = ScrollController();
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
+  StreamSubscription<String>? _deletedSubscription;
   String? _lastSentContent;
 
   @override
@@ -57,6 +63,16 @@ class ChatPanelState extends State<ChatPanel> {
       setState(() => _messages.add(message));
       _scrollToBottom();
     });
+    _deletedSubscription = _service.deletedSenders.listen((userId) {
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < _messages.length; i++) {
+          if (_messages[i].senderId == userId) {
+            _messages[i] = _messages[i].anonymized();
+          }
+        }
+      });
+    });
     if (widget.service == null) _service.start(widget.roomId);
     widget.onMount?.call(this);
   }
@@ -65,6 +81,7 @@ class ChatPanelState extends State<ChatPanel> {
   void dispose() {
     widget.onUnmount?.call(this);
     _subscription?.cancel();
+    _deletedSubscription?.cancel();
     if (widget.service == null) _service.dispose();
     _controller.dispose();
     _focusNode.dispose();
@@ -104,7 +121,12 @@ class ChatPanelState extends State<ChatPanel> {
   }
 
   bool _sendContent(String content) {
-    final sent = _service.send(widget.roomId, widget.playerName, content);
+    final sent = _service.send(
+      widget.roomId,
+      widget.playerName,
+      content,
+      senderAvatar: widget.playerAvatar,
+    );
     if (sent) _lastSentContent = content;
     return sent;
   }
@@ -159,9 +181,15 @@ class ChatPanelState extends State<ChatPanel> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _senderAvatar(message),
+                const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    message.sender,
+                    // Stored under the shared marker, shown in the
+                    // current language (3.3.1.13).
+                    message.sender == ChatMessage.deletedSenderName
+                        ? AppLocalizations.of(context).deletedSenderLabel
+                        : message.sender,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.spaceMono(
                       color: Colors.white70,
@@ -188,6 +216,20 @@ class ChatPanelState extends State<ChatPanel> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _senderAvatar(ChatMessage message) {
+    final image = accountAvatarImage(message.senderAvatar);
+    return CircleAvatar(
+      key: const ValueKey('chat-sender-avatar'),
+      radius: 10,
+      backgroundColor: Colors.white24,
+      foregroundImage: image,
+      // Drawn over the placeholder, which stays when there is no avatar or
+      // its URL is dead (a photo since replaced or removed).
+      onForegroundImageError: image == null ? null : (_, _) {},
+      child: const Icon(Icons.person, size: 14, color: Colors.white70),
     );
   }
 

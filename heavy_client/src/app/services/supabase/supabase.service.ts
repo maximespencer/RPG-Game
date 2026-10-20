@@ -103,6 +103,11 @@ export class SupabaseService {
         return this.client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
     }
 
+    // An uploaded photo replaces the predefined avatar wherever the account is shown (3.4.2.2).
+    getProfileAvatarUrl(user: UserProfile): string {
+        return user.customAvatarPath ? this.getAvatarPublicUrl(user.customAvatarPath) : user.avatar;
+    }
+
     private async uploadAvatarFile(userId: string, file: File): Promise<string> {
         // A unique key per upload, not a fixed one: replacing a photo with another of the same
         // extension would otherwise reuse the exact same public URL, and browsers keep serving the

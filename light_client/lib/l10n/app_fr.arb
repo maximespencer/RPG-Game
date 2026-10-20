@@ -116,6 +116,7 @@
 
   "generalChannel": "Général",
   "partyChannel": "Partie",
+  "deletedSenderLabel": "[supprimé]",
   "connectingToChat": "Connexion au chat…",
   "chatErrorSessionUnavailable": "Session indisponible. Reconnectez-vous.",
   "chatErrorDisconnected": "Connexion au chat interrompue.",

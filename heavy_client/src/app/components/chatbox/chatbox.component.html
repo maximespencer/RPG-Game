@@ -14,7 +14,12 @@
             @for (message of messages; track $index) {
             <div class="message" [ngClass]="{ user: message.sender === playerName }">
                 <div class="message-header">
-                    <span>{{ message.sender }}</span>
+                    @if (message.senderAvatar && !brokenAvatars.has(message.senderAvatar)) {
+                    <img class="sender-avatar" [src]="message.senderAvatar" alt="" (error)="brokenAvatars.add(message.senderAvatar)" />
+                    } @else {
+                    <span class="sender-avatar placeholder" aria-hidden="true"><mat-icon>person</mat-icon></span>
+                    }
+                    <span class="sender-name">{{ message.sender === deletedSender ? ('chat.deletedSender' | translate) : message.sender }}</span>
                     <span>[{{ message.time }}]</span>:
                 </div>
                 <span class="content">{{ message.content }}</span>

@@ -185,6 +185,7 @@
         "close": "Close chat",
         "general": "General",
         "party": "Party",
+        "deletedSender": "[deleted]",
         "chatTab": "Chat",
         "journalTab": "Journal",
         "writeMessage": "Write a message...",

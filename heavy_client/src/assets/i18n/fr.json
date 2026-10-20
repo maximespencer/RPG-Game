@@ -194,6 +194,7 @@
         "close": "Fermer le chat",
         "general": "Général",
         "party": "Partie",
+        "deletedSender": "[supprimé]",
         "chatTab": "Chat",
         "journalTab": "Journal",
         "writeMessage": "Écrire un message...",
