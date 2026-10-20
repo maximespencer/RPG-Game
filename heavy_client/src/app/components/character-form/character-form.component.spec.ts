@@ -462,9 +462,10 @@ describe('CharacterFormComponent', () => {
         });
 
         it('should start the game with the player the server seated', () => {
-            component['handleDropInAccepted'](game, seated);
+            const accepted = { game, player: seated, isTurnStarting: false };
+            component['handleDropInAccepted'](accepted);
 
-            expect(coordinatorSpy.enterGameInProgress).toHaveBeenCalledWith(game, seated);
+            expect(coordinatorSpy.enterGameInProgress).toHaveBeenCalledWith(accepted);
             expect(routerSpy.navigate).toHaveBeenCalledWith(['/game', 'room456', 'map9']);
         });
 

@@ -30,14 +30,8 @@ class AvailableGamesService {
     try {
       final rawGames = (data as List<dynamic>).cast<Map<String, dynamic>>();
       if (!_controller.isClosed) {
-        // Started drop-in games are listed too, but joining one goes straight
-        // into the game, which this client cannot show yet.
-        _controller.add(
-          rawGames
-              .map(AvailableGame.fromJson)
-              .where((game) => !game.hasStarted)
-              .toList(),
-        );
+        // Started games only come with a free seat in a drop-in game.
+        _controller.add(rawGames.map(AvailableGame.fromJson).toList());
       }
     } catch (error, stackTrace) {
       if (!_controller.isClosed) _controller.addError(error, stackTrace);

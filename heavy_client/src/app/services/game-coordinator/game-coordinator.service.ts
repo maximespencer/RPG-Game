@@ -9,6 +9,7 @@ import { GameType } from '@common/enums/game-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
@@ -79,10 +80,14 @@ export class GameCoordinatorService {
    * Starts playing a game already running, as the player the server seated: a returning player gets
    * their previous entry back, with its own playerId.
    */
-  enterGameInProgress(game: Game, player: Player): void {
+  enterGameInProgress({ game, player, isTurnStarting }: DropInAccepted): void {
     sessionStorage.setItem(SessionStorageKeys.PlayerName, player.character.characterName ?? '');
     this.gameState.initializeMyPlayer(player);
     this.gameState.initGame(game);
+    // Joined between the turn events everyone else got: picks the turn up where it is.
+    if (!game.currPlayer) return;
+    this.gameState.setNextTurn(game.currPlayer);
+    if (!isTurnStarting) this.gameState.startTurn();
   }
 
   /**

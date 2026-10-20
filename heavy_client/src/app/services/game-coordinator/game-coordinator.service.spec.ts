@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { TestBed } from '@angular/core/testing';
 import { TurnPhase } from '@app/enums/turn-phases.enum';
 import { GameOpsHandlerService } from '@app/services/game-ops-handler/game-ops-handler.service';
@@ -46,6 +47,8 @@ describe('GameCoordinatorService', () => {
     mockGameState = jasmine.createSpyObj('GameStateFacadeService', [
       'initGame',
       'initializeMyPlayer',
+      'setNextTurn',
+      'startTurn',
       'increaseAction',
       'decreaseAction',
       'updateAfterCombat',
@@ -229,6 +232,16 @@ describe('GameCoordinatorService', () => {
       service.initGame(mockGame);
 
       expect(mockGameState.initGame).toHaveBeenCalledWith(mockGame);
+    });
+
+    it('should pick up the turn where it is when entering a game in progress', () => {
+      const game = { ...mockGame, currPlayer: mockPlayer2 };
+      service.enterGameInProgress({ game, player: mockPlayer1, isTurnStarting: true });
+      expect(mockGameState.setNextTurn).toHaveBeenCalledWith(mockPlayer2);
+      expect(mockGameState.startTurn).not.toHaveBeenCalled();
+
+      service.enterGameInProgress({ game, player: mockPlayer1, isTurnStarting: false });
+      expect(mockGameState.startTurn).toHaveBeenCalled();
     });
 
     it('should call initializeListeners from eventOrchestrator', () => {

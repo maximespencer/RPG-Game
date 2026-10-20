@@ -8,6 +8,7 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../game/game_in_progress_route.dart';
 import '../waiting/waiting_room_page.dart';
 import 'character_draft.dart';
 import 'character_game_service.dart';
@@ -18,19 +19,36 @@ class CharacterFormPage extends StatefulWidget {
     this.roomId,
     this.maxPlayers,
     this.gameMode,
+    this.inProgress = false,
     this.gameService,
     super.key,
-  }) : assert(mapId != null || roomId != null);
+  }) : assert(mapId != null || roomId != null),
+       assert(!inProgress || roomId != null);
 
   final String? mapId;
   final String? roomId;
   final int? maxPlayers;
   final String? gameMode;
+
+  /// Joining [roomId] after its start (drop-in): saving goes straight into the
+  /// game instead of the waiting room.
+  final bool inProgress;
   final CharacterGameService? gameService;
 
   @override
   State<CharacterFormPage> createState() => _CharacterFormPageState();
 }
+
+String localizedGameRequestError(
+  AppLocalizations l10n,
+  GameRequestErrorCode code,
+) => switch (code) {
+  GameRequestErrorCode.locked => l10n.gameLockedMessage,
+  GameRequestErrorCode.timeout => l10n.serverNotResponding,
+  GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
+  GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
+  GameRequestErrorCode.server => l10n.serverErrorMessage,
+};
 
 /// The heavy character form's three modals; each shows one message at a time.
 enum _AlertSlot { error, mapDeleted, gameLocked }
@@ -161,6 +179,17 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
 
     setState(() => _saving = true);
     try {
+      if (widget.inProgress) {
+        final outcome = await _gameService.dropIn(
+          widget.roomId!,
+          draft: _draft,
+        );
+        final seat = outcome.seat;
+        if (seat == null) throw StateError('dropInNeedsCharacter');
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(gameInProgressRoute(seat));
+        return;
+      }
       final session = await _gameService.save(
         draft: _draft,
         mapId: widget.mapId,
@@ -185,16 +214,8 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     }
   }
 
-  String _localizedRequestError(GameRequestErrorCode code) {
-    final l10n = AppLocalizations.of(context);
-    return switch (code) {
-      GameRequestErrorCode.locked => l10n.gameLockedMessage,
-      GameRequestErrorCode.timeout => l10n.serverNotResponding,
-      GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
-      GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
-      GameRequestErrorCode.server => l10n.serverErrorMessage,
-    };
-  }
+  String _localizedRequestError(GameRequestErrorCode code) =>
+      localizedGameRequestError(AppLocalizations.of(context), code);
 
   bool get _nameErrorShown => _nameEdited && _draft.nameError != null;
 

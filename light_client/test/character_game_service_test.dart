@@ -37,6 +37,98 @@ void main() {
     );
   });
 
+  group('dropIn', () {
+    Map<String, dynamic> accepted(String playerId, {bool starting = false}) {
+      final player = {
+        'playerId': playerId,
+        'character': {
+          'characterName': 'Bob',
+          'avatarSelected': {'avatar': 'assets/images/avatar3.webp'},
+          'bonusPlus2': 'life',
+          'diceBonus': 'attack',
+        },
+        'isOrganizer': false,
+        'isActive': true,
+        'socketId': 'socket-1',
+        'nWins': 0,
+        'nLifePoints': 6,
+      };
+      return {
+        'game': {
+          'roomId': 'room1',
+          'mapId': 'map1',
+          'maxPlayers': 4,
+          'board': {'tiles': <dynamic>[]},
+          'boardSize': 10,
+          'gameMode': 'Classique',
+          'players': [player],
+          'currPlayer': player,
+        },
+        'player': player,
+        'isTurnStarting': starting,
+      };
+    }
+
+    test(
+      'seats someone coming back as the player the server gives back',
+      () async {
+        final request = service.dropIn('room1');
+        await Future<void>.delayed(Duration.zero);
+        expect(socket.sent.last.event, 'dropIn');
+        expect(socket.sent.last.data, {'roomId': 'room1', 'player': null});
+
+        socket.receive('dropInAccepted', accepted('old-id', starting: true));
+        final seat = (await request).seat!;
+
+        expect(seat.playerId, 'old-id');
+        expect(seat.game.roomId, 'room1');
+        expect(seat.isTurnStarting, isTrue);
+      },
+    );
+
+    test('says when a character has to be made first', () async {
+      final request = service.dropIn('room1');
+      await Future<void>.delayed(Duration.zero);
+
+      socket.receive('dropInNeedsCharacter', {
+        'roomId': 'room1',
+        'maxPlayers': 4,
+      });
+
+      expect((await request).seat, isNull);
+    });
+
+    test('sends the character of a newcomer', () async {
+      final request = service.dropIn('room1', draft: draft());
+      await Future<void>.delayed(Duration.zero);
+      final player = (socket.sent.last.data as Map)['player'] as Map;
+      expect(player['character']['characterName'], 'Bob');
+      expect(player['isOrganizer'], isFalse);
+
+      socket.receive('dropInAccepted', accepted(player['playerId'] as String));
+
+      expect((await request).seat!.playerId, player['playerId']);
+    });
+
+    test('fails with the reason the server refused it', () async {
+      final request = service.dropIn('room1', draft: draft());
+      await Future<void>.delayed(Duration.zero);
+
+      socket.receive('error', {'message': 'AvatarNotFound'});
+
+      await expectLater(
+        request,
+        throwsA(
+          isA<GameRequestException>().having(
+            (error) => error.code,
+            'code',
+            GameRequestErrorCode.avatarTaken,
+          ),
+        ),
+      );
+    });
+  });
+
   test('joining waits until the server lists the player', () async {
     var done = false;
     final join = service

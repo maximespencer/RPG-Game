@@ -14,6 +14,9 @@ void main() {
     const lightEvents = {
       SocketEvents.startGame,
       SocketEvents.gameInitialization,
+      SocketEvents.dropIn,
+      SocketEvents.dropInAccepted,
+      SocketEvents.dropInNeedsCharacter,
       SocketEvents.playersUpdated,
       SocketEvents.abandonGame,
       SocketEvents.gameTerminated,

@@ -17,10 +17,18 @@ class GameSessionController extends ChangeNotifier {
     required GameStateSnapshot initialGame,
     required this.playerId,
     AppSocket? socket,
+    // Set when joining a game in progress (drop-in): the turn of the current
+    // player is about to start (true) or already going on (false). The turn
+    // events sent before then went to the room without this player.
+    bool? isTurnStarting,
   }) : _socket = socket ?? AppSocket.instance,
        _board = initialGame.board,
        _players = initialGame.players,
        _currentPlayer = initialGame.currentPlayer,
+       _nextPlayer = isTurnStarting == null ? null : initialGame.currentPlayer,
+       _turnPhase = isTurnStarting == false && initialGame.currentPlayer != null
+           ? TurnPhase.active
+           : TurnPhase.transition,
        _isDebug = initialGame.isDebug,
        teams = initialGame.teams,
        roomId = initialGame.roomId,
@@ -47,7 +55,7 @@ class GameSessionController extends ChangeNotifier {
   List<GamePlayer> _players;
   GamePlayer? _currentPlayer;
   GamePlayer? _nextPlayer;
-  TurnPhase _turnPhase = TurnPhase.transition;
+  TurnPhase _turnPhase;
   int? _secondsRemaining;
   int _movesRemaining = 0;
   bool _movePending = false;

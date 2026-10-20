@@ -76,7 +76,7 @@ export class JoinGamePageComponent implements OnInit {
     private handleDropInOutcome(game: Game, outcome: DropInOutcome): void {
         this.isDropInPending = false;
         if (outcome.type === 'accepted') {
-            this.gameCoordinator.enterGameInProgress(outcome.game, outcome.player);
+            this.gameCoordinator.enterGameInProgress(outcome);
             this.router.navigate(['/game', outcome.game.roomId, outcome.game.mapId]);
         } else if (outcome.type === 'needsCharacter') {
             this.router.navigate(['/join/form', game.roomId, game.maxPlayers], { queryParams: { inProgress: true } });

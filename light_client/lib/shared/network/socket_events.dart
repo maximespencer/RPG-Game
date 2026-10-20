@@ -34,6 +34,9 @@ abstract final class SocketEvents {
   static const abandonGame = 'abandonGame';
   static const gameTerminated = 'gameTerminated';
   static const gameInitialization = 'gameInitialization';
+  static const dropIn = 'dropIn';
+  static const dropInAccepted = 'dropInAccepted';
+  static const dropInNeedsCharacter = 'dropInNeedsCharacter';
   static const playersSorted = 'playersSorted';
   static const debugMode = 'debugMode';
   static const boardUpdated = 'BoardUpdated';

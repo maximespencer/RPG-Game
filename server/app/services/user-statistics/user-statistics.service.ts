@@ -125,6 +125,33 @@ export class UserStatisticsService {
         return completion;
     }
 
+    /**
+     * Ends a game cut short (too few players left): whoever abandoned or dropped out of it without
+     * coming back still gets it as a loss, and the last players still in it ([winnerPlayerIds]) a win;
+     * it is not counted for anyone else.
+     */
+    async abortGame(game: Game, winnerPlayerIds: string[] = [], endedAt: Date = new Date()): Promise<void> {
+        const winnerPlayerIdSet = new Set(winnerPlayerIds);
+        const started = this.startedParticipants.get(game.roomId);
+        const counted = new Map(
+            [...(started?.entries() ?? [])].filter(
+                ([, participant]) => participant.hasAbandoned || winnerPlayerIdSet.has(participant.playerId),
+            ),
+        );
+        if (counted.size === 0 || this.inFlightCompletions.has(game.roomId)) {
+            this.cancelGame(game.roomId);
+            return;
+        }
+
+        this.startedParticipants.set(game.roomId, counted);
+        try {
+            await this.completeGame(game, winnerPlayerIds, endedAt);
+        } catch {
+            // Already logged; the game is gone either way, so nothing is left to retry.
+            this.clearTracking(game.roomId);
+        }
+    }
+
     cancelGame(roomId: string): void {
         if (this.inFlightCompletions.has(roomId)) {
             return;

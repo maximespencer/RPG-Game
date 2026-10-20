@@ -23,6 +23,7 @@ import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { TurnEvents } from '@common/enums/socket-events/turn-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
@@ -199,7 +200,9 @@ export class GameGateway implements OnGatewayDisconnect {
 
         this.userStatisticsService.joinStartedGame(game.roomId, userId, player.playerId, client.id);
         client.join(game.roomId);
-        client.emit(GameEvents.DropInAccepted, { game, player });
+        // The turn events already sent went to the room before this client was in it.
+        const accepted: DropInAccepted = { game, player, isTurnStarting: this.roomsChangingTurn.has(game.roomId) };
+        client.emit(GameEvents.DropInAccepted, accepted);
 
         this.server.to(game.roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
         this.server.to(game.roomId).emit(GameEvents.BoardUpdated, game.board);
@@ -213,14 +216,16 @@ export class GameGateway implements OnGatewayDisconnect {
         }
     }
 
-    private terminateGame(roomId: string, message: string) {
+    // [winnerPlayerIds]: the players still in it, who win it in their stats.
+    private terminateGame(game: Game, message: string, winnerPlayerIds: string[]) {
+        const { roomId } = game;
         // Notify before removing sockets from the Socket.IO room. Deleting the
         // game data alone does not stop its interval or room broadcasts.
         this.server.to(roomId).emit(GameEvents.GameTerminated, message);
         this.timerService.stopTimer(roomId);
         this.roomsChangingTurn.delete(roomId);
         this.socketManager.removeAllClients(roomId);
-        this.userStatisticsService.cancelGame(roomId);
+        this.userStatisticsService.abortGame(game, winnerPlayerIds);
         this.roomsService.deleteGame(roomId);
     }
 
@@ -253,10 +258,12 @@ export class GameGateway implements OnGatewayDisconnect {
      */
     private endGameIfNotEnoughPlayers(game: Game): boolean {
         const activePlayers = game.players.filter((gamePlayer) => gamePlayer.isActive);
-        const hasHuman = activePlayers.some((gamePlayer) => !gamePlayer.isVirtual);
+        const activeHumans = activePlayers.filter((gamePlayer) => !gamePlayer.isVirtual);
+        const hasHuman = activeHumans.length > 0;
         if (hasHuman && activePlayers.length > 1) return false;
 
-        this.terminateGame(game.roomId, hasHuman ? Messages.LastPlayerRemaining : Messages.AbandonGame);
+        const lastPlayerIds = activeHumans.map((gamePlayer) => gamePlayer.playerId);
+        this.terminateGame(game, hasHuman ? Messages.LastPlayerRemaining : Messages.AbandonGame, lastPlayerIds);
         this.broadcastJoinableGames();
         return true;
     }

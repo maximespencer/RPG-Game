@@ -4,13 +4,13 @@ import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/wai
 import { GameType } from '@common/enums/game-type.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
-import { Player } from '@common/interfaces/player.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
 import { Observable, map, merge, take } from 'rxjs';
 
 export type DropInOutcome =
-  | { type: 'accepted'; game: Game; player: Player }
+  | ({ type: 'accepted' } & DropInAccepted)
   | { type: 'needsCharacter' }
   | { type: 'refused'; message: string };
 
@@ -47,8 +47,8 @@ export class JoinGameSocketService {
   requestDropIn(roomId: string): Observable<DropInOutcome> {
     const outcome$ = merge(
       this.socketClientService
-        .onObservable<{ game: Game; player: Player }>(GameEvents.DropInAccepted)
-        .pipe(map(({ game, player }): DropInOutcome => ({ type: 'accepted', game, player }))),
+        .onObservable<DropInAccepted>(GameEvents.DropInAccepted)
+        .pipe(map((accepted): DropInOutcome => ({ type: 'accepted', ...accepted }))),
       this.socketClientService
         .onObservable<unknown>(GameEvents.DropInNeedsCharacter)
         .pipe(map((): DropInOutcome => ({ type: 'needsCharacter' }))),

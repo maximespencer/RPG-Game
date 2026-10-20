@@ -117,6 +117,7 @@ describe('GameGateway', () => {
             startGame: jest.fn(),
             markParticipantAbandoned: jest.fn(),
             cancelGame: jest.fn(),
+            abortGame: jest.fn().mockResolvedValue(undefined),
             joinStartedGame: jest.fn(),
         };
 
@@ -1135,7 +1136,7 @@ describe('GameGateway', () => {
             expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.PlayerQuit, organizerGame.roomId, organizerGame.players[0].playerId);
         });
 
-        it('should mark the verified account abandoned and cancel tracking when no winner can remain', () => {
+        it('should mark the verified account abandoned and record their loss when the game is cut short', () => {
             (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(nonOrganizerGame);
             const client = {
                 id: 'socket1',
@@ -1146,7 +1147,7 @@ describe('GameGateway', () => {
             gateway.handlePlayerAbandon(client, { roomId: 'room1' });
 
             expect(mockUserStatisticsService.markParticipantAbandoned).toHaveBeenCalledWith('room1', 'user-1');
-            expect(mockUserStatisticsService.cancelGame).toHaveBeenCalledWith('room1');
+            expect(mockUserStatisticsService.abortGame).toHaveBeenCalledWith(nonOrganizerGame, expect.any(Array));
             expect(mockRoomsService.deleteGame).toHaveBeenCalledWith('room1');
         });
 
@@ -1406,6 +1407,7 @@ describe('GameGateway', () => {
 
                 expect(mockServer.to).toHaveBeenCalledWith('room1');
                 expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.GameTerminated, Messages.LastPlayerRemaining);
+                expect(mockUserStatisticsService.abortGame).toHaveBeenCalledWith(game, [game.players[0].playerId]);
                 expect(mockRoomsService.deleteGame).toHaveBeenCalledWith('room1');
             });
 
@@ -1416,6 +1418,7 @@ describe('GameGateway', () => {
                 gateway.handlePlayerAbandon(makeClient('s1'), { roomId: 'room1' });
 
                 expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.GameTerminated, Messages.AbandonGame);
+                expect(mockUserStatisticsService.abortGame).toHaveBeenCalledWith(game, []);
                 expect(mockRoomsService.deleteGame).toHaveBeenCalledWith('room1');
             });
 
@@ -1514,6 +1517,17 @@ describe('GameGateway', () => {
                 expect(mockServer.emit).not.toHaveBeenCalled();
             });
 
+            it('should tell a player seated during the countdown that the turn is about to start', () => {
+                const seated = human('s4', 'Dave');
+                (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: seated, isReturning: false });
+                (gateway as unknown as { roomsChangingTurn: Set<string> }).roomsChangingTurn.add('room1');
+                const client = makeClient('s4', 'user4');
+
+                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+
+                expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInAccepted, { game, player: seated, isTurnStarting: true });
+            });
+
             it('should seat the player and tell the room', () => {
                 const seated = human('s4', 'Dave');
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: seated, isReturning: false });
@@ -1524,7 +1538,7 @@ describe('GameGateway', () => {
 
                 expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, incoming, 's4', 'user4');
                 expect(client.join).toHaveBeenCalledWith('room1');
-                expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInAccepted, { game, player: seated });
+                expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInAccepted, { game, player: seated, isTurnStarting: false });
                 expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.PlayersUpdated, game.players);
                 expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.BoardUpdated, game.board);
                 expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.PlayerJoined, 'room1', seated, false);

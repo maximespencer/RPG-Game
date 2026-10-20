@@ -18,8 +18,8 @@ import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/wai
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
-import { Player } from '@common/interfaces/player.interface';
 import { AttributeComponent } from 'src/app/components/attribute/attribute.component';
 import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avatar-selector.component';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -223,16 +223,16 @@ export class CharacterFormComponent implements OnInit {
         this.characterFormSocket
             .onDropInAccepted()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(({ game, player }) => this.handleDropInAccepted(game, player));
+            .subscribe((accepted) => this.handleDropInAccepted(accepted));
         this.characterFormSocket
             .onError()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((error) => this.handleDropInRefused(error.message));
     }
 
-    private handleDropInAccepted(game: Game, player: Player): void {
-        this.gameCoordinator.enterGameInProgress(game, player);
-        this.router.navigate(['/game', game.roomId, game.mapId]);
+    private handleDropInAccepted(accepted: DropInAccepted): void {
+        this.gameCoordinator.enterGameInProgress(accepted);
+        this.router.navigate(['/game', accepted.game.roomId, accepted.game.mapId]);
     }
 
     private handleDropInRefused(message: string): void {

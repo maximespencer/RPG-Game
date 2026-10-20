@@ -13,8 +13,12 @@ class AvailableGame {
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
+    final hasStarted = json['hasStarted'] == true;
+    // Those who left a started game stay listed (inactive) but hold no seat.
     final players = (json['players'] as List<dynamic>? ?? const [])
-        .cast<Map<String, dynamic>>();
+        .cast<Map<String, dynamic>>()
+        .where((player) => !hasStarted || player['isActive'] != false)
+        .toList();
     final organizer = players.isEmpty
         ? ''
         : ((players.first['character']
@@ -41,7 +45,7 @@ class AvailableGame {
       maxPlayers: int.parse(json['maxPlayers'].toString()),
       avatarImages: avatars,
       mode: json['gameMode'] as String? ?? '',
-      hasStarted: json['hasStarted'] == true,
+      hasStarted: hasStarted,
       isDropInDropOut: json['isDropInDropOut'] == true,
     );
   }

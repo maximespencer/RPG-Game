@@ -216,6 +216,32 @@ describe('StatsGateway', () => {
       expect(result.playersStats[1][1].visitedTiles).toEqual(['2-2', '3-3']);
     });
 
+    it('should list the players still in the game first and those who left last, otherwise in join order', () => {
+      const playerStats = (playerId: string, hasLeft?: boolean): PlayerStats => ({
+        player: { characterName: playerId, avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: true } },
+        playerId,
+        nCombats: 0,
+        nVictories: 0,
+        nTotalLostHP: 0,
+        nTotalTakenHP: 0,
+        visitedTiles: new Set(),
+        hasLeft,
+      });
+      const mockStats: GameStats = {
+        ...structuredClone(MOCK_GAME_STATS),
+        playersStats: new Map([
+          ['left-1', playerStats('left-1', true)],
+          ['active-1', playerStats('active-1')],
+          ['left-2', playerStats('left-2', true)],
+          ['dropped-in', playerStats('dropped-in', false)],
+        ]),
+      };
+
+      const result = gateway['serializeGameStats'](mockStats);
+
+      expect(result.playersStats.map(([id]) => id)).toEqual(['active-1', 'dropped-in', 'left-1', 'left-2']);
+    });
+
     it('should convert flagHolders Set to Array when present', () => {
       const mockStats: GameStats = {
         ...structuredClone(MOCK_GAME_STATS),

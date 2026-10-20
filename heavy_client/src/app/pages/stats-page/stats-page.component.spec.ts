@@ -263,6 +263,16 @@ describe('StatsPageComponent', () => {
 
       expect(result).toBe(playerStats.nCombats);
     });
+
+    it('should keep the players who left at the bottom whatever the column sorted on', () => {
+      const stats = (playerId: string, nCombats: number, hasLeft?: boolean) => ({ playerId, nCombats, hasLeft }) as PlayerStats;
+      const sort = { active: PlayerStatsColumns.NumCombats, direction: 'desc' } as MatSort;
+
+      const [few, many, most] = [0, 1, 2];
+      const result = component['playerStatsData'].sortData([stats('left', most, true), stats('a', few), stats('b', many)], sort);
+
+      expect(result.map(row => row.playerId)).toEqual(['b', 'a', 'left']);
+    });
   });
 
   describe('setupListeners', () => {

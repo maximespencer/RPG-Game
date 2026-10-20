@@ -7,22 +7,31 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_form_page.dart';
+import '../character/character_game_service.dart';
+import '../game/game_in_progress_route.dart';
 import 'data/available_game.dart';
 import 'data/available_games_service.dart';
 
 class JoinGamePage extends StatefulWidget {
-  const JoinGamePage({super.key});
+  const JoinGamePage({this.gamesService, this.gameService, super.key});
+
+  final AvailableGamesService? gamesService;
+  final CharacterGameService? gameService;
 
   @override
   State<JoinGamePage> createState() => _JoinGamePageState();
 }
 
 class _JoinGamePageState extends State<JoinGamePage> {
-  final _service = AvailableGamesService();
+  late final _service = widget.gamesService ?? AvailableGamesService();
+  // Only made on a first drop-in.
+  CharacterGameService? _ownGameService;
   StreamSubscription<List<AvailableGame>>? _subscription;
   List<AvailableGame> _games = [];
   String? _alertMessage;
+  bool _droppingIn = false;
 
   @override
   void initState() {
@@ -52,6 +61,7 @@ class _JoinGamePageState extends State<JoinGamePage> {
   void dispose() {
     _subscription?.cancel();
     _service.dispose();
+    _ownGameService?.dispose();
     super.dispose();
   }
 
@@ -60,20 +70,54 @@ class _JoinGamePageState extends State<JoinGamePage> {
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).joinTitle,
       alertMessage: _alertMessage,
-      child: AvailableGamesList(games: _games, onJoin: _openCharacterForm),
+      child: AvailableGamesList(games: _games, onJoin: _join),
     );
   }
 
-  void _openCharacterForm(AvailableGame game) {
+  void _join(AvailableGame game) =>
+      game.hasStarted ? _dropIn(game) : _openCharacterForm(game);
+
+  void _openCharacterForm(AvailableGame game, {bool inProgress = false}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CharacterFormPage(
           roomId: game.roomId,
           maxPlayers: game.maxPlayers,
           gameMode: game.mode,
+          inProgress: inProgress,
         ),
       ),
     );
+  }
+
+  // Like the heavy join page: asked without a character first, so someone
+  // coming back is seated as they were and anyone else makes one.
+  Future<void> _dropIn(AvailableGame game) async {
+    if (_droppingIn) return;
+    _droppingIn = true;
+    try {
+      final gameService =
+          widget.gameService ?? (_ownGameService ??= CharacterGameService());
+      final outcome = await gameService.dropIn(game.roomId);
+      if (!mounted) return;
+      final seat = outcome.seat;
+      if (seat == null) {
+        _openCharacterForm(game, inProgress: true);
+      } else {
+        Navigator.of(context).push(gameInProgressRoute(seat));
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      showPixelError(
+        context,
+        message: error is GameRequestException
+            ? localizedGameRequestError(l10n, error.code)
+            : l10n.serverJoinError,
+      );
+    } finally {
+      _droppingIn = false;
+    }
   }
 }
 

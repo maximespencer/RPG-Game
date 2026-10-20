@@ -7,6 +7,7 @@ import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/wai
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
@@ -55,8 +56,8 @@ export class CharacterFormSocketService {
     this.socketClientService.send(GameEvents.DropIn, { roomId, player });
   }
 
-  onDropInAccepted(): Observable<{ game: Game; player: Player }> {
-    return this.socketClientService.onObservable<{ game: Game; player: Player }>(GameEvents.DropInAccepted);
+  onDropInAccepted(): Observable<DropInAccepted> {
+    return this.socketClientService.onObservable<DropInAccepted>(GameEvents.DropInAccepted);
   }
 
   onError(): Observable<SocketError> {

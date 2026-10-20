@@ -117,12 +117,13 @@ describe('JoinGamePageComponent', () => {
         it('should put a returning player straight back into the game', () => {
             const game = { roomId: 'live', mapId: 'map1' } as Game;
             const player = { playerId: 'old' } as Player;
-            mockJoinGameSocketService.requestDropIn.and.returnValue(of<DropInOutcome>({ type: 'accepted', game, player }));
+            const outcome: DropInOutcome = { type: 'accepted', game, player, isTurnStarting: false };
+            mockJoinGameSocketService.requestDropIn.and.returnValue(of(outcome));
 
             component.joinRoom(live);
 
             expect(mockJoinGameSocketService.requestDropIn).toHaveBeenCalledWith('live');
-            expect(mockCoordinator.enterGameInProgress).toHaveBeenCalledWith(game, player);
+            expect(mockCoordinator.enterGameInProgress).toHaveBeenCalledWith(outcome);
             expect(mockRouter.navigate).toHaveBeenCalledWith(['/game', 'live', 'map1']);
         });
 

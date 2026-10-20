@@ -317,6 +317,36 @@ void main() {
     await abandoned;
   });
 
+  group('joining a game in progress', () {
+    GameSessionController joined({required bool isTurnStarting}) =>
+        GameSessionController(
+          initialGame: GameStateSnapshot.fromJson(_game),
+          playerId: 'p2',
+          socket: socket,
+          isTurnStarting: isTurnStarting,
+        );
+
+    test(
+      'shows the turn already going on as the turn of the current player',
+      () {
+        final joiner = joined(isTurnStarting: false);
+        addTearDown(joiner.dispose);
+
+        expect(joiner.turnPhase, TurnPhase.active);
+        expect(joiner.currentPlayer?.playerId, 'p1');
+        expect(joiner.isMyTurn, isFalse);
+      },
+    );
+
+    test('shows the countdown to the turn of the current player', () {
+      final joiner = joined(isTurnStarting: true);
+      addTearDown(joiner.dispose);
+
+      expect(joiner.turnPhase, TurnPhase.transition);
+      expect(joiner.nextPlayer?.playerId, 'p1');
+    });
+  });
+
   test('removes every socket listener on dispose', () {
     controller.dispose();
 
