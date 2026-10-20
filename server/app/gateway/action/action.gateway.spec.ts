@@ -2,9 +2,13 @@ import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { ActionService } from '@app/services/action/action.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
+import { InteractionService } from '@app/services/interaction/interaction.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { BoardSize } from '@common/enums/board-size.enum';
+import { AttributeEnum } from '@common/enums/attribute.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { ObjectType } from '@common/enums/object-type.enum';
+import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
@@ -15,7 +19,7 @@ import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Server } from 'socket.io';
+import { Server, Socket } from 'socket.io';
 import { ActionGateway } from './action.gateway';
 
 describe('ActionGateway', () => {
@@ -24,12 +28,14 @@ describe('ActionGateway', () => {
   let mockRoomsService: jest.Mocked<RoomsService>;
   let mockGameService: jest.Mocked<GameService>;
   let mockServer: jest.Mocked<Server>;
+  let mockFlagTransferService: jest.Mocked<FlagTransferService>;
 
   beforeEach(async () => {
     mockActionService = {
       toggleDoor: jest.fn(),
       buildFlagRequestMessage: jest.fn(),
-      applyFlagTransfer: jest.fn()
+      applyFlagTransfer: jest.fn(),
+      useSanctuary: jest.fn(),
 
     } as unknown as jest.Mocked<ActionService>;
 
@@ -53,6 +59,9 @@ describe('ActionGateway', () => {
     };
 
 
+    mockFlagTransferService = {
+      createRequest: jest.fn(), clearRequest: jest.fn(), getRequest: jest.fn(),
+    } as unknown as jest.Mocked<FlagTransferService>;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ActionGateway,
@@ -60,16 +69,13 @@ describe('ActionGateway', () => {
         { provide: RoomsService, useValue: mockRoomsService },
         {
           provide: FlagTransferService,
-          useValue: {
-            createRequest: jest.fn(),
-            clearRequest: jest.fn(),
-            getRequest: jest.fn(),
-          }
+          useValue: mockFlagTransferService
         },
         {
           provide: EventEmitter2,
           useValue: mockEventEmitter,
         }, { provide: GameService, useValue: mockGameService }
+        , { provide: InteractionService, useValue: { resolve: jest.fn(), consume: jest.fn() } }
       ],
     }).compile();
 
@@ -83,6 +89,30 @@ describe('ActionGateway', () => {
 
   it('should be defined', () => {
     expect(gateway).toBeDefined();
+  });
+
+  it('should preserve life points when using a combat sanctuary', () => {
+    const lifePoints = 5;
+    const currPlayer = {
+      socketId: 'socket-A',
+      nLifePoints: lifePoints,
+      character: {
+        characterName: 'Alice',
+        bonusPlus2: AttributeEnum.Speed,
+      },
+    } as Player;
+    const game = { roomId: 'room1', currPlayer } as Game;
+    mockRoomsService.findGameByRoomId.mockReturnValue(game);
+
+    gateway.handleSanctuaryRequest({
+      roomId: 'room1',
+      sanctuaryType: ObjectType.FightSanctuary,
+      sanctuaryId: 'fight-1',
+      mode: SanctuaryMode.Normal,
+    });
+
+    expect(currPlayer.nLifePoints).toBe(lifePoints);
+    expect(mockActionService.useSanctuary).toHaveBeenCalled();
   });
 
   describe('handleToggleDoorRequest', () => {
@@ -161,6 +191,9 @@ describe('ActionGateway', () => {
       mockRoomsService.getPlayersForAction = jest.fn().mockReturnValue({
         currPlayer,
         targetPlayer
+      });
+      mockFlagTransferService.getRequest.mockReturnValue({
+        currPlayerName: 'Alice', targetPlayerName: 'Bob', isGiving: true
       });
     });
 
@@ -265,12 +298,15 @@ describe('ActionGateway', () => {
         currPlayer,
         targetPlayer
       });
+      mockFlagTransferService.getRequest.mockReturnValue({
+        currPlayerName: 'Alice', targetPlayerName: 'Bob', isGiving: true
+      });
     });
 
     it('should return if no game is found', () => {
       mockRoomsService.findGameByRoomId.mockReturnValue(undefined);
 
-      gateway.handleFlagTransferResponse({
+      gateway.handleFlagTransferResponse({ id: 'socket-B' } as Socket, {
         roomId: 'room123',
         currPlayerName: 'Alice',
         targetPlayerName: 'Bob',
@@ -284,7 +320,7 @@ describe('ActionGateway', () => {
     it('should return if players not found', () => {
       mockRoomsService.getPlayersForAction.mockReturnValue({ currPlayer: null, targetPlayer: null });
 
-      gateway.handleFlagTransferResponse({
+      gateway.handleFlagTransferResponse({ id: 'socket-B' } as Socket, {
         roomId: 'room123',
         currPlayerName: 'Alice',
         targetPlayerName: 'Bob',
@@ -296,7 +332,7 @@ describe('ActionGateway', () => {
     });
 
     it('should handle refused transfer', () => {
-      gateway.handleFlagTransferResponse({
+      gateway.handleFlagTransferResponse({ id: 'socket-B' } as Socket, {
         roomId: 'room123',
         currPlayerName: 'Alice',
         targetPlayerName: 'Bob',
@@ -314,7 +350,7 @@ describe('ActionGateway', () => {
     });
 
     it('should apply accepted transfer', () => {
-      gateway.handleFlagTransferResponse({
+      gateway.handleFlagTransferResponse({ id: 'socket-B' } as Socket, {
         roomId: 'room123',
         currPlayerName: 'Alice',
         targetPlayerName: 'Bob',

@@ -37,7 +37,7 @@ describe('WaitPageComponent', () => {
             'setupRoom',
             'initializeConnection',
         ]);
-        mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame']);
+        mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame', 'initEventListeners']);
 
         mockSocketService = jasmine.createSpyObj('SocketClientService', ['onObservable', 'send']);
         mockSocketService.send.and.stub();
@@ -107,17 +107,41 @@ describe('WaitPageComponent', () => {
         expect(mockWaitingRoomService.emitPlayerQuit).toHaveBeenCalledWith('r1');
     });
 
-    it('should enable the start game button for the organizer and emit the start request when clicked', () => {
+    it('should disable start until two players are present', () => {
         component['isCurrentOrganizer'] = true;
+        component.players = [mockPlayers[0]];
         fixture.detectChanges();
 
         const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
         expect(startButton).not.toBeNull();
+        expect(startButton.disabled).toBeTrue();
+        startButton.click();
+        expect(mockWaitingRoomService.emitStartGame).not.toHaveBeenCalled();
+    });
+
+    it('should not start a game for a non-organizer or without a room', () => {
+        component.players = [mockPlayers[0], mockPlayers[1]];
+        component['isCurrentOrganizer'] = false;
+        component['startGame']();
+        component['isCurrentOrganizer'] = true;
+        component['roomId'] = null;
+        component['startGame']();
+
+        expect(mockWaitingRoomService.emitStartGame).not.toHaveBeenCalled();
+    });
+
+    it('should let the organizer start when two players are present', () => {
+        component['roomId'] = 'r1';
+        component['isCurrentOrganizer'] = true;
+        component.players = [mockPlayers[0], mockPlayers[1]];
+        fixture.detectChanges();
+
+        const startButton = fixture.nativeElement.querySelector('.start-button') as HTMLButtonElement;
         expect(startButton.disabled).toBeFalse();
 
         startButton.click();
 
-        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledWith('room123');
+        expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledOnceWith('r1');
     });
 
     it('should return to home and clear kicking message', () => {
@@ -167,6 +191,7 @@ describe('WaitPageComponent', () => {
         const mockGame: Game = { roomId: 'r1', mapId: 'm1' } as Game;
         component['handleGameInit'](mockGame);
         expect(mockGameCoordinator.initGame).toHaveBeenCalledWith(mockGame);
+        expect(mockGameCoordinator.initEventListeners).toHaveBeenCalledBefore(mockRouter.navigate);
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/game', 'r1', 'm1']);
     });
 

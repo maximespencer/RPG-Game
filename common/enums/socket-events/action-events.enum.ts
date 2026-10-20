@@ -1,4 +1,9 @@
 export enum ActionEvents {
+    InteractionIntent = 'interactionIntent',
+    InteractionRejected = 'interactionRejected',
+    InteractionResolved = 'interactionResolved',
+    GetInteractionState = 'getInteractionState',
+    InteractionState = 'interactionState',
     ToggleDoor = 'toggleDoor',
     DoorToggled = 'doorToggled',
     RequestFlagTransfer = 'requestFlagTransfer',

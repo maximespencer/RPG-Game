@@ -39,5 +39,7 @@ flutter:
     - assets/background-images/space-background.gif
     - assets/background-images/spaceship.gif
     - assets/button-images/large-button-1.png
+    - assets/tile-images/
+    - assets/objects/
 
   uses-material-design: true

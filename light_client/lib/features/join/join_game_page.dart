@@ -67,8 +67,11 @@ class _JoinGamePageState extends State<JoinGamePage> {
   void _openCharacterForm(AvailableGame game) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            CharacterFormPage(roomId: game.roomId, maxPlayers: game.maxPlayers),
+        builder: (_) => CharacterFormPage(
+          roomId: game.roomId,
+          maxPlayers: game.maxPlayers,
+          gameMode: game.mode,
+        ),
       ),
     );
   }

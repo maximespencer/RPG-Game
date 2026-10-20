@@ -18,6 +18,7 @@ class CharacterFormPage extends StatefulWidget {
     this.mapId,
     this.roomId,
     this.maxPlayers,
+    this.gameMode,
     this.gameService,
     super.key,
   }) : assert(mapId != null || roomId != null);
@@ -25,6 +26,7 @@ class CharacterFormPage extends StatefulWidget {
   final String? mapId;
   final String? roomId;
   final int? maxPlayers;
+  final String? gameMode;
   final CharacterGameService? gameService;
 
   @override
@@ -49,13 +51,18 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   void initState() {
     super.initState();
     _subscriptions.addAll([
-      _gameService.gameLocks.listen((message) {
+      _gameService.gameLocks.listen((_) {
+        if (!mounted) return;
         _locked = true;
-        _showGameLocked(message);
+        _showGameLocked(AppLocalizations.of(context).gameLockedMessage);
       }),
-      _gameService.organizerDepartures.listen((message) {
+      _gameService.organizerDepartures.listen((_) {
+        if (!mounted) return;
         _locked = true;
-        _showGameLocked(message, organizerLeft: true);
+        _showGameLocked(
+          AppLocalizations.of(context).waitingOrganizerLeftMessage,
+          organizerLeft: true,
+        );
       }),
       _gameService.gameUnlocks.listen((_) => _locked = false),
       _gameService.deletedMaps.listen((mapId) {
@@ -157,6 +164,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         mapId: widget.mapId,
         roomId: widget.roomId,
         maxPlayers: widget.maxPlayers,
+        gameMode: widget.gameMode,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -169,10 +177,21 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       if (error is GameRequestException && error.locked) return;
       _showError(
         error is GameRequestException
-            ? error.message
+            ? _localizedRequestError(error.code)
             : AppLocalizations.of(context).saveCharacterError,
       );
     }
+  }
+
+  String _localizedRequestError(GameRequestErrorCode code) {
+    final l10n = AppLocalizations.of(context);
+    return switch (code) {
+      GameRequestErrorCode.locked => l10n.gameLockedMessage,
+      GameRequestErrorCode.timeout => l10n.serverNotResponding,
+      GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
+      GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
+      GameRequestErrorCode.server => l10n.serverErrorMessage,
+    };
   }
 
   // What still keeps Enregistrer disabled, shown next to it (the heavy form's

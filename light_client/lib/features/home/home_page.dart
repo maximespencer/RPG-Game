@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../account/account_page.dart';
-import '../auth/auth_scope.dart';
-import '../auth/account_avatar.dart';
-import '../auth/user_profile.dart';
 import '../creation/creation_page.dart';
 import '../join/join_game_page.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
+import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
 
 class HomePage extends StatelessWidget {
@@ -49,103 +46,20 @@ class HomePage extends StatelessWidget {
 class _AccountActions extends StatelessWidget {
   const _AccountActions();
 
-  static void _openAccountPage(BuildContext context, AccountTab tab) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => AccountPage(initialTab: tab)),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final auth = AuthScope.of(context);
-    final user = auth.user;
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Flexible(
-            child: InkWell(
-              key: const ValueKey('account-profile-link'),
-              onTap: () => _openAccountPage(context, AccountTab.profile),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      user?.username ?? '',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppPalette.of(context).onBackground,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (user != null) _AccountAvatar(profile: user),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const ValueKey('settings-button'),
-            tooltip: l10n.settingsTooltip,
-            onPressed: () => _openAccountPage(context, AccountTab.preferences),
-            icon: const Icon(Icons.settings),
-          ),
-          IconButton(
-            key: const ValueKey('logout-button'),
-            tooltip: l10n.logoutTooltip,
-            onPressed: auth.logout,
-            icon: const Icon(Icons.exit_to_app),
-          ),
-        ],
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: AccountBadge(
+        keyPrefix: 'home',
+        accountButtonKey: ValueKey('account-profile-link'),
+        avatarKey: ValueKey('account-avatar'),
+        settingsButtonKey: ValueKey('settings-button'),
+        logoutButtonKey: ValueKey('logout-button'),
       ),
-    );
-  }
-}
-
-class _AccountAvatar extends StatelessWidget {
-  const _AccountAvatar({required this.profile});
-
-  final UserProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    // A captured photo takes priority over the predefined avatar. An unknown
-    // avatar uses a placeholder.
-    const placeholder = Icon(Icons.person, color: AppTheme.lightBlue);
-    final image = accountAvatarImage(profile.displayAvatar);
-    return Semantics(
-      key: const ValueKey('account-avatar'),
-      image: true,
-      label: AppLocalizations.of(context)
-          .avatarSemanticLabelOf(profile.username),
-      child: ExcludeSemantics(
-        child: Container(
-          width: 48,
-          height: 48,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppTheme.darkBlue,
-            border: Border.all(color: AppTheme.lightBlue, width: 2),
-          ),
-          child: ClipOval(
-            child: image == null
-                ? placeholder
-                : Image(
-                    image: image,
-                    key: ValueKey('${profile.id}:${profile.displayAvatar}'),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => placeholder,
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class _Title extends StatelessWidget {

@@ -533,7 +533,10 @@ describe('CombatCoordinatorService', () => {
         } as unknown as Combat);
 
         expect(mockTimerService.resumeTimer).toHaveBeenCalledWith('r1');
-        expect(mockEventEmitter.emit).toHaveBeenCalledWith(CombatEvents.VirtualPlayerCombatEnded, { roomId: 'r1' });
+        expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+          CombatEvents.VirtualPlayerCombatEnded,
+          { roomId: 'r1', playerId: 'vp1' },
+        );
       });
 
       it('should emit VirtualPlayerCombatEnded when virtual player wins as defender', async () => {
@@ -550,7 +553,10 @@ describe('CombatCoordinatorService', () => {
         } as unknown as Combat);
 
         expect(mockTimerService.resumeTimer).toHaveBeenCalledWith('r1');
-        expect(mockEventEmitter.emit).toHaveBeenCalledWith(CombatEvents.VirtualPlayerCombatEnded, { roomId: 'r1' });
+        expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+          CombatEvents.VirtualPlayerCombatEnded,
+          { roomId: 'r1', playerId: 'vp1' },
+        );
       });
 
       it('should emit VirtualPlayerTurnEnded when virtual player loses', async () => {
@@ -567,7 +573,10 @@ describe('CombatCoordinatorService', () => {
         } as unknown as Combat);
 
         expect(mockTimerService.resumeTimer).toHaveBeenCalledWith('r1');
-        expect(mockEventEmitter.emit).toHaveBeenCalledWith(TurnEvents.VirtualPlayerTurnEnded, { roomId: 'r1' });
+        expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+          TurnEvents.VirtualPlayerTurnEnded,
+          { roomId: 'r1', playerId: 'vp1' },
+        );
       });
 
       it('should emit VirtualPlayerTurnEnded when there is no winner', async () => {
@@ -584,7 +593,10 @@ describe('CombatCoordinatorService', () => {
         } as unknown as Combat);
 
         expect(mockTimerService.resumeTimer).toHaveBeenCalledWith('r1');
-        expect(mockEventEmitter.emit).toHaveBeenCalledWith(TurnEvents.VirtualPlayerTurnEnded, { roomId: 'r1' });
+        expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+          TurnEvents.VirtualPlayerTurnEnded,
+          { roomId: 'r1', playerId: 'vp1' },
+        );
       });
 
       it('should emit VirtualPlayerTurnEnded when winner is undefined', async () => {
@@ -601,7 +613,10 @@ describe('CombatCoordinatorService', () => {
         } as unknown as Combat);
 
         expect(mockTimerService.resumeTimer).toHaveBeenCalledWith('r1');
-        expect(mockEventEmitter.emit).toHaveBeenCalledWith(TurnEvents.VirtualPlayerTurnEnded, { roomId: 'r1' });
+        expect(mockEventEmitter.emit).toHaveBeenCalledWith(
+          TurnEvents.VirtualPlayerTurnEnded,
+          { roomId: 'r1', playerId: 'vp1' },
+        );
       });
     });
 

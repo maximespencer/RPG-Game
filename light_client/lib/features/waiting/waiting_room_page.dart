@@ -10,8 +10,13 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../account/account_page.dart';
 import '../character/character_game_service.dart';
 import '../chat/active_room.dart';
+import '../game/data/game_models.dart';
+import '../game/game_page.dart';
+import '../game/game_session_controller.dart';
+import '../home/home_page.dart';
 import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
@@ -33,6 +38,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   String? _alert;
   bool _showingForcedDeparture = false;
   bool _left = false;
+  bool _enteringGame = false;
   late final _room = ActiveRoomInfo(
     roomId: widget.session.roomId,
     playerName: widget.session.playerName,
@@ -53,20 +59,27 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
         if (mounted) setState(() => _players = players);
       }),
     );
+    _subscriptions.add(_service.gameInitializations.listen(_enterGame));
     _subscriptions.add(
       _service.messages.listen((message) {
-        if (mounted) setState(() => _alert = message);
+        if (mounted) setState(() => _alert = _waitingMessage(message));
       }),
     );
     _subscriptions.add(
-      _service.kickedPlayers.listen((message) {
-        if (mounted) _showForcedDeparture(message);
+      _service.kickedPlayers.listen((_) {
+        if (mounted) {
+          _showForcedDeparture(
+            AppLocalizations.of(context).waitingKickedMessage,
+          );
+        }
       }),
     );
     _subscriptions.add(
-      _service.organizerDepartures.listen((message) {
+      _service.organizerDepartures.listen((_) {
         if (!mounted || widget.session.isOrganizer) return;
-        _showForcedDeparture(message);
+        _showForcedDeparture(
+          AppLocalizations.of(context).waitingOrganizerLeftMessage,
+        );
       }),
     );
     _service.start(widget.session.roomId).catchError((_) {
@@ -76,22 +89,34 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     });
   }
 
+  String _waitingMessage(WaitingRoomMessage message) {
+    final l10n = AppLocalizations.of(context);
+    return switch (message.code) {
+      WaitingRoomMessageCode.serverError => l10n.serverErrorMessage,
+      WaitingRoomMessageCode.invalidGameInitialization =>
+        l10n.invalidGameInitialization(message.details ?? ''),
+    };
+  }
+
   @override
   void dispose() {
     // Any way out of this page (Retour, Back gesture, logout, a forced
     // departure) leaves the room; quitting a room already left is harmless.
-    _leave();
+    if (!_enteringGame) _leave();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
     _service.dispose();
     // Deferred for the same reason (the tree is locked during dispose), and
-    // only if no other room or a logout has replaced this one meanwhile.
-    final current = ActiveRoom.instance.current;
-    final room = _room;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (identical(current.value, room)) current.value = null;
-    });
+    // only if no other room (the game page's, a new waiting room) or a logout
+    // has replaced this one meanwhile.
+    if (!_enteringGame) {
+      final current = ActiveRoom.instance.current;
+      final room = _room;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(current.value, room)) current.value = null;
+      });
+    }
     super.dispose();
   }
 
@@ -104,6 +129,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       onBack: _leave,
       confirmBack: _confirmExit,
       popToRootOnBack: true,
+      onOpenProfile: () => _openAccount(AccountTab.profile),
+      onOpenSettings: () => _openAccount(AccountTab.preferences),
       onLogout: _logout,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -135,9 +162,41 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   }
 
   void _leave() {
-    if (_left) return;
+    if (_left || _enteringGame) return;
     _left = true;
     _service.quit(widget.session.roomId);
+  }
+
+  void _enterGame(GameStateSnapshot game) {
+    if (!mounted || _enteringGame || game.roomId != widget.session.roomId) {
+      return;
+    }
+    if (game.playerById(widget.session.playerId) == null) {
+      setState(
+        () => _alert = AppLocalizations.of(context).waitingPlayerMissingError,
+      );
+      return;
+    }
+    _enteringGame = true;
+    // Install gameplay listeners before navigating. The server starts the
+    // first transition immediately after gameInitialization, so waiting until
+    // GamePage.initState would leave a race where early events are lost.
+    final controller = GameSessionController(
+      initialGame: game,
+      playerId: widget.session.playerId,
+      socket: _service.socket,
+    );
+    unawaited(controller.start());
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => GamePage(
+          game: game,
+          playerId: widget.session.playerId,
+          socket: _service.socket,
+          controller: controller,
+        ),
+      ),
+    );
   }
 
   // Same question as the heavy wait page. Leave the room while the socket is
@@ -153,6 +212,18 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     auth.logout();
   }
 
+  Future<void> _openAccount(AccountTab tab) async {
+    final confirmed = await showPixelConfirmation(
+      context,
+      message: AppLocalizations.of(context).confirmLogoutWaitingMessage,
+    );
+    if (!confirmed || !mounted) return;
+    _leave();
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => AccountPage(initialTab: tab)),
+    );
+  }
+
   Future<bool> _confirmExit() async {
     return showPixelConfirmation(
       context,
@@ -164,7 +235,15 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     if (_showingForcedDeparture) return;
     _showingForcedDeparture = true;
     await showPixelError(context, message: message);
-    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    if (!mounted) return;
+    // The server has already removed every participant from the deleted room.
+    // Replace the whole flow explicitly, like the heavy client's navigation
+    // to `/`, instead of relying on what happens to be the first route.
+    _left = true;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HomePage()),
+      (_) => false,
+    );
   }
 
   Widget _playersPanel(AppPalette palette) {
@@ -195,7 +274,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
               runSpacing: 12,
               children: [
                 OutlinedButton.icon(
-                  onPressed: null,
+                  key: const ValueKey('start-game'),
+                  onPressed: _canStart ? _startGame : null,
                   icon: const Icon(Icons.play_arrow),
                   label: Text(l10n.startGameButton),
                   style: _actionStyle(),
@@ -276,6 +356,14 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
             ),
     );
   }
+
+  bool get _canStart {
+    if (!widget.session.isOrganizer || _players.length < 2) return false;
+    final isCtf = widget.session.gameMode == GameMode.ctf.wireValue;
+    return !isCtf || _players.length.isEven;
+  }
+
+  void _startGame() => _service.startGame(widget.session.roomId);
 
   Widget _playerCard(WaitingPlayer player) {
     final isMe =
