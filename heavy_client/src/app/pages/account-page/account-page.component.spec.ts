@@ -9,7 +9,7 @@ import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -30,7 +30,7 @@ describe('AccountPageComponent', () => {
     const mockProfile: UserProfile = {
         id: 'user-1',
         username: 'Player',
-        avatar: AvatarEnum.Avatar1,
+        avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
         language: LanguageEnum.French,
@@ -86,7 +86,7 @@ describe('AccountPageComponent', () => {
     it('should create and pre-fill the form from the current user', () => {
         expect(component).toBeTruthy();
         expect(component.editUsername).toBe('Player');
-        expect(component.editAvatar?.avatar).toBe(AvatarEnum.Avatar1);
+        expect(component.editAvatar?.avatar).toBe(ProfileAvatarEnum.Profile1);
     });
 
     describe('tabs', () => {
@@ -203,24 +203,25 @@ describe('AccountPageComponent', () => {
         });
 
         it('should enable save when a different predefined avatar is picked', () => {
-            component.selectAvatar({ avatar: AvatarEnum.Avatar3, isTaken: false });
+            component.selectAvatar({ avatar: ProfileAvatarEnum.Profile3, isTaken: false });
             expect(component.isAvatarSaveDisabled).toBeFalse();
         });
 
         it('should enable save for the current fallback avatar when a custom photo is active', () => {
             currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
-            component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+            component.selectAvatar({ avatar: ProfileAvatarEnum.Profile1, isTaken: false });
             expect(component.isAvatarSaveDisabled).toBeFalse();
         });
 
         it('should save a predefined avatar and update auth state', async () => {
-            component.selectAvatar({ avatar: AvatarEnum.Avatar3, isTaken: false });
-            supabaseServiceSpy.updateAvatar.and.resolveTo({ avatar: AvatarEnum.Avatar3, customAvatarPath: null });
+            component.selectAvatar({ avatar: ProfileAvatarEnum.Profile3, isTaken: false });
+            supabaseServiceSpy.updateAvatar.and.resolveTo({ avatar: ProfileAvatarEnum.Profile3, customAvatarPath: null });
 
             await component.saveAvatar();
 
-            expect(supabaseServiceSpy.updateAvatar).toHaveBeenCalledWith('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 }, undefined);
-            expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, avatar: AvatarEnum.Avatar3, customAvatarPath: null });
+            const picked = { kind: 'predefined' as const, avatar: ProfileAvatarEnum.Profile3 };
+            expect(supabaseServiceSpy.updateAvatar).toHaveBeenCalledWith('user-1', picked, undefined);
+            expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, avatar: ProfileAvatarEnum.Profile3, customAvatarPath: null });
             expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
         });
 
@@ -248,8 +249,8 @@ describe('AccountPageComponent', () => {
 
         it('should clear the preview after reverting to a predefined avatar', async () => {
             currentUser$.next({ ...mockProfile, customAvatarPath: 'user-1/avatar.jpg' });
-            component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
-            supabaseServiceSpy.updateAvatar.and.resolveTo({ avatar: AvatarEnum.Avatar1, customAvatarPath: null });
+            component.selectAvatar({ avatar: ProfileAvatarEnum.Profile1, isTaken: false });
+            supabaseServiceSpy.updateAvatar.and.resolveTo({ avatar: ProfileAvatarEnum.Profile1, customAvatarPath: null });
 
             await component.saveAvatar();
 

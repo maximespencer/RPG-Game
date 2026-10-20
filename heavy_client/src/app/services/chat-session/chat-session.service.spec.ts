@@ -6,8 +6,9 @@ import { ActiveGameRoomService } from '@app/services/active-game-room/active-gam
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
 import { GeneralChatSessionService } from '@app/services/general-chat-session/general-chat-session.service';
-import { GENERAL_CHANNEL_ID } from '@common/constants/consts';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { DELETED_SENDER_NAME, GENERAL_CHANNEL_ID } from '@common/constants/consts';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -17,7 +18,7 @@ describe('ChatSessionService', () => {
     const user: UserProfile = {
         id: 'alice',
         username: 'Alice',
-        avatar: AvatarEnum.Avatar1,
+        avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
         language: LanguageEnum.French,
@@ -26,6 +27,7 @@ describe('ChatSessionService', () => {
     let room$: BehaviorSubject<string | null>;
     let joined$: BehaviorSubject<boolean>;
     let lost$: Subject<void>;
+    let deleted$: Subject<string>;
     let messages: Map<string, Subject<ChatMessage>>;
     let socket: jasmine.SpyObj<ChatboxSocketService>;
     let service: ChatSessionService;
@@ -44,16 +46,25 @@ describe('ChatSessionService', () => {
         room$ = new BehaviorSubject<string | null>(null);
         joined$ = new BehaviorSubject(false);
         lost$ = new Subject();
+        deleted$ = new Subject();
         messages = new Map();
-        socket = jasmine.createSpyObj('ChatboxSocketService', ['onMessage', 'sendMessage', 'onPartyAccessLost']);
+        socket = jasmine.createSpyObj('ChatboxSocketService', ['onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted']);
         socket.onMessage.and.callFake((id) => channelMessages(id).asObservable());
         socket.onPartyAccessLost.and.returnValue(lost$);
+        socket.onSenderDeleted.and.returnValue(deleted$);
         TestBed.configureTestingModule({
             providers: [
                 { provide: AuthStateService, useValue: { currentUser$: auth$ } },
                 { provide: ActiveGameRoomService, useValue: { roomId$: room$ } },
                 { provide: GeneralChatSessionService, useValue: { isJoined$: joined$ } },
                 { provide: ChatboxSocketService, useValue: socket },
+                {
+                    provide: SupabaseService,
+                    useValue: {
+                        getProfileAvatarUrl: (profile: UserProfile) =>
+                            profile.customAvatarPath ? `https://cdn/${profile.customAvatarPath}` : profile.avatar,
+                    },
+                },
             ],
         });
         service = TestBed.inject(ChatSessionService);
@@ -135,6 +146,34 @@ describe('ChatSessionService', () => {
         room$.next('ROOM1');
         service.dispatch(edit('party', 'Salut', 'send'));
         expect(socket.sendMessage).toHaveBeenCalledWith('ROOM1', jasmine.objectContaining({ sender: 'Astronaute' }));
+    });
+
+    it('sends the account avatar with each message (3.4.1.3)', () => {
+        auth$.next({ ...user, customAvatarPath: 'alice/photo.png' });
+        joined$.next(true);
+
+        service.dispatch(edit('general', 'Salut', 'send'));
+
+        expect(socket.sendMessage).toHaveBeenCalledWith(
+            GENERAL_CHANNEL_ID,
+            jasmine.objectContaining({ senderAvatar: 'https://cdn/alice/photo.png' }),
+        );
+    });
+
+    it('renames a deleted account in every channel, including stored history (3.3.1.13)', () => {
+        auth$.next(user);
+        room$.next('ROOM1');
+        channelMessages(GENERAL_CHANNEL_ID).next({ sender: 'Bob', content: 'a', time: 't', senderId: 'bob', senderAvatar: 'x.webp' });
+        channelMessages(GENERAL_CHANNEL_ID).next({ sender: 'Carl', content: 'b', time: 't', senderId: 'carl' });
+        channelMessages('ROOM1').next({ sender: 'Bob', content: 'c', time: 't', senderId: 'bob' });
+
+        deleted$.next('bob');
+
+        const general = service.state$.value.general.messages;
+        expect(general[0]).toEqual(jasmine.objectContaining({ sender: DELETED_SENDER_NAME, senderAvatar: null, content: 'a' }));
+        expect(general[1].sender).toBe('Carl');
+        expect(service.state$.value.party.messages[0].sender).toBe(DELETED_SENDER_NAME);
+        expect(JSON.parse(sessionStorage.getItem(`chat-${GENERAL_CHANNEL_ID}`) as string)[0].sender).toBe(DELETED_SENDER_NAME);
     });
 
     it('clears account data, drafts and subscriptions on logout or account replacement', () => {

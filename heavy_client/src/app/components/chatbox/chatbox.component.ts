@@ -2,15 +2,16 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CommonModule } from '@angular/common';
 import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { isBlankChatText } from '@app/interfaces/chat/chat-state';
-import { MAX_MESSAGE_LENGTH } from '@common/constants/consts';
+import { DELETED_SENDER_NAME, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatboxTabs } from '@common/enums/chatbox-tabs.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { JournalLog } from '@common/interfaces/journal-log.interface';
 
 @Component({
     selector: 'app-chatbox',
-    imports: [TranslatePipe, CommonModule, FormsModule],
+    imports: [TranslatePipe, CommonModule, FormsModule, MatIconModule],
     templateUrl: './chatbox.component.html',
     styleUrls: ['./chatbox.component.scss'],
 })
@@ -31,6 +32,10 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges {
     protected chatboxTabs = ChatboxTabs;
     protected activeTab: ChatboxTabs.Chat | ChatboxTabs.Journal = ChatboxTabs.Chat;
     protected filterByMentionOnly = false;
+    // Old URLs of photos since replaced or removed: their messages fall back to the placeholder.
+    protected readonly brokenAvatars = new Set<string>();
+    // What a deleted account's messages are stored under; shown in the current language (3.3.1.13).
+    protected readonly deletedSender = DELETED_SENDER_NAME;
     private shouldScroll = true;
 
     constructor(private readonly translate: TranslateService) {}

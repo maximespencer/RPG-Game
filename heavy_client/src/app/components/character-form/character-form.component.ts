@@ -1,12 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
-import { TrimOnPasteDirective } from '@app/directives/trim-on-paste/trim-on-paste.directive';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
@@ -30,17 +28,7 @@ const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
 
 @Component({
     selector: 'app-character-form',
-    imports: [
-        AvatarSelectorComponent,
-        AttributeComponent,
-        FormsModule,
-        PageHeaderComponent,
-        MatIconModule,
-        AlertModalComponent,
-        CommonModule,
-        TrimOnPasteDirective,
-        TranslatePipe,
-    ],
+    imports: [AvatarSelectorComponent, AttributeComponent, PageHeaderComponent, MatIconModule, AlertModalComponent, CommonModule, TranslatePipe],
     templateUrl: './character-form.component.html',
     styleUrls: ['./character-form.component.scss'],
 })
@@ -55,7 +43,6 @@ export class CharacterFormComponent implements OnInit {
     errorMessage: string | null = null;
     gameLockedMessage: string | null = null;
     successMessage: string | null = null;
-    nameError: string | null = null;
     mapDeletedMessage: string | null = null;
     protected alertType = AlertType;
 
@@ -93,15 +80,15 @@ export class CharacterFormComponent implements OnInit {
 
     generateRandomCharacter(): void {
         this.characterFormService.generateRandomCharacter(this.avatars, this.character);
-        this.nameError = null;
     }
 
-    // What still keeps Enregistrer disabled, shown next to it. A name rule already shown under the
-    // field is not repeated: the line moves on to the next thing missing.
+    get username(): string {
+        return this.characterFormService.username;
+    }
+
+    // What still keeps Enregistrer disabled, shown next to it.
     get missingField(): string | null {
-        const { characterName, bonusPlus2, diceBonus, avatarSelected } = this.character;
-        const nameRule = this.characterFormService.validateCharacterName(characterName ?? '');
-        if (nameRule && !this.nameError) return nameRule;
+        const { bonusPlus2, diceBonus, avatarSelected } = this.character;
         if (!bonusPlus2 || !diceBonus) return CharacterFormMessages.AttributesRequired;
         if (!avatarSelected) return CharacterFormMessages.AvatarRequired;
         if (avatarSelected.isTaken) return CharacterFormMessages.AvatarTaken;
@@ -109,7 +96,7 @@ export class CharacterFormComponent implements OnInit {
     }
 
     get canSubmit(): boolean {
-        return !this.nameError && !this.missingField;
+        return !this.missingField;
     }
 
     @HostListener('window:beforeunload', ['$event'])
@@ -167,7 +154,6 @@ export class CharacterFormComponent implements OnInit {
     deleteCharacter(): void {
         this.errorMessage = null;
         this.successMessage = null;
-        this.nameError = null;
         this.characterFormService.deleteCharacter(this.character, this.mapId);
     }
 
@@ -175,10 +161,6 @@ export class CharacterFormComponent implements OnInit {
         this.gameLockedMessage = null;
         // A refused drop-in did not seat anyone: the same character can be sent again.
         if (this.isDropIn) this.submitClickCount = 0;
-    }
-
-    validateName(): void {
-        this.nameError = this.characterFormService.validateCharacterName(this.character.characterName ?? '');
     }
 
     private handleSuccess(): void {

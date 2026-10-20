@@ -35,6 +35,7 @@ flutter:
 
   assets:
     - assets/avatars/
+    - assets/profile-avatars/
     - assets/background-images/space-background.gif
     - assets/background-images/spaceship.gif
     - assets/button-images/large-button-1.png

@@ -12,7 +12,7 @@ import {
     ViewContainerRef,
 } from '@angular/core';
 import { ModalDirective } from '@app/directives/modal/modal.directive';
-import { Avatar } from '@common/interfaces/avatar.interface';
+import { ProfileAvatar } from '@common/interfaces/profile-avatar.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /**
@@ -26,10 +26,10 @@ import { TranslatePipe } from '@ngx-translate/core';
     styleUrls: ['./profile-picture-selector.component.scss'],
 })
 export class ProfilePictureSelectorComponent implements OnDestroy {
-    @Output() avatarSelected: EventEmitter<Avatar> = new EventEmitter<Avatar>();
+    @Output() avatarSelected: EventEmitter<ProfileAvatar> = new EventEmitter<ProfileAvatar>();
     @Output() fileSelected: EventEmitter<File> = new EventEmitter<File>();
-    @Input() selectedAvatar?: Avatar | null;
-    @Input() avatars: Avatar[] = [];
+    @Input() selectedAvatar?: ProfileAvatar | null;
+    @Input() avatars: ProfileAvatar[] = [];
     @Input() required = false;
     /** Object URL for a locally picked file; takes priority over `selectedAvatar` in the trigger button. */
     @Input() customPreviewUrl?: string | null;
@@ -63,7 +63,7 @@ export class ProfilePictureSelectorComponent implements OnDestroy {
         this.destroyPickerView();
     }
 
-    selectAvatar(avatar: Avatar): void {
+    selectAvatar(avatar: ProfileAvatar): void {
         this.avatarSelected.emit(avatar);
         this.closePicker();
     }
@@ -82,7 +82,7 @@ export class ProfilePictureSelectorComponent implements OnDestroy {
         this.closePicker();
     }
 
-    protected canBeSelected(avatar: Avatar): boolean {
+    protected canBeSelected(avatar: ProfileAvatar): boolean {
         const isTaken = this.selectedAvatar?.isTaken;
         return !isTaken && avatar.avatar === this.selectedAvatar?.avatar;
     }

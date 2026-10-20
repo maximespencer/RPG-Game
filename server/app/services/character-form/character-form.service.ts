@@ -1,3 +1,4 @@
+import { AccountIdentity } from '@app/services/auth/auth.service';
 import { canPlay } from '@app/services/map/map-access';
 import { MapService } from '@app/services/map/map.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
@@ -30,10 +31,11 @@ export class CharacterFormService {
         }
     }
 
-    createGame(client: Socket, map: Map, player: Player): { game?: Game, error?: SocketError } {
-        if (!map || !player || !CharacterFormService.hasPlayerId(player)) {
+    createGame(client: Socket, map: Map, player: Player, identity: AccountIdentity): { game?: Game, error?: SocketError } {
+        if (!map || !CharacterFormService.isValidPlayer(player)) {
             return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData } };
         }
+        CharacterFormService.applyIdentity(player, identity);
         player.isOrganizer = true;
         const game = this.roomsService.createGame(map, player);
 
@@ -47,14 +49,15 @@ export class CharacterFormService {
         return { game };
     }
 
-    joinGame(client: Socket, roomId: string, player: Player, game: Game): { updatedGame?: Game, error?: SocketError } {
-        if (!player || !CharacterFormService.hasPlayerId(player)) {
+    joinGame(client: Socket, roomId: string, player: Player, game: Game, identity: AccountIdentity): { updatedGame?: Game, error?: SocketError } {
+        if (!CharacterFormService.isValidPlayer(player)) {
             return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData } };
         }
         // Kicks target a playerId: two players sharing one would let the organizer kick the wrong one.
         if (game.players.some((existing) => existing.playerId === player.playerId)) {
             return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.DuplicatePlayer } };
         }
+        CharacterFormService.applyIdentity(player, identity);
         player.isOrganizer = false;
 
         const requested = player.character?.avatarSelected;
@@ -72,7 +75,13 @@ export class CharacterFormService {
         return { updatedGame };
     }
 
-    private static hasPlayerId(player: Player): boolean {
-        return typeof player.playerId === 'string' && player.playerId.trim().length > 0;
+    private static isValidPlayer(player: Player): boolean {
+        return !!player?.character && typeof player.playerId === 'string' && player.playerId.trim().length > 0;
+    }
+
+    // A player is the account that joined (3.5.1.9): whatever name or avatar the client sent is replaced.
+    private static applyIdentity(player: Player, identity: AccountIdentity): void {
+        player.character.characterName = identity.username;
+        player.accountAvatar = identity.avatar;
     }
 }

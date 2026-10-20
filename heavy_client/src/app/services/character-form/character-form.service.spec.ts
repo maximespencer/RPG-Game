@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { CHARACTER_NAME_MAX_LENGTH } from '@app/consts/character-consts';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SessionStorageService } from '@app/services/session-storage/session-storage.service';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { CharacterFormService } from './character-form.service';
 
 describe('CharacterFormService', () => {
@@ -33,6 +33,7 @@ describe('CharacterFormService', () => {
       providers: [
         { provide: SessionStorageService, useValue: sessionStorageServiceSpy },
         { provide: CharacterFormSocketService, useValue: socketServiceSpy },
+        { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject({ username: 'alice' }) } },
         CharacterFormService,
       ],
     });
@@ -58,7 +59,7 @@ describe('CharacterFormService', () => {
       .and.callFake(<T>(arr: T[]) => arr[0]);
     service.generateRandomCharacter(avatars, mockCharacter);
     expect(mockCharacter.avatarSelected).toEqual(avatars[0]);
-    expect(mockCharacter.characterName).toBeDefined();
+    expect(mockCharacter.characterName).toBeNull();
     expect(mockCharacter.bonusPlus2).toBeDefined();
     expect(mockCharacter.diceBonus).toBeDefined();
   });
@@ -72,38 +73,6 @@ describe('CharacterFormService', () => {
     service['avatars'][0].isTaken = false;
     service.generateRandomCharacter([], mockCharacter);
     expect(spyGetRandom).toHaveBeenCalled();
-  });
-
-  describe('validateCharacterName', () => {
-    it('should return NameRequired if empty', () => {
-      expect(service.validateCharacterName('')).toBe(CharacterFormMessages.NameRequired);
-    });
-
-    it('should return NameInvalidKeyword for "null" or "undefined"', () => {
-      expect(service.validateCharacterName('null')).toBe(CharacterFormMessages.NameInvalidKeyword);
-      expect(service.validateCharacterName('undefined')).toBe(CharacterFormMessages.NameInvalidKeyword);
-    });
-
-    it('should return NameTooShort if shorter than min', () => {
-      expect(service.validateCharacterName('a')).toBe(CharacterFormMessages.NameTooShort);
-    });
-
-    it('should return NameTooLong if longer than max', () => {
-      const longName = 'a'.repeat(CHARACTER_NAME_MAX_LENGTH + 1);
-      expect(service.validateCharacterName(longName)).toBe(CharacterFormMessages.NameTooLong);
-    });
-
-    it('should return NameInvalidChars if contains invalid chars', () => {
-      expect(service.validateCharacterName('ab$')).toBe(CharacterFormMessages.NameInvalidChars);
-    });
-
-    it('should return NameOnlyNumbers if only digits', () => {
-      expect(service.validateCharacterName('12345')).toBe(CharacterFormMessages.NameOnlyNumbers);
-    });
-
-    it('should return null if valid', () => {
-      expect(service.validateCharacterName('Hero123')).toBeNull();
-    });
   });
 
   describe('submitCharacter', () => {
@@ -126,22 +95,20 @@ describe('CharacterFormService', () => {
         next: () => fail('Expected an error, but got success'),
         error: (err) => {
           expect(err).toBeInstanceOf(Error);
-          expect(err.message).toBe(CharacterFormMessages.NameRequired);
+          expect(err.message).toBe(CharacterFormMessages.AttributesRequired);
           done();
         },
       });
     });
 
-    it('should throw specific error message from validate', (done) => {
-      const invalidChar = { characterName: null } as Character;
+    it('should play under the account username (3.5.1.9)', () => {
+      character.characterName = null;
 
-      service.submitCharacter(invalidChar, false, null, null).subscribe({
-        next: () => fail('Expected an error'),
-        error: (err) => {
-          expect(err.message).toBe(CharacterFormMessages.NameRequired);
-          done();
-        },
-      });
+      service.submitCharacter(character, true, 'room1', 'map1').subscribe();
+
+      const sent = socketServiceSpy.emitJoinGame.calls.mostRecent().args[1];
+      expect(sent.character.characterName).toBe('alice');
+      expect(sessionStorage.setItem).toHaveBeenCalledWith('playerName', 'alice');
     });
 
 
@@ -191,19 +158,14 @@ describe('CharacterFormService', () => {
   });
 
   describe('validate', () => {
-    it('should return NameRequired if missing name', () => {
-      const result = service.validate({ characterName: null } as Character);
-      expect(result).toBe(CharacterFormMessages.NameRequired);
-    });
-
-    it('should refuse an invalid name like the light client does', () => {
+    it('should not ask for a name: the account username is used', () => {
       const result = service.validate({
-        characterName: 'ab',
+        characterName: null,
         bonusPlus2: AttributeEnum.Life,
         diceBonus: AttributeEnum.Attack,
         avatarSelected: { avatar: AvatarEnum.Avatar1, isTaken: false },
       } as Character);
-      expect(result).toBe(CharacterFormMessages.NameTooShort);
+      expect(result).toBeNull();
     });
 
     it('should return AttributesRequired if missing bonuses', () => {

@@ -43,7 +43,7 @@
                 (change)="onDiceBonusChange(attributeEnum.Attack)"
             />
             <span class="custom-radio">
-                <mat-icon>sports_mma</mat-icon> {{ 'character.attackLabel' | translate: { attack: attack, die: diceAttack } }}
+                <mat-icon>sports_mma</mat-icon> {{ 'character.attackLabel' | translate: { attack: attack, die: diceAttack ?? '' } }}
             </span>
             <span class="tooltip">
                 {{ 'character.attackDescription' | translate }}
@@ -59,7 +59,7 @@
                 (change)="onDiceBonusChange(attributeEnum.Defense)"
             />
             <span class="custom-radio">
-                <mat-icon>shield</mat-icon> {{ 'character.defenseLabel' | translate: { defense: defense, die: diceDefense } }}
+                <mat-icon>shield</mat-icon> {{ 'character.defenseLabel' | translate: { defense: defense, die: diceDefense ?? '' } }}
             </span>
             <span class="tooltip">
                 {{ 'character.defenseDescription' | translate }}

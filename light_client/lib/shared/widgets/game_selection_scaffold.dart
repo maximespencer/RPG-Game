@@ -18,6 +18,7 @@ class GameSelectionScaffold extends StatefulWidget {
     this.onBack,
     this.confirmBack,
     this.popToRootOnBack = false,
+    this.showAccountBadge = false,
     this.onOpenProfile,
     this.onOpenSettings,
     this.onLogout,
@@ -31,7 +32,11 @@ class GameSelectionScaffold extends StatefulWidget {
   final Future<bool> Function()? confirmBack;
   final bool popToRootOnBack;
 
-  /// Shows the account badge in the header when set.
+  /// Shows the shared profile, settings, and logout controls in the header.
+  final bool showAccountBadge;
+
+  /// Callback overrides also enable the account badge for compatibility with
+  /// pages that provide custom navigation or logout behavior.
   final Future<void> Function()? onOpenProfile;
   final Future<void> Function()? onOpenSettings;
   final VoidCallback? onLogout;
@@ -115,6 +120,7 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
                   _PageHeader(
                     title: widget.title,
                     onBack: _handleBack,
+                    showAccountBadge: widget.showAccountBadge,
                     onOpenProfile: widget.onOpenProfile,
                     onOpenSettings: widget.onOpenSettings,
                     onLogout: widget.onLogout,
@@ -136,6 +142,7 @@ class _PageHeader extends StatelessWidget {
   const _PageHeader({
     required this.title,
     required this.onBack,
+    required this.showAccountBadge,
     this.onOpenProfile,
     this.onOpenSettings,
     this.onLogout,
@@ -143,6 +150,7 @@ class _PageHeader extends StatelessWidget {
 
   final String title;
   final Future<void> Function() onBack;
+  final bool showAccountBadge;
   final Future<void> Function()? onOpenProfile;
   final Future<void> Function()? onOpenSettings;
   final VoidCallback? onLogout;
@@ -187,13 +195,14 @@ class _PageHeader extends StatelessWidget {
                 // while reserving space for the back button in either
                 // orientation.
                 Positioned.fill(
-                  left: onLogout == null ? 130 : 270,
-                  right: onLogout == null ? 130 : 270,
+                  left: showAccountBadge || onLogout != null ? 270 : 130,
+                  right: showAccountBadge || onLogout != null ? 270 : 130,
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
                         title,
+                        key: const ValueKey('page-header-title'),
                         maxLines: 1,
                         softWrap: false,
                         textAlign: TextAlign.center,
@@ -232,17 +241,17 @@ class _PageHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (onLogout != null)
+                if (showAccountBadge || onLogout != null)
                   Positioned(
                     right: 15,
                     child: AccountBadge(
-                      keyPrefix: 'waiting',
+                      keyPrefix: 'page-header',
                       logoutButtonKey: const ValueKey('logout-button'),
                       onOpenProfile: onOpenProfile,
                       onOpenSettings: onOpenSettings,
-                      onLogout: () async {
-                        onLogout?.call();
-                      },
+                      onLogout: onLogout == null
+                          ? null
+                          : () async => onLogout!(),
                     ),
                   ),
               ],

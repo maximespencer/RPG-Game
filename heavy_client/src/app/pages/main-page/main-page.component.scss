@@ -10,6 +10,46 @@
     right: 20px;
 }
 
+.friends-corner {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+}
+
+.friends-icon-button {
+    position: relative;
+    display: inline-flex;
+    width: 56px;
+    height: 56px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--mid-blue);
+    border-radius: 50%;
+    color: var(--light-blue);
+    background: rgba(var(--glass-base-rgb), calc(0.8 * var(--glass-alpha-mult)));
+    box-shadow:
+        0 0 6px var(--mid-blue),
+        0 0 14px rgba(67, 97, 238, 0.7);
+    cursor: pointer;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.friends-icon-button mat-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 30px;
+}
+
+.friends-icon-button:hover,
+.friends-icon-button:focus-visible {
+    transform: scale(1.08);
+    box-shadow:
+        0 0 10px var(--mid-blue),
+        0 0 24px var(--mid-blue);
+}
+
 .justified {
     display: flex;
     flex-direction: column;
@@ -19,9 +59,41 @@
 
 .centered {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 20px;
+}
+
+.friend-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    display: inline-flex;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--warning-pink);
+    color: var(--white);
+    font-size: 0.85rem;
+    box-shadow: 0 0 12px var(--warning-pink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .friends-icon-button.has-notifications .friend-badge {
+        animation: notification-pulse 1.8s ease-in-out infinite;
+    }
+}
+
+@keyframes notification-pulse {
+    50% {
+        transform: scale(1.14);
+        box-shadow: 0 0 20px var(--warning-pink);
+    }
 }
 
 .team-name {

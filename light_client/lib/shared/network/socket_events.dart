@@ -100,9 +100,12 @@ abstract final class SocketEvents {
   // Chat
   static const sendMessage = 'sendMessage';
   static const receiveMessage = 'receiveMessage';
+  // {userId}: rename that account's messages to "[supprimé]" (3.3.1.13).
+  static const senderDeleted = 'chatSenderDeleted';
   static const joinGeneralChannel = 'joinGeneralChannel';
   static const generalChannelJoined = 'generalChannelJoined';
   static const generalChannelJoinRejected = 'generalChannelJoinRejected';
+  static const friendsChanged = 'friendsChanged';
   // No payload: refetch the playable maps (3.6.2.26).
   static const mapsChanged = 'maps.changed';
 }

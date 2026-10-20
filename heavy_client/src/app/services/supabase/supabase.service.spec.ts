@@ -1,7 +1,7 @@
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { environment } from 'src/environments/environment';
@@ -92,7 +92,7 @@ describe('SupabaseService', () => {
             const row = {
                 id: 'user-1',
                 username: 'Player',
-                avatar: AvatarEnum.Avatar1,
+                avatar: ProfileAvatarEnum.Profile1,
                 // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
                 is_online: true,
                 // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Supabase column name
@@ -112,7 +112,7 @@ describe('SupabaseService', () => {
             expect(profile).toEqual({
                 id: 'user-1',
                 username: 'Player',
-                avatar: AvatarEnum.Avatar1,
+                avatar: ProfileAvatarEnum.Profile1,
                 isOnline: true,
                 theme: ThemeEnum.Dark,
                 language: LanguageEnum.French,
@@ -121,8 +121,9 @@ describe('SupabaseService', () => {
         });
 
         it('carries a custom avatar path when one is stored', async () => {
+            const avatar = ProfileAvatarEnum.Profile1;
             // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online/custom_avatar_path are Supabase column names
-            const row = { id: 'user-1', username: 'Player', avatar: AvatarEnum.Avatar1, is_online: true, custom_avatar_path: 'user-1/avatar.jpg' };
+            const row = { id: 'user-1', username: 'Player', avatar, is_online: true, custom_avatar_path: 'user-1/avatar.jpg' };
             const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
             mockClient.from.and.returnValue({ select: () => ({ eq: () => ({ single }) }) });
 
@@ -145,18 +146,21 @@ describe('SupabaseService', () => {
             const insertSpy = jasmine.createSpy('insert').and.resolveTo({ error: null });
             mockClient.from.and.returnValue({ insert: insertSpy });
 
-            const id = await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 });
+            const id = await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', {
+                kind: 'predefined',
+                avatar: ProfileAvatarEnum.Profile1,
+            });
 
             expect(id).toBe('user-1');
             expect(authSpy.signUp).toHaveBeenCalledWith({ email: 'a@b.com', password: 'password123' });
-            expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: AvatarEnum.Avatar1 });
+            expect(insertSpy).toHaveBeenCalledWith({ id: 'user-1', username: 'newPlayer', avatar: ProfileAvatarEnum.Profile1 });
         });
 
         it('should sign back out when signUp() implicitly created a session, so the account starts logged out', async () => {
             authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: mockSessionWithToken }, error: null });
             mockClient.from.and.returnValue({ insert: jasmine.createSpy('insert').and.resolveTo({ error: null }) });
 
-            await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 });
+            await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 });
 
             expect(authSpy.signOut).toHaveBeenCalled();
         });
@@ -165,7 +169,7 @@ describe('SupabaseService', () => {
             authSpy.signUp.and.resolveTo({ data: { user: { id: 'user-1' }, session: null }, error: null });
             mockClient.from.and.returnValue({ insert: jasmine.createSpy('insert').and.resolveTo({ error: null }) });
 
-            await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 });
+            await service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 });
 
             expect(authSpy.signOut).not.toHaveBeenCalled();
         });
@@ -174,7 +178,7 @@ describe('SupabaseService', () => {
             authSpy.signUp.and.resolveTo({ data: { user: null }, error: { message: 'User already registered' } });
 
             await expectAsync(
-                service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 }),
+                service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 }),
             ).toBeRejectedWithError(AuthMessages.EmailTaken);
             expect(mockClient.from).not.toHaveBeenCalled();
         });
@@ -183,7 +187,7 @@ describe('SupabaseService', () => {
             authSpy.signUp.and.resolveTo({ data: { user: null }, error: { message: 'network issue' } });
 
             await expectAsync(
-                service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 }),
+                service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 }),
             ).toBeRejectedWithError(AuthMessages.SignupGenericError);
         });
 
@@ -193,7 +197,7 @@ describe('SupabaseService', () => {
 
             let rejection: Error | undefined;
             service
-                .signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 })
+                .signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 })
                 .catch((err) => (rejection = err));
             tick();
 
@@ -210,7 +214,7 @@ describe('SupabaseService', () => {
             mockClient.from.and.returnValue({ insert: () => Promise.resolve({ error: { message: 'boom' } }) });
 
             await expectAsync(
-                service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 }),
+                service.signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 }),
             ).toBeRejectedWithError(AuthMessages.SignupGenericError);
             httpMock.expectNone((r) => r.url.endsWith('/api/auth/delete-account'));
         });
@@ -221,7 +225,7 @@ describe('SupabaseService', () => {
 
             let rejection: Error | undefined;
             service
-                .signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: AvatarEnum.Avatar1 })
+                .signUpWithProfile('a@b.com', 'password123', 'newPlayer', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile1 })
                 .catch((err) => (rejection = err));
             tick();
 
@@ -250,7 +254,7 @@ describe('SupabaseService', () => {
                 jasmine.objectContaining({
                     id: 'user-1',
                     username: 'newPlayer',
-                    avatar: AvatarEnum.Avatar1,
+                    avatar: ProfileAvatarEnum.Profile1,
                     // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
                     custom_avatar_path: jasmine.stringMatching(/^user-1\/avatar-[\w-]+\.png$/),
                 }),
@@ -295,19 +299,19 @@ describe('SupabaseService', () => {
             const update = jasmine.createSpy('update').and.returnValue({ eq });
             mockClient.from.and.returnValue({ update });
 
-            const changes = await service.updateAvatar('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 }, 'user-1/avatar.jpg');
+            const changes = await service.updateAvatar('user-1', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile3 }, 'user-1/avatar.jpg');
 
             // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is the Postgres column name
-            expect(update).toHaveBeenCalledWith({ avatar: AvatarEnum.Avatar3, custom_avatar_path: null });
+            expect(update).toHaveBeenCalledWith({ avatar: ProfileAvatarEnum.Profile3, custom_avatar_path: null });
             expect(storageRemoveSpy).toHaveBeenCalledWith(['user-1/avatar.jpg']);
-            expect(changes).toEqual({ avatar: AvatarEnum.Avatar3, customAvatarPath: null });
+            expect(changes).toEqual({ avatar: ProfileAvatarEnum.Profile3, customAvatarPath: null });
         });
 
         it('should not attempt a removal when there was no previous custom photo', async () => {
             const eq = jasmine.createSpy('eq').and.resolveTo({ error: null });
             mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
 
-            await service.updateAvatar('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 }, null);
+            await service.updateAvatar('user-1', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile3 }, null);
 
             expect(storageRemoveSpy).not.toHaveBeenCalled();
         });
@@ -316,7 +320,7 @@ describe('SupabaseService', () => {
             const eq = jasmine.createSpy('eq').and.resolveTo({ error: { message: 'boom' } });
             mockClient.from.and.returnValue({ update: jasmine.createSpy('update').and.returnValue({ eq }) });
 
-            await expectAsync(service.updateAvatar('user-1', { kind: 'predefined', avatar: AvatarEnum.Avatar3 })).toBeRejectedWithError(
+            await expectAsync(service.updateAvatar('user-1', { kind: 'predefined', avatar: ProfileAvatarEnum.Profile3 })).toBeRejectedWithError(
                 AuthMessages.ProfileUpdateError,
             );
             expect(storageRemoveSpy).not.toHaveBeenCalled();
@@ -399,7 +403,7 @@ describe('SupabaseService', () => {
             spyOn(service, 'getProfile').and.resolveTo({
                 id: 'user-1',
                 username: 'testName',
-                avatar: AvatarEnum.Avatar1,
+                avatar: ProfileAvatarEnum.Profile1,
                 isOnline: true,
                 theme: ThemeEnum.Dark,
                 language: LanguageEnum.French,
@@ -419,7 +423,7 @@ describe('SupabaseService', () => {
             spyOn(service, 'getProfile').and.resolveTo({
                 id: 'user-1',
                 username: 'testName',
-                avatar: AvatarEnum.Avatar1,
+                avatar: ProfileAvatarEnum.Profile1,
                 isOnline: false,
                 theme: ThemeEnum.Dark,
                 language: LanguageEnum.French,

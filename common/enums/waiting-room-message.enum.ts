@@ -22,5 +22,6 @@ export enum Messages {
     DropInDropOutLocked = 'L’option Drop-in/Drop-out ne peut plus être modifiée une fois la partie lancée.',
     DropInUnavailable = 'Cette partie n’accepte pas de nouveaux joueurs en cours de route.',
     AlreadyInGame = 'Vous êtes déjà dans une partie.',
-    LastPlayerRemaining = 'Tous les autres joueurs ont quitté la partie. Vous êtes le dernier joueur : la partie est terminée.'
+    LastPlayerRemaining = 'Tous les autres joueurs ont quitté la partie. Vous êtes le dernier joueur : la partie est terminée.',
+    ProfileUnavailable = 'Impossible de récupérer votre profil. Réessayez.'
 }

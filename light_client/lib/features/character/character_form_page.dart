@@ -9,6 +9,7 @@ import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../game/game_in_progress_route.dart';
+import '../auth/auth_scope.dart';
 import '../waiting/waiting_room_page.dart';
 import 'character_draft.dart';
 import 'character_game_service.dart';
@@ -57,12 +58,10 @@ enum _LockedChoice { retry, quit }
 
 class _CharacterFormPageState extends State<CharacterFormPage> {
   final _draft = CharacterDraft();
-  final _name = TextEditingController();
   late final _gameService = widget.gameService ?? CharacterGameService();
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _alerts = <_AlertSlot, Route<Object?>>{};
   List<int> _availableAvatars = List.generate(12, (index) => index + 1);
-  bool _nameEdited = false;
   bool _saving = false;
   bool _locked = false;
 
@@ -106,7 +105,6 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
 
   @override
   void dispose() {
-    _name.dispose();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -217,28 +215,9 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   String _localizedRequestError(GameRequestErrorCode code) =>
       localizedGameRequestError(AppLocalizations.of(context), code);
 
-  bool get _nameErrorShown => _nameEdited && _draft.nameError != null;
-
-  String _nameErrorMessage(CharacterNameErrorCode code) {
-    final l10n = AppLocalizations.of(context);
-    return switch (code) {
-      CharacterNameErrorCode.empty => l10n.characterNameEmptyError,
-      CharacterNameErrorCode.invalidCharacters =>
-        l10n.characterNameInvalidCharactersError,
-      CharacterNameErrorCode.reserved => l10n.characterNameReservedError,
-      CharacterNameErrorCode.tooShort => l10n.characterNameTooShortError,
-      CharacterNameErrorCode.tooLong => l10n.characterNameTooLongError,
-      CharacterNameErrorCode.digitsOnly => l10n.characterNameDigitsOnlyError,
-    };
-  }
-
   // What still keeps Enregistrer disabled, shown next to it (the heavy form's
-  // order and wording). A name rule already shown under the field is not
-  // repeated: the line moves on to the next thing missing.
+  // order and wording).
   String? get _missingField {
-    if (_draft.nameError case final error? when !_nameErrorShown) {
-      return _nameErrorMessage(error);
-    }
     final l10n = AppLocalizations.of(context);
     if (_draft.bonus == null || _draft.combat == null) {
       return l10n.chooseAttributesError;
@@ -249,7 +228,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     return null;
   }
 
-  bool get _canSubmit => !_nameErrorShown && _missingField == null;
+  bool get _canSubmit => _missingField == null;
 
   void _changeDraft(bool random) {
     setState(() {
@@ -258,8 +237,6 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       } else {
         _draft.reset();
       }
-      _name.text = _draft.name;
-      _nameEdited = random;
     });
   }
 
@@ -448,34 +425,24 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                           ),
                   ),
 
-                  const SizedBox(height: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: TextField(
-                      controller: _name,
-                      maxLength: 15,
-                      style: GoogleFonts.spaceMono(
-                        color: palette.onBackground,
-                        fontSize: 15,
-                      ),
-                      onChanged: (value) => setState(() {
-                        _draft.name = value;
-                        _nameEdited = true;
-                      }),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                  const SizedBox(height: 12),
+                  // No name to choose: a player is its account (3.5.1.9).
+                  Text.rich(
+                    key: const ValueKey('character-playing-as'),
+                    TextSpan(
+                      text: '${l10n.playingAsLabel} ',
+                      style: TextStyle(color: palette.onBackgroundMuted),
+                      children: [
+                        TextSpan(
+                          text: AuthScope.of(context).user?.username ?? '',
+                          style: TextStyle(
+                            color: palette.onBackground,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        hintText: l10n.characterNameHint,
-                        errorText: _nameEdited && _draft.nameError != null
-                            ? _nameErrorMessage(_draft.nameError!)
-                            : null,
-                        errorStyle: _errorStyle,
-                        errorMaxLines: 3,
-                      ),
+                      ],
                     ),
+                    style: GoogleFonts.spaceMono(fontSize: 15),
                   ),
                 ],
               ),

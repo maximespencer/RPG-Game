@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
+import 'account_avatar.dart';
 import 'auth_visuals.dart';
 import 'avatar_selection.dart';
 import 'registration_rules.dart';
@@ -21,13 +22,6 @@ class AuthAvatarPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = value;
-    // `RegistrationRules.avatars` entries are identifiers, not the real
-    // bundled asset paths (declared under assets/avatars/ in pubspec.yaml) —
-    // translate via index, same as the grid below.
-    final selectedIndex = switch (selected) {
-      PredefinedAvatar(:final path) => RegistrationRules.avatars.indexOf(path),
-      _ => -1,
-    };
     return OutlinedButton(
       key: const ValueKey('signup-avatar-picker'),
       style: OutlinedButton.styleFrom(
@@ -57,9 +51,7 @@ class AuthAvatarPicker extends StatelessWidget {
             backgroundColor: const Color(0x1AFFFFFF),
             foregroundImage: switch (selected) {
               CapturedAvatar(:final bytes) => MemoryImage(bytes),
-              PredefinedAvatar() when selectedIndex >= 0 => AssetImage(
-                'assets/avatars/avatar${selectedIndex + 1}.webp',
-              ),
+              PredefinedAvatar(:final path) => accountAvatarImage(path),
               _ => null,
             },
             child: selected == null
@@ -194,7 +186,7 @@ class _AvatarDialogState extends State<_AvatarDialog> {
                             ),
                             child: ClipOval(
                               child: Image.asset(
-                                'assets/avatars/avatar${index + 1}.webp',
+                                RegistrationRules.avatars[index],
                                 fit: BoxFit.cover,
                               ),
                             ),

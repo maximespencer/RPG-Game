@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -22,7 +22,7 @@ describe('UserBadgeComponent', () => {
     const mockProfile: UserProfile = {
         id: 'user-1',
         username: 'Player',
-        avatar: AvatarEnum.Avatar1,
+        avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
         language: LanguageEnum.French,

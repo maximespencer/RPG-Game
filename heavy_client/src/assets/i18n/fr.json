@@ -33,7 +33,68 @@
     "home": {
         "joinGame": "Joindre une partie",
         "createGame": "Créer une partie",
-        "adminGames": "Administrer les jeux"
+        "adminGames": "Administrer les jeux",
+        "friends": "Amis"
+    },
+
+    "friends": {
+        "title": "Amis",
+        "navigationLabel": "Sections de la page des amis",
+        "tabs": {
+            "friends": "Amis",
+            "requests": "Demandes",
+            "search": "Recherche"
+        },
+        "pendingCount": "{{count}} demandes d’amitié en attente",
+        "loading": "Chargement de vos amis…",
+        "loadError": "Impossible de charger vos amis.",
+        "refreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
+        "friendsHeading": "Vos amis",
+        "noFriends": "Vous n’avez pas encore d’amis. Recherchez un pseudonyme pour ajouter quelqu’un.",
+        "incomingHeading": "Demandes reçues",
+        "outgoingHeading": "Demandes envoyées",
+        "noIncoming": "Aucune demande reçue.",
+        "noOutgoing": "Aucune demande envoyée.",
+        "searchHeading": "Trouver des joueurs",
+        "searchLabel": "Rechercher par pseudonyme",
+        "searchPlaceholder": "Entrez au moins 2 caractères",
+        "searchHint": "Entrez au moins deux caractères pour rechercher.",
+        "searching": "Recherche…",
+        "searchError": "La recherche n’a pas pu être effectuée.",
+        "noResults": "Aucun joueur correspondant.",
+        "online": "En ligne",
+        "offline": "Hors ligne",
+        "pending": "En attente",
+        "accept": "Accepter",
+        "reject": "Refuser",
+        "add": "Ajouter",
+        "sending": "Envoi…",
+        "remove": "Retirer",
+        "removing": "Retrait…",
+        "respondInRequests": "Voir la demande",
+        "confirmRemove": "Retirer cette personne de vos amis?",
+        "avatarAlt": "Avatar de {{username}}",
+        "acceptAria": "Accepter la demande d’amitié de {{username}}",
+        "rejectAria": "Refuser la demande d’amitié de {{username}}",
+        "addAria": "Envoyer une demande d’amitié à {{username}}",
+        "removeAria": "Retirer {{username}} de vos amis",
+        "errors": {
+            "requestAlreadySent": "Vous avez déjà envoyé une demande d’amitié à cet utilisateur.",
+            "requestAlreadyReceived": "Cet utilisateur vous a déjà envoyé une demande d’amitié. Acceptez-la ou refusez-la dans Demandes.",
+            "alreadyFriends": "Cet utilisateur fait déjà partie de vos amis.",
+            "actionFailed": "L’action d’amitié n’a pas pu être effectuée. Réessayez."
+        },
+        "notices": {
+            "requestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
+            "requestAccepted": "Une demande d’amitié a été acceptée.",
+            "requestRejected": "Une demande d’amitié a été refusée.",
+            "requestRejectedBy": "{{username}} a refusé votre demande d’amitié.",
+            "friendRemoved": "Une amitié a été retirée."
+        },
+        "notifications": {
+            "requestReceived": "{{username}} vous a envoyé une demande d’amitié.",
+            "friendOnline": "{{username}} est maintenant en ligne."
+        }
     },
 
     "alert": {
@@ -77,6 +138,7 @@
     },
 
     "wait": {
+        "characterAvatar": "Avatar du personnage",
         "title": "PAGE D’ATTENTE",
         "confirmExit": "Es-tu sûr de vouloir quitter la vue d’attente ?",
         "confirmLogout": "Tu es sur le point de quitter la salle d’attente. Continuer ?",
@@ -99,19 +161,13 @@
         "title": "CREER UN PERSONNAGE",
         "reset": "Réinitialiser",
         "random": "Aléatoire",
-        "nameHint": "Nom du personnage...",
+        "playingAs": "Vous jouez en tant que",
         "quit": "Quitter",
-        "nameRequired": "Veuillez entrer le nom du personnage",
         "attributesRequired": "Veuillez choisir les attributs",
         "avatarRequired": "Veuillez choisir votre avatar",
         "avatarTaken": "Cet avatar est déjà choisi",
         "missingGameId": "Identifiant de partie introuvable",
         "savingSuccess": "Enregistrement réussi !",
-        "nameTooShort": "Le nom doit contenir au moins 3 caractères",
-        "nameTooLong": "Le nom ne peut pas dépasser 15 caractères",
-        "nameInvalidChars": "Le nom ne peut contenir que des lettres et des chiffres",
-        "nameOnlyNumbers": "Le nom ne peut pas être uniquement composé de chiffres",
-        "nameInvalidKeyword": "Le nom ne peut pas être \"null\" ou \"undefined\"",
         "creationInProgress": "Création déjà en cours",
         "chooseBonus": "Choisissez votre bonus d'attribut (+2):",
         "lifeLabel": "Vie ({{value}})",
@@ -205,6 +261,7 @@
         "close": "Fermer le chat",
         "general": "Général",
         "party": "Partie",
+        "deletedSender": "[supprimé]",
         "chatTab": "Chat",
         "journalTab": "Journal",
         "writeMessage": "Écrire un message...",

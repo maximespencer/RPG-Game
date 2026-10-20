@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../features/auth/auth_scope.dart';
-import '../../features/auth/registration_rules.dart';
+import '../../features/auth/account_avatar.dart';
 import '../../features/account/account_page.dart';
 import '../../l10n/generated/app_localizations.dart';
 
@@ -50,12 +50,7 @@ class AccountBadge extends StatelessWidget {
       );
     }
 
-    final predefinedIndex = RegistrationRules.avatars.indexOf(profile.avatar);
-    final ImageProvider? avatar = profile.customAvatarUrl != null
-        ? NetworkImage(profile.customAvatarUrl!)
-        : predefinedIndex < 0
-        ? null
-        : AssetImage('assets/avatars/avatar${predefinedIndex + 1}.webp');
+    final avatar = accountAvatarImage(profile.displayAvatar);
 
     Future<void> openAccount(AccountTab tab) async {
       final override = tab == AccountTab.profile
@@ -124,6 +119,9 @@ class AccountBadge extends StatelessWidget {
                             )
                           : Image(
                               image: avatar,
+                              key: ValueKey(
+                                '${profile.id}:${profile.displayAvatar}',
+                              ),
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) => const Icon(
                                 Icons.person,

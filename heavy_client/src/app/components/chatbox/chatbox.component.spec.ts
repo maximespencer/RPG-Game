@@ -1,6 +1,6 @@
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAX_MESSAGE_LENGTH } from '@common/constants/consts';
+import { DELETED_SENDER_NAME, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatBoxComponent } from './chatbox.component';
 
 describe('ChatBoxComponent (presentation only)', () => {
@@ -22,6 +22,37 @@ describe('ChatBoxComponent (presentation only)', () => {
         fixture.componentRef.setInput('messages', [{ sender: 'Alice', content: 'Bonjour', time: '12:00:00' }]);
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.message').textContent).toContain('Bonjour');
+    });
+
+    it("shows each sender's avatar next to its name, and a placeholder when there is none (3.4.1.3)", () => {
+        fixture.componentRef.setInput('messages', [
+            { sender: 'Alice', content: 'a', time: 't', senderAvatar: 'assets/profile-avatars/profile1.webp' },
+            { sender: '[supprimé]', content: 'b', time: 't', senderAvatar: null },
+        ]);
+        fixture.detectChanges();
+        const [first, second] = fixture.nativeElement.querySelectorAll('.message-header');
+        expect(first.querySelector('img.sender-avatar').getAttribute('src')).toBe('assets/profile-avatars/profile1.webp');
+        expect(first.querySelector('.sender-name').textContent).toBe('Alice');
+        expect(second.querySelector('img')).toBeNull();
+        expect(second.querySelector('.sender-avatar.placeholder')).not.toBeNull();
+    });
+
+    it("shows a deleted account's name in the current language (3.3.1.13)", () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', { chat: { deletedSender: '[deleted]' } });
+        translate.use('en');
+        fixture.componentRef.setInput('messages', [{ sender: DELETED_SENDER_NAME, content: 'a', time: 't', senderAvatar: null }]);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.sender-name').textContent).toBe('[deleted]');
+    });
+
+    it('falls back to the placeholder when an avatar fails to load (a photo since replaced)', () => {
+        fixture.componentRef.setInput('messages', [{ sender: 'Alice', content: 'a', time: 't', senderAvatar: 'https://x/old.png' }]);
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('img.sender-avatar').dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('img.sender-avatar')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.sender-avatar.placeholder')).not.toBeNull();
     });
 
     it('emits each draft edit for preservation outside the component', () => {

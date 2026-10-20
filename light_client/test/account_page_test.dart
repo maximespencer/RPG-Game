@@ -256,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(service.updateAvatarCalls, 1);
-    expect(auth.user?.avatar, 'assets/images/avatar2.webp');
+    expect(auth.user?.avatar, 'assets/profile-avatars/profile2.webp');
   });
 
   testWidgets('entering a valid new password enables and performs save', (

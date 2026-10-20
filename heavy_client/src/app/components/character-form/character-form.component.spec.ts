@@ -39,7 +39,6 @@ describe('CharacterFormComponent', () => {
         formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
             'loadCharacter',
             'generateRandomCharacter',
-            'validateCharacterName',
             'submitCharacter',
             'deleteCharacter',
             'updateAvatars',
@@ -100,26 +99,8 @@ describe('CharacterFormComponent', () => {
 
     it('should call generateRandomCharacter', () => {
         component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
-        component.nameError = CharacterFormMessages.NameTooShort;
         component.generateRandomCharacter();
         expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.avatars, component.character);
-        expect(component.nameError).toBeNull();
-    });
-
-    it('should validate name when characterName is defined', () => {
-        component.character.characterName = 'Hero';
-        formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameInvalidChars);
-        component.validateName();
-        expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('Hero');
-        expect(component.nameError).toBe(CharacterFormMessages.NameInvalidChars);
-    });
-
-    it('should show the required name rule once the field is emptied', () => {
-        component.character.characterName = null;
-        formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
-        component.validateName();
-        expect(formServiceSpy.validateCharacterName).toHaveBeenCalledWith('');
-        expect(component.nameError).toBe(CharacterFormMessages.NameRequired);
     });
 
     it('should not submit character when submitClickCount is higher than 0', () => {
@@ -176,11 +157,9 @@ describe('CharacterFormComponent', () => {
     it('should delete character and reset messages', () => {
         component.errorMessage = 'Error';
         component.successMessage = 'Success';
-        component.nameError = CharacterFormMessages.NameTooShort;
         component.deleteCharacter();
         expect(component.errorMessage).toBeNull();
         expect(component.successMessage).toBeNull();
-        expect(component.nameError).toBeNull();
         expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['mapId']);
     });
 
@@ -351,17 +330,9 @@ describe('CharacterFormComponent', () => {
             expect(component.missingField).toBeNull();
         });
 
-        it('should name the untouched name first', () => {
-            component.character = { ...completeCharacter(), characterName: null, bonusPlus2: undefined };
-            formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameRequired);
-            expect(component.missingField).toBe(CharacterFormMessages.NameRequired);
-        });
-
-        it('should skip a name rule already shown under the field', () => {
-            component.character = { ...completeCharacter(), characterName: 'ab', bonusPlus2: undefined };
-            formServiceSpy.validateCharacterName.and.returnValue(CharacterFormMessages.NameTooShort);
-            component.nameError = CharacterFormMessages.NameTooShort;
-            expect(component.missingField).toBe(CharacterFormMessages.AttributesRequired);
+        it('should never ask for a name: the account username is used (3.5.1.9)', () => {
+            component.character = { ...completeCharacter(), characterName: null };
+            expect(component.missingField).toBeNull();
         });
 
         it('should ask for the attributes, then the avatar', () => {

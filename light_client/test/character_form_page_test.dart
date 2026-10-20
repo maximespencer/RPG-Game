@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/features/auth/auth_scope.dart';
+import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/character/character_form_page.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'helpers/fake_app_socket.dart';
+import 'helpers/fake_auth_service.dart';
 
 // Each modal must match the heavy character form's: same text, same buttons.
 void main() {
@@ -13,7 +16,16 @@ void main() {
 
   late FakeAppSocket socket;
 
-  setUp(() => socket = FakeAppSocket()..connected = true);
+  late FakeAuthService authService;
+  late AuthState auth;
+
+  setUp(() {
+    socket = FakeAppSocket()..connected = true;
+    authService = FakeAuthService();
+    auth = AuthState(service: authService);
+    addTearDown(authService.events.close);
+    addTearDown(auth.dispose);
+  });
 
   // A list page that pushes the form, so a Quitter has somewhere to go back to.
   Future<void> openForm(
@@ -25,23 +37,26 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('fr'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => CharacterFormPage(
-                  mapId: mapId,
-                  roomId: roomId,
-                  maxPlayers: 2,
-                  gameService: CharacterGameService(appSocket: socket),
+      AuthScope(
+        state: auth,
+        child: MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CharacterFormPage(
+                    mapId: mapId,
+                    roomId: roomId,
+                    maxPlayers: 2,
+                    gameService: CharacterGameService(appSocket: socket),
+                  ),
                 ),
               ),
+              child: const Text('liste'),
             ),
-            child: const Text('liste'),
           ),
         ),
       ),
@@ -173,20 +188,17 @@ void main() {
   testWidgets('Enregistrer stays disabled and says what is missing', (
     tester,
   ) async {
+    await auth.login(identifier: 'testName', password: 'password');
     await openForm(tester, mapId: 'map1');
 
     expect(saveEnabled(tester), isFalse);
-    expect(find.text('Veuillez entrer le nom du personnage'), findsOneWidget);
-
-    // A name rule shows under the field; the line moves on to what is next.
-    await tester.enterText(find.byType(TextField), 'ab');
-    await tester.pumpAndSettle();
+    // No name to fill in: the account username is shown instead (3.5.1.9).
+    expect(find.byType(TextField), findsNothing);
     expect(
-      find.text('Le nom doit contenir au moins 3 caractères'),
+      find.text('Vous jouez en tant que testName', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('Veuillez choisir les attributs'), findsOneWidget);
-    expect(saveEnabled(tester), isFalse);
 
     await tester.tap(find.text('Aléatoire'));
     await tester.pumpAndSettle();
