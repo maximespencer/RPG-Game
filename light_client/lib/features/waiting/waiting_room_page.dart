@@ -33,14 +33,21 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   String? _alert;
   bool _showingForcedDeparture = false;
   bool _left = false;
+  late final _room = ActiveRoomInfo(
+    roomId: widget.session.roomId,
+    playerName: widget.session.playerName,
+  );
 
   @override
   void initState() {
     super.initState();
-    ActiveRoom.instance.current.value = ActiveRoomInfo(
-      roomId: widget.session.roomId,
-      playerName: widget.session.playerName,
-    );
+    // After this frame: ChatShell listens to ActiveRoom, and notifying it
+    // while the tree is building fails the rebuild, which left the Partie
+    // channel unmounted (and its messages lost) until something else
+    // rebuilt the drawer.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ActiveRoom.instance.current.value = _room;
+    });
     _subscriptions.add(
       _service.players.listen((players) {
         if (mounted) setState(() => _players = players);
@@ -78,7 +85,13 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
       subscription.cancel();
     }
     _service.dispose();
-    ActiveRoom.instance.current.value = null;
+    // Deferred for the same reason (the tree is locked during dispose), and
+    // only if no other room or a logout has replaced this one meanwhile.
+    final current = ActiveRoom.instance.current;
+    final room = _room;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (identical(current.value, room)) current.value = null;
+    });
     super.dispose();
   }
 

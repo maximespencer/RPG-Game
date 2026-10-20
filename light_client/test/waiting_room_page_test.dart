@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
+import 'package:flutter_application_1/features/chat/active_room.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_service.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
@@ -131,5 +132,60 @@ void main() {
 
     expect(quitSent(), isTrue);
     expect(authService.logoutCalls, 1);
+  });
+
+  // ChatShell sits beside the routes (InvasionApp.builder) and rebuilds on
+  // ActiveRoom: entering or leaving a room must not notify it mid-build, or
+  // the Partie channel stays unmounted and misses messages.
+  testWidgets('entering and leaving update the chat drawer without errors', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      AuthScope(
+        state: auth,
+        child: MaterialApp(
+          navigatorKey: navigator,
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => Stack(
+            children: [
+              child!,
+              ValueListenableBuilder<ActiveRoomInfo?>(
+                valueListenable: ActiveRoom.instance.current,
+                builder: (_, room, _) => Text(
+                  'party:${room?.roomId}',
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
+            ],
+          ),
+          home: const SizedBox(),
+        ),
+      ),
+    );
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => WaitingRoomPage(
+          session: const GameSession(
+            roomId: 'room1',
+            maxPlayers: 2,
+            playerId: 'p1',
+            playerName: 'Bob',
+            isOrganizer: false,
+          ),
+          service: WaitingRoomService(appSocket: socket),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('party:room1'), findsOneWidget);
+
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('party:null'), findsOneWidget);
   });
 }

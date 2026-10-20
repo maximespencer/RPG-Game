@@ -268,7 +268,12 @@ class _ChatShellState extends State<ChatShell> {
     final active = activeChannel == channel;
     final color = active ? palette.onBackground : palette.onBackgroundMuted;
     return InkWell(
-      onTap: () => setState(() => _activeChannel = channel),
+      onTap: () {
+        // The hidden channel's field would otherwise keep the keyboard, and
+        // what is typed would go to the channel no longer shown.
+        FocusManager.instance.primaryFocus?.unfocus();
+        setState(() => _activeChannel = channel);
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
