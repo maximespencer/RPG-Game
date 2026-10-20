@@ -302,6 +302,9 @@ class _TabButton extends StatelessWidget {
                 : AppPalette.of(context).onBackground,
             backgroundColor: selected ? AppTheme.purple : Colors.transparent,
             side: const BorderSide(color: AppTheme.midBlue, width: 2),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

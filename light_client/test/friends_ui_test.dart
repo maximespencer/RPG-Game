@@ -149,6 +149,15 @@ void main() {
       find.byKey(const ValueKey('page-header-settings-button')),
       findsOneWidget,
     );
+    final friendsTab = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Amis'),
+    );
+    final tabShape = friendsTab.style?.shape?.resolve(<WidgetState>{});
+    expect(tabShape, isA<RoundedRectangleBorder>());
+    expect(
+      (tabShape! as RoundedRectangleBorder).borderRadius,
+      BorderRadius.circular(8),
+    );
     expect(find.text('Vos amis'), findsOneWidget);
     expect(find.text('Bob'), findsOneWidget);
 
