@@ -102,10 +102,33 @@
         opacity: 0.8;
         margin-bottom: 2px;
         display: flex;
+        align-items: center;
         gap: 4px;
         color: var(--on-background-muted);
-        span:first-child {
+        .sender-name {
             color: var(--mid-blue);
+        }
+    }
+
+    .sender-avatar {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1px solid rgba(var(--on-background-rgb), 0.3);
+    }
+
+    .sender-avatar.placeholder {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(var(--on-background-rgb), 0.15);
+
+        mat-icon {
+            width: 16px;
+            height: 16px;
+            font-size: 16px;
         }
     }
 

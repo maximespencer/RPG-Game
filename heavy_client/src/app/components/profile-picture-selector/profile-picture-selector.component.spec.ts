@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AvatarEnum } from '@common/enums/avatar.enum';
-import { Avatar } from '@common/interfaces/avatar.interface';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
+import { ProfileAvatar } from '@common/interfaces/profile-avatar.interface';
 import { provideTranslateService } from '@ngx-translate/core';
 import { ProfilePictureSelectorComponent } from './profile-picture-selector.component';
 
@@ -17,9 +17,9 @@ describe('ProfilePictureSelectorComponent', () => {
         fixture = TestBed.createComponent(ProfilePictureSelectorComponent);
         component = fixture.componentInstance;
         component.avatars = [
-            { avatar: AvatarEnum.Avatar1, isTaken: false },
-            { avatar: AvatarEnum.Avatar2, isTaken: false },
-            { avatar: AvatarEnum.Avatar3, isTaken: false },
+            { avatar: ProfileAvatarEnum.Profile1, isTaken: false },
+            { avatar: ProfileAvatarEnum.Profile2, isTaken: false },
+            { avatar: ProfileAvatarEnum.Profile3, isTaken: false },
         ];
         fixture.detectChanges();
     });
@@ -125,7 +125,7 @@ describe('ProfilePictureSelectorComponent', () => {
 
     it('should still emit avatarSelected even if the picture is not in the list', () => {
         spyOn(component.avatarSelected, 'emit');
-        const fakeAvatar = 'not-in-enum' as unknown as Avatar;
+        const fakeAvatar = 'not-in-enum' as unknown as ProfileAvatar;
         component.selectAvatar(fakeAvatar);
         expect(component.avatarSelected.emit).toHaveBeenCalledWith(fakeAvatar);
     });

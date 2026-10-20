@@ -23,6 +23,7 @@
 
 .form-left {
     flex: 0 0 30%;
+    min-width: 0;
     color: white;
     justify-content: space-between;
     border-radius: 6px;
@@ -31,14 +32,20 @@
 
 .form-right {
     flex: 0 0 67%;
+    // Its border counted in the 67%, and its content allowed to wrap: it stays on-screen down to
+    // the window's minimum size, scrolling rather than squashing the preview when too short.
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden auto;
     border-radius: 8px;
     padding: 0;
     margin: 0;
-    justify-content: center;
+    justify-content: safe center;
     align-items: center;
 }
 
 .avatar-frame {
+    flex-shrink: 0;
     width: 200px;
     height: 150px;
     display: flex;
@@ -58,45 +65,22 @@
     object-position: center;
 }
 
-.input-section {
-    position: relative;
-    width: 100%;
-    max-width: 400px;
-    margin-bottom: 15px;
-}
-
-input {
-    width: 100%;
-    max-width: 400px;
-    background: rgba(255, 255, 255, 0.08);
-    color: white;
-    border-radius: 10px;
-    text-indent: 20px;
-    font-size: large;
-    height: 30px;
+.playing-as {
     margin: 15px 0;
-}
+    font-size: large;
+    color: var(--on-background-muted);
 
-.field-error {
-    position: absolute;
-    left: 50%;
-    bottom: -2em;
-    transform: translateX(-50%);
-
-    color: var(--warning-pink);
-    font-size: 0.9rem;
-    background: rgba(0, 0, 0, 0.4);
-    padding: 2px 6px;
-    border-radius: 4px;
-    z-index: 100;
-    white-space: nowrap;
+    strong {
+        color: var(--on-background);
+    }
 }
 
 .form-button {
     display: flex;
     justify-content: flex-end;
     padding: 20px;
-    width: 100%;
+    // Stretched, not width: 100%, so the right margin does not overflow the panel.
+    align-self: stretch;
     margin: auto 40px 0 0;
 }
 
@@ -137,7 +121,7 @@ input {
 }
 
 .misc-buttons-container {
-    width: 100%;
+    align-self: stretch;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -158,6 +142,13 @@ input {
 .random-button {
     background: var(--purple);
     margin-bottom: -50px;
+}
+
+// Below this width the centered preview would slide under the buttons pulled up beside it.
+@media (max-width: 1240px) {
+    .random-button {
+        margin-bottom: 0;
+    }
 }
 
 .submit-button:hover,

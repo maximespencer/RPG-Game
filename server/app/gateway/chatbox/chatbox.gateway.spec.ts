@@ -7,6 +7,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Server, Socket } from 'socket.io';
 import { ChatboxGateway } from './chatbox.gateway';
 
+// What the server relays: the client's message, plus who sent it as the server knows it.
+const relayed = (broadcast: ChatBroadcast, senderId?: string) => ({
+    roomId: broadcast.roomId,
+    message: { ...broadcast.message, senderId, senderAvatar: broadcast.message.senderAvatar ?? null },
+});
+
 // Message relay and what joining the general channel does with the presence verdict. Session
 // ownership, renewal and release live in session-presence.service.spec.ts.
 describe('ChatboxGateway', () => {
@@ -46,6 +52,41 @@ describe('ChatboxGateway', () => {
         expect(gateway).toBeDefined();
     });
 
+    describe('sender identity', () => {
+        it('should stamp the socket account as senderId, overwriting whatever the client sent', () => {
+            mockClient.data = { userId: 'user-1' };
+            (mockClient.rooms as Set<string>).add('room1');
+            const broadcast: ChatBroadcast = {
+                roomId: 'room1',
+                message: { content: 'hi', sender: 'alice', time: 't', senderId: 'someone-else', senderAvatar: 'profile2.webp' },
+            };
+
+            gateway.handleMessage(mockClient as Socket, broadcast);
+
+            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, {
+                roomId: 'room1',
+                message: { content: 'hi', sender: 'alice', time: 't', senderId: 'user-1', senderAvatar: 'profile2.webp' },
+            });
+        });
+
+        it('should drop an avatar that is not a string', () => {
+            (mockClient.rooms as Set<string>).add('room1');
+            const message = { content: 'hi', sender: 'alice', time: 't', senderAvatar: { src: 'x' } } as unknown as ChatBroadcast['message'];
+
+            gateway.handleMessage(mockClient as Socket, { roomId: 'room1', message });
+
+            expect(mockServerTo.emit.mock.calls[0][1].message.senderAvatar).toBeNull();
+        });
+
+        it('should tell every client when an account is deleted (3.3.1.13)', () => {
+            mockServer.emit = jest.fn();
+
+            gateway.handleAccountDeleted('user-1');
+
+            expect(mockServer.emit).toHaveBeenCalledWith(ChatEvents.SenderDeleted, { userId: 'user-1' });
+        });
+    });
+
     describe('handleMessage', () => {
         it('should emit ReceiveMessage with the roomId and message to the correct room when the sender is a member', () => {
             const roomId = 'room1';
@@ -56,7 +97,7 @@ describe('ChatboxGateway', () => {
             gateway.handleMessage(mockClient as Socket, broadcast);
 
             expect(mockServer.to).toHaveBeenCalledWith(roomId);
-            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, relayed(broadcast));
         });
 
         it('should emit to multiple calls if needed', () => {
@@ -69,8 +110,8 @@ describe('ChatboxGateway', () => {
             gateway.handleMessage(mockClient as Socket, broadcast2);
 
             expect(mockServer.to).toHaveBeenCalledTimes(2);
-            expect(mockServerTo.emit).toHaveBeenNthCalledWith(1, ChatEvents.ReceiveMessage, broadcast1);
-            expect(mockServerTo.emit).toHaveBeenNthCalledWith(2, ChatEvents.ReceiveMessage, broadcast2);
+            expect(mockServerTo.emit).toHaveBeenNthCalledWith(1, ChatEvents.ReceiveMessage, relayed(broadcast1));
+            expect(mockServerTo.emit).toHaveBeenNthCalledWith(2, ChatEvents.ReceiveMessage, relayed(broadcast2));
         });
 
         it('should not relay a message when the sender is not a member of the target room', () => {
@@ -94,7 +135,7 @@ describe('ChatboxGateway', () => {
 
                 gateway.handleMessage(mockClient as Socket, broadcast);
 
-                expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+                expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, relayed(broadcast));
             });
 
             it('should not relay a message from a socket that only opened the character form', () => {
@@ -110,7 +151,7 @@ describe('ChatboxGateway', () => {
 
                 gateway.handleMessage(mockClient as Socket, broadcast);
 
-                expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+                expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, relayed(broadcast));
             });
         });
 
@@ -147,7 +188,7 @@ describe('ChatboxGateway', () => {
 
             gateway.handleMessage(mockClient as Socket, broadcast);
 
-            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, broadcast);
+            expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, relayed(broadcast));
         });
     });
 

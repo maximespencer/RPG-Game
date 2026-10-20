@@ -15,11 +15,16 @@ class ChatService {
   final bool Function()? canSend;
   bool _disposed = false;
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _deletedSenders = StreamController<String>.broadcast();
   String? _roomId;
   late final void Function(dynamic) _messageHandler;
+  late final void Function(dynamic) _deletedHandler;
   bool _listening = false;
 
   Stream<ChatMessage> get messages => _messages.stream;
+
+  /// Ids of accounts deleted since: their messages read "[supprimé]".
+  Stream<String> get deletedSenders => _deletedSenders.stream;
 
   void start(String roomId) {
     _roomId = roomId;
@@ -32,19 +37,24 @@ class ChatService {
       final message = broadcast['message'];
       if (message is! Map) return;
       final received = ChatMessage.fromJson(message.cast<String, dynamic>());
-      _messages.add(
-        ChatMessage(
-          sender: received.sender,
-          content: received.content,
-          time: _now(),
-        ),
-      );
+      _messages.add(received.withTime(_now()));
+    };
+    _deletedHandler = (dynamic data) {
+      if (_disposed || data is! Map) return;
+      final userId = data['userId'];
+      if (userId is String) _deletedSenders.add(userId);
     };
     _socket.on(SocketEvents.receiveMessage, _messageHandler);
+    _socket.on(SocketEvents.senderDeleted, _deletedHandler);
     _listening = true;
   }
 
-  bool send(String roomId, String sender, String content) {
+  bool send(
+    String roomId,
+    String sender,
+    String content, {
+    String? senderAvatar,
+  }) {
     final trimmed = content.trim();
     if (_disposed ||
         !_socket.connected ||
@@ -56,7 +66,12 @@ class ChatService {
     }
     _socket.emit(SocketEvents.sendMessage, {
       'roomId': roomId,
-      'message': {'sender': sender, 'content': content, 'time': _now()},
+      'message': ChatMessage(
+        sender: sender,
+        content: content,
+        time: _now(),
+        senderAvatar: senderAvatar,
+      ).toJson(),
     });
     return true;
   }
@@ -69,7 +84,11 @@ class ChatService {
 
   void dispose() {
     _disposed = true;
-    if (_listening) _socket.off(SocketEvents.receiveMessage, _messageHandler);
+    if (_listening) {
+      _socket.off(SocketEvents.receiveMessage, _messageHandler);
+      _socket.off(SocketEvents.senderDeleted, _deletedHandler);
+    }
     _messages.close();
+    _deletedSenders.close();
   }
 }

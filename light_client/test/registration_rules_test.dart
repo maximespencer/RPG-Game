@@ -59,14 +59,24 @@ void main() {
   });
 
   test(
-    'account avatars use all twelve heavy paths, not Flutter asset paths',
+    'account avatars are their own twelve images, never a character (3.4.1.2)',
     () {
       expect(RegistrationRules.avatars.length, 12);
-      expect(RegistrationRules.avatars.first, 'assets/images/avatar1.webp');
-      expect(RegistrationRules.avatars.last, 'assets/images/avatar12.webp');
       expect(
-        RegistrationRules.avatars.contains('assets/avatars/avatar1.webp'),
-        isFalse,
+        RegistrationRules.avatars.first,
+        'assets/profile-avatars/profile1.webp',
+      );
+      expect(
+        RegistrationRules.avatars.last,
+        'assets/profile-avatars/profile12.webp',
+      );
+      expect(
+        RegistrationRules.avatars.where(
+          (avatar) =>
+              avatar.startsWith('assets/images/avatar') ||
+              avatar.startsWith('assets/avatars/'),
+        ),
+        isEmpty,
       );
     },
   );

@@ -13,8 +13,8 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, normalizeUsername } from '@app/utils/username.util';
-import { AvatarEnum } from '@common/enums/avatar.enum';
-import { Avatar } from '@common/interfaces/avatar.interface';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
+import { ProfileAvatar } from '@common/interfaces/profile-avatar.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
 const VALIDATION_DEBOUNCE_MS = 400;
@@ -34,14 +34,14 @@ const VALIDATION_DEBOUNCE_MS = 400;
     styleUrl: './signup-page.component.scss',
 })
 export class SignupPageComponent implements OnDestroy {
-    protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
+    protected readonly avatars: ProfileAvatar[] = Object.values(ProfileAvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
 
     email = '';
     username = '';
     password = '';
     confirmPassword = '';
-    selectedAvatar: Avatar | null = null;
+    selectedAvatar: ProfileAvatar | null = null;
     avatarFile: File | null = null;
     avatarPreviewUrl: string | null = null;
 
@@ -81,7 +81,7 @@ export class SignupPageComponent implements OnDestroy {
         );
     }
 
-    selectAvatar(avatar: Avatar): void {
+    selectAvatar(avatar: ProfileAvatar): void {
         this.selectedAvatar = avatar;
         this.clearAvatarFile();
     }

@@ -1,23 +1,38 @@
+:host {
+    // Wide enough for both headings on one line, narrower on a small window (where they wrap).
+    display: block;
+    box-sizing: border-box;
+    width: min(100%, 900px);
+    padding: 0 12px;
+}
+
 .attributes-container {
     display: flex;
     flex-direction: row;
     gap: 30px;
     width: 100%;
-    align-items: flex-start;
+    align-items: stretch;
 }
 
 .attributes-bonus,
 .attributes-dice {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
     font-family: var(--font-text);
 }
 
+// The headings wrap on a narrow window instead of pushing the form off-screen; the shorter one
+// grows so both columns' buttons stay aligned.
 .attributes-bonus > p,
 .attributes-dice > p {
-    white-space: nowrap;
+    flex-grow: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    text-align: center;
 }
 
 .attribute-option {

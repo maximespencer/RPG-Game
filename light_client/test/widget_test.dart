@@ -218,7 +218,7 @@ void main() {
     const secondProfile = UserProfile(
       id: 'second-test-user-id',
       username: 'secondTestName',
-      avatar: 'assets/images/avatar12.webp',
+      avatar: 'assets/profile-avatars/profile12.webp',
       isOnline: true,
     );
     await start(tester);
@@ -238,7 +238,7 @@ void main() {
     await tester.pump();
     expect(find.text(testProfile.username), findsOneWidget);
     expect(
-      find.image(const AssetImage('assets/avatars/avatar1.webp')),
+      find.image(const AssetImage('assets/profile-avatars/profile1.webp')),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.exit_to_app), findsOneWidget);
@@ -291,13 +291,13 @@ void main() {
     expect(find.text(testProfile.username, skipOffstage: false), findsNothing);
     expect(
       find.image(
-        const AssetImage('assets/avatars/avatar1.webp'),
+        const AssetImage('assets/profile-avatars/profile1.webp'),
         skipOffstage: false,
       ),
       findsNothing,
     );
     expect(
-      find.image(const AssetImage('assets/avatars/avatar12.webp')),
+      find.image(const AssetImage('assets/profile-avatars/profile12.webp')),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('create-game-button')), findsOneWidget);
@@ -334,14 +334,14 @@ void main() {
     service.onLogin = () async => const UserProfile(
       id: 'test-custom-avatar',
       username: 'testName',
-      avatar: 'assets/images/avatar1.webp',
+      avatar: 'assets/profile-avatars/profile1.webp',
       isOnline: true,
       customAvatarUrl: photoUrl,
     );
     await start(tester, connected: true);
     expect(find.image(const NetworkImage(photoUrl)), findsOneWidget);
     expect(
-      find.image(const AssetImage('assets/avatars/avatar1.webp')),
+      find.image(const AssetImage('assets/profile-avatars/profile1.webp')),
       findsNothing,
     );
   });

@@ -55,8 +55,12 @@ describe('UserStatisticsController', () => {
     });
 
     it('rejects a request without a bearer token', async () => {
+        // The guard leaves the missing-token check to verifyAccessToken, which throws for it like the real one.
+        verifyAccessToken.mockRejectedValue(new UnauthorizedException('Jeton de session manquant'));
+
         await request(app.getHttpServer()).get('/api/user-statistics').expect(HttpStatus.UNAUTHORIZED);
 
+        expect(verifyAccessToken).toHaveBeenCalledWith(null);
         expect(getStatistics).not.toHaveBeenCalled();
     });
 

@@ -38,6 +38,10 @@ export class ChatboxSocketService {
         );
     }
 
+    onSenderDeleted(): Observable<string> {
+        return this.socketClientService.onObservable<{ userId: string }>(ChatEvents.SenderDeleted).pipe(map(({ userId }) => userId));
+    }
+
     joinGeneralChannel(accessToken: string): void {
         this.socketClientService.send(ChatEvents.JoinGeneralChannel, { accessToken });
     }

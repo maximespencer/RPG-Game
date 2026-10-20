@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
@@ -54,6 +55,11 @@ describe('WaitingRoomGateway', () => {
     sendUnlockedGames: jest.fn(),
   };
 
+  const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp' };
+  const mockAuthService = {
+    getAccountIdentity: jest.fn(),
+  };
+
   const mockVirtualPlayerService = {
     createVirtualPlayer: jest.fn(),
   };
@@ -75,6 +81,7 @@ describe('WaitingRoomGateway', () => {
         { provide: RoomsService, useValue: mockRoomsService },
         { provide: VirtualPlayerService, useValue: mockVirtualPlayerService },
         { provide: UserStatisticsService, useValue: mockUserStatisticsService },
+        { provide: AuthService, useValue: mockAuthService },
       ],
     }).compile();
 
@@ -86,6 +93,7 @@ describe('WaitingRoomGateway', () => {
     gateway['lockGame'] = jest.fn();
     gateway['organizerQuit'] = jest.fn();
     mockCharacterFormService.findPlayableMap.mockResolvedValue(storedMap);
+    mockAuthService.getAccountIdentity.mockResolvedValue(identity);
     mockRoomsService.findWaitingGameBySocketId.mockReturnValue(undefined);
   });
 
@@ -145,10 +153,10 @@ describe('WaitingRoomGateway', () => {
       expect(mockSocketManager.joinRoom).toHaveBeenCalledWith(client, 'target');
     });
 
-    it('should leave rooms it only browsed when joining a game', () => {
+    it('should leave rooms it only browsed when joining a game', async () => {
       mockCharacterFormService.joinGame.mockReturnValue({ updatedGame: games.target });
 
-      gateway.handleJoinGame(client, { roomId: 'target', player: {} as Player });
+      await gateway.handleJoinGame(client, { roomId: 'target', player: {} as Player });
 
       expect(mockSocketManager.leaveRoom).toHaveBeenCalledWith(client, 'formRoom');
     });
@@ -191,10 +199,10 @@ describe('WaitingRoomGateway', () => {
     expect(gateway['broadcastUnlockedGames']).toHaveBeenCalled();
   });
 
-  it('should emit error if game not found', () => {
+  it('should emit error if game not found', async () => {
     mockRoomsService.findGameByRoomId.mockReturnValue(null);
 
-    gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
 
     expect(gateway['emitError']).toHaveBeenCalledWith(
       mockClient,
@@ -203,20 +211,20 @@ describe('WaitingRoomGateway', () => {
     );
   });
 
-  it('should reject a second match participant for the authenticated account', () => {
+  it('should reject a second match participant for the authenticated account', async () => {
     mockRoomsService.findGameByRoomId.mockReturnValue({ isLocked: false });
     mockUserStatisticsService.hasParticipant.mockReturnValueOnce(true);
 
-    gateway.handleJoinGame(mockClient, { roomId: 'room1', player: { playerId: 'player-new' } as Player });
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: { playerId: 'player-new' } as Player });
 
     expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.DuplicatePlayer);
     expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
   });
 
-  it('should emit GameInaccessible if game is locked', () => {
+  it('should emit GameInaccessible if game is locked', async () => {
     mockRoomsService.findGameByRoomId.mockReturnValue({ isLocked: true });
 
-    gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
 
     expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(
       mockClient,
@@ -225,18 +233,18 @@ describe('WaitingRoomGateway', () => {
     );
   });
 
-  it('should emit error if joinGame returns error', () => {
+  it('should emit error if joinGame returns error', async () => {
     const game = { isLocked: false };
     const error = { code: 401, message: 'Invalid' };
     mockRoomsService.findGameByRoomId.mockReturnValue(game);
     mockCharacterFormService.joinGame.mockReturnValue({ error });
 
-    gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
 
     expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, error.code, error.message);
   });
 
-  it('should handle successful join', () => {
+  it('should handle successful join', async () => {
     const updatedGame = {
       roomId: 'room1',
       isLocked: false,
@@ -247,7 +255,7 @@ describe('WaitingRoomGateway', () => {
     mockCharacterFormService.joinGame.mockReturnValue({ updatedGame });
     const player = { playerId: 'player-1' } as Player;
 
-    gateway.handleJoinGame(mockClient, { roomId: 'room1', player });
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player });
 
     expect(mockUserStatisticsService.registerParticipant).toHaveBeenCalledWith('room1', 'user1', 'player-1', 'socket123');
     expect(gateway['lockGame']).toHaveBeenCalledWith(updatedGame);
@@ -616,10 +624,10 @@ describe('WaitingRoomGateway', () => {
       expectRefused();
     });
 
-    it('should not join a game', () => {
+    it('should not join a game', async () => {
       mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', isLocked: false });
 
-      gateway.handleJoinGame(anonymousClient, { roomId: 'room1', player: {} as Player });
+      await gateway.handleJoinGame(anonymousClient, { roomId: 'room1', player: {} as Player });
 
       expectRefused();
       expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
@@ -636,10 +644,10 @@ describe('WaitingRoomGateway', () => {
       expect(mockCharacterFormService.createGame).not.toHaveBeenCalled();
     });
 
-    it('should not join another game, or the same one twice', () => {
+    it('should not join another game, or the same one twice', async () => {
       mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', isLocked: false });
 
-      gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+      await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
 
       expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
       expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
@@ -654,7 +662,7 @@ describe('WaitingRoomGateway', () => {
       await gateway.handleCreateGame(mockClient, { selectedMap: forged, player: {} as Player });
 
       expect(mockCharacterFormService.findPlayableMap).toHaveBeenCalledWith('map1', 'user1');
-      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {});
+      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {}, identity);
     });
 
     it('should refuse a map that is not playable', async () => {
@@ -664,6 +672,45 @@ describe('WaitingRoomGateway', () => {
 
       expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.MapUnavailable);
       expect(mockCharacterFormService.createGame).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('account identity', () => {
+    it('should create the game with the account read from the socket session', async () => {
+      mockCharacterFormService.createGame.mockReturnValue({ game: { roomId: 'room1' } });
+
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player: {} as Player });
+
+      expect(mockAuthService.getAccountIdentity).toHaveBeenCalledWith('user1');
+      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {}, identity);
+    });
+
+    it('should join with the account read from the socket session', async () => {
+      mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', isLocked: false });
+      mockCharacterFormService.joinGame.mockReturnValue({ updatedGame: { roomId: 'room1', players: [] } });
+
+      await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+
+      expect(mockCharacterFormService.joinGame).toHaveBeenCalledWith(mockClient, 'room1', {}, { roomId: 'room1', isLocked: false }, identity);
+    });
+
+    it('should refuse to create a game when the profile cannot be read', async () => {
+      mockAuthService.getAccountIdentity.mockRejectedValue(new Error('down'));
+
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player: {} as Player });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.ProfileUnavailable);
+      expect(mockCharacterFormService.createGame).not.toHaveBeenCalled();
+    });
+
+    it('should refuse to join when the profile cannot be read', async () => {
+      mockAuthService.getAccountIdentity.mockRejectedValue(new Error('down'));
+      mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', isLocked: false });
+
+      await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.ProfileUnavailable);
+      expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
     });
   });
 

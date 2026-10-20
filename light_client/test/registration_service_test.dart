@@ -76,7 +76,7 @@ void main() {
       expect(jsonDecode(fixture.requests[3].body), {
         'id': _id,
         'username': 'testName',
-        'avatar': 'assets/images/avatar12.webp',
+        'avatar': 'assets/profile-avatars/profile12.webp',
         'custom_avatar_path': null,
       });
       expect(
@@ -85,7 +85,7 @@ void main() {
       );
       expect(fixture.requests.last.url.queryParameters['scope'], 'local');
       expect(result.profile.id, _id);
-      expect(result.profile.avatar, 'assets/images/avatar12.webp');
+      expect(result.profile.avatar, 'assets/profile-avatars/profile12.webp');
       expect(result.profile.isOnline, isFalse);
       expect(result.cleanupCode, isNull);
       expect(fixture.client.auth.currentSession, isNull);
@@ -453,7 +453,7 @@ void main() {
           password: fields['password']!,
           passwordConfirmation: fields['passwordConfirmation']!,
           avatar: PredefinedAvatar(
-            entry.key == 'avatar' ? '' : 'assets/images/avatar1.webp',
+            entry.key == 'avatar' ? '' : 'assets/profile-avatars/profile1.webp',
           ),
         ),
         throwsA(
@@ -573,7 +573,7 @@ class _Fixture {
     username: 'testName',
     password: 'Password123!',
     passwordConfirmation: 'Password123!',
-    avatar: const PredefinedAvatar('assets/images/avatar12.webp'),
+    avatar: const PredefinedAvatar('assets/profile-avatars/profile12.webp'),
   );
 }
 

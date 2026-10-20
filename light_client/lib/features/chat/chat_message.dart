@@ -4,21 +4,51 @@ class ChatMessage {
     required this.sender,
     required this.content,
     required this.time,
+    this.senderId,
+    this.senderAvatar,
   });
+
+  /// Mirrors `DELETED_SENDER_NAME` in `common/constants/consts.ts`.
+  static const deletedSenderName = '[supprimé]';
 
   final String sender;
   final String content;
   final String time;
 
+  /// Set by the server from the sender's session, never by a client.
+  final String? senderId;
+
+  /// A predefined avatar path or a photo URL — see `accountAvatarImage`.
+  final String? senderAvatar;
+
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
     sender: json['sender']?.toString() ?? '',
     content: json['content']?.toString() ?? '',
     time: json['time']?.toString() ?? '',
+    senderId: json['senderId'] as String?,
+    senderAvatar: json['senderAvatar'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
     'sender': sender,
     'content': content,
     'time': time,
+    'senderAvatar': senderAvatar,
   };
+
+  ChatMessage withTime(String time) => ChatMessage(
+    sender: sender,
+    content: content,
+    time: time,
+    senderId: senderId,
+    senderAvatar: senderAvatar,
+  );
+
+  /// How a deleted account's message reads once it is gone (3.3.1.13).
+  ChatMessage anonymized() => ChatMessage(
+    sender: deletedSenderName,
+    content: content,
+    time: time,
+    senderId: senderId,
+  );
 }

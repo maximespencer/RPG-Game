@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -45,7 +45,7 @@ export class SupabaseService {
             if (avatar.kind === 'uploaded') {
                 uploadedPath = await this.uploadAvatarFile(data.user.id, avatar.file);
             }
-            const predefinedAvatar = avatar.kind === 'predefined' ? avatar.avatar : AvatarEnum.Avatar1;
+            const predefinedAvatar = avatar.kind === 'predefined' ? avatar.avatar : ProfileAvatarEnum.Profile1;
             await this.createProfile(data.user.id, username, predefinedAvatar, uploadedPath);
         } catch (profileError) {
             if (uploadedPath) await this.removeAvatarFile(uploadedPath).catch(() => undefined);
@@ -101,6 +101,11 @@ export class SupabaseService {
 
     getAvatarPublicUrl(path: string): string {
         return this.client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    }
+
+    // An uploaded photo replaces the predefined avatar wherever the account is shown (3.4.2.2).
+    getProfileAvatarUrl(user: UserProfile): string {
+        return user.customAvatarPath ? this.getAvatarPublicUrl(user.customAvatarPath) : user.avatar;
     }
 
     private async uploadAvatarFile(userId: string, file: File): Promise<string> {
@@ -228,7 +233,7 @@ export class SupabaseService {
 
     async updateProfile(
         userId: string,
-        changes: { username?: string; avatar?: AvatarEnum; theme?: ThemeEnum; language?: LanguageEnum },
+        changes: { username?: string; avatar?: ProfileAvatarEnum; theme?: ThemeEnum; language?: LanguageEnum },
     ): Promise<void> {
         const { error } = await this.client.from('profiles').update(changes).eq('id', userId);
         if (error) {
@@ -290,7 +295,7 @@ export class SupabaseService {
         if (error) throw new Error(AuthMessages.ServiceUnavailable);
     }
 
-    private async createProfile(id: string, username: string, avatar: AvatarEnum, customAvatarPath?: string): Promise<void> {
+    private async createProfile(id: string, username: string, avatar: ProfileAvatarEnum, customAvatarPath?: string): Promise<void> {
         // No is_online: presence is derived from the session lease (migration 0004), and the column it
         // used to be written to no longer exists - sending it would make PostgREST refuse the insert.
         const { error } = await this.client.from('profiles').insert({

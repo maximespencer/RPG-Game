@@ -5,8 +5,13 @@ import 'avatar_selection.dart';
 
 /// Mirrors the heavy client's signup form, without trimming submitted values.
 abstract final class RegistrationRules {
+  /// Account avatars (3.4.1.1), never a playable character (3.4.1.2). Same
+  /// values as `ProfileAvatarEnum` in `common/`, and bundled under that path.
   static final avatars = List<String>.unmodifiable(
-    List.generate(12, (index) => 'assets/images/avatar${index + 1}.webp'),
+    List.generate(
+      12,
+      (index) => 'assets/profile-avatars/profile${index + 1}.webp',
+    ),
   );
 
   static bool isEmailValid(String email) =>

@@ -1,8 +1,10 @@
+import { AuthEvents } from '@app/constants/auth-events';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
+import { OnEvent } from '@nestjs/event-emitter';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
@@ -24,7 +26,22 @@ export class ChatboxGateway {
             return;
         }
 
-        this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, data);
+        const { sender, content, time, senderAvatar } = data.message;
+        const message = {
+            sender,
+            content,
+            time,
+            senderId: client.data?.userId,
+            senderAvatar: typeof senderAvatar === 'string' ? senderAvatar : null,
+        };
+        this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
+    }
+
+    // Messages only live in each client's history, so every connected client is told to rename the
+    // deleted account's messages to "[supprimé]" (3.3.1.13).
+    @OnEvent(AuthEvents.AccountDeleted)
+    handleAccountDeleted(userId: string) {
+        this.server.emit(ChatEvents.SenderDeleted, { userId });
     }
 
     @SubscribeMessage(ChatEvents.JoinGeneralChannel)

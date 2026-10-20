@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, OnDestroy, inject } from '@angular/core';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import {
   ChatAction, ChatState, applyChatEdit, canApplyChatAction, emptyChannel, emptyChatState, isBlankChatText,
@@ -8,6 +8,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
 import { ChatboxStateService } from '@app/services/chatbox-state/chatbox-state.service';
 import { GeneralChatSessionService } from '@app/services/general-chat-session/general-chat-session.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject, Subscription } from 'rxjs';
@@ -20,6 +21,8 @@ export class ChatSessionService implements OnDestroy {
   private accountSubscriptions = new Subscription();
   private partySubscription?: Subscription;
   private userId: string | null = null;
+  private avatar: string | null = null;
+  private readonly supabase = inject(SupabaseService);
   private contextRoomId: string | null = null;
 
   constructor(
@@ -49,6 +52,7 @@ export class ChatSessionService implements OnDestroy {
         sender: action.channel === 'general' ? state.username as string : state.playerName,
         content: action.text.trim(),
         time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+        senderAvatar: this.avatar,
       });
       // The server echo is the sole source of messages; never append an optimistic duplicate.
       this.update({ [action.channel]: { ...state[action.channel], draft: '' } });
@@ -65,6 +69,7 @@ export class ChatSessionService implements OnDestroy {
   }
 
   private setUser(user: UserProfile | null): void {
+    this.setAvatar(user);
     if (user?.id === this.userId) {
       this.update({ username: user.username });
       return;
@@ -88,6 +93,7 @@ export class ChatSessionService implements OnDestroy {
       this.storage.addMessage(GENERAL_CHANNEL_ID, message);
       this.update({ general: { ...this.state$.value.general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] } });
     }));
+    this.accountSubscriptions.add(this.socket.onSenderDeleted().subscribe((deletedId) => this.anonymizeSender(deletedId)));
     this.accountSubscriptions.add(this.socket.onPartyAccessLost().subscribe(() => {
       this.contextRoomId = null;
       this.setRoom(null);
@@ -115,6 +121,19 @@ export class ChatSessionService implements OnDestroy {
     this.partySubscription = this.socket.onMessage(roomId).subscribe((message) => {
       this.storage.addMessage(roomId, message);
       this.update({ party: { ...this.state$.value.party, messages: [...this.storage.getMessages(roomId)] } });
+    });
+  }
+
+  private setAvatar(user: UserProfile | null): void {
+    this.avatar = user ? this.supabase.getProfileAvatarUrl(user) : null;
+  }
+
+  private anonymizeSender(userId: string): void {
+    this.storage.anonymizeSender(userId);
+    const { general, party, partyRoomId } = this.state$.value;
+    this.update({
+      general: { ...general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] },
+      party: { ...party, messages: partyRoomId ? [...this.storage.getMessages(partyRoomId)] : party.messages },
     });
   }
 

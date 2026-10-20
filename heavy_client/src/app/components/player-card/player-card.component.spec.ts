@@ -29,6 +29,48 @@ describe('PlayerCardComponent', () => {
     it('should create', () => {
         expect(component).toBeTruthy();
     });
+
+    describe('avatars (3.4.1.4)', () => {
+        const images = (): string[] =>
+            Array.from(fixture.nativeElement.querySelectorAll('img') as NodeListOf<HTMLImageElement>).map((img) => img.getAttribute('src') ?? '');
+
+        it("should show a human's account avatar, with its character's avatar as a badge", () => {
+            fixture.componentRef.setInput('player', {
+                ...component.player,
+                accountAvatar: 'assets/profile-avatars/profile4.webp',
+                character: { characterName: 'alice', avatarSelected: { avatar: 'assets/images/avatar2.webp', isTaken: true } },
+            });
+            fixture.detectChanges();
+
+            expect(fixture.nativeElement.querySelector('.account-avatar').getAttribute('src')).toBe('assets/profile-avatars/profile4.webp');
+            expect(fixture.nativeElement.querySelector('.character-avatar').getAttribute('src')).toBe('assets/images/avatar2.webp');
+        });
+
+        it('should show only the character avatar when the account photo fails to load', () => {
+            fixture.componentRef.setInput('player', {
+                ...component.player,
+                accountAvatar: 'https://x/removed.png',
+                character: { characterName: 'alice', avatarSelected: { avatar: 'assets/images/avatar2.webp', isTaken: true } },
+            });
+            fixture.detectChanges();
+            fixture.nativeElement.querySelector('.account-avatar').dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+
+            expect(images()).toEqual(['assets/images/avatar2.webp']);
+        });
+
+        it('should show only the character avatar for a virtual player, which has no account', () => {
+            fixture.componentRef.setInput('player', {
+                ...component.player,
+                isVirtual: true,
+                character: { characterName: 'Bot', avatarSelected: { avatar: 'assets/images/avatar5.webp', isTaken: true } },
+            });
+            fixture.detectChanges();
+
+            expect(images()).toEqual(['assets/images/avatar5.webp']);
+            expect(fixture.nativeElement.querySelector('.account-avatar')).toBeNull();
+        });
+    });
     it('should emit removePlayer when onRemoveClick is called', () => {
         spyOn(component.removePlayer, 'emit');
         component.onRemoveClick();

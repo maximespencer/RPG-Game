@@ -16,6 +16,8 @@ const select = jest.fn();
 const selectIn = jest.fn();
 const storageList = jest.fn();
 const storageRemove = jest.fn();
+const selectMaybeSingle = jest.fn();
+const getPublicUrl = jest.fn();
 
 jest.mock('@supabase/supabase-js', () => ({
     createClient: jest.fn(() => ({
@@ -31,6 +33,7 @@ jest.mock('@supabase/supabase-js', () => ({
             from: jest.fn(() => ({
                 list: storageList,
                 remove: storageRemove,
+                getPublicUrl,
             })),
         },
         rpc,
@@ -55,7 +58,9 @@ describe('AuthService', () => {
         from.mockReset();
         select.mockReset();
         selectIn.mockReset();
-        select.mockReturnValue({ in: selectIn });
+        select.mockReturnValue({ in: selectIn, eq: () => ({ maybeSingle: selectMaybeSingle }) });
+        selectMaybeSingle.mockReset();
+        getPublicUrl.mockReset();
         storageList.mockReset();
         storageRemove.mockReset();
         update.mockReturnValue({ eq: updateEq });
@@ -287,6 +292,40 @@ describe('AuthService', () => {
             await expect(service.releaseSessionForUser('user-1', 'auth-session-1')).rejects.toThrow(InternalServerErrorException);
         });
     });
+    describe('getAccountIdentity', () => {
+        it('returns the username and the predefined avatar', async () => {
+            selectMaybeSingle.mockResolvedValue({
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is a Supabase column name
+                data: { username: 'alice', avatar: 'assets/profile-avatars/profile3.webp', custom_avatar_path: null },
+                error: null,
+            });
+
+            await expect(service.getAccountIdentity('u1')).resolves.toEqual({ username: 'alice', avatar: 'assets/profile-avatars/profile3.webp' });
+            expect(from).toHaveBeenCalledWith('profiles');
+            expect(getPublicUrl).not.toHaveBeenCalled();
+        });
+
+        it('returns the public URL of an uploaded photo instead of the predefined avatar', async () => {
+            selectMaybeSingle.mockResolvedValue({
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is a Supabase column name
+                data: { username: 'alice', avatar: 'assets/profile-avatars/profile3.webp', custom_avatar_path: 'u1/a.png' },
+                error: null,
+            });
+            getPublicUrl.mockReturnValue({ data: { publicUrl: 'https://cdn/avatars/u1/a.png' } });
+
+            await expect(service.getAccountIdentity('u1')).resolves.toEqual({ username: 'alice', avatar: 'https://cdn/avatars/u1/a.png' });
+            expect(getPublicUrl).toHaveBeenCalledWith('u1/a.png');
+        });
+
+        it.each([
+            { data: null, error: { message: 'down' } },
+            { data: null, error: null },
+        ])('throws when the profile cannot be read (%p)', async (result) => {
+            selectMaybeSingle.mockResolvedValue(result);
+            await expect(service.getAccountIdentity('u1')).rejects.toBeInstanceOf(InternalServerErrorException);
+        });
+    });
+
     describe('getUsernamesByIds', () => {
         it('returns an id → username record from one profiles query', async () => {
             selectIn.mockResolvedValue({ data: [{ id: 'u1', username: 'alice' }, { id: 'u2', username: 'bob' }], error: null });

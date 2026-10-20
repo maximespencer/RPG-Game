@@ -21,10 +21,10 @@ import { ThemeService } from '@app/services/theme/theme.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
-import { Avatar } from '@common/interfaces/avatar.interface';
+import { ProfileAvatar } from '@common/interfaces/profile-avatar.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -49,7 +49,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
     private readonly userStatisticsService = inject(UserStatisticsService);
 
-    protected readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
+    protected readonly avatars: ProfileAvatar[] = Object.values(ProfileAvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
     protected readonly accountTab = AccountTab;
     protected readonly themeOptions: readonly { value: ThemeEnum; label: string }[] = [
@@ -79,7 +79,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     // this verdict instead of acting on the one from before the edit.
     private usernameCheck: Promise<void> = Promise.resolve();
 
-    editAvatar: Avatar | null = null;
+    editAvatar: ProfileAvatar | null = null;
     avatarFile: File | null = null;
     avatarPreviewUrl: string | null = null;
     private avatarTouched = false;
@@ -217,7 +217,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         this.usernameError = available ? null : AuthMessages.UsernameTaken;
     }
 
-    selectAvatar(avatar: Avatar): void {
+    selectAvatar(avatar: ProfileAvatar): void {
         this.editAvatar = avatar;
         this.avatarTouched = true;
         this.clearAvatarFile();

@@ -133,24 +133,20 @@ class CharacterGameService {
     if (roomId != null) {
       // Only open the waiting room once the server lists this player: a join
       // can still be refused (avatar just taken, room full or cancelled).
-      await _exchange<bool>(
+      final playerName = await _exchange<String>(
         send: () => _appSocket.emit(SocketEvents.joinGame, {
           'roomId': roomId,
           'player': player,
         }),
         settledBy: SocketEvents.playersUpdated,
-        result: (data) =>
-            data is List &&
-                data.whereType<Map>().any((p) => p['playerId'] == playerId)
-            ? true
-            : null,
+        result: (data) => _nameOf(data, playerId),
         failedBy: const [SocketEvents.error, SocketEvents.gameInaccessible],
       );
       return GameSession(
         roomId: roomId,
         maxPlayers: maxPlayers ?? 0,
         playerId: playerId,
-        playerName: draft.name,
+        playerName: playerName,
         isOrganizer: false,
         gameMode: gameMode,
       );
@@ -163,10 +159,21 @@ class CharacterGameService {
       roomId: game['roomId'] as String,
       maxPlayers: int.parse(game['maxPlayers'].toString()),
       playerId: playerId,
-      playerName: draft.name,
+      playerName: _nameOf(game['players'], playerId) ?? '',
       isOrganizer: true,
       gameMode: game['gameMode']?.toString(),
     );
+  }
+
+  /// The name the server gave this player: its account's username (3.5.1.9).
+  static String? _nameOf(Object? players, String playerId) {
+    if (players is! List) return null;
+    for (final player in players.whereType<Map>()) {
+      if (player['playerId'] != playerId) continue;
+      final character = player['character'];
+      return character is Map ? character['characterName'] as String? : null;
+    }
+    return null;
   }
 
   Future<Map<String, dynamic>> _fetchMap(String mapId) async {
@@ -253,7 +260,8 @@ class CharacterGameService {
   }) {
     return {
       'character': {
-        'characterName': draft.name.trim(),
+        // The server names the player after its account (3.5.1.9).
+        'characterName': null,
         'avatarSelected': {
           'avatar': 'assets/images/avatar${draft.avatar}.webp',
           'isTaken': false,

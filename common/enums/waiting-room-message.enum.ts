@@ -18,5 +18,6 @@ export enum Messages {
     NotAuthenticated = 'Vous devez être connecté pour accéder aux parties.',
     AlreadyInWaitingRoom = 'Vous êtes déjà dans une salle d’attente.',
     MapUnavailable = 'Cette carte n’est plus disponible.',
-    DuplicatePlayer = 'Ce joueur est déjà dans la partie.'
+    DuplicatePlayer = 'Ce joueur est déjà dans la partie.',
+    ProfileUnavailable = 'Impossible de récupérer votre profil. Réessayez.'
 }
