@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { SignupPageComponent } from './signup-page.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
@@ -50,7 +50,7 @@ describe('SignupPageComponent', () => {
 
         expect(component.isFormValid).toBeFalse(); // no avatar selected yet
 
-        component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+        component.selectAvatar({ avatar: ProfileAvatarEnum.Profile1, isTaken: false });
         expect(component.isFormValid).toBeTrue();
     });
 
@@ -92,7 +92,7 @@ describe('SignupPageComponent', () => {
         component.username = 'newPlayer';
         component.password = 'Password123!';
         component.confirmPassword = 'Password123!';
-        component.selectAvatar({ avatar: AvatarEnum.Avatar2, isTaken: false });
+        component.selectAvatar({ avatar: ProfileAvatarEnum.Profile2, isTaken: false });
         supabaseServiceSpy.checkEmailAvailable.and.resolveTo(true);
         supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
         await component.onEmailBlur();
@@ -104,13 +104,13 @@ describe('SignupPageComponent', () => {
 
         expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'newPlayer', {
             kind: 'predefined',
-            avatar: AvatarEnum.Avatar2,
+            avatar: ProfileAvatarEnum.Profile2,
         });
         expect(routerSpy.navigate).toHaveBeenCalledWith(['/login']);
     });
 
     it('should treat a picked file as a valid avatar and clear the predefined choice', () => {
-        component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+        component.selectAvatar({ avatar: ProfileAvatarEnum.Profile1, isTaken: false });
         const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' });
 
         component.onAvatarFileSelected(file);
@@ -143,7 +143,7 @@ describe('SignupPageComponent', () => {
         component.username = 'newPlayer';
         component.password = 'Password123!';
         component.confirmPassword = 'Password123!';
-        component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+        component.selectAvatar({ avatar: ProfileAvatarEnum.Profile1, isTaken: false });
         supabaseServiceSpy.checkEmailAvailable.and.resolveTo(true);
         supabaseServiceSpy.checkUsernameAvailable.and.resolveTo(true);
         await component.onEmailBlur();
@@ -186,7 +186,7 @@ describe('SignupPageComponent', () => {
             await component.onUsernameBlur();
             component.password = 'Password123!';
             component.confirmPassword = 'Password123!';
-            component.selectAvatar({ avatar: AvatarEnum.Avatar1, isTaken: false });
+            component.selectAvatar({ avatar: ProfileAvatarEnum.Profile1, isTaken: false });
             supabaseServiceSpy.signUpWithProfile.and.resolveTo('id');
 
             await component.submit();
@@ -195,7 +195,7 @@ describe('SignupPageComponent', () => {
             expect(supabaseServiceSpy.checkEmailAvailable).toHaveBeenCalledWith('a@b.com');
             expect(supabaseServiceSpy.signUpWithProfile).toHaveBeenCalledWith('a@b.com', 'Password123!', 'Player', {
                 kind: 'predefined',
-                avatar: AvatarEnum.Avatar1,
+                avatar: ProfileAvatarEnum.Profile1,
             });
         });
 

@@ -6,7 +6,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
@@ -30,7 +30,7 @@ describe('GeneralChatSessionService', () => {
     const user: UserProfile = {
         id: 'user-1',
         username: 'Alice',
-        avatar: AvatarEnum.Avatar1,
+        avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
         language: LanguageEnum.French,

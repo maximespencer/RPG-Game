@@ -10,7 +10,7 @@ import 'package:flutter_application_1/features/auth/registration_result.dart';
 const testProfile = UserProfile(
   id: 'test-user-id',
   username: 'testName',
-  avatar: 'assets/images/avatar1.webp',
+  avatar: 'assets/profile-avatars/profile1.webp',
   isOnline: true,
 );
 
@@ -87,7 +87,7 @@ class FakeAuthService implements AuthService {
             profile: UserProfile(
               id: 'test-user-id',
               username: 'testName',
-              avatar: 'assets/images/avatar1.webp',
+              avatar: 'assets/profile-avatars/profile1.webp',
               isOnline: false,
             ),
           );

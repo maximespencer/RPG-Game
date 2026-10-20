@@ -233,7 +233,9 @@ void main() {
         'username': 'testName',
         'password': 'Password123!',
         'passwordConfirmation': 'Password123!',
-        'avatar': const PredefinedAvatar('assets/images/avatar1.webp'),
+        'avatar': const PredefinedAvatar(
+          'assets/profile-avatars/profile1.webp',
+        ),
       });
       expect(auth.isAuthenticated, isFalse);
       expect(

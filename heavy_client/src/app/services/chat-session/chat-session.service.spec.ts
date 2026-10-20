@@ -7,7 +7,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
 import { GeneralChatSessionService } from '@app/services/general-chat-session/general-chat-session.service';
 import { GENERAL_CHANNEL_ID } from '@common/constants/consts';
-import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -17,7 +17,7 @@ describe('ChatSessionService', () => {
     const user: UserProfile = {
         id: 'alice',
         username: 'Alice',
-        avatar: AvatarEnum.Avatar1,
+        avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
         language: LanguageEnum.French,

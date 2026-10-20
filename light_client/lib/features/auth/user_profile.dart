@@ -35,6 +35,10 @@ class UserProfile {
   /// [avatar] is the one to render.
   final String? customAvatarUrl;
 
+  /// What to show for this account: the photo when there is one (3.4.2.2),
+  /// the predefined avatar otherwise. See `accountAvatarImage`.
+  String get displayAvatar => customAvatarUrl ?? avatar;
+
   UserProfile copyWith({
     String? username,
     String? avatar,
