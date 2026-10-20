@@ -27,6 +27,7 @@ describe('FriendshipsService', () => {
         rejectRequest: jest.fn(),
         removeFriend: jest.fn(),
         areFriends: jest.fn(),
+        getFriendIds: jest.fn(),
     } as unknown as jest.Mocked<FriendshipsRepository>;
     const presence = { emitToUser: jest.fn() } as unknown as jest.Mocked<SessionPresenceService>;
     let service: FriendshipsService;
@@ -146,5 +147,14 @@ describe('FriendshipsService', () => {
 
         await expect(service.areFriends(USER_ID, OTHER_ID)).resolves.toBe(true);
         expect(repository.areFriends).toHaveBeenCalledWith(USER_ID, OTHER_ID);
+    });
+
+    it('invalidates only accepted friends when presence changes', async () => {
+        repository.getFriendIds.mockResolvedValue([OTHER_ID]);
+
+        await service.handlePresenceChanged(USER_ID);
+
+        expect(repository.getFriendIds).toHaveBeenCalledWith(USER_ID);
+        expect(presence.emitToUser).toHaveBeenCalledWith(OTHER_ID, FRIENDS_CHANGED_EVENT, { kind: 'presenceChanged' });
     });
 });

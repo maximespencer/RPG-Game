@@ -25,7 +25,7 @@ class _FriendRequestToastState extends State<FriendRequestToast>
   late final AnimationController _controller;
   Timer? _exitTimer;
   Timer? _dismissTimer;
-  FriendRequestNotification? _current;
+  FriendsToastNotification? _current;
 
   @override
   void initState() {
@@ -49,7 +49,7 @@ class _FriendRequestToastState extends State<FriendRequestToast>
   }
 
   void _syncNotification() {
-    final next = widget.state.requestNotifications.firstOrNull;
+    final next = widget.state.toastNotifications.firstOrNull;
     if (next?.id == _current?.id) return;
     _exitTimer?.cancel();
     _dismissTimer?.cancel();
@@ -75,7 +75,7 @@ class _FriendRequestToastState extends State<FriendRequestToast>
     }
     _dismissTimer = Timer(
       friendRequestToastDuration,
-      () => widget.state.dismissRequestNotification(next.id),
+      () => widget.state.dismissToastNotification(next.id),
     );
   }
 
@@ -93,6 +93,7 @@ class _FriendRequestToastState extends State<FriendRequestToast>
     final notification = _current;
     if (notification == null) return const SizedBox.shrink();
     final palette = AppPalette.of(context);
+    final message = _message(AppLocalizations.of(context), notification);
     return Positioned(
       top: MediaQuery.paddingOf(context).top + 18,
       left: 16,
@@ -111,8 +112,7 @@ class _FriendRequestToastState extends State<FriendRequestToast>
             alignment: Alignment.topCenter,
             child: Semantics(
               liveRegion: true,
-              label: AppLocalizations.of(context)
-                  .friendRequestToast(notification.username),
+              label: message,
               child: Container(
                 key: ValueKey('friend-request-toast-${notification.id}'),
                 width: 460,
@@ -130,8 +130,7 @@ class _FriendRequestToastState extends State<FriendRequestToast>
                   ],
                 ),
                 child: Text(
-                  AppLocalizations.of(context)
-                      .friendRequestToast(notification.username),
+                  message,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: palette.onBackground,
@@ -147,4 +146,16 @@ class _FriendRequestToastState extends State<FriendRequestToast>
       ),
     );
   }
+
+  String _message(
+    AppLocalizations l10n,
+    FriendsToastNotification notification,
+  ) => switch (notification.kind) {
+    FriendsToastKind.requestReceived => l10n.friendRequestToast(
+      notification.username,
+    ),
+    FriendsToastKind.friendOnline => l10n.friendOnlineToast(
+      notification.username,
+    ),
+  };
 }

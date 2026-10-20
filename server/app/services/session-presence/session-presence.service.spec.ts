@@ -1,8 +1,14 @@
 import { AuthService, SessionContext } from '@app/services/auth/auth.service';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { Test, TestingModule } from '@nestjs/testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Socket } from 'socket.io';
-import { DISCONNECT_GRACE_PERIOD_MS, SESSION_HEARTBEAT_INTERVAL_MS, SessionPresenceService } from './session-presence.service';
+import {
+    DISCONNECT_GRACE_PERIOD_MS,
+    SESSION_HEARTBEAT_INTERVAL_MS,
+    SESSION_PRESENCE_CHANGED_EVENT,
+    SessionPresenceService,
+} from './session-presence.service';
 
 const AUTH_SESSION_ID = 'auth-session-1';
 
@@ -20,6 +26,7 @@ const sessionOf = (userId: string, authSessionId: string | null = AUTH_SESSION_I
 describe('SessionPresenceService', () => {
     let presence: SessionPresenceService;
     let authService: AuthServiceMock;
+    let eventEmitter: { emit: jest.Mock };
     let mockClient: Partial<Socket>;
 
     const otherSocket = (id: string, overrides: Partial<Socket> = {}): Socket => ({ ...mockClient, id, data: {}, ...overrides }) as Socket;
@@ -38,9 +45,10 @@ describe('SessionPresenceService', () => {
             touchSessions: jest.fn().mockResolvedValue([]),
             releaseSessionForUser: jest.fn().mockResolvedValue(undefined),
         };
+        eventEmitter = { emit: jest.fn() };
 
         const module: TestingModule = await Test.createTestingModule({
-            providers: [SessionPresenceService, { provide: AuthService, useValue: authService }],
+            providers: [SessionPresenceService, { provide: AuthService, useValue: authService }, { provide: EventEmitter2, useValue: eventEmitter }],
         }).compile();
 
         presence = module.get(SessionPresenceService);
@@ -55,6 +63,15 @@ describe('SessionPresenceService', () => {
             expect(await presence.identify(mockClient as Socket, 'valid-token')).toBe(true);
             expect(authService.verifySession).toHaveBeenCalledWith('valid-token');
             expect(mockClient.data.userId).toBe('user-1');
+        });
+
+        it('announces the first socket only after its online lease is persisted', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+
+            await presence.identify(mockClient as Socket, 'valid-token');
+            await Promise.resolve();
+
+            expect(eventEmitter.emit).toHaveBeenCalledWith(SESSION_PRESENCE_CHANGED_EVENT, 'user-1');
         });
 
         it('should refuse an invalid token without ordering a sign-out', async () => {
@@ -282,7 +299,7 @@ describe('SessionPresenceService', () => {
             expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
         });
 
-        it('should release the session after the grace period once the user\'s last socket disconnects', async () => {
+        it("should release the session after the grace period once the user's last socket disconnects", async () => {
             authService.verifySession.mockResolvedValue(sessionOf('user-1'));
             await presence.identify(mockClient as Socket, 'valid-token');
 
@@ -294,6 +311,18 @@ describe('SessionPresenceService', () => {
 
             jest.advanceTimersByTime(1);
             expect(authService.releaseSessionForUser).toHaveBeenCalledWith('user-1', AUTH_SESSION_ID);
+        });
+
+        it('announces offline presence only after the deferred release succeeds', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            await presence.identify(mockClient as Socket, 'valid-token');
+            await Promise.resolve();
+            eventEmitter.emit.mockClear();
+
+            presence.forget(mockClient as Socket);
+            await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
+
+            expect(eventEmitter.emit).toHaveBeenCalledWith(SESSION_PRESENCE_CHANGED_EVENT, 'user-1');
         });
 
         // The deferred release is the one call whose failure nothing retries, so it has to be

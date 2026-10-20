@@ -14,7 +14,10 @@ export const FRIEND_SEARCH_DEBOUNCE_MS = 275;
 
 type MutationKind = 'send' | 'accept' | 'reject' | 'remove';
 
-export interface FriendRequestNotification {
+export type FriendsToastKind = 'requestReceived' | 'friendOnline';
+
+export interface FriendsToastNotification {
+    kind: FriendsToastKind;
     id: string;
     username: string;
 }
@@ -27,7 +30,7 @@ export class FriendshipStoreService {
     readonly pendingIncomingCount = computed(() => this.snapshot()?.incomingRequests.length ?? 0);
     readonly mutationErrorKey = signal<string | null>(null);
     readonly changeNoticeKey = signal<string | null>(null);
-    readonly requestNotifications = signal<readonly FriendRequestNotification[]>([]);
+    readonly toastNotifications = signal<readonly FriendsToastNotification[]>([]);
 
     readonly searchTerm = signal('');
     readonly searchResults = signal<FriendSearchResult[]>([]);
@@ -43,6 +46,7 @@ export class FriendshipStoreService {
     private searchRequestVersion = 0;
     private searchTimer?: ReturnType<typeof setTimeout>;
     private stopProfileChanges?: () => void;
+    private toastSequence = 0;
 
     constructor(
         private readonly authState: AuthStateService,
@@ -150,8 +154,8 @@ export class FriendshipStoreService {
         this.changeNoticeKey.set(null);
     }
 
-    dismissRequestNotification(id: string): void {
-        this.requestNotifications.update((notifications) => notifications.filter((notification) => notification.id !== id));
+    dismissToastNotification(id: string): void {
+        this.toastNotifications.update((notifications) => notifications.filter((notification) => notification.id !== id));
     }
 
     private start(userId: string): void {
@@ -161,7 +165,7 @@ export class FriendshipStoreService {
         this.lifecycleSubscription.add(
             this.socket.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).subscribe((payload) => {
                 if (generation !== this.lifecycleGeneration) return;
-                this.changeNoticeKey.set(this.noticeKey(payload.kind));
+                if (payload.kind !== 'presenceChanged') this.changeNoticeKey.set(this.noticeKey(payload.kind));
                 void this.handleFriendsChanged(payload, generation);
             }),
         );
@@ -186,7 +190,7 @@ export class FriendshipStoreService {
         this.mutationKeys.set(new Set());
         this.mutationErrorKey.set(null);
         this.changeNoticeKey.set(null);
-        this.requestNotifications.set([]);
+        this.toastNotifications.set([]);
         this.searchTerm.set('');
         this.searchResults.set([]);
         this.searchLoading.set(false);
@@ -212,16 +216,34 @@ export class FriendshipStoreService {
     }
 
     private async handleFriendsChanged(payload: FriendsChangedPayload, generation: number): Promise<void> {
+        const previouslyOfflineIds = new Set(
+            this.snapshot()
+                ?.friends.filter((friend) => !friend.isOnline)
+                .map((friend) => friend.id) ?? [],
+        );
         const snapshot = await this.refreshSnapshot();
         if (generation !== this.lifecycleGeneration) return;
 
+        if (payload.kind === 'presenceChanged' && snapshot) {
+            const newlyOnline = snapshot.friends.filter((friend) => friend.isOnline && previouslyOfflineIds.has(friend.id));
+            if (newlyOnline.length > 0) {
+                this.toastNotifications.update((notifications) => [
+                    ...notifications,
+                    ...newlyOnline.map((friend) => ({
+                        kind: 'friendOnline' as const,
+                        id: `friend-online-${friend.id}-${++this.toastSequence}`,
+                        username: friend.username,
+                    })),
+                ]);
+            }
+        }
         if (payload.kind === 'requestReceived') {
             const request = snapshot?.incomingRequests.find((incomingRequest) => incomingRequest.id === payload.requestId);
             if (request) {
-                this.requestNotifications.update((notifications) =>
+                this.toastNotifications.update((notifications) =>
                     notifications.some((notification) => notification.id === request.id)
                         ? notifications
-                        : [...notifications, { id: request.id, username: request.profile.username }],
+                        : [...notifications, { kind: 'requestReceived', id: request.id, username: request.profile.username }],
                 );
             }
         }

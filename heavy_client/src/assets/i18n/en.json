@@ -88,7 +88,8 @@
             "friendRemoved": "A friendship was removed."
         },
         "notifications": {
-            "requestReceived": "{{username}} sent you a friend request."
+            "requestReceived": "{{username}} sent you a friend request.",
+            "friendOnline": "{{username}} is now online."
         }
     },
     "alert": {

@@ -60,7 +60,7 @@ void main() {
       await auth.logout();
 
       expect(state.snapshot, isNull);
-      expect(state.requestNotifications, isEmpty);
+      expect(state.toastNotifications, isEmpty);
       expect(socket.handlers[SocketEvents.friendsChanged], isEmpty);
     },
   );
@@ -87,8 +87,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(state.pendingIncomingCount, 1);
-      expect(state.requestNotifications, hasLength(1));
-      expect(state.requestNotifications.single.username, 'Alice');
+      expect(state.toastNotifications, hasLength(1));
+      expect(state.toastNotifications.single.username, 'Alice');
+      expect(
+        state.toastNotifications.single.kind,
+        FriendsToastKind.requestReceived,
+      );
       expect(state.changeNotice, FriendsChangeKind.requestReceived);
     },
   );
@@ -102,7 +106,37 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(api.snapshotCalls, initialCalls + 1);
-    expect(state.requestNotifications, isEmpty);
+    expect(state.toastNotifications, isEmpty);
+  });
+
+  test('refreshes an offline friend when their presence changes', () async {
+    api.snapshot = const FriendsSnapshot(
+      friends: [bob],
+      incomingRequests: [],
+      outgoingRequests: [],
+    );
+    await login();
+    expect(state.snapshot!.friends.single.isOnline, isFalse);
+
+    api.snapshot = const FriendsSnapshot(
+      friends: [
+        FriendProfile(
+          id: 'bob-id',
+          username: 'Bob',
+          avatar: 'assets/images/avatar2.webp',
+          isOnline: true,
+        ),
+      ],
+      incomingRequests: [],
+      outgoingRequests: [],
+    );
+    socket.receive(SocketEvents.friendsChanged, {'kind': 'presenceChanged'});
+    await Future<void>.delayed(Duration.zero);
+
+    expect(state.snapshot!.friends.single.isOnline, isTrue);
+    expect(state.changeNotice, isNull);
+    expect(state.toastNotifications.single.username, 'Bob');
+    expect(state.toastNotifications.single.kind, FriendsToastKind.friendOnline);
   });
 
   test('debounces search and reruns it after a profile invalidation', () async {

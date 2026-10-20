@@ -128,9 +128,16 @@ class FriendSearchResult extends FriendProfile {
   }
 }
 
-class FriendRequestNotification {
-  const FriendRequestNotification({required this.id, required this.username});
+enum FriendsToastKind { requestReceived, friendOnline }
 
+class FriendsToastNotification {
+  const FriendsToastNotification({
+    required this.kind,
+    required this.id,
+    required this.username,
+  });
+
+  final FriendsToastKind kind;
   final String id;
   final String username;
 }

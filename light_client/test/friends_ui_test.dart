@@ -239,4 +239,35 @@ void main() {
     await tester.pump();
     expect(toast, findsNothing);
   });
+
+  testWidgets('shows a named toast when an offline friend comes online', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      const FriendsSnapshot(
+        friends: [bob],
+        incomingRequests: [],
+        outgoingRequests: [],
+      ),
+    );
+    api.snapshot = const FriendsSnapshot(
+      friends: [
+        FriendProfile(
+          id: 'bob-id',
+          username: 'Bob',
+          avatar: 'assets/images/avatar2.webp',
+          isOnline: true,
+        ),
+      ],
+      incomingRequests: [],
+      outgoingRequests: [],
+    );
+
+    socket.receive(SocketEvents.friendsChanged, {'kind': 'presenceChanged'});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    expect(find.text('Bob est maintenant en ligne.'), findsOneWidget);
+  });
 }

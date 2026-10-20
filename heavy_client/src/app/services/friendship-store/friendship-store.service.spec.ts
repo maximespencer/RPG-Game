@@ -120,6 +120,23 @@ describe('FriendshipStoreService', () => {
         expect(store.changeNoticeKey()).toBe('friends.notices.requestReceived');
     }));
 
+    it('refreshes presence changes without showing a relationship notice', fakeAsync(() => {
+        const offlineFriend = { id: 'friend-1', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: false };
+        const onlineFriend = { ...offlineFriend, isOnline: true };
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, friends: [offlineFriend] }));
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, friends: [onlineFriend] }));
+
+        friendshipChanges$.next({ kind: 'presenceChanged' });
+        tick();
+
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.changeNoticeKey()).toBeNull();
+        expect(store.toastNotifications()).toEqual([jasmine.objectContaining({ kind: 'friendOnline', username: 'Alice' })]);
+    }));
+
     it('queues the requester username from an incoming request event until dismissed', fakeAsync(() => {
         const incomingRequest = {
             id: 'request-1',
@@ -133,10 +150,10 @@ describe('FriendshipStoreService', () => {
         friendshipChanges$.next({ kind: 'requestReceived', requestId: incomingRequest.id });
         tick();
 
-        expect(store.requestNotifications()).toEqual([{ id: incomingRequest.id, username: 'Alice' }]);
+        expect(store.toastNotifications()).toEqual([{ kind: 'requestReceived', id: incomingRequest.id, username: 'Alice' }]);
 
-        store.dismissRequestNotification(incomingRequest.id);
-        expect(store.requestNotifications()).toEqual([]);
+        store.dismissToastNotification(incomingRequest.id);
+        expect(store.toastNotifications()).toEqual([]);
     }));
 
     it('clears private state and active subscriptions on logout', fakeAsync(() => {

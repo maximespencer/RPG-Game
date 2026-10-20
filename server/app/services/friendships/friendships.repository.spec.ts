@@ -173,20 +173,18 @@ describe('FriendshipsRepository', () => {
     });
 
     it('returns a direction-specific result for an existing reverse request', async () => {
-        from
-            .mockReturnValueOnce(makeQuery({ data: profile(OTHER_ID, 'Alice'), error: null }))
-            .mockReturnValueOnce(
-                makeQuery({
-                    data: {
-                        id: REQUEST_ID,
-                        requester_id: OTHER_ID,
-                        addressee_id: USER_ID,
-                        status: 'pending',
-                        created_at: CREATED_AT,
-                    },
-                    error: null,
-                }),
-            );
+        from.mockReturnValueOnce(makeQuery({ data: profile(OTHER_ID, 'Alice'), error: null })).mockReturnValueOnce(
+            makeQuery({
+                data: {
+                    id: REQUEST_ID,
+                    requester_id: OTHER_ID,
+                    addressee_id: USER_ID,
+                    status: 'pending',
+                    created_at: CREATED_AT,
+                },
+                error: null,
+            }),
+        );
 
         await expect(repository.createRequest(USER_ID, OTHER_ID)).resolves.toEqual({
             kind: 'requestAlreadyReceived',
@@ -197,8 +195,7 @@ describe('FriendshipsRepository', () => {
 
     it('creates a request using the immutable target id and returns its profile', async () => {
         const insert = makeQuery({ data: { id: REQUEST_ID, created_at: CREATED_AT }, error: null });
-        from
-            .mockReturnValueOnce(makeQuery({ data: profile(OTHER_ID, 'Alice'), error: null }))
+        from.mockReturnValueOnce(makeQuery({ data: profile(OTHER_ID, 'Alice'), error: null }))
             .mockReturnValueOnce(makeQuery({ data: null, error: null }))
             .mockReturnValueOnce(insert);
 
@@ -258,6 +255,21 @@ describe('FriendshipsRepository', () => {
         expect(query.or).toHaveBeenCalledWith(
             `and(requester_id.eq.${USER_ID},addressee_id.eq.${OTHER_ID}),and(requester_id.eq.${OTHER_ID},addressee_id.eq.${USER_ID})`,
         );
+    });
+
+    it('returns accepted friend ids from both relationship directions', async () => {
+        const query = makeQuery({
+            data: [
+                { requester_id: USER_ID, addressee_id: OTHER_ID },
+                { requester_id: THIRD_ID, addressee_id: USER_ID },
+            ],
+            error: null,
+        });
+        from.mockReturnValue(query);
+
+        await expect(repository.getFriendIds(USER_ID)).resolves.toEqual([OTHER_ID, THIRD_ID]);
+        expect(query.eq).toHaveBeenCalledWith('status', 'accepted');
+        expect(query.or).toHaveBeenCalledWith(`requester_id.eq.${USER_ID},addressee_id.eq.${USER_ID}`);
     });
 
     it('does not hide Supabase read failures', async () => {

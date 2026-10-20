@@ -39,7 +39,7 @@ class FriendsState extends ChangeNotifier {
   bool snapshotError = false;
   FriendsErrorCode? mutationError;
   FriendsChangeKind? changeNotice;
-  List<FriendRequestNotification> requestNotifications = const [];
+  List<FriendsToastNotification> toastNotifications = const [];
 
   String searchTerm = '';
   List<FriendSearchResult> searchResults = const [];
@@ -57,6 +57,7 @@ class FriendsState extends ChangeNotifier {
   bool _hasConnected = false;
   bool _realtimeSubscribedOnce = false;
   bool _disposed = false;
+  int _toastSequence = 0;
 
   int get pendingIncomingCount => snapshot?.incomingRequests.length ?? 0;
 
@@ -157,9 +158,9 @@ class FriendsState extends ChangeNotifier {
     _notify();
   }
 
-  void dismissRequestNotification(String id) {
-    requestNotifications = List.unmodifiable(
-      requestNotifications.where((notification) => notification.id != id),
+  void dismissToastNotification(String id) {
+    toastNotifications = List.unmodifiable(
+      toastNotifications.where((notification) => notification.id != id),
     );
     _notify();
   }
@@ -176,6 +177,10 @@ class FriendsState extends ChangeNotifier {
     final generation = _generation;
     _hasConnected = _socket.connected;
     _listen(SocketEvents.friendsChanged, (data) {
+      if (data is Map && data['kind'] == 'presenceChanged') {
+        unawaited(_handlePresenceChanged(generation));
+        return;
+      }
       final payload = _parseChange(data);
       if (payload != null && generation == _generation) {
         changeNotice = payload.$1;
@@ -189,6 +194,33 @@ class FriendsState extends ChangeNotifier {
       _hasConnected = true;
     });
     unawaited(refreshSnapshot());
+  }
+
+  Future<void> _handlePresenceChanged(int generation) async {
+    final previouslyOfflineIds = snapshot?.friends
+        .where((friend) => !friend.isOnline)
+        .map((friend) => friend.id)
+        .toSet();
+    final refreshed = await refreshSnapshot();
+    if (generation != _generation) return;
+    if (previouslyOfflineIds != null && refreshed != null) {
+      final newlyOnline = refreshed.friends.where(
+        (friend) => friend.isOnline && previouslyOfflineIds.contains(friend.id),
+      );
+      if (newlyOnline.isNotEmpty) {
+        toastNotifications = List.unmodifiable([
+          ...toastNotifications,
+          for (final friend in newlyOnline)
+            FriendsToastNotification(
+              kind: FriendsToastKind.friendOnline,
+              id: 'friend-online-${friend.id}-${++_toastSequence}',
+              username: friend.username,
+            ),
+        ]);
+        _notify();
+      }
+    }
+    if (searchActive) await _rerunCurrentSearch();
   }
 
   void _listen(String event, void Function(dynamic) handler) {
@@ -226,10 +258,11 @@ class FriendsState extends ChangeNotifier {
           .where((candidate) => candidate.id == requestId)
           .firstOrNull;
       if (request != null &&
-          !requestNotifications.any((item) => item.id == request.id)) {
-        requestNotifications = List.unmodifiable([
-          ...requestNotifications,
-          FriendRequestNotification(
+          !toastNotifications.any((item) => item.id == request.id)) {
+        toastNotifications = List.unmodifiable([
+          ...toastNotifications,
+          FriendsToastNotification(
+            kind: FriendsToastKind.requestReceived,
             id: request.id,
             username: request.profile.username,
           ),
@@ -322,7 +355,7 @@ class FriendsState extends ChangeNotifier {
     snapshotError = false;
     mutationError = null;
     changeNotice = null;
-    requestNotifications = const [];
+    toastNotifications = const [];
     searchTerm = '';
     searchResults = const [];
     searchLoading = false;

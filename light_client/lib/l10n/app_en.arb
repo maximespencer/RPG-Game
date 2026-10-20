@@ -144,6 +144,10 @@
   "friendsNoticeRequestRejected": "A friend request was rejected.",
   "friendsNoticeFriendRemoved": "A friendship was removed.",
   "friendRequestToast": "{username} sent you a friend request.",
+  "friendOnlineToast": "{username} is now online.",
+  "@friendOnlineToast": {
+    "placeholders": { "username": {"type": "String"} }
+  },
   "avatarSemanticLabelOf": "{username}’s avatar",
 
   "settingsTitle": "SETTINGS",

@@ -232,6 +232,17 @@ export class FriendshipsRepository {
         return Boolean(data);
     }
 
+    async getFriendIds(userId: string): Promise<string[]> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('friendships')
+            .select('requester_id, addressee_id')
+            .eq('status', 'accepted')
+            .or(this.pairParticipantFilter(userId));
+
+        this.throwOnError(error, 'Impossible de récupérer les amis à notifier');
+        return ((data ?? []) as Pick<FriendshipRow, 'requester_id' | 'addressee_id'>[]).map((row) => this.counterpartId(row, userId));
+    }
+
     private async getRelationshipsForSearch(userId: string): Promise<FriendshipRow[]> {
         const { data, error } = await this.supabaseAdmin.client
             .from('friendships')
@@ -300,7 +311,7 @@ export class FriendshipsRepository {
         return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
     }
 
-    private counterpartId(row: FriendshipRow, userId: string): string {
+    private counterpartId(row: Pick<FriendshipRow, 'requester_id' | 'addressee_id'>, userId: string): string {
         return row.requester_id === userId ? row.addressee_id : row.requester_id;
     }
 

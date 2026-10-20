@@ -9,8 +9,9 @@ import {
     FriendsSnapshot,
 } from '@common/interfaces/friends/friends.interface';
 import { FriendshipsRepository } from '@app/services/friendships/friendships.repository';
-import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
+import { SESSION_PRESENCE_CHANGED_EVENT, SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
 
 const MINIMUM_SEARCH_LENGTH = 2;
 
@@ -86,6 +87,14 @@ export class FriendshipsService {
 
     areFriends(userIdA: string, userIdB: string): Promise<boolean> {
         return this.repository.areFriends(userIdA, userIdB);
+    }
+
+    @OnEvent(SESSION_PRESENCE_CHANGED_EVENT)
+    async handlePresenceChanged(userId: string): Promise<void> {
+        const friendIds = await this.repository.getFriendIds(userId);
+        for (const friendId of friendIds) {
+            this.presence.emitToUser(friendId, FRIENDS_CHANGED_EVENT, { kind: 'presenceChanged' } satisfies FriendsChangedPayload);
+        }
     }
 
     private notifyBoth(userIdA: string, userIdB: string, kind: Exclude<FriendsChangeKind, 'requestReceived'>): void {

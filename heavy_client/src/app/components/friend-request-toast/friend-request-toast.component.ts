@@ -18,13 +18,10 @@ export class FriendRequestToastComponent {
         destroyRef: DestroyRef,
     ) {
         effect(() => {
-            const notification = this.store.requestNotifications()[0];
+            const notification = this.store.toastNotifications()[0];
             this.clearDismissTimer();
             if (notification) {
-                this.dismissTimer = setTimeout(
-                    () => this.store.dismissRequestNotification(notification.id),
-                    FRIEND_REQUEST_TOAST_DURATION_MS,
-                );
+                this.dismissTimer = setTimeout(() => this.store.dismissToastNotification(notification.id), FRIEND_REQUEST_TOAST_DURATION_MS);
             }
         });
         destroyRef.onDestroy(() => this.clearDismissTimer());
