@@ -775,4 +775,51 @@ describe('WaitingRoomGateway', () => {
       expect(gateway['emitGameUnlocked']).toHaveBeenCalledWith(mockRoomId);
     });
   });
+
+  describe('handleSetDropInDropOut', () => {
+    const organizerClient = { id: 'org', data: { userId: 'u' } } as unknown as Socket;
+    let game: Game;
+
+    beforeEach(() => {
+      game = { roomId: 'room1', players: [{ socketId: 'org', isOrganizer: true } as Player] } as unknown as Game;
+      mockRoomsService.findGameByRoomId.mockReturnValue(game);
+    });
+
+    it('should let the organizer turn the option on and tell the room', () => {
+      gateway.handleSetDropInDropOut(organizerClient, { roomId: 'room1', enabled: true });
+
+      expect(game.isDropInDropOut).toBe(true);
+      expect(mockSocketManager.emitToRoom).toHaveBeenCalledWith('room1', WaitingRoomEvents.DropInDropOutUpdated, true);
+      expect(gateway['broadcastUnlockedGames']).toHaveBeenCalled();
+    });
+
+    it('should refuse anyone but the organizer', () => {
+      gateway.handleSetDropInDropOut(mockClient, { roomId: 'room1', enabled: true });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.NOT_ORGANIZER, Messages.NotOrganizer);
+      expect(game.isDropInDropOut).toBeUndefined();
+    });
+
+    it('should refuse a change once the game started', () => {
+      game.hasStarted = true;
+      game.isDropInDropOut = true;
+
+      gateway.handleSetDropInDropOut(organizerClient, { roomId: 'room1', enabled: false });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(organizerClient, SocketErrorCode.INVALID_DATA, Messages.DropInDropOutLocked);
+      expect(game.isDropInDropOut).toBe(true);
+    });
+
+    it('should report an unknown game', () => {
+      mockRoomsService.findGameByRoomId.mockReturnValue(undefined);
+      gateway.handleSetDropInDropOut(organizerClient, { roomId: 'nope', enabled: true });
+      expect(gateway['emitError']).toHaveBeenCalledWith(organizerClient, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+    });
+
+    it('should send the current option with the players list', () => {
+      game.isDropInDropOut = true;
+      gateway.handleGetPlayers(mockClient, 'room1');
+      expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(mockClient, WaitingRoomEvents.DropInDropOutUpdated, true);
+    });
+  });
 });

@@ -159,3 +159,26 @@
 .empty-card-content {
     opacity: 0.5;
 }
+
+.drop-in-toggle,
+.drop-in-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    font-family: var(--font-text);
+    font-weight: 750;
+    color: var(--white);
+}
+
+.drop-in-toggle {
+    cursor: pointer;
+
+    input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--purple);
+        cursor: pointer;
+    }
+}

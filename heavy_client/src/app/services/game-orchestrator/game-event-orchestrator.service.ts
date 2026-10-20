@@ -173,6 +173,12 @@ export class GameEventOrchestratorService {
     );
 
     this.subscriptions.add(
+      this.gameSocket.onTeamsUpdated().subscribe((teams) => {
+        this.gameFacade.setTeams(teams);
+      })
+    );
+
+    this.subscriptions.add(
       this.gameSocket.onBoardUpdated().subscribe((board) => {
         this.gameFacade.updateBoard(board);
       })

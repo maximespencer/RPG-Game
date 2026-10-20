@@ -14,6 +14,7 @@ export interface WaitingRoomHandlers {
   onKicked: (msg: string) => void;
   onOrganizerLeft: (msg: string) => void;
   onGameInit: (game: Game) => void;
+  onDropInDropOut?: (enabled: boolean) => void;
 }
 
 @Injectable({
@@ -64,6 +65,11 @@ export class WaitingRoomSocketService {
     });
   }
 
+  emitSetDropInDropOut(roomId: string | null, enabled: boolean): void {
+    if (!roomId) return;
+    this.socketClientService.send(WaitingRoomEvents.SetDropInDropOut, { roomId, enabled });
+  }
+
   emitStartGame(roomId: string | null): void {
     if (!roomId) return;
     this.socketClientService.send(WaitingRoomEvents.StartGame, roomId);
@@ -78,10 +84,17 @@ export class WaitingRoomSocketService {
   setupRoom(
     roomId: string | null,
     destroyRef: DestroyRef,
-    { onPlayers, onKicked, onOrganizerLeft, onGameInit }: WaitingRoomHandlers,
+    { onPlayers, onKicked, onOrganizerLeft, onGameInit, onDropInDropOut }: WaitingRoomHandlers,
   ): void {
     // The previous visit's players belong to another room.
     this.players$.next([]);
+    // Before initialize: GetPlayers is answered with the option's current state too.
+    if (onDropInDropOut) {
+      this.socketClientService
+        .onObservable<boolean>(WaitingRoomEvents.DropInDropOutUpdated)
+        .pipe(takeUntilDestroyed(destroyRef))
+        .subscribe(onDropInDropOut);
+    }
     this.initialize(roomId, destroyRef);
 
     this.getPlayers$()

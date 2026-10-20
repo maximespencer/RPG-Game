@@ -32,13 +32,16 @@ export class StatsGateway {
       ...gameStats,
       startTime: gameStats.startTime.toISOString(),
       endTime: gameStats.endTime.toISOString(),
-      playersStats: Array.from(gameStats.playersStats.entries()).map(([key, playerStats]) => [
-        key,
-        {
-          ...playerStats,
-          visitedTiles: Array.from(playerStats.visitedTiles),
-        }
-      ]),
+      // Those still in the game first, then those who left; otherwise in the order they joined.
+      playersStats: Array.from(gameStats.playersStats.entries())
+        .sort(([, a], [, b]) => Number(!!a.hasLeft) - Number(!!b.hasLeft))
+        .map(([key, playerStats]) => [
+          key,
+          {
+            ...playerStats,
+            visitedTiles: Array.from(playerStats.visitedTiles),
+          }
+        ]),
       visitedTiles: Array.from(gameStats.visitedTiles),
       usedDoors: Array.from(gameStats.usedDoors),
       visitedSanctuaries: Array.from(gameStats.visitedSanctuaries),

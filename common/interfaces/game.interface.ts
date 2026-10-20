@@ -5,6 +5,7 @@ import { Avatar } from './avatar.interface';
 import { GameBoard } from './game-board.interface';
 import { Player } from './player.interface';
 import { SanctuaryData } from './sanctuary-data.interface';
+import { Vec2 } from './vec2';
 export interface Game {
     roomId: string,
     players: Player[],
@@ -19,6 +20,11 @@ export interface Game {
     gameMode: GameType,
     teams?: TeamInfo[];
     sanctuaryStates?: Record<string, SanctuaryData>
+    // Set by the organizer in the waiting room, frozen once the game starts.
+    isDropInDropOut?: boolean;
+    hasStarted?: boolean;
+    // Starting points no active player owns: a drop-in takes one, a drop-out gives its own back.
+    freeStartingPoints?: Vec2[];
     movesRemaining?: number;
     bonusMovesRemaining?: number;
     actionsRemaining?: number;

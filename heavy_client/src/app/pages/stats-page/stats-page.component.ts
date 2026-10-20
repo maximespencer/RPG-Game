@@ -94,6 +94,13 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       return item[property as keyof PlayerStats] as string | number;
     };
+
+    // Whatever the column sorted on, those who left the game stay at the bottom.
+    const sortByColumn = this.playerStatsData.sortData;
+    this.playerStatsData.sortData = (data: PlayerStats[], sort: MatSort): PlayerStats[] => {
+      const sorted = sortByColumn(data, sort);
+      return [...sorted.filter(stats => !stats.hasLeft), ...sorted.filter(stats => stats.hasLeft)];
+    };
   }
 
   // ==== PAGE INITIALIZATION HANDLERS ==== //

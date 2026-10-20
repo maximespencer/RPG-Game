@@ -112,7 +112,7 @@
         <div class="box-players">
            <div class="player-list">
                 <div class="player-list no-scroll">
-                @for (player of players; track player.playerId) {
+                @for (player of orderedPlayers; track player.playerId) {
                     <app-player-card
                     [player]="player"
                     [isAdminView]="false"

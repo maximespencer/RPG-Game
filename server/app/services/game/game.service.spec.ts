@@ -1134,4 +1134,51 @@ describe('GameService', () => {
       expect(tile.items).toContainEqual(newItem);
     });
   });
+
+  describe('drop-in starting points', () => {
+    let game: Game;
+    const tileAt = (x: number, y: number) => game.board.tiles.find((tile) => tile.position.x === x && tile.position.y === y);
+
+    beforeEach(() => {
+      game = { roomId: 'room', board: makeGameBoard(BoardSize.Small, TileType.Moon), players: [] } as unknown as Game;
+      (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
+    });
+
+    it('should return the starting points nobody got from initGame', () => {
+      tileAt(1, 1).items = [{ type: ObjectType.StartingPoint }];
+      tileAt(2, 2).items = [{ type: ObjectType.StartingPoint }];
+      const players = [{ ...MOCK_PLAYERS.player1 }];
+
+      const free = service.initGame(players, game.board);
+
+      expect(free.length).toBe(1);
+      expect([players[0].initPosition, free[0]]).toEqual(expect.arrayContaining([{ x: 1, y: 1 }, { x: 2, y: 2 }]));
+    });
+
+    it('should release a starting point once', () => {
+      const leaver = { initPosition: { x: 3, y: 3 } } as Player;
+      service.releaseStartingPoint(game, leaver);
+      service.releaseStartingPoint(game, leaver);
+      expect(game.freeStartingPoints).toEqual([{ x: 3, y: 3 }]);
+    });
+
+    it('should not release anything for a player without a starting point', () => {
+      service.releaseStartingPoint(game, {} as Player);
+      expect(game.freeStartingPoints).toBeUndefined();
+    });
+
+    it('should fall back to the nearest free tile from the center when no starting point is free', () => {
+      const newcomer = {} as Player;
+      expect(service.placeDroppedInPlayer(game, newcomer)).toBe(true);
+      expect(newcomer.position).toEqual({ x: 5, y: 5 });
+      expect(newcomer.initPosition).toEqual({ x: 5, y: 5 });
+      expect(tileAt(5, 5).player).toBe(newcomer);
+    });
+
+    it('should report a board with no free tile', () => {
+      game.board.tiles.forEach((tile) => (tile.player = {} as Player));
+      expect(service.placeDroppedInPlayer(game, {} as Player)).toBe(false);
+    });
+  });
+
 });

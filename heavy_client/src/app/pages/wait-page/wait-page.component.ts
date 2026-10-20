@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
@@ -10,7 +11,9 @@ import { ModalDirective } from '@app/directives/modal/modal.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
+import { GameType } from '@common/enums/game-type.enum';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
@@ -42,9 +45,11 @@ export class WaitPageComponent implements OnInit {
     protected alertType = AlertType;
 
     protected isVirtualFormOpen = false;
+    protected isDropInDropOut = false;
 
     private roomId: string | null = null;
     private nMaxPlayers: number = 0;
+    private currentGameMode: GameType | null = null;
     private readonly destroyRef = inject(DestroyRef);
     // A reload is the app's first navigation. beforeunload has already taken the player out of the room
     // (and closed it, for an organizer), so there is no room left to show.
@@ -55,6 +60,7 @@ export class WaitPageComponent implements OnInit {
         private readonly router: Router,
         private readonly waitingRoomService: WaitingRoomSocketService,
         private readonly gameCoordinator: GameCoordinatorService,
+        private readonly joinGameSocketService: JoinGameSocketService,
     ) {
         // Read here: the current navigation is gone by the time ngOnInit runs.
         this.isPageReload = !this.router.getCurrentNavigation()?.previousNavigation;
@@ -71,6 +77,13 @@ export class WaitPageComponent implements OnInit {
         this.nMaxPlayers = Number(this.route.snapshot.paramMap.get('maxPlayers'));
         this.organizerSocketId = sessionStorage.getItem(SessionStorageKeys.OrganiserSocketId);
         this.initializeSockets();
+        // A full room drops out of the joinable list: keep the mode seen while it was listed.
+        this.joinGameSocketService
+            .getGameType(this.roomId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((mode) => {
+                if (mode) this.currentGameMode = mode;
+            });
     }
 
     @HostListener('window:beforeunload')
@@ -98,6 +111,16 @@ export class WaitPageComponent implements OnInit {
         this.waitingRoomService.emitPlayerQuit(this.roomId);
     }
 
+
+    protected disableStartButton(): boolean {
+        if (this.players.length < 2) return true;
+        return this.currentGameMode === GameType.Ctf && this.players.length % 2 !== 0;
+    }
+
+    protected toggleDropInDropOut(enabled: boolean): void {
+        this.waitingRoomService.emitSetDropInDropOut(this.roomId, enabled);
+    }
+
     returnToHome(): void {
         this.kickingMessage = null;
         this.router.navigate(['/']);
@@ -110,6 +133,7 @@ export class WaitPageComponent implements OnInit {
             onKicked: this.handleMessage.bind(this),
             onOrganizerLeft: this.handleMessage.bind(this),
             onGameInit: this.handleGameInit.bind(this),
+            onDropInDropOut: (enabled) => (this.isDropInDropOut = enabled),
         });
     }
 

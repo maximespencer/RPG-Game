@@ -30,6 +30,7 @@ class AvailableGamesService {
     try {
       final rawGames = (data as List<dynamic>).cast<Map<String, dynamic>>();
       if (!_controller.isClosed) {
+        // Started games only come with a free seat in a drop-in game.
         _controller.add(rawGames.map(AvailableGame.fromJson).toList());
       }
     } catch (error, stackTrace) {

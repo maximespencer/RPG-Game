@@ -77,6 +77,25 @@ export class UserStatisticsService {
         }
     }
 
+    /**
+     * Counts a player seated after the start (drop-in) in the game's results like any other player, or,
+     * for one coming back after a drop-out, no longer as having abandoned it.
+     */
+    joinStartedGame(roomId: string, userId: string, playerId: string, socketId: string): void {
+        const started = this.startedParticipants.get(roomId);
+        if (!started) {
+            return;
+        }
+
+        const participants = this.participantRegistry.get(roomId) ?? new Map<string, GameParticipantIdentity>();
+        const seated = { playerId, currentSocketId: socketId, isConnected: true, hasAbandoned: false };
+        const participant = Object.assign(started.get(userId) ?? participants.get(userId) ?? { userId, ...seated }, seated);
+
+        participants.set(userId, participant);
+        this.participantRegistry.set(roomId, participants);
+        started.set(userId, participant);
+    }
+
     startGame(game: Game): void {
         if (this.startedAt.has(game.roomId)) {
             throw new ConflictException('Le suivi de cette partie a déjà commencé');
@@ -104,6 +123,33 @@ export class UserStatisticsService {
         });
         this.inFlightCompletions.set(game.roomId, completion);
         return completion;
+    }
+
+    /**
+     * Ends a game cut short (too few players left): whoever abandoned or dropped out of it without
+     * coming back still gets it as a loss, and the last players still in it ([winnerPlayerIds]) a win;
+     * it is not counted for anyone else.
+     */
+    async abortGame(game: Game, winnerPlayerIds: string[] = [], endedAt: Date = new Date()): Promise<void> {
+        const winnerPlayerIdSet = new Set(winnerPlayerIds);
+        const started = this.startedParticipants.get(game.roomId);
+        const counted = new Map(
+            [...(started?.entries() ?? [])].filter(
+                ([, participant]) => participant.hasAbandoned || winnerPlayerIdSet.has(participant.playerId),
+            ),
+        );
+        if (counted.size === 0 || this.inFlightCompletions.has(game.roomId)) {
+            this.cancelGame(game.roomId);
+            return;
+        }
+
+        this.startedParticipants.set(game.roomId, counted);
+        try {
+            await this.completeGame(game, winnerPlayerIds, endedAt);
+        } catch {
+            // Already logged; the game is gone either way, so nothing is left to retry.
+            this.clearTracking(game.roomId);
+        }
     }
 
     cancelGame(roomId: string): void {

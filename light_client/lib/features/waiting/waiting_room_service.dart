@@ -37,10 +37,12 @@ class WaitingRoomService {
   final _kickedPlayers = StreamController<void>.broadcast();
   final _organizerDepartures = StreamController<void>.broadcast();
   final _gameInitializations = StreamController<GameStateSnapshot>.broadcast();
+  final _dropInDropOut = StreamController<bool>.broadcast();
   late final void Function(dynamic) _playersHandler;
   late final void Function(dynamic) _kickedHandler;
   late final void Function(dynamic) _organizerLeftHandler;
   late final void Function(dynamic) _errorHandler;
+  late final void Function(dynamic) _dropInDropOutHandler;
   late final void Function(dynamic) _gameInitializationHandler;
   bool _listening = false;
 
@@ -48,6 +50,7 @@ class WaitingRoomService {
   Stream<WaitingRoomMessage> get messages => _messages.stream;
   Stream<void> get kickedPlayers => _kickedPlayers.stream;
   Stream<void> get organizerDepartures => _organizerDepartures.stream;
+  Stream<bool> get dropInDropOut => _dropInDropOut.stream;
   Stream<GameStateSnapshot> get gameInitializations =>
       _gameInitializations.stream;
 
@@ -71,6 +74,8 @@ class WaitingRoomService {
       _errorHandler = (_) => _messages.add(
         const WaitingRoomMessage(WaitingRoomMessageCode.serverError),
       );
+      _dropInDropOutHandler = (dynamic enabled) =>
+          _dropInDropOut.add(enabled == true);
       _gameInitializationHandler = (dynamic payload) {
         try {
           _gameInitializations.add(
@@ -89,6 +94,7 @@ class WaitingRoomService {
         ..on(SocketEvents.playersUpdated, _playersHandler)
         ..on(SocketEvents.kickedPlayer, _kickedHandler)
         ..on(SocketEvents.organizerLeft, _organizerLeftHandler)
+        ..on(SocketEvents.dropInDropOutUpdated, _dropInDropOutHandler)
         ..on(SocketEvents.gameInaccessible, _errorHandler)
         ..on(SocketEvents.gameInitialization, _gameInitializationHandler)
         ..on(SocketEvents.error, _errorHandler);
@@ -114,6 +120,13 @@ class WaitingRoomService {
     {'roomId': roomId, 'profile': profile.wire},
   );
 
+  // Only the organizer may change it, and only before the start; the server
+  // answers everyone in the room with dropInDropOutUpdated.
+  void setDropInDropOut(String roomId, bool enabled) => _socket.emit(
+    SocketEvents.setDropInDropOut,
+    {'roomId': roomId, 'enabled': enabled},
+  );
+
   void startGame(String roomId) {
     if (roomId.isEmpty) return;
     _socket.emit(SocketEvents.startGame, roomId);
@@ -125,6 +138,7 @@ class WaitingRoomService {
         ..off(SocketEvents.playersUpdated, _playersHandler)
         ..off(SocketEvents.kickedPlayer, _kickedHandler)
         ..off(SocketEvents.organizerLeft, _organizerLeftHandler)
+        ..off(SocketEvents.dropInDropOutUpdated, _dropInDropOutHandler)
         ..off(SocketEvents.gameInaccessible, _errorHandler)
         ..off(SocketEvents.gameInitialization, _gameInitializationHandler)
         ..off(SocketEvents.error, _errorHandler);
@@ -133,6 +147,7 @@ class WaitingRoomService {
     _messages.close();
     _kickedPlayers.close();
     _organizerDepartures.close();
+    _dropInDropOut.close();
     _gameInitializations.close();
   }
 }

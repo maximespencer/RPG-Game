@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
@@ -5,11 +6,13 @@ import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
+import { Player } from '@common/interfaces/player.interface';
 import { of, throwError } from 'rxjs';
 import { CharacterFormComponent } from './character-form.component';
 import { provideTranslateService } from '@ngx-translate/core';
@@ -20,6 +23,7 @@ describe('CharacterFormComponent', () => {
     let routerSpy: jasmine.SpyObj<Router>;
     let formServiceSpy: jasmine.SpyObj<CharacterFormService>;
     let socketSpy: jasmine.SpyObj<CharacterFormSocketService>;
+    let coordinatorSpy: jasmine.SpyObj<GameCoordinatorService>;
 
     const nMaxPlayersInRoute = 4;
 
@@ -41,7 +45,8 @@ describe('CharacterFormComponent', () => {
             'handleGameLocked',
             'setUpAvatars',
         ]);
-        socketSpy = jasmine.createSpyObj('CharacterFormSocketService', ['initialize', 'onAllEvents', 'emitAvatars']);
+        socketSpy = jasmine.createSpyObj('CharacterFormSocketService', ['initialize', 'onAllEvents', 'emitAvatars', 'onDropInAccepted', 'onError']);
+        coordinatorSpy = jasmine.createSpyObj('GameCoordinatorService', ['enterGameInProgress']);
 
         const routeStub = {
             snapshot: {
@@ -50,6 +55,7 @@ describe('CharacterFormComponent', () => {
                     roomId: 'room456',
                     maxPlayers: nMaxPlayersInRoute,
                 }),
+                queryParamMap: convertToParamMap({}),
             },
         };
 
@@ -61,6 +67,7 @@ describe('CharacterFormComponent', () => {
                 { provide: ActivatedRoute, useValue: routeStub },
                 { provide: CharacterFormService, useValue: formServiceSpy },
                 { provide: CharacterFormSocketService, useValue: socketSpy },
+                { provide: GameCoordinatorService, useValue: coordinatorSpy },
             ],
         }).compileComponents();
 
@@ -399,4 +406,56 @@ describe('CharacterFormComponent', () => {
             expect(backSpy).not.toHaveBeenCalled();
         });
     });
+
+    describe('drop-in', () => {
+        const seated = { playerId: 'old-id', character: { characterName: 'Hero-2' } } as Player;
+        const game = { roomId: 'room456', mapId: 'map9' } as Game;
+
+        beforeEach(() => {
+            component['isDropIn'] = true;
+            routerSpy.navigate.calls.reset();
+        });
+
+        it('should send the drop-in flag with the character', () => {
+            formServiceSpy.submitCharacter.and.returnValue(of(null));
+            component.character = completeCharacter();
+            formServiceSpy.validateCharacterName.and.returnValue(null);
+
+            component.submit();
+
+            expect(formServiceSpy.submitCharacter).toHaveBeenCalledWith(component.character, true, 'room456', 'game123', true);
+        });
+
+        it('should wait for the server instead of going to the waiting room', () => {
+            component.successMessage = CharacterFormMessages.SavingSucess;
+            component['handleSuccess']();
+            expect(routerSpy.navigate).not.toHaveBeenCalled();
+        });
+
+        it('should start the game with the player the server seated', () => {
+            const accepted = { game, player: seated, isTurnStarting: false };
+            component['handleDropInAccepted'](accepted);
+
+            expect(coordinatorSpy.enterGameInProgress).toHaveBeenCalledWith(accepted);
+            expect(routerSpy.navigate).toHaveBeenCalledWith(['/game', 'room456', 'map9']);
+        });
+
+        it('should show a refusal and allow sending again', () => {
+            component['submitClickCount'] = 1;
+            component.successMessage = 'saving';
+
+            component['handleDropInRefused']('Avatar pris');
+
+            expect(component.errorMessage).toBe('Avatar pris');
+            expect(component.successMessage).toBeNull();
+            expect(component['submitClickCount']).toBe(0);
+        });
+
+        it('should allow sending again after a full game is retried', () => {
+            component['submitClickCount'] = 1;
+            component.retry();
+            expect(component['submitClickCount']).toBe(0);
+        });
+    });
+
 });

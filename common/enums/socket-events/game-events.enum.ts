@@ -6,5 +6,9 @@ export enum GameEvents {
     DebugMode = 'debugMode',
     BoardUpdated='BoardUpdated',
     FlagDropped='flagDropped',
-    GameOverCTF='gameOverCTF'
+    GameOverCTF='gameOverCTF',
+    DropIn = 'dropIn',
+    DropInAccepted = 'dropInAccepted',
+    DropInNeedsCharacter = 'dropInNeedsCharacter',
+    TeamsUpdated = 'teamsUpdated'
 }

@@ -4,11 +4,14 @@ import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
+import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
+import { SocketError } from '@common/interfaces/socket-error.interface';
 import { catchError, map, Observable, switchMap, take, tap, throwError } from 'rxjs';
 
 export interface CharacterFormHandlers {
@@ -46,6 +49,19 @@ export class CharacterFormSocketService {
   emitJoinGame(roomId: string | null, player: Player): void {
     if (!roomId) return;
     this.socketClientService.send(WaitingRoomEvents.JoinGame, { roomId, player });
+  }
+
+  emitDropIn(roomId: string | null, player: Player): void {
+    if (!roomId) return;
+    this.socketClientService.send(GameEvents.DropIn, { roomId, player });
+  }
+
+  onDropInAccepted(): Observable<DropInAccepted> {
+    return this.socketClientService.onObservable<DropInAccepted>(GameEvents.DropInAccepted);
+  }
+
+  onError(): Observable<SocketError> {
+    return this.socketClientService.onObservable<SocketError>(WaitingRoomEvents.Error);
   }
 
   emitAvatars(roomId: string | null): void {

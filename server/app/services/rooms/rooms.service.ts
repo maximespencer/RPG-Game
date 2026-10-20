@@ -15,9 +15,39 @@ import { v4 as uuidv4 } from 'uuid';
 @Injectable()
 export class RoomsService {
     private games: Game[] = [];
+    // roomId -> (account id -> playerId) of the humans who dropped out of a drop-in/drop-out game:
+    // coming back hands them their old entry, so their wins and stats (keyed by playerId) carry over.
+    private departures = new globalThis.Map<string, globalThis.Map<string, string>>();
 
+    // Waiting rooms with a free seat, plus started drop-in/drop-out games with a free seat.
     sendUnlockedGames() {
-        return this.games.filter((game) => !game.isLocked);
+        return this.games.filter((game) => (game.hasStarted ? this.canDropIn(game) : !game.isLocked));
+    }
+
+    canDropIn(game: Game): boolean {
+        return !!game?.hasStarted && !!game.isDropInDropOut && this.countActivePlayers(game) < game.maxPlayers;
+    }
+
+    // Players who left a started game stay in its list (inactive) for the stats: only active ones hold a seat.
+    countActivePlayers(game: Game): number {
+        return game.players.filter((player) => player.isActive).length;
+    }
+
+    findStartedGameBySocketId(socketId: string) {
+        return this.games.find((game) => game.hasStarted && game.players.some((player) => player.isActive && player.socketId === socketId));
+    }
+
+    recordDeparture(roomId: string, userId: string, playerId: string): void {
+        if (!this.departures.has(roomId)) this.departures.set(roomId, new globalThis.Map());
+        this.departures.get(roomId).set(userId, playerId);
+    }
+
+    // Consumed on the way back in: a second drop-out records it again.
+    takeDeparture(roomId: string, userId: string): string | undefined {
+        const roomDepartures = this.departures.get(roomId);
+        const playerId = roomDepartures?.get(userId);
+        roomDepartures?.delete(userId);
+        return playerId;
     }
 
     createGame(map: Map, player: Player) {
@@ -76,6 +106,7 @@ export class RoomsService {
 
     deleteGame(roomId: string) {
         this.games = this.games.filter((game) => game.roomId !== roomId);
+        this.departures.delete(roomId);
     }
 
     joinGame<T extends Player>(roomId: string, player: T) {
@@ -138,9 +169,10 @@ export class RoomsService {
         if (avatarObj) avatarObj.isTaken = taken;
     }
 
-    private setPlayerName(player: Player, game: Game) {
+    // [exclude]: a returning player's own old entry, whose name must not count as taken.
+    setPlayerName(player: Player, game: Game, exclude?: Player) {
         const baseName = player.character.characterName;
-        const takenNames = game.players.map(foundPlayer => foundPlayer.character.characterName);
+        const takenNames = game.players.filter(foundPlayer => foundPlayer !== exclude).map(foundPlayer => foundPlayer.character.characterName);
         if (!takenNames.includes(baseName)) {
             player.character.characterName = baseName;
             return;

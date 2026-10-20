@@ -72,7 +72,12 @@
                 }
 
                 <tr mat-header-row *matHeaderRowDef="displayedPlayersStatsCol"></tr>
-                <tr mat-row *matRowDef="let row; columns: displayedPlayersStatsCol"></tr>
+                <tr
+                    mat-row
+                    *matRowDef="let row; columns: displayedPlayersStatsCol"
+                    [class.left-game]="row.hasLeft"
+                    [attr.title]="row.hasLeft ? 'A quitté la partie' : null"
+                ></tr>
             </table>
           </div>
         </div>

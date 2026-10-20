@@ -8,11 +8,17 @@ class AvailableGame {
     required this.maxPlayers,
     required this.avatarImages,
     required this.mode,
+    this.hasStarted = false,
+    this.isDropInDropOut = false,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
+    final hasStarted = json['hasStarted'] == true;
+    // Those who left a started game stay listed (inactive) but hold no seat.
     final players = (json['players'] as List<dynamic>? ?? const [])
-        .cast<Map<String, dynamic>>();
+        .cast<Map<String, dynamic>>()
+        .where((player) => !hasStarted || player['isActive'] != false)
+        .toList();
     final organizer = players.isEmpty
         ? ''
         : ((players.first['character']
@@ -39,6 +45,8 @@ class AvailableGame {
       maxPlayers: int.parse(json['maxPlayers'].toString()),
       avatarImages: avatars,
       mode: json['gameMode'] as String? ?? '',
+      hasStarted: hasStarted,
+      isDropInDropOut: json['isDropInDropOut'] == true,
     );
   }
 
@@ -50,6 +58,8 @@ class AvailableGame {
   final int maxPlayers;
   final List<String> avatarImages;
   final String mode;
+  final bool hasStarted;
+  final bool isDropInDropOut;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;

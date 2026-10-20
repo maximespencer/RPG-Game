@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { TurnPhase } from '@app/enums/turn-phases.enum';
 import { GameOpsHandlerService } from '@app/services/game-ops-handler/game-ops-handler.service';
 import { GameEventOrchestratorService } from '@app/services/game-orchestrator/game-event-orchestrator.service';
@@ -8,6 +9,7 @@ import { GameType } from '@common/enums/game-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
@@ -72,6 +74,20 @@ export class GameCoordinatorService {
    */
   initGame(game: Game): void {
     this.gameState.initGame(game);
+  }
+
+  /**
+   * Starts playing a game already running, as the player the server seated: a returning player gets
+   * their previous entry back, with its own playerId.
+   */
+  enterGameInProgress({ game, player, isTurnStarting }: DropInAccepted): void {
+    sessionStorage.setItem(SessionStorageKeys.PlayerName, player.character.characterName ?? '');
+    this.gameState.initializeMyPlayer(player);
+    this.gameState.initGame(game);
+    // Joined between the turn events everyone else got: picks the turn up where it is.
+    if (!game.currPlayer) return;
+    this.gameState.setNextTurn(game.currPlayer);
+    if (!isTurnStarting) this.gameState.startTurn();
   }
 
   /**

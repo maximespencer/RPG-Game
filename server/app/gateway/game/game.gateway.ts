@@ -1,5 +1,6 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
+import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
@@ -14,6 +15,7 @@ import { ATTRIBUTES_BONUS_VALUE, ATTRIBUTES_DEFAULT_VALUE } from '@common/consta
 import { SPACESHIP_BONUS_MOVES } from '@common/constants/tile-cost-consts';
 import { MovementEvents } from '@common/enums/socket-events/movement-events.enum';
 import { LogType } from '@common/enums/journal-log-type.enum';
+import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
@@ -21,16 +23,18 @@ import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { TurnEvents } from '@common/enums/socket-events/turn-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
+import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
+import { SocketError } from '@common/interfaces/socket-error.interface';
 import { VirtualPlayer } from '@common/interfaces/virtual-player.interface';
 import { Inject } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
-import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import { ConnectedSocket, MessageBody, OnGatewayDisconnect, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({ cors: true })
-export class GameGateway {
+export class GameGateway implements OnGatewayDisconnect {
     @WebSocketServer()
     server: Server;
 
@@ -40,6 +44,7 @@ export class GameGateway {
     @Inject(FlagTransferService) private readonly flagTransferService: FlagTransferService;
     @Inject(EventEmitter2) private readonly eventEmitter: EventEmitter2;
     @Inject(CombatCoordinatorService) private readonly combatCoordinator: CombatCoordinatorService;
+    @Inject(DropInDropOutService) private readonly dropInDropOutService: DropInDropOutService;
     @Inject(TimerService) private readonly timerService: TimerService;
     @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
     @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
@@ -53,6 +58,7 @@ export class GameGateway {
         if (!this.roomsService.canStartGame(game)) return;
 
         game.isLocked = true;
+        game.hasStarted = true;
         this.server.to(roomId).emit(WaitingRoomEvents.GameInaccessible, {
             message: Messages.GameStarted,
             roomId,
@@ -61,7 +67,7 @@ export class GameGateway {
         const unlocked = this.roomsService.sendUnlockedGames();
         this.server.emit(WaitingRoomEvents.UnlockedGamesUpdated, unlocked);
 
-        await this.gameService.initGame(game.players, game.board);
+        game.freeStartingPoints = this.gameService.initGame(game.players, game.board);
 
         if (game.gameMode === GameType.Ctf) {
             game.teams = this.gameService.dividePlayers(game.players);
@@ -105,7 +111,8 @@ export class GameGateway {
         const socketId = client.id;
         const game = this.roomsService.findGameByRoomId(roomId);
         if (!game) return;
-        const player = game.players.find((playerItem) => playerItem.socketId === socketId);
+        // isActive: a player who already left (abandon, then disconnect) must not leave twice.
+        const player = game.players.find((playerItem) => playerItem.isActive && playerItem.socketId === socketId);
         if (!player) return;
         const wasCurrentPlayer = game.currPlayer?.playerId === player.playerId;
 
@@ -141,7 +148,9 @@ export class GameGateway {
         this.disableDebug(player, game, client, roomId);
         this.gameService.resetSanctuariesForPlayer(game, player);
         this.removePlayerFromBoard(player, game);
+        this.dropInDropOutService.dropOut(game, player, client.data?.userId);
         this.handleCombatAbandoned(player, roomId, game);
+        // Otherwise the socket keeps hearing this game's events from wherever it goes next.
         this.socketManager.leaveRoom(client, roomId);
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
@@ -153,26 +162,70 @@ export class GameGateway {
             globalType: LogType.GameLog,
         });
 
-        const activePlayers = game.players.filter((playerElement) => playerElement.isActive);
-        const activeHumans = activePlayers.filter((humanPlayer) => !humanPlayer.isVirtual);
-        if (activeHumans.length === 0) {
-            this.terminateGame(roomId, Messages.AbandonGame);
-        } else if (activePlayers.length === 1) {
-            this.terminateGame(roomId, Messages.AbandonGame);
-        } else if (wasCurrentPlayer) this.startPlayerTurn(roomId);
-
         this.server.to(client.id).emit(GameEvents.AbandonGame, 'Tu as abandonné la partie.');
-        this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId);
+        this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId, player.playerId);
+
+        if (this.endGameIfNotEnoughPlayers(game)) return;
+
+        this.broadcastJoinableGames();
+        this.server.to(roomId).emit(WaitingRoomEvents.GameAccessible);
+        // The leaver's turn is over; anyone else's turn just goes on.
+        if (wasCurrentPlayer) this.startPlayerTurn(roomId);
     }
 
-    private terminateGame(roomId: string, message: string) {
+    // Closing the app or losing the connection mid-game counts as leaving it: a drop-out when the
+    // option is on, an abandon otherwise.
+    handleDisconnect(client: Socket) {
+        const game = this.roomsService.findStartedGameBySocketId(client.id);
+        if (game) this.handlePlayerAbandon(client, { roomId: game.roomId });
+    }
+
+    // Sent without a player first: someone coming back is seated as they were, anyone else is asked
+    // for a character (DropInNeedsCharacter) and sends it with a second DropIn.
+    @SubscribeMessage(GameEvents.DropIn)
+    handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
+        const userId: string | undefined = client.data?.userId;
+        if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
+        const game = this.roomsService.findGameByRoomId(data?.roomId);
+        if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+
+        const isAlreadyPlaying = this.roomsService.findWaitingGameBySocketId(client.id) || this.roomsService.findStartedGameBySocketId(client.id);
+        if (isAlreadyPlaying) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInGame);
+
+        const { player, isReturning, needsCharacter, error } = this.dropInDropOutService.dropIn(game, data.player ?? null, client.id, userId);
+        if (error?.code === SocketErrorCode.GAME_LOCKED) return client.emit(WaitingRoomEvents.GameInaccessible, error.message);
+        if (error) return this.emitError(client, error.code, error.message);
+        if (needsCharacter) return client.emit(GameEvents.DropInNeedsCharacter, { roomId: game.roomId, maxPlayers: game.maxPlayers });
+
+        this.userStatisticsService.joinStartedGame(game.roomId, userId, player.playerId, client.id);
+        client.join(game.roomId);
+        // The turn events already sent went to the room before this client was in it.
+        const accepted: DropInAccepted = { game, player, isTurnStarting: this.roomsChangingTurn.has(game.roomId) };
+        client.emit(GameEvents.DropInAccepted, accepted);
+
+        this.server.to(game.roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
+        this.server.to(game.roomId).emit(GameEvents.BoardUpdated, game.board);
+        if (game.teams) this.server.to(game.roomId).emit(GameEvents.TeamsUpdated, game.teams);
+        this.eventEmitter.emit(GameStatsEvents.PlayerJoined, game.roomId, player, isReturning);
+
+        this.broadcastJoinableGames();
+        if (!this.roomsService.canDropIn(game)) {
+            const playingSockets = game.players.filter((gamePlayer) => gamePlayer.isActive).map((gamePlayer) => gamePlayer.socketId);
+            this.server.to(game.roomId).except(playingSockets).emit(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+        }
+    }
+
+    // [winnerPlayerIds]: the players still in it, who win it in their stats.
+    private terminateGame(game: Game, message: string, winnerPlayerIds: string[]) {
+        const { roomId } = game;
         // Notify before removing sockets from the Socket.IO room. Deleting the
         // game data alone does not stop its interval or room broadcasts.
         this.server.to(roomId).emit(GameEvents.GameTerminated, message);
         this.timerService.stopTimer(roomId);
         this.roomsChangingTurn.delete(roomId);
         this.socketManager.removeAllClients(roomId);
-        this.userStatisticsService.cancelGame(roomId);
+        this.userStatisticsService.abortGame(game, winnerPlayerIds);
         this.roomsService.deleteGame(roomId);
     }
 
@@ -197,6 +250,31 @@ export class GameGateway {
                 globalType: LogType.DebugLog,
             });
         }
+    }
+
+    /**
+     * Ends the game when only bots are left (on the spot), or when a single player is left with
+     * nobody to play against (told why the game stops). A last human still playing bots goes on.
+     */
+    private endGameIfNotEnoughPlayers(game: Game): boolean {
+        const activePlayers = game.players.filter((gamePlayer) => gamePlayer.isActive);
+        const activeHumans = activePlayers.filter((gamePlayer) => !gamePlayer.isVirtual);
+        const hasHuman = activeHumans.length > 0;
+        if (hasHuman && activePlayers.length > 1) return false;
+
+        const lastPlayerIds = activeHumans.map((gamePlayer) => gamePlayer.playerId);
+        this.terminateGame(game, hasHuman ? Messages.LastPlayerRemaining : Messages.AbandonGame, lastPlayerIds);
+        this.broadcastJoinableGames();
+        return true;
+    }
+
+    private broadcastJoinableGames(): void {
+        this.server.emit(WaitingRoomEvents.UnlockedGamesUpdated, this.roomsService.sendUnlockedGames());
+    }
+
+    private emitError(client: Socket, code: SocketErrorCode, message: string) {
+        const error: SocketError = { code, message };
+        client.emit(WaitingRoomEvents.Error, error);
     }
 
     private disableDebug(player: Player, game: Game, client: Socket, roomId: string) {

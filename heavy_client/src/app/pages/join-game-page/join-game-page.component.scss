@@ -154,3 +154,19 @@
 
     margin-bottom: 10px;
 }
+
+.badge {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border: 2px solid var(--black);
+    font-family: var(--font-text);
+    font-size: 12px;
+    font-weight: 750;
+    color: var(--white);
+    background: var(--purple);
+
+    &.in-progress {
+        background: rgba(0, 180, 100, 0.8);
+    }
+}

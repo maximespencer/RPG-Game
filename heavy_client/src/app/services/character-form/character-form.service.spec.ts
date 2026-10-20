@@ -24,6 +24,7 @@ describe('CharacterFormService', () => {
 
     socketServiceSpy = jasmine.createSpyObj('CharacterFormSocketService', [
       'emitJoinGame',
+      'emitDropIn',
       'createGame',
       'emitAvatars'
     ]);
@@ -110,6 +111,14 @@ describe('CharacterFormService', () => {
       expect(sessionStorage.setItem).toHaveBeenCalledWith('playerName', 'alice');
     });
 
+
+    it('should emitDropIn instead of emitJoinGame for a game in progress', () => {
+      service.submitCharacter(character, true, 'room1', 'map1', true).subscribe((result) => {
+        expect(result).toBeNull();
+      });
+      expect(socketServiceSpy.emitDropIn).toHaveBeenCalledWith('room1', jasmine.any(Object));
+      expect(socketServiceSpy.emitJoinGame).not.toHaveBeenCalled();
+    });
 
     it('should emitJoinGame in join mode', () => {
       service.submitCharacter(character, true, 'room1', 'map1').subscribe((result) => {

@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
-import { JoinGameSocketService } from './join-game-socket.service';
+import { DropInOutcome, JoinGameSocketService } from './join-game-socket.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { GameType } from '@common/enums/game-type.enum';
+import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Game } from '@common/interfaces/game.interface';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 describe('JoinGameSocketService', () => {
   let service: JoinGameSocketService;
@@ -114,6 +115,32 @@ describe('JoinGameSocketService', () => {
     service.getGameType('r1').subscribe(() => {
       expect(getUnlockedSpy).toHaveBeenCalled();
       done();
+    });
+  });
+
+  describe('requestDropIn', () => {
+    it('should send a drop-in without a character and resolve with the first answer', () => {
+      const subjects: Record<string, Subject<unknown>> = {};
+      socketClientSpy.onObservable.and.callFake(((event: string) => (subjects[event] ??= new Subject<unknown>()).asObservable()) as never);
+      const outcomes: DropInOutcome[] = [];
+
+      service.requestDropIn('live').subscribe((outcome) => outcomes.push(outcome));
+      subjects[GameEvents.DropInNeedsCharacter].next({ roomId: 'live' });
+      subjects[WaitingRoomEvents.Error].next({ message: 'late' });
+
+      expect(socketClientSpy.send).toHaveBeenCalledWith(GameEvents.DropIn, { roomId: 'live' });
+      expect(outcomes).toEqual([{ type: 'needsCharacter' }]);
+    });
+
+    it('should report a refusal with its message', () => {
+      const subjects: Record<string, Subject<unknown>> = {};
+      socketClientSpy.onObservable.and.callFake(((event: string) => (subjects[event] ??= new Subject<unknown>()).asObservable()) as never);
+      const outcomes: DropInOutcome[] = [];
+
+      service.requestDropIn('live').subscribe((outcome) => outcomes.push(outcome));
+      subjects[WaitingRoomEvents.GameInaccessible].next('La partie est verrouillée.');
+
+      expect(outcomes).toEqual([{ type: 'refused', message: 'La partie est verrouillée.' }]);
     });
   });
 

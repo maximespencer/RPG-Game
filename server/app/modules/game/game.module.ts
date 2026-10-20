@@ -9,6 +9,7 @@ import { VirtualPlayerModule } from '@app/modules/virtual-player/virtual-player.
 import { UserStatisticsModule } from '@app/modules/user-statistics/user-statistics.module';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { CombatTimerService } from '@app/services/combat-timer/combat-timer.service';
+import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
 import { GameService } from '@app/services/game/game.service';
 import { Module, forwardRef } from '@nestjs/common';
 
@@ -23,7 +24,7 @@ import { Module, forwardRef } from '@nestjs/common';
         TimerModule,
         UserStatisticsModule,
     ],
-    providers: [GameGateway, GameService, CombatCoordinatorService, CombatTimerService],
+    providers: [GameGateway, GameService, CombatCoordinatorService, CombatTimerService, DropInDropOutService],
     exports: [GameService, GameGateway],
 })
 export class GameModule {}

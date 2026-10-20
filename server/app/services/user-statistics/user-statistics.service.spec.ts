@@ -160,11 +160,114 @@ describe('UserStatisticsService', () => {
         expect(recordCompletedGame).not.toHaveBeenCalled();
     });
 
+    describe('abortGame', () => {
+        const twoPlayerGame = () => {
+            const startedGame = game([player('player-1'), player('player-2')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.registerParticipant('room-1', 'user-2', 'player-2', 'socket-2');
+            service.startGame(startedGame);
+            return startedGame;
+        };
+
+        it('records a loss for those who left a game cut short and a win for the last player in it', async () => {
+            const startedGame = twoPlayerGame();
+            service.markParticipantAbandoned('room-1', 'user-2');
+
+            await service.abortGame(startedGame, ['player-1'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-2'], ['user-1']);
+            await expect(service.completeGame(startedGame, [], new Date())).rejects.toThrow(BadRequestException);
+        });
+
+        it('records only the leavers as losses when no human is left to win', async () => {
+            const startedGame = twoPlayerGame();
+            service.markParticipantAbandoned('room-1', 'user-1');
+            service.markParticipantAbandoned('room-1', 'user-2');
+
+            await service.abortGame(startedGame, [], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-2'], []);
+        });
+
+        it('records nothing when nobody left', async () => {
+            const startedGame = twoPlayerGame();
+
+            await service.abortGame(startedGame, [], new Date());
+
+            expect(recordCompletedGame).not.toHaveBeenCalled();
+            await expect(service.completeGame(startedGame, [], new Date())).rejects.toThrow(BadRequestException);
+        });
+
+        it('does not count a player who came back as having left', async () => {
+            const startedGame = twoPlayerGame();
+            service.markParticipantAbandoned('room-1', 'user-2');
+            service.joinStartedGame('room-1', 'user-2', 'player-2', 'socket-back');
+
+            await service.abortGame(startedGame, [], new Date());
+
+            expect(recordCompletedGame).not.toHaveBeenCalled();
+        });
+
+        it('clears tracking without throwing when saving fails', async () => {
+            jest.spyOn(Logger.prototype, 'error').mockImplementation();
+            recordCompletedGame.mockRejectedValueOnce(new Error('database unavailable'));
+            const startedGame = twoPlayerGame();
+            service.markParticipantAbandoned('room-1', 'user-2');
+
+            await expect(service.abortGame(startedGame, [], new Date())).resolves.toBeUndefined();
+            await expect(service.completeGame(startedGame, [], new Date())).rejects.toThrow(BadRequestException);
+        });
+    });
+
     it('delegates reads to the repository', async () => {
         const statistics = [{ mode: 'classic', gamesPlayed: 1, gamesWon: 1, averageGameLengthSeconds: 10 }];
         getStatistics.mockResolvedValue(statistics);
 
         await expect(service.getStatistics('user-1')).resolves.toBe(statistics);
         expect(getStatistics).toHaveBeenCalledWith('user-1');
+    });
+
+    describe('joinStartedGame', () => {
+        it('saves a player who dropped in after the start like any other player, and lets them win', async () => {
+            const startedGame = game([player('player-1')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.startGame(startedGame);
+
+            service.joinStartedGame('room-1', 'user-3', 'player-3', 'socket-3');
+            expect(service.hasParticipant('room-1', 'user-3')).toBe(true);
+            await service.completeGame(startedGame, ['player-3'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-3'], ['user-3']);
+        });
+
+        it('keeps a player who dropped in then out in games played, like a regular player who left', async () => {
+            const startedGame = game([player('player-1')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.startGame(startedGame);
+            service.joinStartedGame('room-1', 'user-3', 'player-3', 'socket-3');
+
+            service.markParticipantAbandoned('room-1', 'user-3');
+            await service.completeGame(startedGame, ['player-1'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-3'], ['user-1']);
+        });
+
+        it('no longer counts a player coming back after a drop-out as having abandoned', async () => {
+            const startedGame = game([player('player-1'), player('player-2')]);
+            service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+            service.registerParticipant('room-1', 'user-2', 'player-2', 'socket-2');
+            service.startGame(startedGame);
+            service.markParticipantAbandoned('room-1', 'user-2');
+
+            service.joinStartedGame('room-1', 'user-2', 'player-2', 'socket-back');
+            await service.completeGame(startedGame, ['player-2'], new Date());
+
+            expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-2'], ['user-2']);
+        });
+
+        it('ignores a game that has not started', () => {
+            service.joinStartedGame('room-1', 'user-3', 'player-3', 'socket-3');
+            expect(service.hasParticipant('room-1', 'user-3')).toBe(false);
+        });
     });
 });

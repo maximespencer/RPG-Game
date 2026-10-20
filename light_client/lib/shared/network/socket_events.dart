@@ -16,6 +16,8 @@ abstract final class SocketEvents {
   static const startGame = 'startGame';
   static const gameStarted = 'gameStarted';
   static const organizerLeft = 'organizerLeft';
+  static const setDropInDropOut = 'setDropInDropOut';
+  static const dropInDropOutUpdated = 'dropInDropOutUpdated';
   static const gameInaccessible = 'gameInaccessible';
   static const gameAccessible = 'gameAccessible';
   static const mapDeleted = 'mapDeleted';
@@ -32,6 +34,9 @@ abstract final class SocketEvents {
   static const abandonGame = 'abandonGame';
   static const gameTerminated = 'gameTerminated';
   static const gameInitialization = 'gameInitialization';
+  static const dropIn = 'dropIn';
+  static const dropInAccepted = 'dropInAccepted';
+  static const dropInNeedsCharacter = 'dropInNeedsCharacter';
   static const playersSorted = 'playersSorted';
   static const debugMode = 'debugMode';
   static const boardUpdated = 'BoardUpdated';

@@ -5,6 +5,7 @@ import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Player } from '@common/interfaces/player.interface';
+import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { Observable } from 'rxjs';
 
 
@@ -30,6 +31,11 @@ export class GameSocketService {
     return this.socketClientService.onObservable<{ winner: string; roomId: string }>(
       CombatEvents.GameOver
     );
+  }
+
+  // Sent when a player drops into a CTF game, with the team they were put in.
+  onTeamsUpdated(): Observable<TeamInfo[]> {
+    return this.socketClientService.onObservable<TeamInfo[]>(GameEvents.TeamsUpdated);
   }
 
   onPlayersUpdated(): Observable<Player[]> {

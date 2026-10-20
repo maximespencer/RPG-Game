@@ -65,7 +65,13 @@ export class CharacterFormService {
         if (id) this.sessionStorageService.deleteFromStorage(`savedCharacter_${id}`);
     }
 
-    submitCharacter(character: Character, isJoinMode: boolean, roomId: string | null, mapId: string | null): Observable<Game | null> {
+    submitCharacter(
+        character: Character,
+        isJoinMode: boolean,
+        roomId: string | null,
+        mapId: string | null,
+        isDropIn: boolean = false,
+    ): Observable<Game | null> {
         if (this.isCreatingGame) {
             return throwError(() => new Error(CharacterFormMessages.CreationInProgress));
         }
@@ -74,6 +80,10 @@ export class CharacterFormService {
 
         const player = this.createPlayer(character, !isJoinMode);
         this.gameCoordinator.initializeMyPlayer(player);
+        if (isJoinMode && isDropIn) {
+            this.characterFormSocket.emitDropIn(roomId, player);
+            return of(null);
+        }
         if (isJoinMode) {
             this.characterFormSocket.emitJoinGame(roomId, player);
             return of(null);

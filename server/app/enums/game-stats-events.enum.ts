@@ -10,5 +10,6 @@ export enum GameStatsEvents {
     CombatDone = 'statsCombatDone',
     GameWinner = 'statsGameWinnerDone',
     PlayerQuit = 'statsPlayerQuit',
+    PlayerJoined = 'statsPlayerJoined',
     FlagHolder = 'statsFlagHolder',
 }

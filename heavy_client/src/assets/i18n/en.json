@@ -121,7 +121,9 @@
         "title": "JOIN A GAME",
         "organizer": "Organizer",
         "players": "Players:",
-        "joinButton": "Join"
+        "joinButton": "Join",
+        "inProgress": "In progress",
+        "dropInDropOut": "Drop-in / Drop-out"
     },
 
     "gameMode": {
@@ -142,7 +144,11 @@
         "profileAggressive": "Aggressive",
         "profileDefensive": "Defensive",
         "mePrefix": "(Me)",
-        "kickPlayer": "Remove this player"
+        "kickPlayer": "Remove this player",
+        "dropInDropOut": "Drop-in / Drop-out",
+        "dropInDropOutHint": "Players can join a free seat or leave while the game is running. Cannot be changed once the game starts.",
+        "dropInDropOutOn": "Drop-in / Drop-out: enabled",
+        "dropInDropOutOff": "Drop-in / Drop-out: disabled"
     },
     "character": {
         "title": "CREATE A CHARACTER",

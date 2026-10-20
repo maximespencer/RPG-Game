@@ -127,7 +127,9 @@
         "title": "JOINDRE UNE PARTIE",
         "organizer": "Organisateur",
         "players": "Joueurs :",
-        "joinButton": "Joindre"
+        "joinButton": "Joindre",
+        "inProgress": "En cours",
+        "dropInDropOut": "Drop-in / Drop-out"
     },
 
     "gameMode": {
@@ -148,7 +150,11 @@
         "profileAggressive": "Agressif",
         "profileDefensive": "Défensif",
         "mePrefix": "(Moi)",
-        "kickPlayer": "Exclure ce joueur"
+        "kickPlayer": "Exclure ce joueur",
+        "dropInDropOut": "Drop-in / Drop-out",
+        "dropInDropOutHint": "Les joueurs peuvent prendre une place libre ou quitter pendant la partie. Non modifiable une fois la partie lancée.",
+        "dropInDropOutOn": "Drop-in / Drop-out : activé",
+        "dropInDropOutOff": "Drop-in / Drop-out : désactivé"
     },
 
     "character": {

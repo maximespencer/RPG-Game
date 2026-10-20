@@ -7,6 +7,7 @@ import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report
 import { GameStats } from '@common/interfaces/game-stats.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { PlayerStats } from '@common/interfaces/player-stats.interface';
+import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { Test, TestingModule } from '@nestjs/testing';
 import { StatsHandlerService } from './stats-handler.service';
@@ -440,6 +441,12 @@ describe('StatsHandlerService', () => {
       expect(addRetrievalCountSpy).toHaveBeenCalledWith(roomId);
       expect(mockStatsState.increaseRetrievalCount).toHaveBeenCalledWith(roomId);
     });
+
+    it('should mark the leaving player in the stats', () => {
+      mockStatsState.setPlayerLeft = jest.fn();
+      service.handlePlayerQuit('room', 'player1');
+      expect(mockStatsState.setPlayerLeft).toHaveBeenCalledWith('room', 'player1', true);
+    });
   });
 
   describe('handleFlagHolder', () => {
@@ -495,4 +502,22 @@ describe('StatsHandlerService', () => {
       expect(mockStatsState.findStatsWithRoomId).toHaveBeenCalledWith(roomId);
     });
   });
+
+  describe('handlePlayerJoined', () => {
+    it('should give a newcomer a stats line', () => {
+      mockStatsState.addPlayerStats = jest.fn();
+      const player = { playerId: 'new' } as Player;
+      service.handlePlayerJoined('room', player, false);
+      expect(mockStatsState.addPlayerStats).toHaveBeenCalledWith('room', player);
+    });
+
+    it('should stop counting a returning player as gone', () => {
+      mockStatsState.decreaseRetrievalCount = jest.fn();
+      mockStatsState.setPlayerLeft = jest.fn();
+      service.handlePlayerJoined('room', { playerId: 'back' } as Player, true);
+      expect(mockStatsState.decreaseRetrievalCount).toHaveBeenCalledWith('room');
+      expect(mockStatsState.setPlayerLeft).toHaveBeenCalledWith('room', 'back', false);
+    });
+  });
+
 });

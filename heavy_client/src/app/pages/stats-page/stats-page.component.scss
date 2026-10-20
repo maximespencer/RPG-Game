@@ -151,6 +151,12 @@
       padding: 0.75rem 0.5rem;
       text-align: center;
     }
+
+  // A player who left and was not back in the game when it ended.
+  .mat-mdc-row.left-game .mat-mdc-cell {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
     
   .mat-sort-header-arrow {
       color: #ffffff;

@@ -8,6 +8,7 @@ import '../../shared/config/server_config.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/auth_headers.dart';
 import '../../shared/network/socket_events.dart';
+import '../game/data/game_models.dart';
 import 'character_draft.dart';
 
 class GameSession {
@@ -26,6 +27,28 @@ class GameSession {
   final String playerName;
   final bool isOrganizer;
   final String? gameMode;
+}
+
+/// A seat in a started game (drop-in): someone coming back gets their very own
+/// player back, whatever character was sent.
+class DropInSeat {
+  const DropInSeat({
+    required this.game,
+    required this.playerId,
+    required this.isTurnStarting,
+  });
+
+  final GameStateSnapshot game;
+  final String playerId;
+  final bool isTurnStarting;
+}
+
+/// What the server answered to a drop-in: a seat, or that a character has to
+/// be made first ([seat] null).
+class DropInOutcome {
+  const DropInOutcome(this.seat);
+
+  final DropInSeat? seat;
 }
 
 /// The server refused a create or join; [message] can be shown as is.
@@ -138,8 +161,9 @@ class CharacterGameService {
           'roomId': roomId,
           'player': player,
         }),
-        settledBy: SocketEvents.playersUpdated,
-        result: (data) => _nameOf(data, playerId),
+        settledBy: {
+          SocketEvents.playersUpdated: (data) => _nameOf(data, playerId),
+        },
         failedBy: const [SocketEvents.error, SocketEvents.gameInaccessible],
       );
       return GameSession(
@@ -196,26 +220,67 @@ class CharacterGameService {
       'selectedMap': selectedMap,
       'player': player,
     }),
-    settledBy: SocketEvents.newGameCreated,
-    result: (data) => data is Map ? data.cast<String, dynamic>() : null,
+    settledBy: {
+      SocketEvents.newGameCreated: (data) =>
+          data is Map ? data.cast<String, dynamic>() : null,
+    },
     failedBy: const [SocketEvents.error],
   );
 
+  /// Asks for a seat in the started game [roomId]. Without [draft], someone
+  /// coming back is seated as they were and anyone else is told to make a
+  /// character first; with it, a newcomer is seated as that character.
+  Future<DropInOutcome> dropIn(String roomId, {CharacterDraft? draft}) async {
+    await _appSocket.connect();
+    final player = draft == null
+        ? null
+        : _playerJson(draft, _newPlayerId(), isOrganizer: false);
+    return _exchange<DropInOutcome>(
+      send: () => _appSocket.emit(SocketEvents.dropIn, {
+        'roomId': roomId,
+        'player': player,
+      }),
+      settledBy: {
+        SocketEvents.dropInAccepted: (data) {
+          if (data is! Map || data['player'] is! Map) {
+            throw const FormatException('dropInAccepted invalide');
+          }
+          return DropInOutcome(
+            DropInSeat(
+              game: GameStateSnapshot.fromJson(data['game']),
+              playerId: '${(data['player'] as Map)['playerId']}',
+              isTurnStarting: data['isTurnStarting'] == true,
+            ),
+          );
+        },
+        SocketEvents.dropInNeedsCharacter: (_) => const DropInOutcome(null),
+      },
+      failedBy: const [SocketEvents.error, SocketEvents.gameInaccessible],
+    );
+  }
+
   /// Sends a request and waits for the server's answer: the first
-  /// [settledBy] event that [result] maps to a value (null = not ours yet,
-  /// keep waiting), or the first [failedBy] event, which fails with the
-  /// server's message.
+  /// [settledBy] event its function maps to a value (null = not ours yet,
+  /// keep waiting; a throw fails the request), or the first [failedBy] event,
+  /// which fails with the server's message.
   Future<T> _exchange<T>({
     required void Function() send,
-    required String settledBy,
-    required T? Function(dynamic data) result,
+    required Map<String, T? Function(dynamic data)> settledBy,
     required List<String> failedBy,
   }) async {
     final completer = Completer<T>();
-    void onSettled(dynamic data) {
-      final value = result(data);
-      if (value != null && !completer.isCompleted) completer.complete(value);
-    }
+    final onSettled = {
+      for (final MapEntry(key: event, value: result) in settledBy.entries)
+        event: (dynamic data) {
+          if (completer.isCompleted) return;
+          try {
+            final value = result(data);
+            if (value != null) completer.complete(value);
+          } catch (error, stackTrace) {
+            completer.completeError(error, stackTrace);
+          }
+        },
+    };
 
     final onFailed = {
       for (final event in failedBy)
@@ -230,7 +295,7 @@ class CharacterGameService {
         },
     };
 
-    _appSocket.on(settledBy, onSettled);
+    onSettled.forEach(_appSocket.on);
     onFailed.forEach(_appSocket.on);
     send();
     try {
@@ -238,7 +303,7 @@ class CharacterGameService {
     } on TimeoutException {
       throw const GameRequestException(GameRequestErrorCode.timeout);
     } finally {
-      _appSocket.off(settledBy, onSettled);
+      onSettled.forEach(_appSocket.off);
       onFailed.forEach(_appSocket.off);
     }
   }
