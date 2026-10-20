@@ -13,6 +13,10 @@ describe('UserStatisticsController', () => {
 
     beforeEach(async () => {
         jest.clearAllMocks();
+        verifyAccessToken.mockImplementation(async (accessToken: string | null) => {
+            if (!accessToken) throw new UnauthorizedException('Jeton de session manquant');
+            return 'verified-user';
+        });
 
         const module: TestingModule = await Test.createTestingModule({
             controllers: [UserStatisticsController],
@@ -59,10 +63,7 @@ describe('UserStatisticsController', () => {
     it('rejects an invalid access token', async () => {
         verifyAccessToken.mockRejectedValue(new UnauthorizedException('Jeton de session invalide'));
 
-        await request(app.getHttpServer())
-            .get('/api/user-statistics')
-            .set('Authorization', 'Bearer invalid-token')
-            .expect(HttpStatus.UNAUTHORIZED);
+        await request(app.getHttpServer()).get('/api/user-statistics').set('Authorization', 'Bearer invalid-token').expect(HttpStatus.UNAUTHORIZED);
 
         expect(getStatistics).not.toHaveBeenCalled();
     });

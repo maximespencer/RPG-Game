@@ -1,8 +1,8 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application_1/features/creation/data/visible_map.dart';
+import 'package:flutter_application_1/features/creation/data/visible_maps_service.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:flutter_application_1/features/creation/data/visible_maps_service.dart';
 
 void main() {
   test('accepts numeric and string board sizes from the server', () {
@@ -25,9 +25,11 @@ void main() {
       'mode': 'Classique',
       'state': 'shared',
       'ownerId': 'u1',
+      'ownerUsername': 'Elias',
     });
     expect(map.state, 'shared');
     expect(map.ownerId, 'u1');
+    expect(map.ownerUsername, 'Elias');
   });
 
   test('treats a map without a state as public', () {
@@ -39,6 +41,7 @@ void main() {
     });
     expect(map.state, 'public');
     expect(map.ownerId, isNull);
+    expect(map.ownerUsername, isNull);
   });
 
   test('loads playable maps with the session token', () async {
@@ -54,8 +57,9 @@ void main() {
       }),
     );
     addTearDown(service.dispose);
+
     final maps = await service.fetchPlayableMaps();
-    // The server already filtered: keep everything it sends, private included.
+
     expect(maps.single.name, 'Station');
     expect(maps.single.state, 'private');
   });
@@ -88,7 +92,7 @@ void main() {
       service.fetchPlayableMaps(),
       throwsA(
         isA<VisibleMapsException>().having(
-          (e) => e.sessionExpired,
+          (error) => error.sessionExpired,
           'sessionExpired',
           true,
         ),
@@ -106,7 +110,7 @@ void main() {
       service.fetchPlayableMaps(),
       throwsA(
         isA<VisibleMapsException>().having(
-          (e) => e.sessionExpired,
+          (error) => error.sessionExpired,
           'sessionExpired',
           false,
         ),

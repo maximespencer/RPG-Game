@@ -217,6 +217,15 @@ class _MapCard extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          Text(
+                            AppLocalizations.of(context)
+                                .mapOwnedBy(map.ownerUsername ?? '—'),
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ),

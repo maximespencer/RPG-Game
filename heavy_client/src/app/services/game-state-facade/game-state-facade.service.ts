@@ -255,6 +255,21 @@ export class GameStateFacadeService {
     this.turnState.decreaseActionsRemaining();
   }
 
+  setActionsRemaining(actions: number): void {
+    this.turnState.setActionsRemaining(actions);
+  }
+
+  setMovementRemaining(baseMoves: number, bonusMoves: number): void {
+    this.turnState.setMovementRemaining(baseMoves, bonusMoves);
+  }
+
+  updateAfterServerMove(newBoard: GameBoard, newPosition: Vec2): void {
+    const currentPlayer = this.playerState.currentPlayer;
+    this.playerState.updatePlayerPosition(currentPlayer.playerId, newPosition);
+    this.boardState.updateBoard(newBoard);
+    if (!this.turnState.isMyTurn) this.updatesGame(newBoard, newPosition);
+  }
+
   /**
    * Calls increase action
    */

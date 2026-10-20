@@ -29,7 +29,7 @@ export class AdminService {
     );
   }
 
-  // 3.6.1.15–19: the server names, owns and privatizes the copy; a taken « _copie » name is a 409.
+  // 3.6.1.12–17: the server names (« _copie », « _copie2 »…), owns and privatizes the copy.
   duplicateMap(id: string): Observable<Map> {
     return this.http.post<Map>(`${environment.serverUrl}${MAP_ROUTES.duplicate(id)}`, null).pipe(
       catchError((error: HttpErrorResponse) =>
@@ -47,7 +47,6 @@ export class AdminService {
   private static toMessage(error: HttpErrorResponse, notFoundMessage: MapErrorResponses): MapErrorResponses {
     if (error.status === HttpStatusCode.Forbidden) return MapErrorResponses.Forbidden;
     if (error.status === HttpStatusCode.NotFound) return notFoundMessage;
-    if (error.status === HttpStatusCode.Conflict) return MapErrorResponses.CopyAlreadyExists;
     return MapErrorResponses.ServerProblem;
   }
 }

@@ -101,6 +101,7 @@ export class WaitPageComponent implements OnInit {
     }
 
     protected startGame(): void {
+        if (!this.isCurrentOrganizer || !this.roomId || this.players.length < 2) return;
         this.waitingRoomService.emitStartGame(this.roomId);
     }
 
@@ -153,6 +154,9 @@ export class WaitPageComponent implements OnInit {
 
     private handleGameInit(game: Game): void {
         this.gameCoordinator.initGame(game);
+        // The server emits NextTurnCountdown immediately after gameInitialization.
+        // Listen before routing so the first player is known when StartTurn arrives.
+        this.gameCoordinator.initEventListeners();
         this.router.navigate(['/game', game.roomId, game.mapId]);
     }
 

@@ -43,7 +43,6 @@
         "mapStateError": "An error occurred while changing the map's state.",
         "mapDuplicated": "The map has been duplicated.",
         "mapDuplicateError": "An error occurred while duplicating the map.",
-        "mapCopyAlreadyExists": "A copy of this map already exists. Rename or delete it before duplicating again.",
         "mapForbidden": "You do not have permission to perform this action on this map.",
         "mapFetchError": "Could not retrieve maps from the server.",
         "mapCreateSuccess": "The map was created successfully.",

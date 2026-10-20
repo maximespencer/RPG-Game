@@ -4,9 +4,16 @@ import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-dro
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
+import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
+import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { GameType } from '@common/enums/game-type.enum';
+import { AttributeEnum } from '@common/enums/attribute.enum';
+import { ObjectType } from '@common/enums/object-type.enum';
+import { ATTRIBUTES_BONUS_VALUE, ATTRIBUTES_DEFAULT_VALUE } from '@common/constants/game.consts';
+import { SPACESHIP_BONUS_MOVES } from '@common/constants/tile-cost-consts';
+import { MovementEvents } from '@common/enums/socket-events/movement-events.enum';
 import { LogType } from '@common/enums/journal-log-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
@@ -37,7 +44,10 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(EventEmitter2) private readonly eventEmitter: EventEmitter2;
     @Inject(CombatCoordinatorService) private readonly combatCoordinator: CombatCoordinatorService;
     @Inject(DropInDropOutService) private readonly dropInDropOutService: DropInDropOutService;
+    @Inject(TimerService) private readonly timerService: TimerService;
+    @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
     @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
+    private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
     async handleStartGame(@MessageBody() roomId: string, @ConnectedSocket() client: Socket) {
@@ -71,9 +81,12 @@ export class GameGateway implements OnGatewayDisconnect {
     }
 
     @SubscribeMessage(TurnEvents.EndTurn)
-    handleEndTurn(@MessageBody() roomId: string) {
+    handleEndTurn(@MessageBody() roomId: string, @ConnectedSocket() client?: Socket) {
         const game = this.roomsService.findGameByRoomId(roomId);
-        if (!game) return;
+        if (!game || this.roomsChangingTurn.has(roomId)) return;
+        // A delayed TimerEnd response from the previous client must never end
+        // the player who has since received the turn.
+        if (client && game.currPlayer?.socketId !== client.id) return;
         const sanctuaryStates = this.gameService.checkSanctuaryStates(game, game.currPlayer);
 
         this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, sanctuaryStates);
@@ -85,8 +98,10 @@ export class GameGateway implements OnGatewayDisconnect {
     }
 
     @OnEvent(TurnEvents.EndTurn)
-    handleEndTurnEvent(data: { roomId: string }) {
-        this.startPlayerTurn(data.roomId);
+    handleEndTurnEvent(data: { roomId: string; playerId?: string }) {
+        const game = this.roomsService.findGameByRoomId(data.roomId);
+        if (data.playerId && game?.currPlayer?.playerId !== data.playerId) return;
+        this.handleEndTurn(data.roomId);
     }
 
     @SubscribeMessage(GameEvents.AbandonGame)
@@ -96,8 +111,9 @@ export class GameGateway implements OnGatewayDisconnect {
         const game = this.roomsService.findGameByRoomId(roomId);
         if (!game) return;
         // isActive: a player who already left (abandon, then disconnect) must not leave twice.
-        const player = game.players.find(playerItem => playerItem.isActive && playerItem.socketId === socketId);
+        const player = game.players.find((playerItem) => playerItem.isActive && playerItem.socketId === socketId);
         if (!player) return;
+        const wasCurrentPlayer = game.currPlayer?.playerId === player.playerId;
 
         if (client.data?.userId) {
             this.userStatisticsService.markParticipantAbandoned(roomId, client.data.userId);
@@ -111,23 +127,17 @@ export class GameGateway implements OnGatewayDisconnect {
 
             if (abandoningId === from) {
                 const receiver = this.roomsService.findPlayer(game, to);
-                if (receiver) this.server.to(receiver.socketId).emit(
-                    ActionEvents.RefuseFlagTransfer,
-                    `${from} a abandonné la partie. Demande annulée`,
-                );
-            }
-
-            else if (abandoningId === to) {
+                if (receiver)
+                    this.server.to(receiver.socketId).emit(ActionEvents.RefuseFlagTransfer, `${from} a abandonné la partie. Demande annulée`);
+            } else if (abandoningId === to) {
                 const requester = this.roomsService.findPlayer(game, from);
-                if (requester) this.server.to(requester.socketId).emit(
-                    ActionEvents.RefuseFlagTransfer,
-                    `${to} a abandonné la partie. Demande annulée`,
-                );
+                if (requester)
+                    this.server.to(requester.socketId).emit(ActionEvents.RefuseFlagTransfer, `${to} a abandonné la partie. Demande annulée`);
             }
 
             this.flagTransferService.clearRequest(roomId);
             player.isFrozen = false;
-            game.players.forEach(gamePlayer => gamePlayer.isFrozen = false);
+            game.players.forEach((gamePlayer) => (gamePlayer.isFrozen = false));
         }
 
         if (game.gameMode === GameType.Ctf) {
@@ -140,7 +150,7 @@ export class GameGateway implements OnGatewayDisconnect {
         this.dropInDropOutService.dropOut(game, player, client.data?.userId);
         this.handleCombatAbandoned(player, roomId, game);
         // Otherwise the socket keeps hearing this game's events from wherever it goes next.
-        client.leave(roomId);
+        this.socketManager.leaveRoom(client, roomId);
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
         this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, game.sanctuaryStates);
@@ -148,7 +158,7 @@ export class GameGateway implements OnGatewayDisconnect {
         this.server.to(roomId).emit(ChatEvents.SendLog, {
             mentionedPlayers: [player.character.characterName],
             type: LogType.PlayerAbandon,
-            globalType: LogType.GameLog
+            globalType: LogType.GameLog,
         });
 
         this.server.to(client.id).emit(GameEvents.AbandonGame, 'Tu as abandonné la partie.');
@@ -159,7 +169,7 @@ export class GameGateway implements OnGatewayDisconnect {
         this.broadcastJoinableGames();
         this.server.to(roomId).emit(WaitingRoomEvents.GameAccessible);
         // The leaver's turn is over; anyone else's turn just goes on.
-        if (game.currPlayer?.playerId === player.playerId) this.startPlayerTurn(roomId);
+        if (wasCurrentPlayer) this.startPlayerTurn(roomId);
     }
 
     // Closing the app or losing the connection mid-game counts as leaving it: a drop-out when the
@@ -172,7 +182,7 @@ export class GameGateway implements OnGatewayDisconnect {
     // Sent without a player first: someone coming back is seated as they were, anyone else is asked
     // for a character (DropInNeedsCharacter) and sends it with a second DropIn.
     @SubscribeMessage(GameEvents.DropIn)
-    handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string, player?: Player | null }) {
+    handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
         const userId: string | undefined = client.data?.userId;
         if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
@@ -198,29 +208,41 @@ export class GameGateway implements OnGatewayDisconnect {
 
         this.broadcastJoinableGames();
         if (!this.roomsService.canDropIn(game)) {
-            const playingSockets = game.players.filter(gamePlayer => gamePlayer.isActive).map(gamePlayer => gamePlayer.socketId);
+            const playingSockets = game.players.filter((gamePlayer) => gamePlayer.isActive).map((gamePlayer) => gamePlayer.socketId);
             this.server.to(game.roomId).except(playingSockets).emit(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
         }
     }
 
+    private terminateGame(roomId: string, message: string) {
+        // Notify before removing sockets from the Socket.IO room. Deleting the
+        // game data alone does not stop its interval or room broadcasts.
+        this.server.to(roomId).emit(GameEvents.GameTerminated, message);
+        this.timerService.stopTimer(roomId);
+        this.roomsChangingTurn.delete(roomId);
+        this.socketManager.removeAllClients(roomId);
+        this.userStatisticsService.cancelGame(roomId);
+        this.roomsService.deleteGame(roomId);
+    }
+
     @SubscribeMessage(GameEvents.DebugMode)
-    async handleDebugMode(@MessageBody() data: { roomId: string, newState: boolean }, @ConnectedSocket() client: Socket) {
+    async handleDebugMode(@MessageBody() data: { roomId: string; newState: boolean }, @ConnectedSocket() client: Socket) {
         const game = this.roomsService.findGameByRoomId(data.roomId);
         if (!game) return;
+        const requester = game.players.find((player) => player.socketId === client.id);
+        if (!requester?.isOrganizer) return;
         game.isDebug = data.newState;
         client.broadcast.to(data.roomId).emit(GameEvents.DebugMode, { newState: data.newState });
         if (game.isDebug) {
             this.server.to(data.roomId).emit(ChatEvents.SendLog, {
                 mentionedPlayers: [],
                 type: LogType.DebugEnabled,
-                globalType: LogType.DebugLog
+                globalType: LogType.DebugLog,
             });
-        }
-        else {
+        } else {
             this.server.to(data.roomId).emit(ChatEvents.SendLog, {
                 mentionedPlayers: [],
                 type: LogType.DebugDisabled,
-                globalType: LogType.DebugLog
+                globalType: LogType.DebugLog,
             });
         }
     }
@@ -230,14 +252,11 @@ export class GameGateway implements OnGatewayDisconnect {
      * nobody to play against (told why the game stops). A last human still playing bots goes on.
      */
     private endGameIfNotEnoughPlayers(game: Game): boolean {
-        const activePlayers = game.players.filter(gamePlayer => gamePlayer.isActive);
-        const hasHuman = activePlayers.some(gamePlayer => !gamePlayer.isVirtual);
+        const activePlayers = game.players.filter((gamePlayer) => gamePlayer.isActive);
+        const hasHuman = activePlayers.some((gamePlayer) => !gamePlayer.isVirtual);
         if (hasHuman && activePlayers.length > 1) return false;
 
-        const message = hasHuman ? Messages.LastPlayerRemaining : Messages.AbandonGame;
-        this.server.to(game.roomId).emit(GameEvents.GameTerminated, message);
-        this.userStatisticsService.cancelGame(game.roomId);
-        this.roomsService.deleteGame(game.roomId);
+        this.terminateGame(game.roomId, hasHuman ? Messages.LastPlayerRemaining : Messages.AbandonGame);
         this.broadcastJoinableGames();
         return true;
     }
@@ -274,7 +293,7 @@ export class GameGateway implements OnGatewayDisconnect {
             winner: combat.winner,
             board: end.updatedBoard,
             players: end.updatedPlayers,
-            roomId
+            roomId,
         });
 
         this.combatCoordinator.deleteCombatBoard(combat);
@@ -285,25 +304,51 @@ export class GameGateway implements OnGatewayDisconnect {
     }
 
     private startPlayerTurn(roomId: string) {
+        // Ending a turn can be requested concurrently by the timer, the active
+        // client and a virtual player. Only the first request may advance the
+        // current player and replace the room timer.
+        if (this.roomsChangingTurn.has(roomId)) return;
+        this.roomsChangingTurn.add(roomId);
         const nextPlayer = this.turnService.nextTurn(roomId);
-        if (!nextPlayer) return;
+        if (!nextPlayer) {
+            this.roomsChangingTurn.delete(roomId);
+            return;
+        }
 
         this.server.to(roomId).emit(TurnEvents.NextTurnCountdown, { nextPlayer });
 
         this.turnService.startPlayerTurn(
             roomId,
             () => this.startTurn(roomId),
-            () => this.timeoutTurn(roomId)
+            () => this.timeoutTurn(roomId, nextPlayer.playerId),
         );
     }
 
     private startTurn(roomId: string) {
         const game = this.roomsService.findGameByRoomId(roomId);
-        if (!game) return;
+        if (!game) {
+            this.roomsChangingTurn.delete(roomId);
+            return;
+        }
 
+        this.roomsChangingTurn.delete(roomId);
+
+        game.movesRemaining = game.currPlayer.character.bonusPlus2 === AttributeEnum.Speed ? ATTRIBUTES_BONUS_VALUE : ATTRIBUTES_DEFAULT_VALUE;
+        const currentTile = game.board?.tiles?.find(
+            (tile) => tile.position.x === game.currPlayer.position?.x && tile.position.y === game.currPlayer.position?.y,
+        );
+        game.bonusMovesRemaining = currentTile?.items.some((item) => item.type === ObjectType.Shuttle) ? SPACESHIP_BONUS_MOVES : 0;
+        game.actionsRemaining = 1;
         this.server.to(roomId).emit(TurnEvents.StartTurn);
+        this.server.to(roomId).emit(MovementEvents.MovementState, {
+            roomId,
+            playerId: game.currPlayer.playerId,
+            movesRemaining: game.movesRemaining + game.bonusMovesRemaining,
+            baseMovesRemaining: game.movesRemaining,
+            bonusMovesRemaining: game.bonusMovesRemaining,
+            board: game.board,
+        });
         this.eventEmitter.emit(GameStatsEvents.NewTurn, roomId);
-
 
         if (game.currPlayer?.isVirtual) {
             this.eventEmitter.emit(TurnEvents.VirtualPlayerTurnStarted, { roomId, game, virtualPlayer: game.currPlayer as VirtualPlayer });
@@ -312,16 +357,18 @@ export class GameGateway implements OnGatewayDisconnect {
         this.server.to(roomId).emit(ChatEvents.SendLog, {
             mentionedPlayers: [game.currPlayer.character.characterName],
             type: LogType.TurnStart,
-            globalType: LogType.GameLog
+            globalType: LogType.GameLog,
         });
     }
 
-    private timeoutTurn(roomId: string) {
+    private timeoutTurn(roomId: string, playerId?: string) {
         this.server.to(roomId).emit(TurnEvents.TimerEnd);
         const game = this.roomsService.findGameByRoomId(roomId);
-        if (game?.currPlayer?.isVirtual) {
-            this.handleEndTurn(roomId);
-        }
+        if (playerId && game?.currPlayer?.playerId !== playerId) return;
+        // The server owns the turn lifecycle. Relying on the active client to
+        // echo EndTurn can freeze the whole room if a modal interaction is
+        // open, the event is missed, or that client disconnects at 0 seconds.
+        this.handleEndTurn(roomId);
     }
 
     private dropFlag(player: Player, roomId: string, game: Game) {
@@ -329,13 +376,13 @@ export class GameGateway implements OnGatewayDisconnect {
         if (!tile) return;
         this.server.to(roomId).emit(GameEvents.FlagDropped, {
             position: tile.position,
-            message: `${player.character.characterName} has dropped the flag!`
+            message: `${player.character.characterName} has dropped the flag!`,
         });
 
         this.server.to(roomId).emit(ChatEvents.SendLog, {
             mentionedPlayers: [player.character.characterName],
             type: LogType.FlagDropped,
-            globalType: LogType.GameLog
+            globalType: LogType.GameLog,
         });
     }
 
@@ -348,12 +395,8 @@ export class GameGateway implements OnGatewayDisconnect {
 
         const requester = this.roomsService.findPlayer(game, from);
         if (requester) {
-            this.server.to(requester.socketId).emit(
-                ActionEvents.RefuseFlagTransfer,
-                `${to} n'a pas répondu à temps. Demande annulée.`
-            );
+            this.server.to(requester.socketId).emit(ActionEvents.RefuseFlagTransfer, `${to} n'a pas répondu à temps. Demande annulée.`);
         }
-
 
         this.flagTransferService.clearRequest(roomId);
     }

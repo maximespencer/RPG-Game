@@ -100,6 +100,26 @@ void main() {
     expect(find.text('Privé-partagé'), findsOneWidget);
   });
 
+  testWidgets('shows who created each map, or « — » when unknown', (
+    tester,
+  ) async {
+    final service = VisibleMapsService(
+      accessToken: () => 'tok',
+      client: MockClient(
+        (_) async => http.Response(
+          '[{"_id":"1","name":"Station","size":10,"mode":"Classique","ownerUsername":"Elias"},'
+          '{"_id":"2","name":"Base","size":10,"mode":"Classique","ownerUsername":null}]',
+          200,
+        ),
+      ),
+    );
+
+    await pumpPage(tester, service, FakeAppSocket()..connected = true);
+
+    expect(find.text('Par Elias'), findsOneWidget);
+    expect(find.text('Par —'), findsOneWidget);
+  });
+
   testWidgets('tells the user when the session expired', (tester) async {
     final service = VisibleMapsService(
       accessToken: () => null,

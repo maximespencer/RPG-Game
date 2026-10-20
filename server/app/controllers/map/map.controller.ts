@@ -8,7 +8,6 @@ import { Map } from '@app/model/schema/map.schema';
 import { MapService } from '@app/services/map/map.service';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
 import {
-    ApiConflictResponse,
     ApiCreatedResponse,
     ApiForbiddenResponse,
     ApiNotFoundResponse,
@@ -73,9 +72,8 @@ export class MapController {
         return this.mapService.setMapState(id, dto.state, userId);
     }
 
-    @ApiCreatedResponse({ type: Map, description: 'Private copy « <name>_copie » owned by the caller (3.6.1.15–19)' })
+    @ApiCreatedResponse({ type: Map, description: 'Private copy « <name>_copie[N] » owned by the caller (3.6.1.12–17)' })
     @ApiForbiddenResponse({ description: 'Only public maps may be duplicated' })
-    @ApiConflictResponse({ description: 'A map named « <name>_copie » already exists' })
     @Post('/:id/duplicate')
     @HttpCode(HttpStatus.CREATED)
     async duplicateMap(@Param('id') id: string, @UserId() userId: string): Promise<MapDto> {

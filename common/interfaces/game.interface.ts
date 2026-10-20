@@ -25,4 +25,7 @@ export interface Game {
     hasStarted?: boolean;
     // Starting points no active player owns: a drop-in takes one, a drop-out gives its own back.
     freeStartingPoints?: Vec2[];
+    movesRemaining?: number;
+    bonusMovesRemaining?: number;
+    actionsRemaining?: number;
 }

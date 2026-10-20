@@ -16,8 +16,37 @@ export class MovementSocketService {
     this.socketClientService.send(MovementEvents.PlayerMoved, { roomId, newPosition, moveType });
   }
 
+  sendMoveIntent(roomId: string, direction: Vec2) {
+    this.socketClientService.send(MovementEvents.MoveIntent, { roomId, direction });
+  }
+
+  requestMovementState(roomId: string) {
+    this.socketClientService.send(MovementEvents.GetMovementState, roomId);
+  }
+
+  onMovementState() {
+    return this.socketClientService.onObservable<{
+      roomId?: string;
+      playerId: string;
+      movesRemaining: number;
+      baseMovesRemaining?: number;
+      bonusMovesRemaining?: number;
+      accessiblePositions?: Vec2[];
+      board?: GameBoard;
+    }>(MovementEvents.MovementState);
+  }
+
+  onMovementRejected() {
+    return this.socketClientService.onObservable<{ message: string }>(MovementEvents.MovementRejected);
+  }
+
   onMovePlayer() {
-    return this.socketClientService.onObservable<{ board: GameBoard, newPosition: Vec2, moveType: MoveType }>(MovementEvents.CurrPlayerMoved);
+    return this.socketClientService.onObservable<{
+      roomId?: string;
+      board: GameBoard;
+      newPosition: Vec2;
+      moveType: MoveType;
+    }>(MovementEvents.CurrPlayerMoved);
   }
 
   onTakeFlag() {

@@ -15,7 +15,7 @@ import 'shake_detector.dart';
 enum _ChatChannel { general, party }
 
 const _tabSize = 56.0;
-const _panelWidth = 340.0;
+const _panelWidth = 380.0;
 const _totalDrawerWidth = _tabSize + _panelWidth;
 
 /// Global slide-out chat drawer, mirroring heavy_client's `ChatShellComponent`.
@@ -103,7 +103,7 @@ class _ChatShellState extends State<ChatShell> {
     final visibleHeight =
         media.size.height - keyboardHeight - media.padding.top - 16;
     final panelHeight = math.min(
-      (media.size.height * 0.65).clamp(280.0, 520.0),
+      (media.size.height * 0.65).clamp(280.0, 620.0),
       math.max(160.0, visibleHeight),
     );
     const closedFraction = _panelWidth / _totalDrawerWidth;

@@ -158,9 +158,15 @@ export class CombatCoordinatorService {
         const winner = combat.winner;
 
         if (winner && winner.playerId === curr.playerId) {
-            this.eventEmitter.emit(CombatEvents.VirtualPlayerCombatEnded, { roomId: combat.roomId });
+            this.eventEmitter.emit(CombatEvents.VirtualPlayerCombatEnded, {
+                roomId: combat.roomId,
+                playerId: curr.playerId,
+            });
         } else {
-            this.eventEmitter.emit(TurnEvents.VirtualPlayerTurnEnded, { roomId: combat.roomId });
+            this.eventEmitter.emit(TurnEvents.VirtualPlayerTurnEnded, {
+                roomId: combat.roomId,
+                playerId: curr.playerId,
+            });
         }
     }
 

@@ -114,6 +114,20 @@ describe('VisibleMapsComponent', () => {
         expect(fixture.nativeElement.querySelector('app-map-state-badge').textContent).toContain('mapState.private');
     });
 
+    it('should show who created each map, or « — » when unknown', () => {
+        mockGameListService.fetchPlayableMaps.and.returnValue(
+            of([
+                { ...mockMaps[0], _id: 'a', ownerUsername: 'Elias' },
+                { ...mockMaps[0], _id: 'b', ownerUsername: null },
+            ]),
+        );
+
+        fixture.detectChanges();
+
+        const owners = [...fixture.nativeElement.querySelectorAll('.owner')].map((el: HTMLElement) => el.textContent?.trim());
+        expect(owners).toEqual(['map.ownedBy Elias', 'map.ownedBy —']);
+    });
+
     it('should not disconnect the shared socket when leaving the view', () => {
         mockGameListService.fetchPlayableMaps.and.returnValue(of([]));
         fixture.detectChanges();

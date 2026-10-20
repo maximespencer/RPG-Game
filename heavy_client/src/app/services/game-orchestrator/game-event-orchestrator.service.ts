@@ -7,8 +7,8 @@ import { MovementSocketService } from '@app/services/movement-sockets/movement-s
 import { PlayerMovesService } from '@app/services/player-moves/player-moves.service';
 import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.service';
 import { getTeamOfPlayer } from '@app/utils/team.utils';
-import { MoveType } from '@common/enums/move-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
+import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
 import { Vec2 } from '@common/interfaces/vec2';
@@ -101,10 +101,9 @@ export class GameEventOrchestratorService {
   }
 
   sanctuaryAction(mode: string): void {
-    const sanctuaryStates = this.actionService.sanctuaryId;
-    const roomId = this.gameFacade.roomId;
-    const sanctuaryType = this.actionService.sanctuaryType;
-    this.actionSocket.sendSanctuaryAction(roomId, sanctuaryType, sanctuaryStates, mode);
+    const position = this.actionService.sanctuaryPosition;
+    if (!position) return;
+    this.actionSocket.sendInteraction(this.gameFacade.roomId, position, mode as SanctuaryMode);
   }
   // ==== SOCKET EVENT LISTENERS ==== //
 
@@ -119,6 +118,10 @@ export class GameEventOrchestratorService {
     this.subscriptions.add(
       this.turnSocket.onStartTurn().subscribe(() => {
         this.gameFacade.startTurn();
+        if (this.gameFacade.isMyTurn) {
+          this.requestInteractionState();
+          this.movementSocket.requestMovementState(this.gameFacade.roomId);
+        }
         this.turnStartedSubject.next();
       })
     );
@@ -190,30 +193,76 @@ export class GameEventOrchestratorService {
   }
 
   private setupMovementListeners(): void {
-    const handleMove = (payload: { board: GameBoard; newPosition: Vec2; moveType: MoveType }) => {
-      this.gameFacade.updateAfterMove(
-        payload.board,
-        payload.newPosition,
-        payload.moveType,
-        (currMoves, position, tiles) =>
-          this.playerMovesService.getMoveCountAfterMove(
-            currMoves,
-            position,
-            tiles,
-            payload.moveType
-          )
-      );
+    const handleMove = (payload: { roomId?: string; board: GameBoard; newPosition: Vec2 }) => {
+      if (payload.roomId && payload.roomId !== this.gameFacade.roomId) return;
+      this.gameFacade.updateAfterServerMove(payload.board, payload.newPosition);
 
       this.playerMovedSubject.next();
+      if (this.gameFacade.isMyTurn) {
+        this.requestInteractionState();
+        this.movementSocket.requestMovementState(this.gameFacade.roomId);
+      }
     };
 
     this.subscriptions.add(this.movementSocket.onMovePlayer().subscribe(handleMove));
     this.subscriptions.add(this.actionSocket.onSpaceShipBoarded().subscribe(handleMove));
     this.subscriptions.add(this.actionSocket.onSpaceShipUnBoarded().subscribe(handleMove));
+    this.subscriptions.add(
+      this.movementSocket.onMovementState().subscribe(state => {
+        if (state.roomId && state.roomId !== this.gameFacade.roomId) return;
+        if (state.playerId !== this.gameFacade.myPlayer.playerId) return;
+        if (state.board) this.gameFacade.updateBoard(state.board);
+        this.gameFacade.setMovementRemaining(
+          state.baseMovesRemaining ?? state.movesRemaining,
+          state.bonusMovesRemaining ?? 0,
+        );
+        this.playerMovesService.setAccessiblePositions(state.accessiblePositions ?? []);
+        this.playerMovedSubject.next();
+        if (this.gameFacade.isMyTurn && !this.gameFacade.isDebugMode &&
+            this.gameFacade.nActionsRemaining <= 0 && (state.accessiblePositions?.length ?? 0) === 0) {
+          this.endTurn();
+        }
+      })
+    );
+    this.subscriptions.add(
+      this.movementSocket.onMovementRejected().subscribe(() => {
+        if (this.gameFacade.isMyTurn) this.movementSocket.requestMovementState(this.gameFacade.roomId);
+      })
+    );
 
   }
 
   private setupActionListeners(): void {
+    this.subscriptions.add(
+      this.actionSocket.onInteractionState().subscribe(({ actionablePositions }) => {
+        this.actionService.setInteractionState(actionablePositions ?? []);
+      })
+    );
+    this.subscriptions.add(
+      this.actionSocket.onInteractionResolved().subscribe(result => {
+        if (result.kind === 'sanctuaryChoice' && result.targetPosition && result.sanctuaryType && result.sanctuaryId) {
+          this.actionService.prepareSanctuary({
+            targetPosition: result.targetPosition,
+            sanctuaryType: result.sanctuaryType,
+            sanctuaryId: result.sanctuaryId,
+          });
+          return;
+        }
+        this.actionService.isWaitingForResponse = false;
+        this.actionService.isSanctuaryAction = false;
+        this.actionService.setInteractionState([]);
+        if (result.actionsRemaining !== undefined) this.gameFacade.setActionsRemaining(result.actionsRemaining);
+        this.gameFacade.setActionMode(false);
+        if (this.gameFacade.isMyTurn) this.movementSocket.requestMovementState(this.gameFacade.roomId);
+      })
+    );
+
+    this.subscriptions.add(
+      this.actionSocket.onInteractionRejected().subscribe(() => {
+        this.actionService.isWaitingForResponse = false;
+        this.requestInteractionState();
+      })
+    );
     this.subscriptions.add(
       this.actionSocket.onToggleDoor().subscribe(({ updatedBoard }: { updatedBoard: GameBoard }) => {
         this.gameFacade.updateBoard(updatedBoard);
@@ -226,6 +275,11 @@ export class GameEventOrchestratorService {
         this.gameFacade.updatePlayerAfterSanctuary(currPlayer);
       })
     );
+  }
+
+  requestInteractionState(): void {
+    this.actionService.beginInteractionStateRequest();
+    this.actionSocket.requestInteractionState(this.gameFacade.roomId);
   }
 
   private setupCtfListeners(): void {

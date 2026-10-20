@@ -198,6 +198,26 @@ describe('GamePageComponent', () => {
         fixture.detectChanges();
     });
 
+    describe('timerLabel', () => {
+        it('should identify the transition countdown', () => {
+            Object.defineProperty(mockGameCoordinator, 'turnPhase', {
+                get: () => TurnPhase.Transition,
+                configurable: true,
+            });
+
+            expect(component['timerLabel']).toBe('Prochain tour');
+        });
+
+        it('should identify the active turn timer', () => {
+            Object.defineProperty(mockGameCoordinator, 'turnPhase', {
+                get: () => TurnPhase.Turn,
+                configurable: true,
+            });
+
+            expect(component['timerLabel']).toBe('Temps');
+        });
+    });
+
     afterEach(() => {
         fixture.destroy();
     });
