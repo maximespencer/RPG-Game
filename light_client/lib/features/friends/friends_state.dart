@@ -128,17 +128,7 @@ class FriendsState extends ChangeNotifier {
   }
 
   void activateSearch() {
-    if (!searchActive) {
-      searchActive = true;
-      _realtimeSubscribedOnce = false;
-      _profileChanges.start(
-        onChange: _rerunCurrentSearch,
-        onSubscribed: () {
-          if (_realtimeSubscribedOnce) _rerunCurrentSearch();
-          _realtimeSubscribedOnce = true;
-        },
-      );
-    }
+    searchActive = true;
     _rerunCurrentSearch();
   }
 
@@ -149,7 +139,6 @@ class FriendsState extends ChangeNotifier {
     _searchTimer?.cancel();
     _searchTimer = null;
     searchLoading = false;
-    _profileChanges.stop();
     _notify();
   }
 
@@ -178,6 +167,14 @@ class FriendsState extends ChangeNotifier {
     _activeUserId = userId;
     final generation = _generation;
     _hasConnected = _socket.connected;
+    _realtimeSubscribedOnce = false;
+    _profileChanges.start(
+      onChange: _onProfileChanged,
+      onSubscribed: () {
+        if (_realtimeSubscribedOnce) _onProfileChanged();
+        _realtimeSubscribedOnce = true;
+      },
+    );
     _listen(SocketEvents.friendsChanged, (data) {
       if (data is Map && data['kind'] == 'presenceChanged') {
         unawaited(_handlePresenceChanged(generation));
@@ -203,6 +200,14 @@ class FriendsState extends ChangeNotifier {
       _hasConnected = true;
     });
     unawaited(refreshSnapshot());
+  }
+
+  // Any profile row changing (avatar, username, ...) is reason enough to
+  // refresh: unfiltered, same trade-off search already made, just extended
+  // to the whole login session instead of only while searching.
+  void _onProfileChanged() {
+    unawaited(refreshSnapshot());
+    if (searchActive) unawaited(_rerunCurrentSearch());
   }
 
   Future<void> _handlePresenceChanged(int generation) async {

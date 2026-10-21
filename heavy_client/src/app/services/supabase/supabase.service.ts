@@ -111,7 +111,7 @@ export class SupabaseService {
 
     watchProfileChanges(onChange: () => void, onSubscribed: () => void): () => void {
         const channel = this.client
-            .channel(`friend-profile-search-${++this.realtimeChannelSequence}`)
+            .channel(`friend-profile-changes-${++this.realtimeChannelSequence}`)
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'profiles' }, onChange)
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, onChange)
             .subscribe((status) => {
