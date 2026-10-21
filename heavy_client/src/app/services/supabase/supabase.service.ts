@@ -111,7 +111,7 @@ export class SupabaseService {
 
     watchProfileChanges(onChange: () => void, onSubscribed: () => void): () => void {
         const channel = this.client
-            .channel(`friend-profile-search-${++this.realtimeChannelSequence}`)
+            .channel(`friend-profile-changes-${++this.realtimeChannelSequence}`)
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'profiles' }, onChange)
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, onChange)
             .subscribe((status) => {
@@ -233,6 +233,9 @@ export class SupabaseService {
             .single();
         if (error || !data) return null;
 
+        // Email is not a `profiles` column - it lives only in Supabase's own `auth.users`.
+        const { data: userData } = await this.client.auth.getUser();
+
         return {
             id: data.id,
             username: data.username,
@@ -243,6 +246,7 @@ export class SupabaseService {
             theme: data.theme ?? ThemeEnum.Dark,
             language: data.language ?? LanguageEnum.French,
             customAvatarPath: data.custom_avatar_path,
+            email: userData.user?.email,
         };
     }
 
@@ -259,6 +263,30 @@ export class SupabaseService {
     async updatePassword(newPassword: string): Promise<void> {
         const { error } = await this.client.auth.updateUser({ password: newPassword });
         if (error) {
+            throw new Error(AuthMessages.ProfileUpdateError);
+        }
+    }
+
+    // Goes through our own server (not Supabase directly): Supabase's own email-change
+    // flow requires clicking a confirmation link before the address actually changes,
+    // which this app has no use for. Our server uses the admin client to force-confirm
+    // it instead, the same way delete-account uses it for an operation the client's own
+    // session isn't allowed to do directly.
+    async updateEmail(newEmail: string): Promise<void> {
+        const session = await this.getSession();
+        if (!session) {
+            throw new Error(AuthMessages.ProfileUpdateError);
+        }
+        try {
+            await firstValueFrom(
+                this.http.patch<void>(
+                    `${environment.serverUrl}/api/auth/email`,
+                    { email: newEmail },
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- standard HTTP header name
+                    { headers: { Authorization: `Bearer ${session.access_token}` } },
+                ),
+            );
+        } catch {
             throw new Error(AuthMessages.ProfileUpdateError);
         }
     }

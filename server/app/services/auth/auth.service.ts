@@ -39,6 +39,16 @@ export class AuthService {
         this.eventEmitter.emit(AuthEvents.AccountDeleted, user);
     }
 
+    // email_confirm bypasses Supabase's email-change confirmation link entirely - the client's own
+    // session can't do this, hence the admin client. Requires the service_role key.
+    async updateEmail(userId: string, email: string): Promise<void> {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- email_confirm is the Supabase admin API's field name
+        const { error } = await this.supabaseAdmin.client.auth.admin.updateUserById(userId, { email, email_confirm: true });
+        if (error) {
+            throw new InternalServerErrorException('Impossible de mettre à jour le courriel');
+        }
+    }
+
     // Storage objects are only path-prefixed by the user's id, not foreign-keyed to auth.users - so
     // nothing cascades when the row above is deleted. Best-effort and only after that delete
     // succeeds: a cleanup failure must never block account deletion, and it must never run against

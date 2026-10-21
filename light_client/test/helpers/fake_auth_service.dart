@@ -32,8 +32,10 @@ class FakeAuthService implements AuthService {
   Future<AvatarUpdateResult> Function(String)? onUpdateAvatarPredefined;
   Future<AvatarUpdateResult> Function(Uint8List)? onUpdateAvatarUploaded;
   Future<void> Function(String)? onUpdatePassword;
+  Future<void> Function(String)? onUpdateEmail;
   Future<void> Function()? onDeleteAccount;
   int usernameCheckCalls = 0;
+  int emailCheckCalls = 0;
   int registerCalls = 0;
   Map<String, Object?>? registrationFields;
   int loginCalls = 0;
@@ -43,6 +45,7 @@ class FakeAuthService implements AuthService {
   int updateUsernameCalls = 0;
   int updateAvatarCalls = 0;
   int updatePasswordCalls = 0;
+  int updateEmailCalls = 0;
   int deleteAccountCalls = 0;
   String? lastIdentifier;
   String? lastPassword;
@@ -50,14 +53,17 @@ class FakeAuthService implements AuthService {
   String? lastLanguage;
   String? lastUsername;
   String? lastNewPassword;
+  String? lastNewEmail;
   String? lastPreviousCustomAvatarPath;
 
   @override
   Stream<void> get signedOut => events.stream;
 
   @override
-  Future<bool> checkEmailAvailable(String email) async =>
-      onEmailCheck == null ? true : await onEmailCheck!(email);
+  Future<bool> checkEmailAvailable(String email) async {
+    emailCheckCalls++;
+    return onEmailCheck == null ? true : await onEmailCheck!(email);
+  }
 
   @override
   Future<bool> checkUsernameAvailable(String username) async {
@@ -165,6 +171,13 @@ class FakeAuthService implements AuthService {
     updatePasswordCalls++;
     lastNewPassword = newPassword;
     if (onUpdatePassword != null) await onUpdatePassword!(newPassword);
+  }
+
+  @override
+  Future<void> updateEmail(String newEmail) async {
+    updateEmailCalls++;
+    lastNewEmail = newEmail;
+    if (onUpdateEmail != null) await onUpdateEmail!(newEmail);
   }
 
   @override

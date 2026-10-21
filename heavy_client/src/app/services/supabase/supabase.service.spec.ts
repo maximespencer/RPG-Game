@@ -19,6 +19,7 @@ describe('SupabaseService', () => {
         signOut: jasmine.Spy;
         updateUser: jasmine.Spy;
         getSession: jasmine.Spy;
+        getUser: jasmine.Spy;
         onAuthStateChange: jasmine.Spy;
     }>;
     let rpcSpy: jasmine.Spy;
@@ -33,8 +34,17 @@ describe('SupabaseService', () => {
     };
 
     beforeEach(() => {
-        authSpy = jasmine.createSpyObj('auth', ['signUp', 'signInWithPassword', 'signOut', 'updateUser', 'getSession', 'onAuthStateChange']);
+        authSpy = jasmine.createSpyObj('auth', [
+            'signUp',
+            'signInWithPassword',
+            'signOut',
+            'updateUser',
+            'getSession',
+            'getUser',
+            'onAuthStateChange',
+        ]);
         authSpy.getSession.and.resolveTo({ data: { session: null }, error: null });
+        authSpy.getUser.and.resolveTo({ data: { user: { email: 'player@example.test' } }, error: null });
         authSpy.signOut.and.resolveTo({ error: null });
         rpcSpy = jasmine.createSpy('rpc');
         storageUploadSpy = jasmine.createSpy('upload').and.resolveTo({ error: null });
@@ -117,7 +127,20 @@ describe('SupabaseService', () => {
                 theme: ThemeEnum.Dark,
                 language: LanguageEnum.French,
                 customAvatarPath: null,
+                email: 'player@example.test',
             });
+        });
+
+        it('merges in the email from the Auth user, since it has no profiles column', async () => {
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- is_online is the Supabase column name
+            const row = { id: 'user-1', username: 'Player', avatar: ProfileAvatarEnum.Profile1, is_online: true };
+            const single = jasmine.createSpy('single').and.resolveTo({ data: row, error: null });
+            mockClient.from.and.returnValue({ select: () => ({ eq: () => ({ single }) }) });
+            authSpy.getUser.and.resolveTo({ data: { user: { email: 'someone@example.test' } }, error: null });
+
+            const profile = await service.getProfile('user-1');
+
+            expect(profile?.email).toBe('someone@example.test');
         });
 
         it('carries a custom avatar path when one is stored', async () => {
@@ -537,6 +560,49 @@ describe('SupabaseService', () => {
             rpcSpy.and.resolveTo({ data: null, error: { message: 'boom' } });
             expect(await service.checkEmailAvailable('a@b.com')).toBeFalse();
         });
+    });
+
+    describe('updateEmail', () => {
+        it('should PATCH our server with a bearer token and the new email', fakeAsync(() => {
+            authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken }, error: null });
+            let resolved = false;
+
+            void service.updateEmail('new@example.test').then(() => (resolved = true));
+            tick();
+
+            const req = httpMock.expectOne((r) => r.url.endsWith('/api/auth/email'));
+            expect(req.request.method).toBe('PATCH');
+            expect(req.request.headers.get('Authorization')).toBe('Bearer token-1');
+            expect(req.request.body).toEqual({ email: 'new@example.test' });
+            req.flush(null);
+            tick();
+
+            expect(resolved).toBeTrue();
+        }));
+
+        it('should throw ProfileUpdateError when there is no session', fakeAsync(() => {
+            authSpy.getSession.and.resolveTo({ data: { session: null }, error: null });
+
+            let failure: Error | undefined;
+            void service.updateEmail('new@example.test').catch((err: Error) => (failure = err));
+            tick();
+
+            expect(failure?.message).toBe(AuthMessages.ProfileUpdateError);
+        }));
+
+        it('should throw ProfileUpdateError when the server request fails', fakeAsync(() => {
+            authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken }, error: null });
+
+            let failure: Error | undefined;
+            void service.updateEmail('new@example.test').catch((err: Error) => (failure = err));
+            tick();
+
+            const req = httpMock.expectOne((r) => r.url.endsWith('/api/auth/email'));
+            req.flush(null, { status: 500, statusText: 'Server Error' });
+            tick();
+
+            expect(failure?.message).toBe(AuthMessages.ProfileUpdateError);
+        }));
     });
 
     describe('softDeleteOwnProfile', () => {

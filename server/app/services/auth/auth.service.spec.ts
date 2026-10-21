@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 
 const getUser = jest.fn();
 const deleteUser = jest.fn();
+const updateUserById = jest.fn();
 const update = jest.fn();
 const updateEq = jest.fn();
 const rpc = jest.fn();
@@ -23,7 +24,7 @@ jest.mock('@supabase/supabase-js', () => ({
     createClient: jest.fn(() => ({
         auth: {
             getUser,
-            admin: { deleteUser },
+            admin: { deleteUser, updateUserById },
         },
         from: (table: string) => {
             from(table);
@@ -51,6 +52,7 @@ describe('AuthService', () => {
     beforeEach(async () => {
         getUser.mockReset();
         deleteUser.mockReset();
+        updateUserById.mockReset();
         update.mockReset();
         updateEq.mockReset();
         rpc.mockReset();
@@ -166,6 +168,23 @@ describe('AuthService', () => {
         storageRemove.mockRejectedValue(new Error('boom'));
 
         await expect(service.deleteAccount('valid-token')).resolves.toBeUndefined();
+    });
+
+    describe('updateEmail', () => {
+        it('should force-confirm the new email via the admin client', async () => {
+            updateUserById.mockResolvedValue({ error: null });
+
+            await service.updateEmail('user-1', 'new@test.com');
+
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- email_confirm is the Supabase admin API's field name
+            expect(updateUserById).toHaveBeenCalledWith('user-1', { email: 'new@test.com', email_confirm: true });
+        });
+
+        it('should throw InternalServerErrorException when Supabase refuses the update', async () => {
+            updateUserById.mockResolvedValue({ error: { message: 'failed' } });
+
+            await expect(service.updateEmail('user-1', 'new@test.com')).rejects.toThrow(InternalServerErrorException);
+        });
     });
 
     describe('verifyAccessToken', () => {

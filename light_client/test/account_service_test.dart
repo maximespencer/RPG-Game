@@ -13,6 +13,7 @@ import 'helpers/fake_session_presence.dart';
 
 const _profiles = '/rest/v1/profiles';
 const _delete = '/api/auth/delete-account';
+const _updateEmail = '/api/auth/email';
 const _logout = '/auth/v1/logout';
 const _signup = '/auth/v1/signup';
 const _softDelete = '/rest/v1/rpc/soft_delete_own_profile';
@@ -185,6 +186,32 @@ void main() {
     );
   });
 
+  test('updateEmail PATCHes our server with a bearer token and the new email', () async {
+    await fixture.service.updateEmail('new@example.test');
+    final request = fixture.requests.firstWhere(
+      (request) => request.url.path == _updateEmail,
+    );
+    expect(request.method, 'PATCH');
+    expect(request.headers['authorization'], 'Bearer ${fixture.token}');
+    expect(jsonDecode(request.body), {'email': 'new@example.test'});
+  });
+
+  test('updateEmail without a session reports profileUnavailable', () async {
+    await fixture.service.logout();
+    await expectLater(
+      fixture.service.updateEmail('new@example.test'),
+      _fails(AuthErrorCode.profileUnavailable),
+    );
+  });
+
+  test('updateEmail maps a failed server request to serverError', () async {
+    fixture.handlers[_updateEmail] = (_) => http.Response('', 500);
+    await expectLater(
+      fixture.service.updateEmail('new@example.test'),
+      _fails(AuthErrorCode.serverError),
+    );
+  });
+
   test('deleteAccount soft-deletes the profile, removes the server account, and signs out', () async {
     await fixture.service.deleteAccount();
     expect(fixture.paths, [_softDelete, _delete, _logout]);
@@ -269,7 +296,7 @@ class _Fixture {
                 'user': _user,
               }),
               _profiles => http.Response('', 204),
-              _delete || _logout => http.Response('', 204),
+              _delete || _logout || _updateEmail => http.Response('', 204),
               _softDelete => _json(null),
               _updateUser => _json(_user),
               _storagePrefix => _json([]),

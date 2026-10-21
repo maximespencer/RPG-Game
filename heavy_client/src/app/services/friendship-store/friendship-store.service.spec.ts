@@ -178,7 +178,6 @@ describe('FriendshipStoreService', () => {
     it('clears private state and active subscriptions on logout', fakeAsync(() => {
         currentUser$.next(user);
         tick();
-        store.activateSearch();
         expect(supabase.watchProfileChanges).toHaveBeenCalled();
 
         currentUser$.next(null);
@@ -188,6 +187,17 @@ describe('FriendshipStoreService', () => {
         expect(store.snapshot()).toBeNull();
         expect(store.searchResults()).toEqual([]);
         expect(store.searchActive()).toBeFalse();
+    }));
+
+    it('refreshes the snapshot when a profile changes, even with no active search', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+
+        profileChanged();
+        tick();
+
+        expect(api.getSnapshot).toHaveBeenCalled();
     }));
 
     it('debounces searches and ignores an obsolete response', fakeAsync(() => {

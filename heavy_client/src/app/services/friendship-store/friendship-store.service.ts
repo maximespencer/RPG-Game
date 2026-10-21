@@ -129,14 +129,6 @@ export class FriendshipStoreService {
         }
 
         this.searchActive.set(true);
-        let hasSubscribed = false;
-        this.stopProfileChanges = this.supabase.watchProfileChanges(
-            () => void this.rerunCurrentSearch(),
-            () => {
-                if (hasSubscribed) void this.rerunCurrentSearch();
-                hasSubscribed = true;
-            },
-        );
         void this.rerunCurrentSearch();
     }
 
@@ -146,8 +138,6 @@ export class FriendshipStoreService {
         this.searchRequestVersion++;
         this.clearSearchTimer();
         this.searchLoading.set(false);
-        this.stopProfileChanges?.();
-        this.stopProfileChanges = undefined;
     }
 
     clearMessages(): void {
@@ -164,6 +154,14 @@ export class FriendshipStoreService {
         this.stop();
         this.activeUserId = userId;
         const generation = this.lifecycleGeneration;
+        let hasSubscribed = false;
+        this.stopProfileChanges = this.supabase.watchProfileChanges(
+            () => this.handleProfileChanged(),
+            () => {
+                if (hasSubscribed) this.handleProfileChanged();
+                hasSubscribed = true;
+            },
+        );
         this.lifecycleSubscription.add(
             this.socket.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).subscribe((payload) => {
                 if (generation !== this.lifecycleGeneration) return;
@@ -223,6 +221,14 @@ export class FriendshipStoreService {
         } finally {
             this.setMutationPending(key, false);
         }
+    }
+
+    // Any profile row changing (avatar, username, ...) is reason enough to refresh: unfiltered, same
+    // trade-off search already made, just extended to the whole login session instead of only while
+    // searching.
+    private handleProfileChanged(): void {
+        void this.refreshSnapshot();
+        if (this.searchActive()) void this.rerunCurrentSearch();
     }
 
     private async handleFriendsChanged(payload: FriendsChangedPayload, generation: number): Promise<void> {

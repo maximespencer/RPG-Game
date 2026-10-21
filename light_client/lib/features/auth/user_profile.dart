@@ -9,12 +9,16 @@ class UserProfile {
     this.language = 'fr',
     this.customAvatarPath,
     this.customAvatarUrl,
+    this.email,
   });
 
   final String id;
   final String username;
   final String avatar;
   final bool isOnline;
+
+  /// Not a `profiles` column - lives only in Supabase's own auth user.
+  final String? email;
 
   /// One of the predefined theme options ('dark', 'light'). Stored on the
   /// account (`profiles.theme`) so it follows the user across clients.
@@ -47,6 +51,7 @@ class UserProfile {
     String? customAvatarPath,
     String? customAvatarUrl,
     bool clearCustomAvatar = false,
+    String? email,
   }) => UserProfile(
     id: id,
     username: username ?? this.username,
@@ -60,6 +65,7 @@ class UserProfile {
     customAvatarUrl: clearCustomAvatar
         ? null
         : (customAvatarUrl ?? this.customAvatarUrl),
+    email: email ?? this.email,
   );
 
   factory UserProfile.fromJson(

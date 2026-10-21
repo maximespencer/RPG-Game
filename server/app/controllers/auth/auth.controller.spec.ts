@@ -48,4 +48,15 @@ describe('AuthController', () => {
             await expect(controller.deleteAccount('Basic abc123', res as Response)).rejects.toThrow(UnauthorizedException);
         });
     });
+
+    describe('updateEmail', () => {
+        it('should call authService with the caller id and email, and return 204', async () => {
+            authService.updateEmail.resolves();
+
+            await controller.updateEmail('user-1', { email: 'new@test.com' }, res as Response);
+
+            expect(authService.updateEmail.calledWith('user-1', 'new@test.com')).toBe(true);
+            expect(res.sendStatus).toHaveBeenCalledWith(HttpStatus.NO_CONTENT);
+        });
+    });
 });
