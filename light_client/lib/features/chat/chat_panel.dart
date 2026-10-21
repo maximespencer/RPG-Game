@@ -14,6 +14,7 @@ class ChatPanel extends StatefulWidget {
   const ChatPanel({
     required this.roomId,
     required this.playerName,
+    this.userId,
     this.playerAvatar,
     this.service,
     this.enabled = true,
@@ -24,6 +25,10 @@ class ChatPanel extends StatefulWidget {
 
   final String roomId;
   final String playerName;
+
+  /// The logged-in account: its messages are the ones drawn as "mine".
+  /// Matched on id, since a rename would orphan name-matched messages.
+  final String? userId;
 
   /// Sent with each message so others see it next to [playerName] (3.4.1.3).
   final String? playerAvatar;
@@ -163,7 +168,7 @@ class ChatPanelState extends State<ChatPanel> {
   }
 
   Widget _messageBubble(ChatMessage message) {
-    final isMe = message.sender == widget.playerName;
+    final isMe = widget.userId != null && message.senderId == widget.userId;
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(

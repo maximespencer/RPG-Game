@@ -14,6 +14,8 @@ export interface ChannelState {
 }
 
 export interface ChatState {
+    // Tells the account's own messages apart from others': names can change, ids cannot.
+    userId: string | null;
     username: string | null;
     playerName: string;
     generalJoined: boolean;
@@ -45,6 +47,7 @@ export function emptyChannel(): ChannelState {
 
 export function emptyChatState(): ChatState {
     return {
+        userId: null,
         username: null,
         playerName: '',
         generalJoined: false,

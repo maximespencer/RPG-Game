@@ -12,7 +12,7 @@
     <div class="tab-content chat">
         <div class="messages" #messagesContainer>
             @for (message of messages; track $index) {
-            <div class="message" [ngClass]="{ user: message.sender === playerName }">
+            <div class="message" [ngClass]="{ user: isOwn(message) }">
                 <div class="message-header">
                     @if (message.senderAvatar && !brokenAvatars.has(message.senderAvatar)) {
                     <img class="sender-avatar" [src]="message.senderAvatar" alt="" (error)="brokenAvatars.add(message.senderAvatar)" />

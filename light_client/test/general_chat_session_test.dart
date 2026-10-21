@@ -47,6 +47,16 @@ void main() {
     },
   );
 
+  test('a rename is used by the next message, on the same session', () async {
+    await login();
+    final session = chat.chat;
+    socket.receive(SocketEvents.generalChannelJoined);
+    await auth.updateUsername('renamed');
+    expect(chat.username, 'renamed');
+    expect(chat.chat, same(session));
+    expect(chat.canSend, isTrue);
+  });
+
   test('rejection disables sends and retry uses the latest token', () async {
     await login();
     socket.receive(SocketEvents.generalChannelJoinRejected);
