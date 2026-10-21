@@ -97,7 +97,11 @@ class _FriendsPageState extends State<FriendsPage> {
     return GameSelectionScaffold(
       title: l10n.friendsTitle,
       showAccountBadge: true,
-      child: Padding(
+      // Mirrors heavy: the box's height follows its content (a short friends
+      // list leaves empty space below it instead of stretching the box to
+      // fill the screen), and the whole page scrolls as one unit when the
+      // content is long enough to need it.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
         child: Center(
           child: Container(
@@ -113,6 +117,7 @@ class _FriendsPageState extends State<FriendsPage> {
             child: AnimatedBuilder(
               animation: store,
               builder: (context, _) => Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   _SectionTabs(
                     selected: _section,
@@ -135,7 +140,7 @@ class _FriendsPageState extends State<FriendsPage> {
                       error: true,
                       onClose: store.clearMessages,
                     ),
-                  Expanded(child: _content(context, store)),
+                  _content(context, store),
                 ],
               ),
             ),
@@ -193,25 +198,24 @@ class _FriendsPageState extends State<FriendsPage> {
           )
         : null;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         ?refreshWarning,
-        Expanded(
-          child: switch (_section) {
-            FriendsSection.friends => _FriendsList(
-              friends: snapshot.friends,
-              store: store,
-            ),
-            FriendsSection.requests => _RequestsList(
-              incoming: snapshot.incomingRequests,
-              outgoing: snapshot.outgoingRequests,
-              store: store,
-            ),
-            FriendsSection.search => _SearchView(
-              store: store,
-              onOpenRequests: () => _select(FriendsSection.requests),
-            ),
-          },
-        ),
+        switch (_section) {
+          FriendsSection.friends => _FriendsList(
+            friends: snapshot.friends,
+            store: store,
+          ),
+          FriendsSection.requests => _RequestsList(
+            incoming: snapshot.incomingRequests,
+            outgoing: snapshot.outgoingRequests,
+            store: store,
+          ),
+          FriendsSection.search => _SearchView(
+            store: store,
+            onOpenRequests: () => _select(FriendsSection.requests),
+          ),
+        },
       ],
     );
   }
@@ -476,6 +480,8 @@ class _RequestsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return ListView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       children: [
         _SectionHeading(l10n.friendsIncomingHeading),
@@ -578,6 +584,8 @@ class _SearchViewState extends State<_SearchView> {
     final store = widget.store;
     final l10n = AppLocalizations.of(context);
     return ListView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       children: [
         _SectionHeading(l10n.friendsSearchHeading),
@@ -690,6 +698,8 @@ class _SectionScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
     children: [
       _SectionHeading(title),
