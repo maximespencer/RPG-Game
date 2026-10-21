@@ -237,6 +237,85 @@ void main() {
     expect(auth.user?.username, 'testName');
   });
 
+  testWidgets(
+    'editing the email checks availability only on save, then saves it',
+    (tester) async {
+      await openAccountPage(tester);
+
+      await tester.enterText(key('account-email-field'), 'new@example.test');
+      await tester.pump();
+      expect(
+        tester.widget<ElevatedButton>(key('account-save-email')).onPressed,
+        isNotNull,
+      );
+      expect(service.emailCheckCalls, 0);
+
+      await tap(tester, 'account-save-email');
+      await tester.pumpAndSettle();
+
+      expect(service.lastNewEmail, 'new@example.test');
+      expect(auth.user?.email, 'new@example.test');
+      expect(find.text('OK'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('pressing enter in the email field saves it', (tester) async {
+    await openAccountPage(tester);
+
+    await tester.enterText(key('account-email-field'), 'new@example.test');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(service.lastNewEmail, 'new@example.test');
+    expect(auth.user?.email, 'new@example.test');
+  });
+
+  testWidgets(
+    'a taken email is only revealed after attempting to save, not while typing',
+    (tester) async {
+      service.onEmailCheck = (_) async => false;
+      await openAccountPage(tester);
+
+      await tester.enterText(key('account-email-field'), 'taken@example.test');
+      await tester.pump();
+      expect(
+        tester.widget<ElevatedButton>(key('account-save-email')).onPressed,
+        isNotNull,
+      );
+      expect(service.emailCheckCalls, 0);
+      expect(
+        find.text('Un compte existe déjà avec ce courriel.'),
+        findsNothing,
+      );
+
+      await tap(tester, 'account-save-email');
+      await tester.pumpAndSettle();
+
+      expect(service.updateEmailCalls, 0);
+      expect(find.text('OK'), findsNothing);
+      expect(
+        find.text('Un compte existe déjà avec ce courriel.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('a taken email reverts the local change and reports failure', (
+    tester,
+  ) async {
+    service.onUpdateEmail = (_) async => throw Exception('email already used');
+    await openAccountPage(tester);
+
+    await tester.enterText(key('account-email-field'), 'new@example.test');
+    await tester.pump();
+    await tap(tester, 'account-save-email');
+    await tester.pumpAndSettle();
+
+    expect(auth.user?.email, isNot('new@example.test'));
+  });
+
   testWidgets('picking a different avatar enables and performs save', (
     tester,
   ) async {

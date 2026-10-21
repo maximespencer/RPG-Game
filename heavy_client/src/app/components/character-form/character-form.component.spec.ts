@@ -419,7 +419,6 @@ describe('CharacterFormComponent', () => {
         it('should send the drop-in flag with the character', () => {
             formServiceSpy.submitCharacter.and.returnValue(of(null));
             component.character = completeCharacter();
-            formServiceSpy.validateCharacterName.and.returnValue(null);
 
             component.submit();
 

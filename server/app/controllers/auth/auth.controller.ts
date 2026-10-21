@@ -1,7 +1,10 @@
-import { Controller, Delete, Headers, HttpStatus, Res, UnauthorizedException } from '@nestjs/common';
-import { ApiNoContentResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { Body, Controller, Delete, Headers, HttpStatus, Patch, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiNoContentResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Response } from 'express';
 
+import { UserId } from '@app/decorators/user-id.decorator';
+import { SupabaseAuthGuard } from '@app/guards/supabase-auth.guard';
+import { UpdateEmailDto } from '@app/model/dto/auth/update-email.dto';
 import { AuthService } from '@app/services/auth/auth.service';
 
 @Controller('auth')
@@ -19,6 +22,16 @@ export class AuthController {
         }
 
         await this.authService.deleteAccount(accessToken);
+        return res.sendStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @ApiBearerAuth()
+    @ApiNoContentResponse({ description: 'Courriel mis à jour' })
+    @ApiUnauthorizedResponse({ description: 'Jeton de session Supabase manquant ou invalide' })
+    @UseGuards(SupabaseAuthGuard)
+    @Patch('email')
+    async updateEmail(@UserId() userId: string, @Body() body: UpdateEmailDto, @Res() res: Response) {
+        await this.authService.updateEmail(userId, body.email);
         return res.sendStatus(HttpStatus.NO_CONTENT);
     }
 }
