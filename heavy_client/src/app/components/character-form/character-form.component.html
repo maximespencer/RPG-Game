@@ -14,7 +14,7 @@
 <div class="form-container">
     <div class="form-left">
         <app-avatar-selector
-            [avatars]="avatars"
+            [avatars]="selectableAvatars"
             [selectedAvatar]="character.avatarSelected"
             (avatarSelected)="selectAvatar($event)"
         ></app-avatar-selector>

@@ -356,5 +356,13 @@
   "boutiquePriceLabel": "{price} coins",
   "boutiqueBought": "Bought",
   "boutiqueConfirmPurchase": "Buy {name} for {price} coins?",
-  "boutiqueComingSoonNotice": "Purchases aren’t connected to your wallet yet — buying is free for now."
+  "boutiqueBalanceHeading": "Your balance",
+  "boutiqueErrorInsufficientFunds": "Insufficient balance: you don’t have enough coins to buy this item.",
+  "boutiqueErrorAlreadyOwned": "You already own this item.",
+  "boutiqueErrorUnknownItem": "This item is no longer sold in the boutique.",
+  "boutiqueErrorFailed": "The purchase could not be completed. Please try again.",
+  "walletBalanceLabel": "Coins",
+  "walletBalanceSemantics": "Balance: {balance} coins",
+  "walletVictoryReward": "Victory! You earn {amount} coins.",
+  "walletConsolationReward": "Consolation prize: you earn {amount} coins."
 }

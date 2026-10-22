@@ -1,4 +1,5 @@
 import { UserStatisticsRepository } from '@app/services/user-statistics/user-statistics.repository';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
@@ -23,12 +24,15 @@ describe('UserStatisticsService', () => {
     const recordCompletedGame = jest.fn();
     const getStatistics = jest.fn();
     const repository = { recordCompletedGame, getStatistics } as unknown as UserStatisticsRepository;
+    const grantGameRewards = jest.fn();
+    const walletService = { grantGameRewards } as unknown as WalletService;
     let service: UserStatisticsService;
 
     beforeEach(() => {
         jest.clearAllMocks();
         recordCompletedGame.mockResolvedValue(undefined);
-        service = new UserStatisticsService(repository);
+        grantGameRewards.mockResolvedValue(undefined);
+        service = new UserStatisticsService(repository, walletService);
     });
 
     afterEach(() => {
@@ -105,6 +109,38 @@ describe('UserStatisticsService', () => {
         expect(recordCompletedGame).toHaveBeenCalledWith('ctf', SIX_SECONDS, ['user-1', 'user-2'], ['user-1']);
     });
 
+    it('pays the players still in the game, winners apart, before the game is saved', async () => {
+        const startedGame = game([player('player-1'), player('player-2'), player('player-3'), player('bot-1', true)], GameType.Ctf);
+        service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+        service.registerParticipant('room-1', 'user-2', 'player-2', 'socket-2');
+        service.registerParticipant('room-1', 'user-3', 'player-3', 'socket-3');
+        service.startGame(startedGame);
+        service.markParticipantAbandoned('room-1', 'user-3');
+        grantGameRewards.mockImplementation(async () => expect(recordCompletedGame).not.toHaveBeenCalled());
+
+        await service.completeGame(startedGame, ['player-1', 'player-3', 'bot-1']);
+
+        expect(grantGameRewards).toHaveBeenCalledWith({
+            roomId: 'room-1',
+            gameMode: GameType.Ctf,
+            presentUserIds: ['user-1', 'user-2'],
+            winnerUserIds: new Set(['user-1']),
+        });
+    });
+
+    it('pays every player still in a game that ends without a winner', async () => {
+        const startedGame = game([player('player-1'), player('player-2')]);
+        service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+        service.registerParticipant('room-1', 'user-2', 'player-2', 'socket-2');
+        service.startGame(startedGame);
+
+        await service.completeGame(startedGame, []);
+
+        expect(grantGameRewards).toHaveBeenCalledWith(
+            expect.objectContaining({ presentUserIds: ['user-1', 'user-2'], winnerUserIds: new Set() }),
+        );
+    });
+
     it('coalesces concurrent completion calls for a room', async () => {
         jest.useFakeTimers().setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
         let resolvePersistence: () => void;
@@ -117,7 +153,11 @@ describe('UserStatisticsService', () => {
         const second = service.completeGame(startedGame, [], new Date('2026-01-01T00:00:03.000Z'));
 
         expect(second).toBe(first);
+        // Lets the first completion get past paying the rewards.
+        await Promise.resolve();
+        await Promise.resolve();
         expect(recordCompletedGame).toHaveBeenCalledTimes(1);
+        expect(grantGameRewards).toHaveBeenCalledTimes(1);
         resolvePersistence();
         await first;
     });
@@ -136,6 +176,7 @@ describe('UserStatisticsService', () => {
         await expect(service.completeGame(startedGame, ['player-1'], new Date('2026-01-01T00:00:02.000Z'))).resolves.toBeUndefined();
 
         expect(recordCompletedGame).toHaveBeenCalledTimes(2);
+        expect(grantGameRewards).toHaveBeenCalledTimes(1);
     });
 
     it('cleans tracking after success', async () => {
@@ -177,6 +218,17 @@ describe('UserStatisticsService', () => {
 
             expect(recordCompletedGame).toHaveBeenCalledWith('classic', 0, ['user-1', 'user-2'], ['user-1']);
             await expect(service.completeGame(startedGame, [], new Date())).rejects.toThrow(BadRequestException);
+        });
+
+        it('pays the last player as the winner and nothing to those who left', async () => {
+            const startedGame = twoPlayerGame();
+            service.markParticipantAbandoned('room-1', 'user-2');
+
+            await service.abortGame(startedGame, ['player-1'], new Date());
+
+            expect(grantGameRewards).toHaveBeenCalledWith(
+                expect.objectContaining({ presentUserIds: ['user-1'], winnerUserIds: new Set(['user-1']) }),
+            );
         });
 
         it('records only the leavers as losses when no human is left to win', async () => {

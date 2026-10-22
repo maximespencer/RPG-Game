@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'boutique_item.dart';
 
-/// Placeholder catalog, mirroring heavy_client's: reuses existing default
-/// avatar images (framed as exclusive in the boutique UI) until real
-/// exclusive art exists. Prices and names are placeholders too, pending the
-/// wallet/economy design.
+/// Placeholder catalog, mirroring heavy_client's: reuses existing avatar
+/// images until real exclusive art exists. The server charges the prices of
+/// `common/constants/boutique.const.ts`: change both together.
 const boutiqueCatalog = <BoutiqueItem>[
   BoutiqueItem(
     id: 'game-avatar-nebula',
@@ -94,3 +93,13 @@ const boutiqueCatalog = <BoutiqueItem>[
     colorValue: Color(0xFF64FFDA),
   ),
 ];
+
+/// The game avatars sold above (`EXCLUSIVE_GAME_AVATARS` in
+/// `common/constants/boutique.const.ts`): only an account that bought one may
+/// pick it for a character.
+const exclusiveGameAvatars = <String, int>{
+  'game-avatar-nebula': 10,
+  'game-avatar-void': 11,
+  'game-avatar-starlight': 12,
+  'game-avatar-phantom': 9,
+};

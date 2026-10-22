@@ -1,13 +1,39 @@
+import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/boutique/boutique_item.dart';
 import 'package:flutter_application_1/features/boutique/boutique_state.dart';
+import 'package:flutter_application_1/features/wallet/wallet_api.dart';
+import 'package:flutter_application_1/features/wallet/wallet_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/fake_app_socket.dart';
+import 'helpers/fake_auth_service.dart';
+import 'helpers/fake_wallet.dart';
 
 const _itemsPerType = 4;
 
 void main() {
+  late FakeAuthService authService;
+  late AuthState auth;
+  late FakeWalletApi api;
+  late WalletState wallet;
   late BoutiqueState state;
 
-  setUp(() => state = BoutiqueState());
+  setUp(() async {
+    authService = FakeAuthService();
+    auth = AuthState(service: authService);
+    api = FakeWalletApi()..balance = 100;
+    wallet = WalletState(auth: auth, api: api, socket: FakeAppSocket());
+    state = BoutiqueState(wallet: wallet);
+    await auth.login(identifier: 'testName', password: 'password');
+    await Future<void>.delayed(Duration.zero);
+  });
+
+  tearDown(() async {
+    state.dispose();
+    wallet.dispose();
+    auth.dispose();
+    await authService.events.close();
+  });
 
   test('seeds the catalog with 4 items per type', () {
     expect(
@@ -18,10 +44,7 @@ void main() {
       state.itemsByType(BoutiqueItemType.profileAvatar).length,
       _itemsPerType,
     );
-    expect(
-      state.itemsByType(BoutiqueItemType.nameColor).length,
-      _itemsPerType,
-    );
+    expect(state.itemsByType(BoutiqueItemType.nameColor).length, _itemsPerType);
   });
 
   test('owns nothing by default', () {
@@ -29,23 +52,29 @@ void main() {
     expect(state.isOwned(item.id), isFalse);
   });
 
-  test('buying an item marks it owned, idempotently, and notifies once', () {
-    final item = state.itemsByType(BoutiqueItemType.nameColor).first;
-    var notifications = 0;
-    state.addListener(() => notifications++);
+  test('can only afford what the balance covers', () {
+    final cheap = state.itemsByType(BoutiqueItemType.nameColor).first;
+    final dear = state.itemsByType(BoutiqueItemType.gameAvatar).last;
 
-    state.buy(item);
-    state.buy(item);
-
-    expect(state.isOwned(item.id), isTrue);
-    expect(notifications, 1);
+    expect(state.canAfford(cheap), isTrue);
+    expect(state.canAfford(dear), isFalse);
   });
 
-  test('buying one item does not affect another', () {
-    final items = state.itemsByType(BoutiqueItemType.gameAvatar);
-    state.buy(items[0]);
+  test('buying through the wallet marks the item owned', () async {
+    final item = state.itemsByType(BoutiqueItemType.nameColor).first;
 
-    expect(state.isOwned(items[0].id), isTrue);
-    expect(state.isOwned(items[1].id), isFalse);
+    expect(await state.buy(item), isNull);
+
+    expect(api.purchases, [item.id]);
+    expect(state.isOwned(item.id), isTrue);
+    expect(state.isPurchasing, isFalse);
+  });
+
+  test('a refused purchase leaves the item unowned', () async {
+    api.purchaseError = WalletErrorCode.insufficientFunds;
+    final item = state.itemsByType(BoutiqueItemType.nameColor).first;
+
+    expect(await state.buy(item), WalletErrorCode.insufficientFunds);
+    expect(state.isOwned(item.id), isFalse);
   });
 }

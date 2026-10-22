@@ -5,6 +5,7 @@ import { RoomsModule } from '@app/modules/rooms/rooms.module';
 import { SocketManagerModule } from '@app/modules/socket-manager/socket-manager.module';
 import { VirtualPlayerModule } from '@app/modules/virtual-player/virtual-player.module';
 import { UserStatisticsModule } from '@app/modules/user-statistics/user-statistics.module';
+import { WalletModule } from '@app/modules/wallet/wallet.module';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { WaitingRoomService } from '@app/services/waiting-room/waiting-room.service';
 import { forwardRef, Module } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { forwardRef, Module } from '@nestjs/common';
         MapModule,
         SocketManagerModule,
         UserStatisticsModule,
+        WalletModule,
         forwardRef(() => VirtualPlayerModule)
     ],
     providers: [WaitingRoomGateway, WaitingRoomService, CharacterFormService],

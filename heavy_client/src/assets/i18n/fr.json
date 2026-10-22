@@ -109,7 +109,19 @@
         "priceLabel": "{{price}} pièces",
         "bought": "Acheté",
         "confirmPurchase": "Acheter {{name}} pour {{price}} pièces ?",
-        "comingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
+        "balanceHeading": "Votre solde",
+        "errors": {
+            "insufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
+            "alreadyOwned": "Vous possédez déjà cet élément.",
+            "unknownItem": "Cet élément n'est plus offert dans la boutique.",
+            "failed": "L'achat n'a pas pu être complété. Réessayez."
+        }
+    },
+    "wallet": {
+        "balanceLabel": "Pièces",
+        "balanceAria": "Solde : {{balance}} pièces",
+        "victoryReward": "Victoire ! Vous gagnez {{amount}} pièces.",
+        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces."
     },
 
     "alert": {

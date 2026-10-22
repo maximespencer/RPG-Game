@@ -10,6 +10,7 @@ import { SocketManagerService } from '@app/services/socket-manager/socket-manage
 import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
@@ -48,6 +49,7 @@ describe('GameGateway', () => {
     let mockServer: jest.Mocked<Partial<Server>>;
     let mockDropInDropOut: jest.Mocked<Partial<DropInDropOutService>>;
     let mockUserStatisticsService: jest.Mocked<Partial<UserStatisticsService>>;
+    const mockWalletService = { ownsAvatar: jest.fn() };
     const organizerClient = { id: 'organizer-socket', data: { userId: 'user-1' } } as unknown as Socket;
 
     beforeEach(async () => {
@@ -141,6 +143,7 @@ describe('GameGateway', () => {
                 { provide: SocketManagerService, useValue: mockSocketManager },
                 { provide: DropInDropOutService, useValue: mockDropInDropOut },
                 { provide: UserStatisticsService, useValue: mockUserStatisticsService },
+                { provide: WalletService, useValue: mockWalletService },
             ],
         }).compile();
 
@@ -148,6 +151,7 @@ describe('GameGateway', () => {
         gateway.server = mockServer as unknown as Server;
 
         jest.clearAllMocks();
+        mockWalletService.ownsAvatar.mockResolvedValue(true);
     });
 
     describe('handleStartGame', () => {
@@ -1451,52 +1455,62 @@ describe('GameGateway', () => {
         describe('handleDropIn', () => {
             const incoming = human('', 'Dave');
 
-            it('should refuse a socket that is not logged in', () => {
+            it('should refuse a socket that is not logged in', async () => {
                 const client = makeClient('s4');
 
-                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, expect.objectContaining({ message: Messages.NotAuthenticated }));
                 expect(mockDropInDropOut.dropIn).not.toHaveBeenCalled();
             });
 
-            it('should refuse an unknown game', () => {
+            it('should refuse an exclusive avatar the account has not bought', async () => {
+                mockWalletService.ownsAvatar.mockResolvedValue(false);
+                const client = makeClient('s4', 'user4');
+
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+
+                expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, expect.objectContaining({ message: Messages.AvatarNotOwned }));
+                expect(mockDropInDropOut.dropIn).not.toHaveBeenCalled();
+            });
+
+            it('should refuse an unknown game', async () => {
                 (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(undefined);
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'nope', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'nope', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, expect.objectContaining({ message: Messages.GameNotFound }));
             });
 
-            it('should refuse a socket already playing somewhere', () => {
+            it('should refuse a socket already playing somewhere', async () => {
                 (mockRoomsService.findStartedGameBySocketId as jest.Mock).mockReturnValue(game);
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, expect.objectContaining({ message: Messages.AlreadyInGame }));
             });
 
-            it('should answer a full game with GameInaccessible', () => {
+            it('should answer a full game with GameInaccessible', async () => {
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({
                     error: { code: SocketErrorCode.GAME_LOCKED, message: Messages.GameLocked },
                 });
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
                 expect(client.join).not.toHaveBeenCalled();
             });
 
-            it('should forward other refusals as errors', () => {
+            it('should forward other refusals as errors', async () => {
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({
                     error: { code: SocketErrorCode.INVALID_DATA, message: Messages.AvatarNotFound },
                 });
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, {
                     code: SocketErrorCode.INVALID_DATA,
@@ -1504,12 +1518,12 @@ describe('GameGateway', () => {
                 });
             });
 
-            it('should ask a newcomer for a character, without touching the room', () => {
+            it('should ask a newcomer for a character, without touching the room', async () => {
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ needsCharacter: true });
                 game.maxPlayers = 4;
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'room1' });
+                await gateway.handleDropIn(client, { roomId: 'room1' });
 
                 expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, null, 's4', 'user4');
                 expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInNeedsCharacter, { roomId: 'room1', maxPlayers: 4 });
@@ -1517,24 +1531,24 @@ describe('GameGateway', () => {
                 expect(mockServer.emit).not.toHaveBeenCalled();
             });
 
-            it('should tell a player seated during the countdown that the turn is about to start', () => {
+            it('should tell a player seated during the countdown that the turn is about to start', async () => {
                 const seated = human('s4', 'Dave');
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: seated, isReturning: false });
                 (gateway as unknown as { roomsChangingTurn: Set<string> }).roomsChangingTurn.add('room1');
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInAccepted, { game, player: seated, isTurnStarting: true });
             });
 
-            it('should seat the player and tell the room', () => {
+            it('should seat the player and tell the room', async () => {
                 const seated = human('s4', 'Dave');
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: seated, isReturning: false });
                 (mockRoomsService.canDropIn as jest.Mock).mockReturnValue(true);
                 const client = makeClient('s4', 'user4');
 
-                gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, incoming, 's4', 'user4');
                 expect(client.join).toHaveBeenCalledWith('room1');
@@ -1546,12 +1560,12 @@ describe('GameGateway', () => {
                 expect(mockServer.except).not.toHaveBeenCalled();
             });
 
-            it('should send the teams in CTF and lock the forms when the last seat is taken', () => {
+            it('should send the teams in CTF and lock the forms when the last seat is taken', async () => {
                 game.teams = [];
                 (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: human('s4', 'Dave'), isReturning: true });
                 (mockRoomsService.canDropIn as jest.Mock).mockReturnValue(false);
 
-                gateway.handleDropIn(makeClient('s4', 'user4'), { roomId: 'room1', player: incoming });
+                await gateway.handleDropIn(makeClient('s4', 'user4'), { roomId: 'room1', player: incoming });
 
                 expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.TeamsUpdated, game.teams);
                 expect(mockServer.except).toHaveBeenCalledWith(['s1', 's2', 's3']);

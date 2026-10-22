@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { UserBadgeComponent } from '@app/components/user-badge/user-badge.component';
+import { WalletBalanceComponent } from '@app/components/wallet-balance/wallet-balance.component';
 import { FriendshipStoreService } from '@app/services/friendship-store/friendship-store.service';
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -9,7 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     selector: 'app-main-page',
     templateUrl: './main-page.component.html',
     styleUrls: ['./main-page.component.scss'],
-    imports: [MatIconModule, UserBadgeComponent, TranslatePipe],
+    imports: [MatIconModule, UserBadgeComponent, TranslatePipe, WalletBalanceComponent],
 })
 export class MainPageComponent {
     readonly title: string = 'INVASION';

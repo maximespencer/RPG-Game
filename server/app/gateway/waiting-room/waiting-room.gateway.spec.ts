@@ -6,6 +6,7 @@ import { SocketManagerService } from '@app/services/socket-manager/socket-manage
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
 import { WaitingRoomService } from '@app/services/waiting-room/waiting-room.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
@@ -60,6 +61,10 @@ describe('WaitingRoomGateway', () => {
     getAccountIdentity: jest.fn(),
   };
 
+  const mockWalletService = {
+    ownsAvatar: jest.fn(),
+  };
+
   const mockVirtualPlayerService = {
     createVirtualPlayer: jest.fn(),
   };
@@ -82,6 +87,7 @@ describe('WaitingRoomGateway', () => {
         { provide: VirtualPlayerService, useValue: mockVirtualPlayerService },
         { provide: UserStatisticsService, useValue: mockUserStatisticsService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: WalletService, useValue: mockWalletService },
       ],
     }).compile();
 
@@ -94,6 +100,7 @@ describe('WaitingRoomGateway', () => {
     gateway['organizerQuit'] = jest.fn();
     mockCharacterFormService.findPlayableMap.mockResolvedValue(storedMap);
     mockAuthService.getAccountIdentity.mockResolvedValue(identity);
+    mockWalletService.ownsAvatar.mockResolvedValue(true);
     mockRoomsService.findWaitingGameBySocketId.mockReturnValue(undefined);
   });
 
@@ -179,6 +186,24 @@ describe('WaitingRoomGateway', () => {
     expect(gateway['emitError']).toHaveBeenCalled();
     expect(mockSocketManager.joinRoom).not.toHaveBeenCalled();
     expect(mockSocketManager.emitToSocket).not.toHaveBeenCalled();
+  });
+
+  it('should refuse to create a game with an exclusive avatar the account has not bought', async () => {
+    mockWalletService.ownsAvatar.mockResolvedValue(false);
+
+    await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player: {} as Player });
+
+    expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.AvatarNotOwned);
+    expect(mockCharacterFormService.createGame).not.toHaveBeenCalled();
+  });
+
+  it('should refuse to join with an exclusive avatar the account has not bought', async () => {
+    mockWalletService.ownsAvatar.mockResolvedValue(false);
+
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+
+    expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.AvatarNotOwned);
+    expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
   });
 
   it('should create game successfully and call all socketManager and emit functions', async () => {

@@ -12,13 +12,15 @@ import { GameStatsColumns } from '@app/enums/stats/game-stats-columns.consts';
 import { PlayerStatsColumns } from '@app/enums/stats/player-stats-columns.consts';
 import { TableColumns } from '@app/interfaces/table-columns.interface';
 import { StatsService } from '@app/services/stats/stats.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { GameStats } from '@common/interfaces/game-stats.interface';
 import { PlayerStats } from '@common/interfaces/player-stats.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-stats-page',
-  imports: [PageHeaderComponent, MatIconModule, MatTableModule, MatSortModule, CommonModule],
+  imports: [PageHeaderComponent, MatIconModule, MatTableModule, MatSortModule, CommonModule, TranslatePipe],
   templateUrl: './stats-page.component.html',
   styleUrl: './stats-page.component.scss'
 })
@@ -48,6 +50,8 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly statsService: StatsService,
     private readonly router: Router,
     private route: ActivatedRoute,
+    // The coins this game paid, sent by the server as the game ended.
+    protected readonly wallet: WalletStoreService,
   ) {}
 
   // ==== LIFECYCLE HANDLERS ==== //

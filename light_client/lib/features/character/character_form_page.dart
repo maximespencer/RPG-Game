@@ -8,6 +8,7 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../wallet/wallet_scope.dart';
 import '../game/game_in_progress_route.dart';
 import '../auth/auth_scope.dart';
 import '../waiting/waiting_room_page.dart';
@@ -168,6 +169,16 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   bool _isTaken(int avatar) =>
       widget.roomId != null && !_availableAvatars.contains(avatar);
 
+  // The boutique's exclusive avatars only show up for the accounts that
+  // bought them.
+  bool _canUse(int avatar) =>
+      WalletScope.maybeOf(context)?.canUseAvatar(avatar) ?? true;
+
+  List<int> get _selectableAvatars => [
+    for (var avatar = 1; avatar <= 12; avatar++)
+      if (_canUse(avatar)) avatar,
+  ];
+
   Future<void> _save() async {
     if (!_canSubmit) return;
     if (_locked) {
@@ -223,7 +234,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       return l10n.chooseAttributesError;
     }
     final avatar = _draft.avatar;
-    if (avatar == null) return l10n.chooseAvatarError;
+    if (avatar == null || !_canUse(avatar)) return l10n.chooseAvatarError;
     if (_isTaken(avatar)) return l10n.avatarTakenError;
     return null;
   }
@@ -233,7 +244,9 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   void _changeDraft(bool random) {
     setState(() {
       if (random) {
-        _draft.randomize(availableAvatars: _availableAvatars);
+        _draft.randomize(
+          availableAvatars: _availableAvatars.where(_canUse).toList(),
+        );
       } else {
         _draft.reset();
       }
@@ -326,8 +339,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         crossAxisSpacing: 20,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        children: List.generate(12, (index) {
-          final avatar = index + 1;
+        children: _selectableAvatars.map((avatar) {
           final selected = _draft.avatar == avatar;
           final taken =
               widget.roomId != null && !_availableAvatars.contains(avatar);
@@ -395,7 +407,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
               ),
             ),
           );
-        }),
+        }).toList(),
       ),
     ],
   );

@@ -1,7 +1,10 @@
 <app-page-header title="boutique.title" returnPath="/home" [showUserBadge]="true"></app-page-header>
 
 <main class="boutique-page">
-    <p class="notice">{{ 'boutique.comingSoonNotice' | translate }}</p>
+    <div class="balance-row">
+        <span>{{ 'boutique.balanceHeading' | translate }}</span>
+        <app-wallet-balance></app-wallet-balance>
+    </div>
 
     <nav class="section-tabs" [attr.aria-label]="'boutique.navigationLabel' | translate">
         <button
@@ -41,7 +44,12 @@
                 @if (store.isOwned(item.id)) {
                     <span class="status-badge bought">{{ 'boutique.bought' | translate }}</span>
                 } @else {
-                    <button class="price-tag" (click)="requestPurchase(item)">
+                    <button
+                        class="price-tag"
+                        [class.unaffordable]="!store.canAfford(item)"
+                        [disabled]="isPurchasing"
+                        (click)="requestPurchase(item)"
+                    >
                         {{ 'boutique.priceLabel' | translate: { price: item.price } }}
                     </button>
                 }
@@ -55,5 +63,13 @@
     [type]="alertType.Info"
     [buttons]="[{ label: 'common.cancel', action: 'cancel' }, { label: 'common.confirm', action: 'confirm' }]"
     (action)="handlePurchaseAction($event)"
+>
+</app-alert-modal>
+
+<app-alert-modal
+    [message]="purchaseErrorKey"
+    [type]="alertType.Error"
+    [buttons]="[{ label: 'OK', action: 'close' }]"
+    (action)="purchaseErrorKey = null"
 >
 </app-alert-modal>

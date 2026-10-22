@@ -8,6 +8,7 @@ import { SocketManagerService } from '@app/services/socket-manager/socket-manage
 import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
@@ -48,6 +49,7 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(TimerService) private readonly timerService: TimerService;
     @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
     @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
+    @Inject(WalletService) private readonly walletService: WalletService;
     private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
@@ -183,9 +185,12 @@ export class GameGateway implements OnGatewayDisconnect {
     // Sent without a player first: someone coming back is seated as they were, anyone else is asked
     // for a character (DropInNeedsCharacter) and sends it with a second DropIn.
     @SubscribeMessage(GameEvents.DropIn)
-    handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
+    async handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
         const userId: string | undefined = client.data?.userId;
         if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
+        // Before every other check, so none of them can go stale while the purchases are read.
+        if (!(await this.ownsSelectedAvatar(userId, data))) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AvatarNotOwned);
 
         const game = this.roomsService.findGameByRoomId(data?.roomId);
         if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
@@ -213,6 +218,15 @@ export class GameGateway implements OnGatewayDisconnect {
         if (!this.roomsService.canDropIn(game)) {
             const playingSockets = game.players.filter((gamePlayer) => gamePlayer.isActive).map((gamePlayer) => gamePlayer.socketId);
             this.server.to(game.roomId).except(playingSockets).emit(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+        }
+    }
+
+    // Exclusive avatars are sold in the boutique: only the accounts that bought one may play it.
+    private async ownsSelectedAvatar(userId: string, data: { player?: Player | null } | undefined): Promise<boolean> {
+        try {
+            return await this.walletService.ownsAvatar(userId, data?.player?.character?.avatarSelected?.avatar);
+        } catch {
+            return false;
         }
     }
 

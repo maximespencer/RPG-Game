@@ -5,13 +5,17 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../wallet/wallet_api.dart';
+import '../wallet/wallet_balance.dart';
+import '../wallet/wallet_scope.dart';
 import 'boutique_item.dart';
 import 'boutique_state.dart';
 
 class BoutiquePage extends StatefulWidget {
   const BoutiquePage({this.boutiqueState, super.key});
 
-  /// An injected state belongs to its caller; production owns a single state.
+  /// An injected state belongs to its caller; production builds one on the
+  /// app's wallet.
   final BoutiqueState? boutiqueState;
 
   @override
@@ -19,31 +23,51 @@ class BoutiquePage extends StatefulWidget {
 }
 
 class _BoutiquePageState extends State<BoutiquePage> {
-  late final BoutiqueState _boutique;
+  BoutiqueState? _ownedBoutique;
   BoutiqueItemType _activeSection = BoutiqueItemType.gameAvatar;
 
-  @override
-  void initState() {
-    super.initState();
-    _boutique = widget.boutiqueState ?? BoutiqueState();
-  }
+  BoutiqueState get _boutique =>
+      widget.boutiqueState ??
+      (_ownedBoutique ??= BoutiqueState(wallet: WalletScope.of(context)));
 
   @override
   void dispose() {
-    if (widget.boutiqueState == null) _boutique.dispose();
+    _ownedBoutique?.dispose();
     super.dispose();
   }
 
+  // Refused on the spot when the balance is visibly too low; the server
+  // checks it again anyway.
   Future<void> _requestPurchase(BoutiqueItem item) async {
     final l10n = AppLocalizations.of(context);
+    if (_boutique.isPurchasing) return;
+    if (!_boutique.canAfford(item)) {
+      await showPixelAlert<void>(
+        context,
+        message: l10n.boutiqueErrorInsufficientFunds,
+      );
+      return;
+    }
     final confirmed = await showPixelAlert<bool>(
       context,
       message: l10n.boutiqueConfirmPurchase(item.name, item.price),
       type: PixelAlertType.info,
       buttons: {l10n.cancelButton: false, l10n.confirmButton: true},
     );
-    if (confirmed == true) _boutique.buy(item);
+    if (confirmed != true) return;
+    final error = await _boutique.buy(item);
+    if (error == null || !mounted) return;
+    await showPixelAlert<void>(context, message: _purchaseError(l10n, error));
   }
+
+  String _purchaseError(AppLocalizations l10n, WalletErrorCode error) =>
+      switch (error) {
+        WalletErrorCode.insufficientFunds =>
+          l10n.boutiqueErrorInsufficientFunds,
+        WalletErrorCode.itemAlreadyOwned => l10n.boutiqueErrorAlreadyOwned,
+        WalletErrorCode.unknownItem => l10n.boutiqueErrorUnknownItem,
+        WalletErrorCode.failed => l10n.boutiqueErrorFailed,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +84,7 @@ class _BoutiquePageState extends State<BoutiquePage> {
               child: _BoutiqueBox(
                 child: Column(
                   children: [
-                    _Notice(text: l10n.boutiqueComingSoonNotice),
+                    _BalanceRow(label: l10n.boutiqueBalanceHeading),
                     const SizedBox(height: 16),
                     _SectionTabs(
                       active: _activeSection,
@@ -113,26 +137,27 @@ class _BoutiqueBox extends StatelessWidget {
   }
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text});
+/// Mirrors heavy's `.balance-row`: the heading next to the coin pill.
+class _BalanceRow extends StatelessWidget {
+  const _BalanceRow({required this.label});
 
-  final String text;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        border: Border.all(color: palette.glassBorder.withValues(alpha: 0.7)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: palette.onBackgroundMuted, fontSize: 13),
-      ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AppPalette.of(context).onBackgroundMuted,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(width: 14),
+        const WalletBalance(),
+      ],
     );
   }
 }
@@ -236,8 +261,7 @@ class _ItemGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final rawCount =
-            ((constraints.maxWidth + _spacing) /
-                    (_minColumnWidth + _spacing))
+            ((constraints.maxWidth + _spacing) / (_minColumnWidth + _spacing))
                 .floor();
         final crossAxisCount = rawCount.clamp(1, items.length.clamp(1, 999));
         return GridView.builder(
@@ -252,11 +276,7 @@ class _ItemGrid extends StatelessWidget {
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
-            return _ItemCard(
-              item: item,
-              owned: isOwned(item.id),
-              onBuy: onBuy,
-            );
+            return _ItemCard(item: item, owned: isOwned(item.id), onBuy: onBuy);
           },
         );
       },
@@ -312,10 +332,7 @@ class _ItemCard extends StatelessWidget {
           if (owned)
             Container(
               key: ValueKey('boutique-bought-${item.id}'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: _bought,
                 borderRadius: BorderRadius.circular(8),

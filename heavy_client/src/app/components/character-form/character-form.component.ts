@@ -13,6 +13,7 @@ import { CharacterFormSocketService } from '@app/services/character-form-socket/
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
@@ -37,6 +38,7 @@ export class CharacterFormComponent implements OnInit {
     private roomId: string | null = null;
     private readonly destroyRef = inject(DestroyRef);
     private readonly gameCoordinator = inject(GameCoordinatorService);
+    private readonly walletStore = inject(WalletStoreService);
 
     private submitClickCount = 0;
 
@@ -79,7 +81,12 @@ export class CharacterFormComponent implements OnInit {
     }
 
     generateRandomCharacter(): void {
-        this.characterFormService.generateRandomCharacter(this.avatars, this.character);
+        this.characterFormService.generateRandomCharacter(this.selectableAvatars, this.character);
+    }
+
+    // The boutique's exclusive avatars only show up for the accounts that bought them.
+    get selectableAvatars(): Avatar[] {
+        return (this.avatars ?? []).filter((avatar) => this.walletStore.canUseAvatar(avatar.avatar));
     }
 
     get username(): string {

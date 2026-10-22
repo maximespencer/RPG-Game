@@ -82,6 +82,12 @@
           </div>
         </div>
         <div class="box-footer"> 
+            @if (wallet.rewardFor(roomId); as reward) {
+              <p class="reward-banner" role="status">
+                <mat-icon aria-hidden="true">toll</mat-icon>
+                {{ (reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward') | translate: { amount: reward.amount } }}
+              </p>
+            }
             <button
                 class="button"
                 (click)="goHome()"

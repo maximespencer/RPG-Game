@@ -106,6 +106,8 @@ abstract final class SocketEvents {
   static const generalChannelJoined = 'generalChannelJoined';
   static const generalChannelJoinRejected = 'generalChannelJoinRejected';
   static const friendsChanged = 'friendsChanged';
+  // {balance, reward?}: the account's new balance, and what a game just paid it.
+  static const walletUpdated = 'walletUpdated';
   // No payload: refetch the playable maps (3.6.2.26).
   static const mapsChanged = 'maps.changed';
 }

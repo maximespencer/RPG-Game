@@ -1,6 +1,6 @@
 @if(message) {
     <app-alert-modal
-        [message]="message"
+        [message]="terminationMessage"
         [type]="alertType.Error"
         [buttons]="[{ label: 'OK', action: 'close' }]"
         (action)="goToHome()">

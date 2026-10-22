@@ -10,14 +10,14 @@
     backdrop-filter: blur(var(--glass-blur));
 }
 
-.notice {
+.balance-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
     margin: 0 0 18px;
-    padding: 10px 14px;
-    border: 1px solid rgba(var(--glass-border-rgb), 0.7);
-    border-radius: 8px;
     color: var(--on-background-muted);
-    font-size: 0.85rem;
-    text-align: center;
+    font: 700 0.95rem var(--font-text);
 }
 
 .section-tabs {
@@ -102,6 +102,15 @@
     box-shadow:
         0 0 10px var(--purple),
         0 0 20px var(--purple);
+}
+
+// Still clickable, to say why it cannot be bought.
+.price-tag.unaffordable {
+    opacity: 0.55;
+}
+
+.price-tag:disabled {
+    cursor: wait;
 }
 
 .status-badge {

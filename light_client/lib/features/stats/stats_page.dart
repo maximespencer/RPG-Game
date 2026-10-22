@@ -11,6 +11,9 @@ import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
 import '../home/home_page.dart';
+import '../wallet/wallet_api.dart';
+import '../wallet/wallet_balance.dart';
+import '../wallet/wallet_scope.dart';
 
 const _pink = Color(0xFFEC258D);
 const _purple = Color(0xFF7900BF);
@@ -156,26 +159,67 @@ class _StatsPageState extends State<StatsPage> {
         SizedBox(
           height: 76,
           child: Center(
-            child: SizedBox(
-              width: 250,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _goHome,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _purple,
-                  foregroundColor: Colors.white,
-                  shape: const RoundedRectangleBorder(),
-                  side: const BorderSide(color: Colors.black, width: 3),
-                  textStyle: _pixel(context, 17, color: Colors.white),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_reward() case final reward?) ...[
+                  _rewardBanner(reward),
+                  const SizedBox(width: 16),
+                ],
+                SizedBox(
+                  width: 250,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _goHome,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _purple,
+                      foregroundColor: Colors.white,
+                      shape: const RoundedRectangleBorder(),
+                      side: const BorderSide(color: Colors.black, width: 3),
+                      textStyle: _pixel(context, 17, color: Colors.white),
+                    ),
+                    child: Text(AppLocalizations.of(context).statsReturnHome),
+                  ),
                 ),
-                child: Text(AppLocalizations.of(context).statsReturnHome),
-              ),
+              ],
             ),
           ),
         ),
       ],
     );
   }
+
+  // The coins this game paid, sent by the server as the game ended.
+  GameReward? _reward() =>
+      WalletScope.maybeOf(context)?.rewardFor(widget.roomId);
+
+  Widget _rewardBanner(GameReward reward) => Flexible(
+    child: Container(
+      key: const ValueKey('stats-reward'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
+        border: Border.all(color: _blue, width: 2),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.toll, color: Color(0xFFFFD60A)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              rewardMessage(AppLocalizations.of(context), reward),
+              style: TextStyle(
+                color: AppPalette.of(context).onBackground,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _horizontalTable(double minWidth, Widget child) => LayoutBuilder(
     builder: (context, constraints) => SingleChildScrollView(

@@ -105,7 +105,19 @@
         "priceLabel": "{{price}} coins",
         "bought": "Bought",
         "confirmPurchase": "Buy {{name}} for {{price}} coins?",
-        "comingSoonNotice": "Purchases aren’t connected to your wallet yet — buying is free for now."
+        "balanceHeading": "Your balance",
+        "errors": {
+            "insufficientFunds": "Insufficient balance: you don’t have enough coins to buy this item.",
+            "alreadyOwned": "You already own this item.",
+            "unknownItem": "This item is no longer sold in the boutique.",
+            "failed": "The purchase could not be completed. Please try again."
+        }
+    },
+    "wallet": {
+        "balanceLabel": "Coins",
+        "balanceAria": "Balance: {{balance}} coins",
+        "victoryReward": "Victory! You earn {{amount}} coins.",
+        "consolationReward": "Consolation prize: you earn {{amount}} coins."
     },
     "alert": {
         "noMapsAvailable": "No maps available.",
