@@ -1,3 +1,4 @@
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { CommonModule } from '@angular/common';
 import { AfterViewInit, Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,7 +21,7 @@ import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-stats-page',
-  imports: [PageHeaderComponent, MatIconModule, MatTableModule, MatSortModule, CommonModule, TranslatePipe],
+  imports: [PageHeaderComponent, MatIconModule, MatTableModule, MatSortModule, CommonModule, TranslatePipe, NameColorPipe],
   templateUrl: './stats-page.component.html',
   styleUrl: './stats-page.component.scss'
 })

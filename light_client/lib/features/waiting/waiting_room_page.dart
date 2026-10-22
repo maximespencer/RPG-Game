@@ -20,6 +20,7 @@ import '../home/home_page.dart';
 import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
+import '../boutique/boutique_catalog.dart';
 
 class WaitingRoomPage extends StatefulWidget {
   const WaitingRoomPage({required this.session, this.service, super.key});
@@ -437,7 +438,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
               '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.name}',
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.spaceMono(
-                color: Colors.white,
+                color: nameColorFor(player.accountNameColor) ?? Colors.white,
                 fontWeight: FontWeight.bold,
               ),
             ),

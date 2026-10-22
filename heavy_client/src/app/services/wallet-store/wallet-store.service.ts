@@ -4,15 +4,18 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { WalletApiService } from '@app/services/wallet-api/wallet-api.service';
-import { EXCLUSIVE_GAME_AVATARS, WALLET_UPDATED_EVENT } from '@common/constants/boutique.const';
+import { EXCLUSIVE_GAME_AVATARS, EXCLUSIVE_PROFILE_AVATARS, WALLET_UPDATED_EVENT } from '@common/constants/boutique.const';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { WalletErrorCode } from '@common/enums/wallet-error-code.enum';
 import { GameReward, WalletSnapshot, WalletUpdatedPayload } from '@common/interfaces/wallet/wallet.interface';
 import { firstValueFrom, Subscription } from 'rxjs';
 
 export type PurchaseOutcome = 'purchased' | WalletErrorCode | 'failed';
 
-const EXCLUSIVE_ITEM_BY_AVATAR = new Map(Object.entries(EXCLUSIVE_GAME_AVATARS).map(([itemId, avatar]) => [avatar, itemId]));
+const EXCLUSIVE_ITEM_BY_AVATAR = new Map<string, string>(
+    [...Object.entries(EXCLUSIVE_GAME_AVATARS), ...Object.entries(EXCLUSIVE_PROFILE_AVATARS)].map(([itemId, avatar]) => [avatar, itemId]),
+);
 
 /**
  * The signed-in account's coins and boutique items, as the server keeps them: read on login and
@@ -46,8 +49,8 @@ export class WalletStoreService {
         return this.ownedItemIds().has(itemId);
     }
 
-    // Any avatar not sold in the boutique is free for everyone.
-    canUseAvatar(avatar: AvatarEnum): boolean {
+    // Any avatar (game or profile) not sold in the boutique is free for everyone.
+    canUseAvatar(avatar: AvatarEnum | ProfileAvatarEnum): boolean {
         const itemId = EXCLUSIVE_ITEM_BY_AVATAR.get(avatar);
         return !itemId || this.isOwned(itemId);
     }

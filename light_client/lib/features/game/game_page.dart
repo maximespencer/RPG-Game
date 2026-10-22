@@ -19,6 +19,7 @@ import '../wallet/wallet_balance.dart';
 import '../wallet/wallet_scope.dart';
 import 'data/game_models.dart';
 import 'game_session_controller.dart';
+import '../boutique/boutique_catalog.dart';
 
 const _purple = Color(0xFF7900BF);
 const _blue = Color(0xFF4867E8);
@@ -1255,7 +1256,9 @@ class _PlayerPanel extends StatelessWidget {
   final GameSessionController controller;
 
   Color _nameColor(GamePlayer player) {
-    if (controller.mode != GameMode.ctf) return Colors.white;
+    if (controller.mode != GameMode.ctf) {
+      return nameColorFor(player.accountNameColor) ?? Colors.white;
+    }
     for (var index = 0; index < controller.teams.length; index++) {
       if (controller.teams[index].members.any(
         (member) => member.playerId == player.playerId,

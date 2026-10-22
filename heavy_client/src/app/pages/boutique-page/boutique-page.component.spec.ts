@@ -113,6 +113,25 @@ describe('BoutiquePageComponent', () => {
         expect(component.store.isOwned(item.id)).toBeFalse();
     });
 
+    it('offers to equip a bought color', () => {
+        ownedIds.set(new Set(['name-color-gold']));
+        component.selectSection('nameColor');
+        fixture.detectChanges();
+
+        const card = fixture.nativeElement.querySelector('.item-card');
+        expect(card.querySelector('.equip-button')).not.toBeNull();
+        expect(card.querySelector('.price-tag')).toBeNull();
+    });
+
+    it('keeps a bought game avatar as bought, since it is picked per game', () => {
+        ownedIds.set(new Set(['game-avatar-nebula']));
+        fixture.detectChanges();
+
+        const card = fixture.nativeElement.querySelector('.item-card');
+        expect(card.querySelector('.status-badge.bought')).not.toBeNull();
+        expect(card.querySelector('.equip-button')).toBeNull();
+    });
+
     it('cancelling the purchase leaves the item unowned', async () => {
         const item = component.store.itemsByType('gameAvatar')[0];
         component.requestPurchase(item);

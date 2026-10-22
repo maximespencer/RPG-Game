@@ -27,6 +27,9 @@ class WalletState extends ChangeNotifier {
   static final Map<int, String> _exclusiveItemByAvatar = {
     for (final entry in exclusiveGameAvatars.entries) entry.value: entry.key,
   };
+  static final Map<String, String> _exclusiveItemByProfileAvatar = {
+    for (final entry in exclusiveProfileAvatars.entries) entry.value: entry.key,
+  };
 
   final AuthState _auth;
   final WalletRepository _api;
@@ -50,6 +53,12 @@ class WalletState extends ChangeNotifier {
   /// Any avatar not sold in the boutique is free for everyone.
   bool canUseAvatar(int avatar) {
     final itemId = _exclusiveItemByAvatar[avatar];
+    return itemId == null || isOwned(itemId);
+  }
+
+  /// Same as [canUseAvatar], for a profile avatar's asset path.
+  bool canUseProfileAvatar(String path) {
+    final itemId = _exclusiveItemByProfileAvatar[path];
     return itemId == null || isOwned(itemId);
   }
 

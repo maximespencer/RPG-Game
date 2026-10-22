@@ -228,7 +228,7 @@ export class SupabaseService {
         // when named in the select.
         const { data, error } = await this.client
             .from('profiles')
-            .select('id, username, avatar, is_online, custom_avatar_path, theme, language')
+            .select('id, username, avatar, is_online, custom_avatar_path, theme, language, name_color')
             .eq('id', userId)
             .single();
         if (error || !data) return null;
@@ -243,7 +243,16 @@ export class SupabaseService {
             theme: data.theme ?? ThemeEnum.Dark,
             language: data.language ?? LanguageEnum.French,
             customAvatarPath: data.custom_avatar_path,
+            nameColor: data.name_color ?? null,
         };
+    }
+
+    // Equips a username color bought in the boutique (a name-color item id), or the default color
+    // with null. The database refuses a color the account does not own.
+    async updateNameColor(userId: string, nameColor: string | null): Promise<void> {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- name_color is the Postgres column name
+        const { error } = await this.client.from('profiles').update({ name_color: nameColor }).eq('id', userId);
+        if (error) throw new Error(AuthMessages.ProfileUpdateError);
     }
 
     async updateProfile(

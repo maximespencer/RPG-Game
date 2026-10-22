@@ -7,4 +7,6 @@ export interface ChatMessage {
     senderId?: string;
     // A ProfileAvatarEnum path, or the public URL of an uploaded/captured photo (3.4.1.3).
     senderAvatar?: string | null;
+    // The sender's equipped username color: a name-color item id, null for the default color.
+    senderNameColor?: string | null;
 }

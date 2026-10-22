@@ -110,6 +110,7 @@ describe('FriendshipsRepository', () => {
                     avatar: AvatarEnum.Avatar1,
                     customAvatarPath: null,
                     isOnline: true,
+                    nameColor: null,
                 },
             ],
             incomingRequests: [
@@ -121,6 +122,7 @@ describe('FriendshipsRepository', () => {
                         avatar: AvatarEnum.Avatar1,
                         customAvatarPath: null,
                         isOnline: true,
+                        nameColor: null,
                     },
                     createdAt: CREATED_AT,
                 },
@@ -162,6 +164,7 @@ describe('FriendshipsRepository', () => {
                 avatar: AvatarEnum.Avatar1,
                 customAvatarPath: null,
                 isOnline: true,
+                nameColor: null,
                 pendingRelationship: 'incoming',
                 requestId: REQUEST_ID,
             },
@@ -209,6 +212,7 @@ describe('FriendshipsRepository', () => {
                     avatar: AvatarEnum.Avatar1,
                     customAvatarPath: null,
                     isOnline: true,
+                    nameColor: null,
                 },
                 createdAt: CREATED_AT,
             },
@@ -228,6 +232,7 @@ describe('FriendshipsRepository', () => {
                 avatar: AvatarEnum.Avatar1,
                 customAvatarPath: null,
                 isOnline: true,
+                nameColor: null,
             },
         });
         expect(query.eq.mock.calls).toEqual([

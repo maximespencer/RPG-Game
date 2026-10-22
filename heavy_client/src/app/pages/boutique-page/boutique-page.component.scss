@@ -119,6 +119,30 @@
     font: 700 0.85rem var(--font-text);
 }
 
+.equip-button {
+    padding: 8px 14px;
+    border: 2px solid var(--neon-blue);
+    border-radius: 8px;
+    color: var(--white);
+    background: var(--neon-blue);
+    font: 700 0.85rem var(--font-text);
+    cursor: pointer;
+}
+
+.equip-button.secondary {
+    color: var(--on-background);
+    background: transparent;
+}
+
+.equip-button:disabled {
+    cursor: wait;
+}
+
+.status-badge.equipped {
+    color: #1a1a2e;
+    background: #ffd60a;
+}
+
 .status-badge.bought {
     color: var(--white);
     background: var(--neon-blue);

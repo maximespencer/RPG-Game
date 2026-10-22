@@ -23,7 +23,7 @@ void main() {
     auth = AuthState(service: authService);
     api = FakeWalletApi()..balance = 100;
     wallet = WalletState(auth: auth, api: api, socket: FakeAppSocket());
-    state = BoutiqueState(wallet: wallet);
+    state = BoutiqueState(wallet: wallet, auth: auth);
     await auth.login(identifier: 'testName', password: 'password');
     await Future<void>.delayed(Duration.zero);
   });
@@ -76,5 +76,58 @@ void main() {
 
     expect(await state.buy(item), WalletErrorCode.insufficientFunds);
     expect(state.isOwned(item.id), isFalse);
+  });
+
+  test('equips a bought color on the profile, and takes it off', () async {
+    api.owned.add('name-color-gold');
+    await wallet.refresh();
+    final gold = state.catalog.firstWhere(
+      (item) => item.id == 'name-color-gold',
+    );
+
+    expect(state.canEquip(gold), isTrue);
+    expect(await state.equip(gold), isTrue);
+    expect(authService.lastNameColor, 'name-color-gold');
+    expect(auth.user?.nameColor, 'name-color-gold');
+    expect(state.isEquipped(gold), isTrue);
+
+    expect(await state.unequipNameColor(), isTrue);
+    expect(auth.user?.nameColor, isNull);
+  });
+
+  test('equips a bought profile avatar in place of the current one', () async {
+    api.owned.add('profile-avatar-golden');
+    await wallet.refresh();
+    final golden = state.catalog.firstWhere(
+      (item) => item.id == 'profile-avatar-golden',
+    );
+
+    expect(await state.equip(golden), isTrue);
+    expect(auth.user?.avatar, 'assets/profile-avatars/profile13.webp');
+    expect(state.isEquipped(golden), isTrue);
+  });
+
+  test('equips neither what is not owned nor a game avatar', () async {
+    api.owned.add('game-avatar-nebula');
+    await wallet.refresh();
+
+    for (final id in ['name-color-pink', 'game-avatar-nebula']) {
+      final item = state.catalog.firstWhere((candidate) => candidate.id == id);
+      expect(state.canEquip(item), isFalse);
+      expect(await state.equip(item), isFalse);
+    }
+    expect(authService.updateNameColorCalls, 0);
+  });
+
+  test('a refused color is not kept', () async {
+    api.owned.add('name-color-gold');
+    await wallet.refresh();
+    authService.onUpdateNameColor = (_) async => throw Exception('refused');
+    final gold = state.catalog.firstWhere(
+      (item) => item.id == 'name-color-gold',
+    );
+
+    expect(await state.equip(gold), isFalse);
+    expect(auth.user?.nameColor, isNull);
   });
 }

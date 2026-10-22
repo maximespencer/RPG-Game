@@ -5,6 +5,7 @@ import { WalletBalanceComponent } from '@app/components/wallet-balance/wallet-ba
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { BoutiqueItem, BoutiqueItemType } from '@app/models/boutique/boutique-item.model';
 import { BoutiqueStoreService } from '@app/services/boutique-store/boutique-store.service';
+import { EquipmentService } from '@app/services/equipment/equipment.service';
 import { PurchaseOutcome } from '@app/services/wallet-store/wallet-store.service';
 import { WalletErrorCode } from '@common/enums/wallet-error-code.enum';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -24,6 +25,7 @@ const PURCHASE_ERROR_KEYS: Record<Exclude<PurchaseOutcome, 'purchased'>, string>
 })
 export class BoutiquePageComponent {
     readonly store = inject(BoutiqueStoreService);
+    readonly equipment = inject(EquipmentService);
     readonly alertType = AlertType;
     private readonly translate = inject(TranslateService);
 
@@ -31,6 +33,7 @@ export class BoutiquePageComponent {
     pendingPurchase: BoutiqueItem | null = null;
     purchaseErrorKey: string | null = null;
     isPurchasing = false;
+    isEquipping = false;
 
     selectSection(section: BoutiqueItemType): void {
         this.activeSection = section;
@@ -61,5 +64,21 @@ export class BoutiquePageComponent {
         const outcome = await this.store.buy(item);
         this.isPurchasing = false;
         if (outcome !== 'purchased') this.purchaseErrorKey = PURCHASE_ERROR_KEYS[outcome];
+    }
+
+    async equip(item: BoutiqueItem): Promise<void> {
+        await this.runEquip(() => this.equipment.equip(item));
+    }
+
+    async unequipNameColor(): Promise<void> {
+        await this.runEquip(() => this.equipment.setNameColor(null));
+    }
+
+    private async runEquip(operation: () => Promise<boolean>): Promise<void> {
+        if (this.isEquipping) return;
+        this.isEquipping = true;
+        const saved = await operation();
+        this.isEquipping = false;
+        if (!saved) this.purchaseErrorKey = 'boutique.errors.equipFailed';
     }
 }

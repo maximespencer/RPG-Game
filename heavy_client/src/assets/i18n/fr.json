@@ -110,11 +110,15 @@
         "bought": "Acheté",
         "confirmPurchase": "Acheter {{name}} pour {{price}} pièces ?",
         "balanceHeading": "Votre solde",
+        "equip": "Équiper",
+        "equipped": "Équipé",
+        "unequip": "Retirer",
         "errors": {
             "insufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
             "alreadyOwned": "Vous possédez déjà cet élément.",
             "unknownItem": "Cet élément n'est plus offert dans la boutique.",
-            "failed": "L'achat n'a pas pu être complété. Réessayez."
+            "failed": "L'achat n'a pas pu être complété. Réessayez.",
+            "equipFailed": "L'élément n'a pas pu être équipé. Réessayez."
         }
     },
     "wallet": {
@@ -324,6 +328,9 @@
     },
 
     "account": {
+        "nameColorSection": "Couleur du pseudonyme",
+        "nameColorDefault": "Par défaut",
+        "nameColorHint": "Achetez des couleurs dans la boutique pour personnaliser votre pseudonyme.",
         "title": "Mon compte",
         "tabProfile": "Profil",
         "tabStatistics": "Statistiques",

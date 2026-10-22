@@ -62,7 +62,10 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   late final _gameService = widget.gameService ?? CharacterGameService();
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _alerts = <_AlertSlot, Route<Object?>>{};
-  List<int> _availableAvatars = List.generate(12, (index) => index + 1);
+  List<int> _availableAvatars = List.generate(
+    characterAvatarCount,
+    (index) => index + 1,
+  );
   bool _saving = false;
   bool _locked = false;
 
@@ -175,7 +178,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       WalletScope.maybeOf(context)?.canUseAvatar(avatar) ?? true;
 
   List<int> get _selectableAvatars => [
-    for (var avatar = 1; avatar <= 12; avatar++)
+    for (var avatar = 1; avatar <= characterAvatarCount; avatar++)
       if (_canUse(avatar)) avatar,
   ];
 

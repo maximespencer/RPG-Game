@@ -1,3 +1,4 @@
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
@@ -10,7 +11,7 @@ type FriendsSection = 'friends' | 'requests' | 'search';
 
 @Component({
     selector: 'app-friends-page',
-    imports: [DestructiveDialogComponent, PageHeaderComponent, TranslatePipe],
+    imports: [DestructiveDialogComponent, PageHeaderComponent, TranslatePipe, NameColorPipe],
     templateUrl: './friends-page.component.html',
     styleUrl: './friends-page.component.scss',
 })

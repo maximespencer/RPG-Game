@@ -95,7 +95,8 @@ void main() {
     await login();
 
     expect(state.canUseAvatar(1), isTrue);
-    expect(state.canUseAvatar(10), isTrue);
-    expect(state.canUseAvatar(11), isFalse);
+    expect(state.canUseAvatar(13), isTrue);
+    expect(state.canUseAvatar(14), isFalse);
+    expect(state.canUseAvatar(12), isTrue);
   });
 }

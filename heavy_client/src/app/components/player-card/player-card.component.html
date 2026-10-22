@@ -19,7 +19,7 @@
     } @else {
     <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
     }
-    <span class="player-name" [class.admin-name]="player.isOrganizer">
+    <span class="player-name" [class.admin-name]="player.isOrganizer" [style.--name-color]="player.accountNameColor | nameColor">
         @if(isMe) { <strong>{{ 'wait.mePrefix' | translate }} </strong> }
         {{ player.character.characterName }}
         @if(player.hasFlag){

@@ -126,10 +126,11 @@ void main() {
               'assets/avatars/avatar$index.webp',
     );
     expect(avatar(1), findsWidgets);
-    expect(avatar(10), findsWidgets);
-    expect(avatar(9), findsNothing);
-    expect(avatar(11), findsNothing);
-    expect(avatar(12), findsNothing);
+    expect(avatar(12), findsWidgets);
+    expect(avatar(13), findsWidgets);
+    expect(avatar(14), findsNothing);
+    expect(avatar(15), findsNothing);
+    expect(avatar(16), findsNothing);
   });
 
   testWidgets('a locked game offers Réessayer and Quitter', (tester) async {

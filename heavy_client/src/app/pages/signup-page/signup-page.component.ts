@@ -13,11 +13,14 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, normalizeUsername } from '@app/utils/username.util';
+import { EXCLUSIVE_PROFILE_AVATARS } from '@common/constants/boutique.const';
 import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { ProfileAvatar } from '@common/interfaces/profile-avatar.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
 const VALIDATION_DEBOUNCE_MS = 400;
+
+const EXCLUSIVE_PROFILE_AVATAR_SET = new Set<string>(Object.values(EXCLUSIVE_PROFILE_AVATARS));
 
 @Component({
     selector: 'app-signup-page',
@@ -34,7 +37,10 @@ const VALIDATION_DEBOUNCE_MS = 400;
     styleUrl: './signup-page.component.scss',
 })
 export class SignupPageComponent implements OnDestroy {
-    protected readonly avatars: ProfileAvatar[] = Object.values(ProfileAvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
+    // A new account owns nothing yet: the boutique's exclusive profile avatars are left out.
+    protected readonly avatars: ProfileAvatar[] = Object.values(ProfileAvatarEnum)
+        .filter((avatar) => !EXCLUSIVE_PROFILE_AVATAR_SET.has(avatar))
+        .map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
 
     email = '';

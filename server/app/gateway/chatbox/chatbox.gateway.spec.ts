@@ -10,7 +10,12 @@ import { ChatboxGateway } from './chatbox.gateway';
 // What the server relays: the client's message, plus who sent it as the server knows it.
 const relayed = (broadcast: ChatBroadcast, senderId?: string) => ({
     roomId: broadcast.roomId,
-    message: { ...broadcast.message, senderId, senderAvatar: broadcast.message.senderAvatar ?? null },
+    message: {
+        ...broadcast.message,
+        senderId,
+        senderAvatar: broadcast.message.senderAvatar ?? null,
+        senderNameColor: broadcast.message.senderNameColor ?? null,
+    },
 });
 
 // Message relay and what joining the general channel does with the presence verdict. Session
@@ -65,7 +70,7 @@ describe('ChatboxGateway', () => {
 
             expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, {
                 roomId: 'room1',
-                message: { content: 'hi', sender: 'alice', time: 't', senderId: 'user-1', senderAvatar: 'profile2.webp' },
+                message: { content: 'hi', sender: 'alice', time: 't', senderId: 'user-1', senderAvatar: 'profile2.webp', senderNameColor: null },
             });
         });
 
@@ -76,6 +81,17 @@ describe('ChatboxGateway', () => {
             gateway.handleMessage(mockClient as Socket, { roomId: 'room1', message });
 
             expect(mockServerTo.emit.mock.calls[0][1].message.senderAvatar).toBeNull();
+        });
+
+        it('should relay a username color the boutique sells, and drop any other', () => {
+            (mockClient.rooms as Set<string>).add('room1');
+            const message = (senderNameColor: string) => ({ content: 'hi', sender: 'alice', time: 't', senderNameColor });
+
+            gateway.handleMessage(mockClient as Socket, { roomId: 'room1', message: message('name-color-gold') });
+            gateway.handleMessage(mockClient as Socket, { roomId: 'room1', message: message('red; font-size: 99px') });
+
+            expect(mockServerTo.emit.mock.calls[0][1].message.senderNameColor).toBe('name-color-gold');
+            expect(mockServerTo.emit.mock.calls[1][1].message.senderNameColor).toBeNull();
         });
 
         it('should tell every client when an account is deleted (3.3.1.13)', () => {

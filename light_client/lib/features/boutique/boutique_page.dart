@@ -5,6 +5,7 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../auth/auth_scope.dart';
 import '../wallet/wallet_api.dart';
 import '../wallet/wallet_balance.dart';
 import '../wallet/wallet_scope.dart';
@@ -28,7 +29,10 @@ class _BoutiquePageState extends State<BoutiquePage> {
 
   BoutiqueState get _boutique =>
       widget.boutiqueState ??
-      (_ownedBoutique ??= BoutiqueState(wallet: WalletScope.of(context)));
+      (_ownedBoutique ??= BoutiqueState(
+        wallet: WalletScope.of(context),
+        auth: AuthScope.of(context),
+      ));
 
   @override
   void dispose() {
@@ -58,6 +62,12 @@ class _BoutiquePageState extends State<BoutiquePage> {
     final error = await _boutique.buy(item);
     if (error == null || !mounted) return;
     await showPixelAlert<void>(context, message: _purchaseError(l10n, error));
+  }
+
+  Future<void> _equip(Future<bool> Function() operation) async {
+    final l10n = AppLocalizations.of(context);
+    if (await operation() || !mounted) return;
+    await showPixelAlert<void>(context, message: l10n.boutiqueErrorEquipFailed);
   }
 
   String _purchaseError(AppLocalizations l10n, WalletErrorCode error) =>
@@ -94,8 +104,10 @@ class _BoutiquePageState extends State<BoutiquePage> {
                     const SizedBox(height: 16),
                     _ItemGrid(
                       items: _boutique.itemsByType(_activeSection),
-                      isOwned: _boutique.isOwned,
+                      boutique: _boutique,
                       onBuy: _requestPurchase,
+                      onEquip: (item) => _equip(() => _boutique.equip(item)),
+                      onUnequip: () => _equip(_boutique.unequipNameColor),
                     ),
                   ],
                 ),
@@ -242,13 +254,17 @@ class _TabButton extends StatelessWidget {
 class _ItemGrid extends StatelessWidget {
   const _ItemGrid({
     required this.items,
-    required this.isOwned,
+    required this.boutique,
     required this.onBuy,
+    required this.onEquip,
+    required this.onUnequip,
   });
 
   final List<BoutiqueItem> items;
-  final bool Function(String itemId) isOwned;
+  final BoutiqueState boutique;
   final ValueChanged<BoutiqueItem> onBuy;
+  final ValueChanged<BoutiqueItem> onEquip;
+  final VoidCallback onUnequip;
 
   // Mirrors heavy's `repeat(auto-fill, minmax(190px, 1fr))`: as many equal,
   // flexible columns as fit at >=190px each, instead of fixed-width cards
@@ -276,7 +292,16 @@ class _ItemGrid extends StatelessWidget {
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
-            return _ItemCard(item: item, owned: isOwned(item.id), onBuy: onBuy);
+            return _ItemCard(
+              item: item,
+              owned: boutique.isOwned(item.id),
+              equipped: boutique.isEquipped(item),
+              canEquip: boutique.canEquip(item),
+              busy: boutique.isEquipping,
+              onBuy: onBuy,
+              onEquip: onEquip,
+              onUnequip: onUnequip,
+            );
           },
         );
       },
@@ -288,12 +313,22 @@ class _ItemCard extends StatelessWidget {
   const _ItemCard({
     required this.item,
     required this.owned,
+    required this.equipped,
+    required this.canEquip,
+    required this.busy,
     required this.onBuy,
+    required this.onEquip,
+    required this.onUnequip,
   });
 
   final BoutiqueItem item;
   final bool owned;
+  final bool equipped;
+  final bool canEquip;
+  final bool busy;
   final ValueChanged<BoutiqueItem> onBuy;
+  final ValueChanged<BoutiqueItem> onEquip;
+  final VoidCallback onUnequip;
 
   static const _gold = Color(0xFFFFD60A);
   static const _bought = Color(0xFF43EEB2);
@@ -329,7 +364,37 @@ class _ItemCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          if (owned)
+          if (owned && equipped) ...[
+            _Badge(
+              key: ValueKey('boutique-equipped-${item.id}'),
+              label: l10n.boutiqueEquipped,
+              color: _gold,
+              textColor: const Color(0xFF1A1A2E),
+            ),
+            if (item.type == BoutiqueItemType.nameColor) ...[
+              const SizedBox(height: 6),
+              TextButton(
+                key: ValueKey('boutique-unequip-${item.id}'),
+                onPressed: busy ? null : onUnequip,
+                child: Text(l10n.boutiqueUnequip),
+              ),
+            ],
+          ] else if (owned && canEquip)
+            ElevatedButton(
+              key: ValueKey('boutique-equip-${item.id}'),
+              onPressed: busy ? null : () => onEquip(item),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CC9F0),
+                foregroundColor: AppTheme.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              child: Text(l10n.boutiqueEquip),
+            )
+          else if (owned)
             Container(
               key: ValueKey('boutique-bought-${item.id}'),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -421,4 +486,30 @@ class _Preview extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({
+    required this.label,
+    required this.color,
+    required this.textColor,
+    super.key,
+  });
+
+  final String label;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+    ),
+  );
 }

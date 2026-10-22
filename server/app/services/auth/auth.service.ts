@@ -14,6 +14,8 @@ export interface SessionContext {
 export interface AccountIdentity {
     username: string;
     avatar: string;
+    // The equipped username color: a name-color item id, null for the default color.
+    nameColor: string | null;
 }
 
 @Injectable()
@@ -74,7 +76,7 @@ export class AuthService {
     async getAccountIdentity(userId: string): Promise<AccountIdentity> {
         const { data, error } = await this.supabaseAdmin.client
             .from('profiles')
-            .select('username, avatar, custom_avatar_path')
+            .select('username, avatar, custom_avatar_path, name_color')
             .eq('id', userId)
             .maybeSingle();
         if (error || !data) {
@@ -84,7 +86,7 @@ export class AuthService {
         const avatar = data.custom_avatar_path
             ? this.supabaseAdmin.client.storage.from('avatars').getPublicUrl(data.custom_avatar_path).data.publicUrl
             : data.avatar;
-        return { username: data.username, avatar };
+        return { username: data.username, avatar, nameColor: data.name_color ?? null };
     }
 
     async verifyAccessToken(accessToken: string): Promise<string> {

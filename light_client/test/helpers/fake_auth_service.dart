@@ -28,6 +28,7 @@ class FakeAuthService implements AuthService {
   Future<bool> Function(String)? onUsernameCheck;
   Future<void> Function(String)? onUpdateTheme;
   Future<void> Function(String)? onUpdateLanguage;
+  Future<void> Function(String?)? onUpdateNameColor;
   Future<void> Function(String)? onUpdateUsername;
   Future<AvatarUpdateResult> Function(String)? onUpdateAvatarPredefined;
   Future<AvatarUpdateResult> Function(Uint8List)? onUpdateAvatarUploaded;
@@ -40,6 +41,8 @@ class FakeAuthService implements AuthService {
   int logoutCalls = 0;
   int updateThemeCalls = 0;
   int updateLanguageCalls = 0;
+  int updateNameColorCalls = 0;
+  String? lastNameColor;
   int updateUsernameCalls = 0;
   int updateAvatarCalls = 0;
   int updatePasswordCalls = 0;
@@ -123,6 +126,13 @@ class FakeAuthService implements AuthService {
     updateLanguageCalls++;
     lastLanguage = language;
     if (onUpdateLanguage != null) await onUpdateLanguage!(language);
+  }
+
+  @override
+  Future<void> updateNameColor(String? nameColor) async {
+    updateNameColorCalls++;
+    lastNameColor = nameColor;
+    if (onUpdateNameColor != null) await onUpdateNameColor!(nameColor);
   }
 
   @override

@@ -9,6 +9,7 @@ import 'friends_api.dart';
 import 'friends_models.dart';
 import 'friends_scope.dart';
 import 'friends_state.dart';
+import '../boutique/boutique_catalog.dart';
 
 enum FriendsSection { friends, requests, search }
 
@@ -770,7 +771,10 @@ class _ProfileCard extends StatelessWidget {
                 Text(
                   profile.username,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: nameColorFor(profile.nameColor),
+                  ),
                 ),
                 if (showPresence) ...[
                   const SizedBox(height: 5),

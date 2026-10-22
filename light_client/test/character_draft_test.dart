@@ -17,7 +17,7 @@ void main() {
     final draft = CharacterDraft();
     for (var i = 0; i < 100; i++) {
       draft.randomize();
-      expect(draft.avatar, inInclusiveRange(1, 12));
+      expect(draft.avatar, inInclusiveRange(1, characterAvatarCount));
       expect(draft.bonus, isNotNull);
       expect(draft.combat, isNotNull);
     }

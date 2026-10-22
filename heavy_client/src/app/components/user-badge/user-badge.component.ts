@@ -1,3 +1,4 @@
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, inject, Input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,7 +12,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-user-badge',
-    imports: [CommonModule, MatIconModule, TranslatePipe],
+    imports: [CommonModule, MatIconModule, TranslatePipe, NameColorPipe],
     templateUrl: './user-badge.component.html',
     styleUrl: './user-badge.component.scss',
 })

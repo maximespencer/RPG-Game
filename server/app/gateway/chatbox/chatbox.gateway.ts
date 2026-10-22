@@ -1,6 +1,7 @@
 import { AuthEvents } from '@app/constants/auth-events';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
+import { NAME_COLOR_ITEM_IDS } from '@common/constants/boutique.const';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
@@ -26,13 +27,15 @@ export class ChatboxGateway {
             return;
         }
 
-        const { sender, content, time, senderAvatar } = data.message;
+        const { sender, content, time, senderAvatar, senderNameColor } = data.message;
         const message = {
             sender,
             content,
             time,
             senderId: client.data?.userId,
             senderAvatar: typeof senderAvatar === 'string' ? senderAvatar : null,
+            // Sent by the client like the sender's name and avatar: only a color the boutique sells is relayed.
+            senderNameColor: NAME_COLOR_ITEM_IDS.includes(senderNameColor) ? senderNameColor : null,
         };
         this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
     }

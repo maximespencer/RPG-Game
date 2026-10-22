@@ -90,8 +90,8 @@ describe('WalletService', () => {
         });
 
         it('lets only the buyers use an exclusive avatar', async () => {
-            await expect(service.ownsAvatar('user-1', AvatarEnum.Avatar10)).resolves.toBe(true);
-            await expect(service.ownsAvatar('user-1', AvatarEnum.Avatar11)).resolves.toBe(false);
+            await expect(service.ownsAvatar('user-1', AvatarEnum.Avatar13)).resolves.toBe(true);
+            await expect(service.ownsAvatar('user-1', AvatarEnum.Avatar14)).resolves.toBe(false);
         });
     });
 

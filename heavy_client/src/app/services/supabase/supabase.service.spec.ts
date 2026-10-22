@@ -107,7 +107,7 @@ describe('SupabaseService', () => {
             const profile = await service.getProfile('user-1');
 
             expect(mockClient.from).toHaveBeenCalledWith('profiles');
-            expect(select).toHaveBeenCalledWith('id, username, avatar, is_online, custom_avatar_path, theme, language');
+            expect(select).toHaveBeenCalledWith('id, username, avatar, is_online, custom_avatar_path, theme, language, name_color');
             expect(eq).toHaveBeenCalledWith('id', 'user-1');
             expect(profile).toEqual({
                 id: 'user-1',
@@ -117,6 +117,7 @@ describe('SupabaseService', () => {
                 theme: ThemeEnum.Dark,
                 language: LanguageEnum.French,
                 customAvatarPath: null,
+                nameColor: null,
             });
         });
 

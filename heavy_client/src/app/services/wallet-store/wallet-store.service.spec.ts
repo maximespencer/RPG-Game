@@ -111,8 +111,10 @@ describe('WalletStoreService', () => {
         await signIn();
 
         expect(store.canUseAvatar(AvatarEnum.Avatar1)).toBeTrue();
-        expect(store.canUseAvatar(AvatarEnum.Avatar10)).toBeTrue();
-        expect(store.canUseAvatar(AvatarEnum.Avatar11)).toBeFalse();
+        expect(store.canUseAvatar(AvatarEnum.Avatar13)).toBeTrue();
+        expect(store.canUseAvatar(AvatarEnum.Avatar14)).toBeFalse();
+        // Avatars 9 to 12 used to be sold; they are free again.
+        expect(store.canUseAvatar(AvatarEnum.Avatar12)).toBeTrue();
     });
 
     it('forgets everything on sign-out', async () => {

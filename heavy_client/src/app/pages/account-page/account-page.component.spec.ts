@@ -8,7 +8,9 @@ import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { EquipmentService } from '@app/services/equipment/equipment.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
@@ -38,7 +40,17 @@ describe('AccountPageComponent', () => {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- field name comes from Supabase's Session type
     const mockSession = { user: { id: 'user-1' }, access_token: 'token-123' } as unknown as Session;
 
+    let equipmentSpy: jasmine.SpyObj<EquipmentService>;
+    // Owns one exclusive profile avatar (Profile13) and one color (gold).
+    const walletStub = {
+        isOwned: (itemId: string) => itemId === 'profile-avatar-golden' || itemId === 'name-color-gold',
+        canUseAvatar: (avatar: string) =>
+            ![ProfileAvatarEnum.Profile14, ProfileAvatarEnum.Profile15, ProfileAvatarEnum.Profile16].includes(avatar as ProfileAvatarEnum),
+    };
+
     beforeEach(async () => {
+        equipmentSpy = jasmine.createSpyObj('EquipmentService', ['setNameColor']);
+        equipmentSpy.setNameColor.and.resolveTo(true);
         // LanguageService persists to real localStorage, which Karma keeps across tests in the same
         // browser session - without this, a language picked in one test would leak into the next.
         localStorage.removeItem('app-language');
@@ -74,6 +86,8 @@ describe('AccountPageComponent', () => {
                 { provide: SupabaseService, useValue: supabaseServiceSpy },
                 { provide: AuthStateService, useValue: authStateSpy },
                 { provide: UserStatisticsService, useValue: userStatisticsServiceSpy },
+                { provide: WalletStoreService, useValue: walletStub },
+                { provide: EquipmentService, useValue: equipmentSpy },
                 provideTranslateService(),
             ],
         }).compileComponents();
@@ -87,6 +101,41 @@ describe('AccountPageComponent', () => {
         expect(component).toBeTruthy();
         expect(component.editUsername).toBe('Player');
         expect(component.editAvatar?.avatar).toBe(ProfileAvatarEnum.Profile1);
+    });
+
+    describe('boutique items', () => {
+        it('only offers the exclusive profile avatars the account bought', () => {
+            const offered = component['selectableAvatars'].map((avatar) => avatar.avatar);
+
+            expect(offered).toContain(ProfileAvatarEnum.Profile1);
+            expect(offered).toContain(ProfileAvatarEnum.Profile13);
+            expect(offered).not.toContain(ProfileAvatarEnum.Profile14);
+        });
+
+        it('offers the default color and the bought ones', () => {
+            expect(component['nameColorOptions'].map((option) => option.id)).toEqual([null, 'name-color-gold']);
+        });
+
+        it('equips the chosen color', async () => {
+            await component.selectNameColor('name-color-gold');
+
+            expect(equipmentSpy.setNameColor).toHaveBeenCalledWith('name-color-gold');
+            expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+        });
+
+        it('does nothing when the color is already worn', async () => {
+            await component.selectNameColor(null);
+
+            expect(equipmentSpy.setNameColor).not.toHaveBeenCalled();
+        });
+
+        it('says so when the color could not be saved', async () => {
+            equipmentSpy.setNameColor.and.resolveTo(false);
+
+            await component.selectNameColor('name-color-gold');
+
+            expect(component.errorMessage).toBe(AuthMessages.ProfileUpdateError);
+        });
     });
 
     describe('tabs', () => {

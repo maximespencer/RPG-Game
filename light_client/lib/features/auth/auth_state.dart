@@ -121,6 +121,28 @@ class AuthState extends ChangeNotifier {
     }
   }
 
+  /// Applies the username color locally right away, then persists it on the
+  /// account. Reverts on failure (e.g. a color the account does not own).
+  Future<bool> updateNameColor(String? nameColor) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(
+      nameColor: nameColor,
+      clearNameColor: nameColor == null,
+    );
+    notifyListeners();
+    try {
+      await _service.updateNameColor(nameColor);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
   /// Applies the new username locally right away, then persists it on the
   /// account. Reverts on failure (e.g. taken in the meantime).
   Future<bool> updateUsername(String username) async {

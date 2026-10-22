@@ -54,6 +54,7 @@ class ChatService {
     String sender,
     String content, {
     String? senderAvatar,
+    String? senderNameColor,
   }) {
     final trimmed = content.trim();
     if (_disposed ||
@@ -71,6 +72,7 @@ class ChatService {
         content: content,
         time: _now(),
         senderAvatar: senderAvatar,
+        senderNameColor: senderNameColor,
       ).toJson(),
     });
     return true;

@@ -432,6 +432,13 @@
     "placeholders": { "name": {"type": "String"}, "price": {"type": "int"} }
   },
   "boutiqueBalanceHeading": "Votre solde",
+  "boutiqueEquip": "Équiper",
+  "boutiqueEquipped": "Équipé",
+  "boutiqueUnequip": "Retirer",
+  "boutiqueErrorEquipFailed": "L'élément n'a pas pu être équipé. Réessayez.",
+  "nameColorSectionLabel": "Couleur du pseudonyme",
+  "nameColorDefault": "Par défaut",
+  "nameColorHint": "Achetez des couleurs dans la boutique pour personnaliser votre pseudonyme.",
   "boutiqueErrorInsufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
   "boutiqueErrorAlreadyOwned": "Vous possédez déjà cet élément.",
   "boutiqueErrorUnknownItem": "Cet élément n'est plus offert dans la boutique.",

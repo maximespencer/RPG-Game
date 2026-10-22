@@ -106,11 +106,15 @@
         "bought": "Bought",
         "confirmPurchase": "Buy {{name}} for {{price}} coins?",
         "balanceHeading": "Your balance",
+        "equip": "Equip",
+        "equipped": "Equipped",
+        "unequip": "Remove",
         "errors": {
             "insufficientFunds": "Insufficient balance: you don’t have enough coins to buy this item.",
             "alreadyOwned": "You already own this item.",
             "unknownItem": "This item is no longer sold in the boutique.",
-            "failed": "The purchase could not be completed. Please try again."
+            "failed": "The purchase could not be completed. Please try again.",
+            "equipFailed": "The item could not be equipped. Please try again."
         }
     },
     "wallet": {
@@ -309,6 +313,9 @@
         "importPhoto": "Import a photo"
     },
     "account": {
+        "nameColorSection": "Username color",
+        "nameColorDefault": "Default",
+        "nameColorHint": "Buy colors in the boutique to customize your username.",
         "title": "My account",
         "tabProfile": "Profile",
         "tabStatistics": "Statistics",

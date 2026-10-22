@@ -22,6 +22,7 @@ export class ChatSessionService implements OnDestroy {
   private partySubscription?: Subscription;
   private userId: string | null = null;
   private avatar: string | null = null;
+  private nameColor: string | null = null;
   private readonly supabase = inject(SupabaseService);
   private contextRoomId: string | null = null;
 
@@ -53,6 +54,7 @@ export class ChatSessionService implements OnDestroy {
         content: action.text.trim(),
         time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
         senderAvatar: this.avatar,
+        senderNameColor: this.nameColor,
       });
       // The server echo is the sole source of messages; never append an optimistic duplicate.
       this.update({ [action.channel]: { ...state[action.channel], draft: '' } });
@@ -126,6 +128,7 @@ export class ChatSessionService implements OnDestroy {
 
   private setAvatar(user: UserProfile | null): void {
     this.avatar = user ? this.supabase.getProfileAvatarUrl(user) : null;
+    this.nameColor = user?.nameColor ?? null;
   }
 
   private anonymizeSender(userId: string): void {

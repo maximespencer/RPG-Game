@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../auth/account_avatar.dart';
+import '../boutique/boutique_catalog.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
 
@@ -15,6 +16,7 @@ class ChatPanel extends StatefulWidget {
     required this.roomId,
     required this.playerName,
     this.playerAvatar,
+    this.playerNameColor,
     this.service,
     this.enabled = true,
     this.onMount,
@@ -27,6 +29,9 @@ class ChatPanel extends StatefulWidget {
 
   /// Sent with each message so others see it next to [playerName] (3.4.1.3).
   final String? playerAvatar;
+
+  /// Sent with each message so others see [playerName] in that color.
+  final String? playerNameColor;
   final ChatService? service;
   final bool enabled;
 
@@ -126,6 +131,7 @@ class ChatPanelState extends State<ChatPanel> {
       widget.playerName,
       content,
       senderAvatar: widget.playerAvatar,
+      senderNameColor: widget.playerNameColor,
     );
     if (sent) _lastSentContent = content;
     return sent;
@@ -192,7 +198,9 @@ class ChatPanelState extends State<ChatPanel> {
                         : message.sender,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.spaceMono(
-                      color: Colors.white70,
+                      color:
+                          nameColorFor(message.senderNameColor) ??
+                          Colors.white70,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
