@@ -1,4 +1,5 @@
 import { GameGateway } from '@app/gateway/game/game.gateway';
+import { AuthModule } from '@app/modules/auth/auth.module';
 import { CombatModule } from '@app/modules/combat/combat.module';
 import { FlagTransferModule } from '@app/modules/flag-transfer/flag-transfer.module';
 import { RoomsModule } from '@app/modules/rooms/rooms.module';
@@ -16,6 +17,7 @@ import { Module, forwardRef } from '@nestjs/common';
 
 @Module({
     imports: [
+        AuthModule,
         forwardRef(() => TurnModule),
         forwardRef(() => CombatModule),
         RoomsModule,

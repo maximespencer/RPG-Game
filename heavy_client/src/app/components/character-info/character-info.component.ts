@@ -2,6 +2,7 @@ import { Component, Input, OnChanges } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ICE_MALUS } from '@app/consts/consts';
 import { Dice, DiceType } from '@app/enums/dice.enum';
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { AttributeService } from '@app/services/attributes/attribute.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { TileService } from '@app/services/tile-service/tile.service';
@@ -10,7 +11,7 @@ import { Player } from '@common/interfaces/player.interface';
 
 @Component({
   selector: 'app-character-info',
-  imports: [MatIconModule],
+  imports: [MatIconModule, NameColorPipe],
   templateUrl: './character-info.component.html',
   styleUrl: './character-info.component.scss'
 })

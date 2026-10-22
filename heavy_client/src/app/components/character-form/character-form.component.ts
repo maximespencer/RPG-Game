@@ -21,6 +21,7 @@ import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { AttributeComponent } from 'src/app/components/attribute/attribute.component';
 import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avatar-selector.component';
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 
 const QUIT_BUTTON = { label: 'character.quit', action: 'quit' };
@@ -29,7 +30,16 @@ const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
 
 @Component({
     selector: 'app-character-form',
-    imports: [AvatarSelectorComponent, AttributeComponent, PageHeaderComponent, MatIconModule, AlertModalComponent, CommonModule, TranslatePipe],
+    imports: [
+        AvatarSelectorComponent,
+        AttributeComponent,
+        PageHeaderComponent,
+        MatIconModule,
+        AlertModalComponent,
+        CommonModule,
+        TranslatePipe,
+        NameColorPipe,
+    ],
     templateUrl: './character-form.component.html',
     styleUrls: ['./character-form.component.scss'],
 })
@@ -91,6 +101,10 @@ export class CharacterFormComponent implements OnInit {
 
     get username(): string {
         return this.characterFormService.username;
+    }
+
+    get nameColor(): string | null {
+        return this.characterFormService.nameColor;
     }
 
     // What still keeps Enregistrer disabled, shown next to it.

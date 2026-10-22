@@ -11,6 +11,7 @@ import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { WalletService } from '@app/services/wallet/wallet.service';
+import { AuthService } from '@app/services/auth/auth.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
@@ -50,6 +51,7 @@ describe('GameGateway', () => {
     let mockDropInDropOut: jest.Mocked<Partial<DropInDropOutService>>;
     let mockUserStatisticsService: jest.Mocked<Partial<UserStatisticsService>>;
     const mockWalletService = { ownsAvatar: jest.fn() };
+    const mockAuthService = { getAccountIdentity: jest.fn() };
     const organizerClient = { id: 'organizer-socket', data: { userId: 'user-1' } } as unknown as Socket;
 
     beforeEach(async () => {
@@ -144,6 +146,7 @@ describe('GameGateway', () => {
                 { provide: DropInDropOutService, useValue: mockDropInDropOut },
                 { provide: UserStatisticsService, useValue: mockUserStatisticsService },
                 { provide: WalletService, useValue: mockWalletService },
+                { provide: AuthService, useValue: mockAuthService },
             ],
         }).compile();
 
@@ -152,6 +155,7 @@ describe('GameGateway', () => {
 
         jest.clearAllMocks();
         mockWalletService.ownsAvatar.mockResolvedValue(true);
+        mockAuthService.getAccountIdentity.mockResolvedValue({ username: 'Carl', avatar: 'assets/profile-avatars/profile1.webp', nameColor: null });
     });
 
     describe('handleStartGame', () => {
@@ -1525,7 +1529,7 @@ describe('GameGateway', () => {
 
                 await gateway.handleDropIn(client, { roomId: 'room1' });
 
-                expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, null, 's4', 'user4');
+                expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, null, 's4', 'user4', expect.objectContaining({ username: 'Carl' }));
                 expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInNeedsCharacter, { roomId: 'room1', maxPlayers: 4 });
                 expect(client.join).not.toHaveBeenCalled();
                 expect(mockServer.emit).not.toHaveBeenCalled();
@@ -1550,7 +1554,7 @@ describe('GameGateway', () => {
 
                 await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
-                expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, incoming, 's4', 'user4');
+                expect(mockDropInDropOut.dropIn).toHaveBeenCalledWith(game, incoming, 's4', 'user4', expect.objectContaining({ username: 'Carl' }));
                 expect(client.join).toHaveBeenCalledWith('room1');
                 expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInAccepted, { game, player: seated, isTurnStarting: false });
                 expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.PlayersUpdated, game.players);

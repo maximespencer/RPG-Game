@@ -1,4 +1,5 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
+import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
@@ -50,6 +51,7 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
     @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
     @Inject(WalletService) private readonly walletService: WalletService;
+    @Inject(AuthService) private readonly authService: AuthService;
     private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
@@ -189,8 +191,9 @@ export class GameGateway implements OnGatewayDisconnect {
         const userId: string | undefined = client.data?.userId;
         if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
-        // Before every other check, so none of them can go stale while the purchases are read.
-        if (!(await this.ownsSelectedAvatar(userId, data))) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AvatarNotOwned);
+        // Before every other check, so none of them can go stale while the account is read.
+        const identity = await this.findDropInIdentity(userId, data);
+        if (typeof identity === 'string') return this.emitError(client, SocketErrorCode.INVALID_DATA, identity);
 
         const game = this.roomsService.findGameByRoomId(data?.roomId);
         if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
@@ -198,7 +201,8 @@ export class GameGateway implements OnGatewayDisconnect {
         const isAlreadyPlaying = this.roomsService.findWaitingGameBySocketId(client.id) || this.roomsService.findStartedGameBySocketId(client.id);
         if (isAlreadyPlaying) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInGame);
 
-        const { player, isReturning, needsCharacter, error } = this.dropInDropOutService.dropIn(game, data.player ?? null, client.id, userId);
+        const incoming = data.player ?? null;
+        const { player, isReturning, needsCharacter, error } = this.dropInDropOutService.dropIn(game, incoming, client.id, userId, identity);
         if (error?.code === SocketErrorCode.GAME_LOCKED) return client.emit(WaitingRoomEvents.GameInaccessible, error.message);
         if (error) return this.emitError(client, error.code, error.message);
         if (needsCharacter) return client.emit(GameEvents.DropInNeedsCharacter, { roomId: game.roomId, maxPlayers: game.maxPlayers });
@@ -218,6 +222,16 @@ export class GameGateway implements OnGatewayDisconnect {
         if (!this.roomsService.canDropIn(game)) {
             const playingSockets = game.players.filter((gamePlayer) => gamePlayer.isActive).map((gamePlayer) => gamePlayer.socketId);
             this.server.to(game.roomId).except(playingSockets).emit(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+        }
+    }
+
+    // What a drop-in player is shown as (avatar, username color), as on create/join; or why they may not drop in.
+    private async findDropInIdentity(userId: string, data: { player?: Player | null } | undefined): Promise<AccountIdentity | Messages> {
+        if (!(await this.ownsSelectedAvatar(userId, data))) return Messages.AvatarNotOwned;
+        try {
+            return await this.authService.getAccountIdentity(userId);
+        } catch {
+            return Messages.ProfileUnavailable;
         }
     }
 
