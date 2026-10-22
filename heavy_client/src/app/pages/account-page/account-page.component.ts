@@ -22,6 +22,7 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { ThemeService } from '@app/services/theme/theme.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
+import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
 import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
@@ -84,6 +85,13 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     // this verdict instead of acting on the one from before the edit.
     private usernameCheck: Promise<void> = Promise.resolve();
 
+    editEmail = '';
+    emailError: string | null = null;
+    isSavingEmail = false;
+    private emailAvailable = true;
+    private emailCheckVersion = 0;
+    private emailCheck: Promise<void> = Promise.resolve();
+
     editAvatar: ProfileAvatar | null = null;
     avatarFile: File | null = null;
     avatarPreviewUrl: string | null = null;
@@ -124,6 +132,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
             this.currentUser = user;
             if (user) {
                 this.editUsername = user.username;
+                this.editEmail = user.email ?? '';
                 this.editAvatar = { avatar: user.avatar, isTaken: false };
                 this.avatarPreviewUrl = user.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(user.customAvatarPath) : null;
                 this.avatarTouched = false;
@@ -220,6 +229,65 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         if (version !== this.usernameCheckVersion) return;
         this.usernameAvailable = available;
         this.usernameError = available ? null : AuthMessages.UsernameTaken;
+    }
+
+    onEmailBlur(): Promise<void> {
+        this.emailCheck = this.checkEmail();
+        return this.emailCheck;
+    }
+
+    onEmailInput(): void {
+        this.emailError = null;
+        this.emailAvailable = true;
+    }
+
+    get isEmailSaveDisabled(): boolean {
+        return this.isSavingEmail || !this.canSaveEmail;
+    }
+
+    async saveEmail(): Promise<void> {
+        if (this.isSavingEmail || !this.currentUser) return;
+        this.isSavingEmail = true;
+
+        try {
+            this.emailCheck = this.checkEmail();
+            await this.emailCheck;
+            if (!this.canSaveEmail) return;
+
+            const email = this.editEmail.trim();
+            await this.supabaseService.updateEmail(email);
+            this.authStateService.setCurrentUser({ ...this.currentUser, email });
+            this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        } catch (err) {
+            this.errorMessage = (err as Error).message;
+        } finally {
+            this.isSavingEmail = false;
+        }
+    }
+
+    private get canSaveEmail(): boolean {
+        return !!this.currentUser && this.emailAvailable && this.editEmail.trim() !== this.currentUser.email;
+    }
+
+    private async checkEmail(): Promise<void> {
+        const version = ++this.emailCheckVersion;
+        const email = this.editEmail.trim();
+        if (!this.currentUser || email === this.currentUser.email) {
+            this.emailError = null;
+            this.emailAvailable = true;
+            return;
+        }
+
+        this.emailError = getEmailFormatError(email);
+        if (this.emailError) {
+            this.emailAvailable = false;
+            return;
+        }
+
+        const available = await this.supabaseService.checkEmailAvailable(email);
+        if (version !== this.emailCheckVersion) return;
+        this.emailAvailable = available;
+        this.emailError = available ? null : AuthMessages.EmailTaken;
     }
 
     selectAvatar(avatar: ProfileAvatar): void {

@@ -12,4 +12,6 @@ export interface UserProfile {
     customAvatarPath?: string | null;
     // The equipped username color: a name-color item id, null for the default color.
     nameColor?: string | null;
+    /** Not a `profiles` column - lives only in Supabase's own `auth.users`. */
+    email?: string;
 }

@@ -142,7 +142,7 @@ void main() {
         FriendProfile(
           id: 'bob-id',
           username: 'Bob',
-          avatar: 'assets/images/avatar2.webp',
+          avatar: 'assets/profile-avatars/profile2.webp',
           isOnline: true,
         ),
       ],
@@ -173,6 +173,30 @@ void main() {
     profileChanges.onChange!();
     await Future<void>.delayed(Duration.zero);
     expect(api.searchCalls, 2);
+  });
+
+  test('subscribes to profile changes as soon as the user logs in', () async {
+    await login();
+    expect(profileChanges.startCalls, 1);
+  });
+
+  test(
+    'refreshes the snapshot when a friend\'s profile changes, even with no active search',
+    () async {
+      await login();
+      final callsBeforeChange = api.snapshotCalls;
+
+      profileChanges.onChange!();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(api.snapshotCalls, callsBeforeChange + 1);
+    },
+  );
+
+  test('stops watching profile changes on logout', () async {
+    await login();
+    await auth.logout();
+    expect(profileChanges.stopCalls, greaterThanOrEqualTo(1));
   });
 
   test(

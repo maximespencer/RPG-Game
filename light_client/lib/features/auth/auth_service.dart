@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -292,7 +293,8 @@ class AuthService {
       if (!_presence.connected) {
         throw const AuthServiceException(AuthErrorCode.networkError);
       }
-      return profile;
+      // Email is not a `profiles` column - it lives only in Supabase's own auth user.
+      return profile.copyWith(email: _client.auth.currentUser?.email);
     } catch (error) {
       final failure = _mapError(error);
       final cleanupFailure = await _closeSession();
@@ -474,6 +476,30 @@ class AuthService {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
     } catch (error) {
       throw _mapError(error);
+    }
+  }
+
+  // Goes through our own server (not Supabase directly): Supabase's own email-change
+  // flow requires clicking a confirmation link before the address actually changes,
+  // which this app has no use for. Our server uses the admin client to force-confirm
+  // it instead, the same way _deleteServerAccount uses it for an operation the
+  // client's own session isn't allowed to do directly.
+  Future<void> updateEmail(String newEmail) async {
+    final session = _client.auth.currentSession;
+    if (session == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    final uri = Uri.parse('$_serverBaseUrl/api/auth/email');
+    final headers = {
+      'Authorization': 'Bearer ${session.accessToken}',
+      'Content-Type': 'application/json',
+    };
+    final body = jsonEncode({'email': newEmail});
+    final response = await (_rollbackClient != null
+        ? _rollbackClient.patch(uri, headers: headers, body: body)
+        : http.patch(uri, headers: headers, body: body));
+    if (response.statusCode != 204) {
+      throw const AuthServiceException(AuthErrorCode.serverError);
     }
   }
 

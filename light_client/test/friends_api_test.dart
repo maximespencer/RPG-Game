@@ -19,7 +19,7 @@ void main() {
               {
                 'id': 'alice-id',
                 'username': 'Alice',
-                'avatar': 'assets/images/avatar1.webp',
+                'avatar': 'assets/profile-avatars/profile1.webp',
                 'customAvatarPath': null,
                 'isOnline': true,
               },

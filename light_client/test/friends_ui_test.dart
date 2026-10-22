@@ -119,7 +119,7 @@ void main() {
       FriendSearchResult(
         id: 'bob-id',
         username: 'Bob',
-        avatar: 'assets/images/avatar2.webp',
+        avatar: 'assets/profile-avatars/profile2.webp',
         isOnline: false,
         pendingRelationship: PendingRelationship.none,
       ),
@@ -278,7 +278,7 @@ void main() {
         FriendProfile(
           id: 'bob-id',
           username: 'Bob',
-          avatar: 'assets/images/avatar2.webp',
+          avatar: 'assets/profile-avatars/profile2.webp',
           isOnline: true,
         ),
       ],

@@ -6,14 +6,14 @@ import 'package:flutter_application_1/features/friends/friends_models.dart';
 const alice = FriendProfile(
   id: 'alice-id',
   username: 'Alice',
-  avatar: 'assets/images/avatar1.webp',
+  avatar: 'assets/profile-avatars/profile1.webp',
   isOnline: true,
 );
 
 const bob = FriendProfile(
   id: 'bob-id',
   username: 'Bob',
-  avatar: 'assets/images/avatar2.webp',
+  avatar: 'assets/profile-avatars/profile2.webp',
   isOnline: false,
 );
 

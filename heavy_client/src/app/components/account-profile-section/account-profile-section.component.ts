@@ -17,6 +17,9 @@ export class AccountProfileSectionComponent {
     @Input() editUsername = '';
     @Input() usernameError: string | null = null;
     @Input() isUsernameSaveDisabled = true;
+    @Input() editEmail = '';
+    @Input() emailError: string | null = null;
+    @Input() isEmailSaveDisabled = true;
     @Input() editAvatar: ProfileAvatar | null = null;
     @Input() avatarPreviewUrl: string | null = null;
     @Input() isAvatarSaveDisabled = true;
@@ -27,6 +30,9 @@ export class AccountProfileSectionComponent {
     @Output() usernameChanged = new EventEmitter<string>();
     @Output() usernameBlurred = new EventEmitter<void>();
     @Output() usernameSaveRequested = new EventEmitter<void>();
+    @Output() emailChanged = new EventEmitter<string>();
+    @Output() emailBlurred = new EventEmitter<void>();
+    @Output() emailSaveRequested = new EventEmitter<void>();
     @Output() avatarSelected = new EventEmitter<ProfileAvatar>();
     @Output() avatarFileSelected = new EventEmitter<File>();
     @Output() avatarSaveRequested = new EventEmitter<void>();
@@ -35,5 +41,10 @@ export class AccountProfileSectionComponent {
     protected onUsernameChange(value: string): void {
         this.editUsername = value;
         this.usernameChanged.emit(value);
+    }
+
+    protected onEmailChange(value: string): void {
+        this.editEmail = value;
+        this.emailChanged.emit(value);
     }
 }

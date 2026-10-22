@@ -33,6 +33,9 @@ enum AccountTab { profile, statistics, security, preferences, account }
 /// an already-shown message immediately, with no need to click anything again.
 enum _UsernameIssue { invalidFormat, taken, checkFailed }
 
+/// Same idea as [_UsernameIssue], for the email field.
+enum _EmailIssue { invalidFormat, taken, checkFailed }
+
 /// Same translucent fill/border as [AuthAvatarPicker]'s "Change avatar"
 /// button (and the heavy client's own inputs/theme options): every field
 /// and option tile on this page shares this one look.
@@ -72,6 +75,10 @@ class _AccountPageState extends State<AccountPage> {
   _UsernameIssue? _usernameIssue;
   bool _savingUsername = false;
 
+  final _email = TextEditingController();
+  _EmailIssue? _emailIssue;
+  bool _savingEmail = false;
+
   AvatarSelection? _pendingAvatar;
   bool _savingAvatar = false;
 
@@ -89,7 +96,10 @@ class _AccountPageState extends State<AccountPage> {
     if (!_prefilled) {
       _prefilled = true;
       final user = AuthScope.of(context).user;
-      if (user != null) _username.text = user.username;
+      if (user != null) {
+        _username.text = user.username;
+        _email.text = user.email ?? '';
+      }
       if (_activeTab == AccountTab.statistics) _loadStatistics();
     }
   }
@@ -97,6 +107,7 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void dispose() {
     _username.dispose();
+    _email.dispose();
     _newPassword.dispose();
     _confirmNewPassword.dispose();
     if (_ownsStatisticsService) _statisticsService.dispose();
@@ -179,6 +190,49 @@ class _AccountPageState extends State<AccountPage> {
     final ok = await auth.updateUsername(value);
     if (!mounted) return;
     setState(() => _savingUsername = false);
+    await _showResult(ok);
+  }
+
+  void _onEmailChanged(String value) {
+    setState(() => _emailIssue = null);
+  }
+
+  bool get _isEmailSaveDisabled {
+    final user = AuthScope.of(context).user;
+    if (user == null) return true;
+    return _savingEmail || _email.text == (user.email ?? '');
+  }
+
+  Future<void> _saveEmail() async {
+    if (_isEmailSaveDisabled) return;
+    final auth = AuthScope.of(context);
+    final value = _email.text;
+    if (!RegistrationRules.isEmailValid(value)) {
+      setState(() => _emailIssue = _EmailIssue.invalidFormat);
+      return;
+    }
+    setState(() => _savingEmail = true);
+    try {
+      final available = await auth.checkEmailAvailable(value);
+      if (!mounted) return;
+      if (!available) {
+        setState(() {
+          _emailIssue = _EmailIssue.taken;
+          _savingEmail = false;
+        });
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _emailIssue = _EmailIssue.checkFailed;
+        _savingEmail = false;
+      });
+      return;
+    }
+    final ok = await auth.updateEmail(value);
+    if (!mounted) return;
+    setState(() => _savingEmail = false);
     await _showResult(ok);
   }
 
@@ -265,6 +319,11 @@ class _AccountPageState extends State<AccountPage> {
                       onUsernameChanged: _onUsernameChanged,
                       isUsernameSaveDisabled: _isUsernameSaveDisabled,
                       onSaveUsername: _saveUsername,
+                      emailController: _email,
+                      emailIssue: _emailIssue,
+                      onEmailChanged: _onEmailChanged,
+                      isEmailSaveDisabled: _isEmailSaveDisabled,
+                      onSaveEmail: _saveEmail,
                       pendingAvatar: _pendingAvatar,
                       onAvatarChanged: (value) =>
                           setState(() => _pendingAvatar = value),
@@ -497,6 +556,11 @@ class _ProfileTab extends StatelessWidget {
     required this.onUsernameChanged,
     required this.isUsernameSaveDisabled,
     required this.onSaveUsername,
+    required this.emailController,
+    required this.emailIssue,
+    required this.onEmailChanged,
+    required this.isEmailSaveDisabled,
+    required this.onSaveEmail,
     required this.pendingAvatar,
     required this.onAvatarChanged,
     required this.isAvatarSaveDisabled,
@@ -509,6 +573,11 @@ class _ProfileTab extends StatelessWidget {
   final ValueChanged<String> onUsernameChanged;
   final bool isUsernameSaveDisabled;
   final VoidCallback onSaveUsername;
+  final TextEditingController emailController;
+  final _EmailIssue? emailIssue;
+  final ValueChanged<String> onEmailChanged;
+  final bool isEmailSaveDisabled;
+  final VoidCallback onSaveEmail;
   final AvatarSelection? pendingAvatar;
   final ValueChanged<AvatarSelection> onAvatarChanged;
   final bool isAvatarSaveDisabled;
@@ -581,6 +650,56 @@ class _ProfileTab extends StatelessWidget {
               _SaveButton(
                 buttonKey: const ValueKey('account-save-username'),
                 onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
+                label: l10n.saveButton,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.emailLabel),
+              TextField(
+                key: const ValueKey('account-email-field'),
+                controller: emailController,
+                style: inputStyle,
+                maxLength: 254,
+                keyboardType: TextInputType.emailAddress,
+                inputFormatters: RegistrationRules.noWhitespaceInput,
+                onChanged: onEmailChanged,
+                onSubmitted: (_) => onSaveEmail(),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: _fieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _fieldBorder, width: 2),
+                  ),
+                  counterText: '',
+                ),
+              ),
+              if (emailIssue != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    switch (emailIssue!) {
+                      _EmailIssue.invalidFormat => l10n.invalidEmailFeedback,
+                      _EmailIssue.taken => l10n.emailTakenFeedback,
+                      _EmailIssue.checkFailed => l10n.checkUnavailableFeedback,
+                    },
+                    key: const ValueKey('account-email-availability'),
+                    style: const TextStyle(
+                      color: AuthVisuals.pink,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              _SaveButton(
+                buttonKey: const ValueKey('account-save-email'),
+                onPressed: isEmailSaveDisabled ? null : onSaveEmail,
                 label: l10n.saveButton,
               ),
             ],

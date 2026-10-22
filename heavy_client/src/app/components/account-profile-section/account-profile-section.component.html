@@ -20,6 +20,27 @@
 </section>
 
 <section class="account-section">
+    <h2>{{ 'common.email' | translate }}</h2>
+    <div class="input-section">
+        <input
+            type="email"
+            maxlength="254"
+            appNoWhitespace
+            [ngModel]="editEmail"
+            (ngModelChange)="onEmailChange($event)"
+            (blur)="emailBlurred.emit()"
+            (keyup.enter)="emailSaveRequested.emit()"
+        />
+        @if (emailError) {
+        <p class="field-error">{{ emailError | translate }}</p>
+        }
+    </div>
+    <button class="save-button" [disabled]="isEmailSaveDisabled" (click)="emailSaveRequested.emit()">
+        {{ 'common.save' | translate }}
+    </button>
+</section>
+
+<section class="account-section">
     <h2>{{ 'common.avatar' | translate }}</h2>
     <app-profile-picture-selector
         [avatars]="avatars"

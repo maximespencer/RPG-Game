@@ -162,6 +162,25 @@ class AuthState extends ChangeNotifier {
     }
   }
 
+  /// Applies the new email locally right away, then persists it on the
+  /// account. Reverts on failure (e.g. taken in the meantime).
+  Future<bool> updateEmail(String email) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(email: email);
+    notifyListeners();
+    try {
+      await _service.updateEmail(email);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
   /// Persists a new avatar (predefined or just-captured) on the account and
   /// updates the local profile to match on success. Unlike theme/language,
   /// this is not applied optimistically first: a predefined pick has nothing

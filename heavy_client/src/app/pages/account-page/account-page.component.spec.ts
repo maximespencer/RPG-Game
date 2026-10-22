@@ -32,6 +32,7 @@ describe('AccountPageComponent', () => {
     const mockProfile: UserProfile = {
         id: 'user-1',
         username: 'Player',
+        email: 'player@example.test',
         avatar: ProfileAvatarEnum.Profile1,
         isOnline: true,
         theme: ThemeEnum.Dark,
@@ -63,6 +64,8 @@ describe('AccountPageComponent', () => {
             'updateAvatar',
             'getAvatarPublicUrl',
             'updatePassword',
+            'checkEmailAvailable',
+            'updateEmail',
             'signOut',
             'getSession',
             'softDeleteOwnProfile',
@@ -100,6 +103,7 @@ describe('AccountPageComponent', () => {
     it('should create and pre-fill the form from the current user', () => {
         expect(component).toBeTruthy();
         expect(component.editUsername).toBe('Player');
+        expect(component.editEmail).toBe('player@example.test');
         expect(component.editAvatar?.avatar).toBe(ProfileAvatarEnum.Profile1);
     });
 
@@ -174,6 +178,13 @@ describe('AccountPageComponent', () => {
 
             expect(component.editUsername).toBe('NewName');
             expect(component.usernameError).toBeNull();
+
+            component.emailError = AuthMessages.EmailTaken;
+            fixture.detectChanges();
+            profileSection.emailChanged.emit('new@example.test');
+
+            expect(component.editEmail).toBe('new@example.test');
+            expect(component.emailError).toBeNull();
         });
 
         it('should keep password validation in the parent state', () => {
@@ -229,6 +240,64 @@ describe('AccountPageComponent', () => {
             expect(supabaseServiceSpy.updateProfile).toHaveBeenCalledWith('user-1', { username: 'NewName' });
             expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, username: 'NewName' });
             expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+        });
+    });
+
+    describe('email editing', () => {
+        it('should disable save when the email is unchanged', () => {
+            expect(component.isEmailSaveDisabled).toBeTrue();
+        });
+
+        it('should keep save disabled and show EmailTaken when the new address is unavailable', async () => {
+            component.editEmail = 'taken@example.test';
+            supabaseServiceSpy.checkEmailAvailable.and.resolveTo(false);
+
+            await component.onEmailBlur();
+
+            expect(component.emailError).toBe(AuthMessages.EmailTaken);
+            expect(component.isEmailSaveDisabled).toBeTrue();
+        });
+
+        it('should reject an invalid email format without checking availability', async () => {
+            component.editEmail = 'not-an-email';
+
+            await component.onEmailBlur();
+
+            expect(component.emailError).toBe(AuthMessages.EmailInvalid);
+            expect(supabaseServiceSpy.checkEmailAvailable).not.toHaveBeenCalled();
+        });
+
+        it('should clear a stale EmailTaken error and re-enable save on edit', async () => {
+            component.editEmail = 'taken@example.test';
+            supabaseServiceSpy.checkEmailAvailable.and.resolveTo(false);
+            await component.onEmailBlur();
+            expect(component.isEmailSaveDisabled).toBeTrue();
+            component.editEmail = 'available@example.test';
+            component.onEmailInput();
+            expect(component.emailError).toBeNull();
+            expect(component.isEmailSaveDisabled).toBeFalse();
+        });
+
+        it('should save the new email and update auth state', async () => {
+            component.editEmail = 'new@example.test';
+            supabaseServiceSpy.checkEmailAvailable.and.resolveTo(true);
+            await component.onEmailBlur();
+
+            supabaseServiceSpy.updateEmail.and.resolveTo();
+            await component.saveEmail();
+
+            expect(supabaseServiceSpy.updateEmail).toHaveBeenCalledWith('new@example.test');
+            expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith({ ...mockProfile, email: 'new@example.test' });
+            expect(component.successMessage).toBe(AuthMessages.ProfileUpdateSuccess);
+        });
+
+        it('should save the trimmed email', async () => {
+            supabaseServiceSpy.checkEmailAvailable.and.resolveTo(true);
+            supabaseServiceSpy.updateEmail.and.resolveTo();
+            component.editEmail = '  new@example.test  ';
+            void component.onEmailBlur();
+            await component.saveEmail();
+            expect(supabaseServiceSpy.updateEmail).toHaveBeenCalledWith('new@example.test');
         });
     });
 

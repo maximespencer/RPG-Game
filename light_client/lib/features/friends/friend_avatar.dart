@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_theme.dart';
+import '../auth/account_avatar.dart';
 import 'friends_models.dart';
 
 class FriendAvatar extends StatelessWidget {
@@ -54,13 +55,6 @@ class FriendAvatar extends StatelessWidget {
         return null;
       }
     }
-    if (profile.avatar.startsWith('http://') ||
-        profile.avatar.startsWith('https://')) {
-      return NetworkImage(profile.avatar);
-    }
-    final match = RegExp(r'avatar(\d+)\.webp$').firstMatch(profile.avatar);
-    return match == null
-        ? null
-        : AssetImage('assets/avatars/avatar${match.group(1)}.webp');
+    return accountAvatarImage(profile.avatar);
   }
 }
