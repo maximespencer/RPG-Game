@@ -7,5 +7,6 @@ export enum ChatEvents {
     GeneralChannelJoinRejected = 'generalChannelJoinRejected',
     WatchSession = 'watchSession',
     SessionRevoked = 'sessionRevoked',
+    SessionExpired = 'sessionExpired',
     SenderDeleted = 'chatSenderDeleted',
 }

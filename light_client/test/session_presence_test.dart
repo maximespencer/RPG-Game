@@ -59,6 +59,19 @@ void main() {
     expect(events, [AuthErrorCode.sessionRevoked]);
   });
 
+  test('a lapsed lease reports the session as expired, not revoked', () async {
+    final events = <AuthErrorCode>[];
+    final subscription = presence.interruptions.listen(events.add);
+    addTearDown(subscription.cancel);
+    final operation = presence.start('test-token');
+    socket.reply!({'ok': true});
+    await operation;
+    socket.handlers['sessionExpired']!(null);
+    socket.loseConnection();
+    await Future<void>.delayed(Duration.zero);
+    expect(events, [AuthErrorCode.sessionExpired]);
+  });
+
   test('an intentional stop emits no interruption', () async {
     final events = <AuthErrorCode>[];
     final subscription = presence.interruptions.listen(events.add);
