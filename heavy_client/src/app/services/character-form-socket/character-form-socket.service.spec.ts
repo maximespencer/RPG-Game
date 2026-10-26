@@ -5,6 +5,7 @@ import { SocketClientService } from '@app/services/client-socket/socket-client.s
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
@@ -87,13 +88,16 @@ describe('CharacterFormSocketService', () => {
     const mockGame = { roomId: 'r1', players: [player] } as Game;
     socketClientSpy.onObservable.and.returnValue(of(mockGame));
 
-    (service as unknown as { emitCreateGame: (map: Map, player: Player) => ReturnType<CharacterFormSocketService['emitCreateGame']> })
-      .emitCreateGame(map as Map, player)
+    (service as unknown as {
+      emitCreateGame: (map: Map, player: Player, access: GameAccess) => ReturnType<CharacterFormSocketService['emitCreateGame']>;
+    })
+      .emitCreateGame(map as Map, player, GameAccess.FriendsOnly)
       .subscribe((result: Game) => {
 
         expect(socketClientSpy.send).toHaveBeenCalledWith(WaitingRoomEvents.CreateGame, {
           selectedMap: map,
           player,
+          access: GameAccess.FriendsOnly,
         });
         expect(result).toEqual(mockGame);
         done();
@@ -108,7 +112,9 @@ describe('CharacterFormSocketService', () => {
       const mockGame = { roomId: 'r1', players: [{ socketId: 'socket123' }] } as Game;
 
       visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([map]));
-      spyOn(service as unknown as { emitCreateGame: (map: Map, player: Player) => ReturnType<CharacterFormSocketService['emitCreateGame']> },
+      spyOn(service as unknown as {
+        emitCreateGame: (map: Map, player: Player, access: GameAccess) => ReturnType<CharacterFormSocketService['emitCreateGame']>;
+      },
         'emitCreateGame')
         .and.returnValue(of(mockGame));
 

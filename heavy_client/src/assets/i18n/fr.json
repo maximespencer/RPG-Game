@@ -135,7 +135,10 @@
 
     "creation": {
         "title": "CREER UNE PARTIE",
-        "lastModified": "Modifié le {{date}}"
+        "lastModified": "Modifié le {{date}}",
+        "accessLabel": "Qui peut joindre ?",
+        "public": "Publique",
+        "friendsOnly": "Amis seulement"
     },
 
     "join": {
@@ -144,7 +147,9 @@
         "players": "Joueurs :",
         "joinButton": "Joindre",
         "inProgress": "En cours",
-        "dropInDropOut": "Drop-in / Drop-out"
+        "dropInDropOut": "Drop-in / Drop-out",
+        "friendsOnly": "Amis seulement",
+        "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur."
     },
 
     "gameMode": {

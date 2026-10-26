@@ -129,7 +129,10 @@
     },
     "creation": {
         "title": "CREATE A GAME",
-        "lastModified": "Modified on {{date}}"
+        "lastModified": "Modified on {{date}}",
+        "accessLabel": "Who can join?",
+        "public": "Public",
+        "friendsOnly": "Friends only"
     },
     "join": {
         "title": "JOIN A GAME",
@@ -137,7 +140,9 @@
         "players": "Players:",
         "joinButton": "Join",
         "inProgress": "In progress",
-        "dropInDropOut": "Drop-in / Drop-out"
+        "dropInDropOut": "Drop-in / Drop-out",
+        "friendsOnly": "Friends only",
+        "friendsOnlyDenied": "This game is only available to friends of its organizer."
     },
 
     "gameMode": {

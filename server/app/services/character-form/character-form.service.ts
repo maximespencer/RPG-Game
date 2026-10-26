@@ -3,6 +3,7 @@ import { canPlay } from '@app/services/map/map-access';
 import { MapService } from '@app/services/map/map.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
@@ -31,13 +32,19 @@ export class CharacterFormService {
         }
     }
 
-    createGame(client: Socket, map: Map, player: Player, identity: AccountIdentity): { game?: Game, error?: SocketError } {
+    createGame(
+        client: Socket,
+        map: Map,
+        player: Player,
+        identity: AccountIdentity,
+        access = GameAccess.Public,
+    ): { game?: Game, error?: SocketError } {
         if (!map || !CharacterFormService.isValidPlayer(player)) {
             return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.InvalidData } };
         }
         CharacterFormService.applyIdentity(player, identity);
         player.isOrganizer = true;
-        const game = this.roomsService.createGame(map, player);
+        const game = this.roomsService.createGame(map, player, client.data?.userId, access);
 
         player.socketId = client.id;
 

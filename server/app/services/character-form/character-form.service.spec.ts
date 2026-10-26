@@ -14,7 +14,7 @@ describe('CharacterFormService', () => {
   let service: CharacterFormService;
   let roomsService: jest.Mocked<RoomsService>;
   const mapService = { getMap: jest.fn() };
-  const mockClient = { id: 'socket123' } as Socket;
+  const mockClient = { id: 'socket123', data: { userId: 'user-1' } } as unknown as Socket;
   const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp' };
 
   beforeEach(async () => {
@@ -61,7 +61,7 @@ describe('CharacterFormService', () => {
     const result = service.createGame(mockClient, mockMap, mockPlayer, identity);
 
     expect(result.game).toBe(mockGame);
-    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer);
+    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer, 'user-1', 'public');
     expect(roomsService.updateAvatarStatus).not.toHaveBeenCalled();
     expect(mockPlayer.socketId).toBe('socket123');
   });
@@ -81,7 +81,7 @@ describe('CharacterFormService', () => {
     const result = service.createGame(mockClient, mockMap, mockPlayer, identity);
 
     expect(result.game).toBe(mockGame);
-    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer);
+    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer, 'user-1', 'public');
     expect(roomsService.updateAvatarStatus).toHaveBeenCalledWith(mockGame, 'Avatar1', true);
     expect(mockPlayer.socketId).toBe('socket123');
   });

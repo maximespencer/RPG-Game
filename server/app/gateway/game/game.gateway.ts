@@ -3,6 +3,7 @@ import { CombatCoordinatorService } from '@app/services/combat-coordinator/comba
 import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
+import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { TimerService } from '@app/services/timer/timer.service';
@@ -48,6 +49,7 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(TimerService) private readonly timerService: TimerService;
     @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
     @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
+    @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
     private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
@@ -64,8 +66,7 @@ export class GameGateway implements OnGatewayDisconnect {
             roomId,
         });
 
-        const unlocked = this.roomsService.sendUnlockedGames();
-        this.server.emit(WaitingRoomEvents.UnlockedGamesUpdated, unlocked);
+        this.server.emit(WaitingRoomEvents.GamesChanged);
 
         game.freeStartingPoints = this.gameService.initGame(game.players, game.board);
 
@@ -183,12 +184,16 @@ export class GameGateway implements OnGatewayDisconnect {
     // Sent without a player first: someone coming back is seated as they were, anyone else is asked
     // for a character (DropInNeedsCharacter) and sends it with a second DropIn.
     @SubscribeMessage(GameEvents.DropIn)
-    handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
+    async handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
         const userId: string | undefined = client.data?.userId;
         if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
         const game = this.roomsService.findGameByRoomId(data?.roomId);
         if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+
+        if (!(await this.gameAccessService.canAccess(game, userId))) {
+            return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+        }
 
         const isAlreadyPlaying = this.roomsService.findWaitingGameBySocketId(client.id) || this.roomsService.findStartedGameBySocketId(client.id);
         if (isAlreadyPlaying) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInGame);
@@ -269,7 +274,7 @@ export class GameGateway implements OnGatewayDisconnect {
     }
 
     private broadcastJoinableGames(): void {
-        this.server.emit(WaitingRoomEvents.UnlockedGamesUpdated, this.roomsService.sendUnlockedGames());
+        this.server.emit(WaitingRoomEvents.GamesChanged);
     }
 
     private emitError(client: Socket, code: SocketErrorCode, message: string) {

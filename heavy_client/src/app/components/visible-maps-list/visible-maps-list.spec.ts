@@ -9,6 +9,7 @@ import { SocketClientService } from '@app/services/client-socket/socket-client.s
 import { MapSocketService } from '@app/services/map-sockets/map-socket.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { BoardSize } from '@common/enums/board-size.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { mockMaps } from '@common/mocks/map-mocks';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
@@ -151,6 +152,6 @@ describe('VisibleMapsComponent', () => {
         component.goToForm(gameId, size);
 
         expect(setItemSpy).toHaveBeenCalledWith(SessionStorageKeys.FromInitialPage, 'true');
-        expect(navigateSpy).toHaveBeenCalledWith(['/creation/form', gameId, maxPlayers]);
+        expect(navigateSpy).toHaveBeenCalledWith(['/creation/form', gameId, maxPlayers], { queryParams: { access: GameAccess.Public } });
     });
 });

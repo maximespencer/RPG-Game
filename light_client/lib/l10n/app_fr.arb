@@ -200,6 +200,9 @@
   "writeMessageHint": "Écrire un message...",
 
   "creationTitle": "CREER UNE PARTIE",
+  "gameAccessLabel": "Qui peut joindre ?",
+  "gameAccessPublic": "Publique",
+  "gameAccessFriendsOnly": "Amis seulement",
   "noMapsAvailable": "Aucune carte disponible.",
   "mapsFetchError": "Impossible de récupérer les cartes depuis le serveur.",
   "mapsUpdatesError": "Impossible de recevoir les mises à jour des cartes.",
@@ -261,6 +264,7 @@
   "chooseAvatarError": "Veuillez choisir votre avatar",
   "chooseAttributesError": "Veuillez choisir les attributs",
   "gameLockedMessage": "La partie est verrouillée.",
+  "gameFriendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur.",
   "mapDeletedMessage": "La carte que vous aviez choisie a été supprimée.",
   "quitButton": "Quitter",
   "chooseBonusLabel": "Choisissez votre bonus d’attribut (+2):",

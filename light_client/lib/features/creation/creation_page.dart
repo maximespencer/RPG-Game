@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
+import '../../shared/game_access.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_theme.dart';
@@ -33,6 +34,7 @@ class _CreationPageState extends State<CreationPage> {
   bool _requestInProgress = false;
   // A change announced while a fetch runs may not be in that fetch's result.
   bool _reloadPending = false;
+  GameAccess _access = GameAccess.publicGame;
 
   @override
   void dispose() {
@@ -133,18 +135,62 @@ class _CreationPageState extends State<CreationPage> {
                 child: Text(AppLocalizations.of(context).retryButton),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: _loadMaps,
-              child: _VisibleMapsGrid(maps: _maps),
+          : Column(
+              children: [
+                _AccessPicker(
+                  access: _access,
+                  onChanged: (access) => setState(() => _access = access),
+                ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _loadMaps,
+                    child: _VisibleMapsGrid(maps: _maps, access: _access),
+                  ),
+                ),
+              ],
             ),
     );
   }
 }
 
+class _AccessPicker extends StatelessWidget {
+  const _AccessPicker({required this.access, required this.onChanged});
+
+  final GameAccess access;
+  final ValueChanged<GameAccess> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Semantics(
+        label: l10n.gameAccessLabel,
+        child: SegmentedButton<GameAccess>(
+          segments: [
+            ButtonSegment(
+              value: GameAccess.publicGame,
+              label: Text(l10n.gameAccessPublic),
+            ),
+            ButtonSegment(
+              value: GameAccess.friendsOnly,
+              label: Text(l10n.gameAccessFriendsOnly),
+            ),
+          ],
+          selected: {access},
+          onSelectionChanged: (selection) => onChanged(selection.first),
+          showSelectedIcon: false,
+        ),
+      ),
+    );
+  }
+}
+
 class _VisibleMapsGrid extends StatelessWidget {
-  const _VisibleMapsGrid({required this.maps});
+  const _VisibleMapsGrid({required this.maps, required this.access});
 
   final List<VisibleMap> maps;
+  final GameAccess access;
 
   @override
   Widget build(BuildContext context) {
@@ -158,15 +204,17 @@ class _VisibleMapsGrid extends StatelessWidget {
         mainAxisSpacing: 25,
       ),
       itemCount: maps.length,
-      itemBuilder: (context, index) => _MapCard(map: maps[index]),
+      itemBuilder: (context, index) =>
+          _MapCard(map: maps[index], access: access),
     );
   }
 }
 
 class _MapCard extends StatelessWidget {
-  const _MapCard({required this.map});
+  const _MapCard({required this.map, required this.access});
 
   final VisibleMap map;
+  final GameAccess access;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +234,7 @@ class _MapCard extends StatelessWidget {
         child: InkWell(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => CharacterFormPage(mapId: map.id),
+              builder: (_) => CharacterFormPage(mapId: map.id, access: access),
             ),
           ),
           child: Column(

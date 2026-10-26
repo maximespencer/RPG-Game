@@ -1,5 +1,33 @@
 @import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap');
 
+.access-picker {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin: 18px auto 0;
+    color: var(--white);
+    font-family: var(--font-text);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.access-picker button {
+    padding: 8px 14px;
+    border: 3px solid var(--black);
+    background: var(--mid-blue);
+    color: var(--white);
+    font: inherit;
+    cursor: pointer;
+}
+
+.access-picker button.selected {
+    background: var(--purple);
+    box-shadow: 4px 4px 0 var(--black);
+}
+
 .game-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(350px, 350px));

@@ -1,5 +1,25 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
 
+<div class="access-picker" role="group" [attr.aria-label]="'creation.accessLabel' | translate">
+    <span>{{ 'creation.accessLabel' | translate }}</span>
+    <button
+        type="button"
+        [class.selected]="selectedAccess === gameAccess.Public"
+        [attr.aria-pressed]="selectedAccess === gameAccess.Public"
+        (click)="selectAccess(gameAccess.Public)"
+    >
+        {{ 'creation.public' | translate }}
+    </button>
+    <button
+        type="button"
+        [class.selected]="selectedAccess === gameAccess.FriendsOnly"
+        [attr.aria-pressed]="selectedAccess === gameAccess.FriendsOnly"
+        (click)="selectAccess(gameAccess.FriendsOnly)"
+    >
+        {{ 'creation.friendsOnly' | translate }}
+    </button>
+</div>
+
 <div class="game-list">
     @for (game of gameList; track game._id) {
     <div class="map" (click)="goToForm(game._id, game.size)">

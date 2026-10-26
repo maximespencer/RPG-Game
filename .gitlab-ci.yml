@@ -57,7 +57,7 @@ build_light_client:
 #       "
 #       cd '$SERVER_PATH' &&
 #       git pull origin main &&
-#       npm ci &&
+#       MONGOMS_DISABLE_POSTINSTALL=1 npm ci &&
 #       npm run build &&
 #       pm2 restart server
 #       "

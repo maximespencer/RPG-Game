@@ -13,6 +13,7 @@ import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps
 import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-board.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { Map } from '@common/interfaces/map.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, EMPTY, switchMap } from 'rxjs';
@@ -28,6 +29,8 @@ export class VisibleMapsComponent implements OnInit {
     gameList: Map[] = [];
     alertMessage: AlertMessage | null = null;
     alertType: AlertType = AlertType.Info;
+    protected readonly gameAccess = GameAccess;
+    protected selectedAccess = GameAccess.Public;
 
     constructor(
         private readonly gameListService: VisibleMapsService,
@@ -56,7 +59,11 @@ export class VisibleMapsComponent implements OnInit {
     goToForm(gameId: string, size: number) {
         sessionStorage.setItem(SessionStorageKeys.FromInitialPage, 'true');
         const maxPlayers = MAX_PLAYERS_PER_BOARD_SIZE[size as BoardSize];
-        this.router.navigate(['/creation/form', gameId, maxPlayers]);
+        this.router.navigate(['/creation/form', gameId, maxPlayers], { queryParams: { access: this.selectedAccess } });
+    }
+
+    protected selectAccess(access: GameAccess): void {
+        this.selectedAccess = access;
     }
 
     protected modeLabel(rawMode: string): string {

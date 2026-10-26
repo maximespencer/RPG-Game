@@ -172,6 +172,7 @@ class _GameCard extends StatelessWidget {
               Expanded(child: _GameBody(game: game)),
               _GameMode(mode: game.mode),
               if (game.isDropInDropOut) const _DropInBadge(),
+              if (game.isFriendsOnly) const _FriendsOnlyBadge(),
               _GameFooter(onJoin: onJoin),
             ],
           ),
@@ -342,6 +343,31 @@ class _DropInBadge extends StatelessWidget {
       ),
       child: Text(
         AppLocalizations.of(context).dropInDropOutLabel,
+        style: GoogleFonts.spaceMono(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
+class _FriendsOnlyBadge extends StatelessWidget {
+  const _FriendsOnlyBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('friends-only-badge'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: AppTheme.purple,
+        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      ),
+      child: Text(
+        AppLocalizations.of(context).gameAccessFriendsOnly,
         style: GoogleFonts.spaceMono(
           color: Colors.white,
           fontWeight: FontWeight.bold,
