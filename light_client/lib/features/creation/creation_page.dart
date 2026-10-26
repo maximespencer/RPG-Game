@@ -9,6 +9,7 @@ import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
 import '../character/character_form_page.dart';
@@ -34,7 +35,6 @@ class _CreationPageState extends State<CreationPage> {
   bool _requestInProgress = false;
   // A change announced while a fetch runs may not be in that fetch's result.
   bool _reloadPending = false;
-  GameAccess _access = GameAccess.publicGame;
 
   @override
   void dispose() {
@@ -135,62 +135,18 @@ class _CreationPageState extends State<CreationPage> {
                 child: Text(AppLocalizations.of(context).retryButton),
               ),
             )
-          : Column(
-              children: [
-                _AccessPicker(
-                  access: _access,
-                  onChanged: (access) => setState(() => _access = access),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _loadMaps,
-                    child: _VisibleMapsGrid(maps: _maps, access: _access),
-                  ),
-                ),
-              ],
+          : RefreshIndicator(
+              onRefresh: _loadMaps,
+              child: _VisibleMapsGrid(maps: _maps),
             ),
-    );
-  }
-}
-
-class _AccessPicker extends StatelessWidget {
-  const _AccessPicker({required this.access, required this.onChanged});
-
-  final GameAccess access;
-  final ValueChanged<GameAccess> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Semantics(
-        label: l10n.gameAccessLabel,
-        child: SegmentedButton<GameAccess>(
-          segments: [
-            ButtonSegment(
-              value: GameAccess.publicGame,
-              label: Text(l10n.gameAccessPublic),
-            ),
-            ButtonSegment(
-              value: GameAccess.friendsOnly,
-              label: Text(l10n.gameAccessFriendsOnly),
-            ),
-          ],
-          selected: {access},
-          onSelectionChanged: (selection) => onChanged(selection.first),
-          showSelectedIcon: false,
-        ),
-      ),
     );
   }
 }
 
 class _VisibleMapsGrid extends StatelessWidget {
-  const _VisibleMapsGrid({required this.maps, required this.access});
+  const _VisibleMapsGrid({required this.maps});
 
   final List<VisibleMap> maps;
-  final GameAccess access;
 
   @override
   Widget build(BuildContext context) {
@@ -204,17 +160,33 @@ class _VisibleMapsGrid extends StatelessWidget {
         mainAxisSpacing: 25,
       ),
       itemCount: maps.length,
-      itemBuilder: (context, index) =>
-          _MapCard(map: maps[index], access: access),
+      itemBuilder: (context, index) => _MapCard(map: maps[index]),
     );
   }
 }
 
 class _MapCard extends StatelessWidget {
-  const _MapCard({required this.map, required this.access});
+  const _MapCard({required this.map});
 
   final VisibleMap map;
-  final GameAccess access;
+
+  Future<void> _chooseAccess(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final access = await showPixelChoice<GameAccess>(
+      context,
+      message: l10n.gameAccessLabel,
+      choices: {
+        l10n.gameAccessPublic: GameAccess.publicGame,
+        l10n.gameAccessFriendsOnly: GameAccess.friendsOnly,
+      },
+    );
+    if (access == null || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CharacterFormPage(mapId: map.id, access: access),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,11 +204,7 @@ class _MapCard extends StatelessWidget {
       child: Material(
         color: AppTheme.midBlue,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CharacterFormPage(mapId: map.id, access: access),
-            ),
-          ),
+          onTap: () => _chooseAccess(context),
           child: Column(
             children: [
               _CardHeader(size: map.size, state: map.state),

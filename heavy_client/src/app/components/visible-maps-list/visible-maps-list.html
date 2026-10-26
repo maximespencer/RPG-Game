@@ -1,28 +1,8 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
 
-<div class="access-picker" role="group" [attr.aria-label]="'creation.accessLabel' | translate">
-    <span>{{ 'creation.accessLabel' | translate }}</span>
-    <button
-        type="button"
-        [class.selected]="selectedAccess === gameAccess.Public"
-        [attr.aria-pressed]="selectedAccess === gameAccess.Public"
-        (click)="selectAccess(gameAccess.Public)"
-    >
-        {{ 'creation.public' | translate }}
-    </button>
-    <button
-        type="button"
-        [class.selected]="selectedAccess === gameAccess.FriendsOnly"
-        [attr.aria-pressed]="selectedAccess === gameAccess.FriendsOnly"
-        (click)="selectAccess(gameAccess.FriendsOnly)"
-    >
-        {{ 'creation.friendsOnly' | translate }}
-    </button>
-</div>
-
 <div class="game-list">
     @for (game of gameList; track game._id) {
-    <div class="map" (click)="goToForm(game._id, game.size)">
+    <div class="map" (click)="askForAccess(game._id, game.size)">
         <div class="header">
             <span class="size">{{ game.size }}x{{ game.size }}</span>
             <app-map-state-badge [state]="game.state"></app-map-state-badge>
@@ -47,3 +27,16 @@
     </div>
     }
 </div>
+
+@if (pendingMap) {
+<app-destructive-dialog
+    [message]="'creation.accessLabel'"
+    [cancelLabel]="'creation.public'"
+    [confirmLabel]="'creation.friendsOnly'"
+    [backLabel]="'common.back'"
+    [dismissible]="false"
+    (cancelClicked)="goToForm(gameAccess.Public)"
+    (okClicked)="goToForm(gameAccess.FriendsOnly)"
+    (backClicked)="cancelAccessSelection()"
+></app-destructive-dialog>
+}

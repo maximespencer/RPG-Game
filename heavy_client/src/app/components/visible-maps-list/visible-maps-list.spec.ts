@@ -129,6 +129,17 @@ describe('VisibleMapsComponent', () => {
         expect(owners).toEqual(['map.ownedBy Elias', 'map.ownedBy —']);
     });
 
+    it('should open the access dialog when a map is clicked', () => {
+        mockGameListService.fetchPlayableMaps.and.returnValue(of([mockMaps[0]]));
+        fixture.detectChanges();
+
+        fixture.nativeElement.querySelector('.map').click();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('app-destructive-dialog')).not.toBeNull();
+        expect(component['pendingMap']).toEqual({ gameId: mockMaps[0]._id, size: mockMaps[0].size });
+    });
+
     it('should not disconnect the shared socket when leaving the view', () => {
         mockGameListService.fetchPlayableMaps.and.returnValue(of([]));
         fixture.detectChanges();
@@ -138,7 +149,7 @@ describe('VisibleMapsComponent', () => {
         expect(mockSocketClient.disconnect).not.toHaveBeenCalled();
     });
 
-    it('should set sessionStorage and navigate to form when goToForm is called', () => {
+    it('should ask for access after selecting a map, then navigate with the chosen access', () => {
         const setItemSpy = spyOn(sessionStorage, 'setItem');
 
         // Accessing a private Router instance for testing purposes.
@@ -149,9 +160,15 @@ describe('VisibleMapsComponent', () => {
         const gameId = '1';
         const size = BoardSize.Small;
         const maxPlayers = 2;
-        component.goToForm(gameId, size);
+        component['askForAccess'](gameId, size);
+
+        expect(component['pendingMap']).toEqual({ gameId, size });
+        expect(navigateSpy).not.toHaveBeenCalled();
+
+        component['goToForm'](GameAccess.FriendsOnly);
 
         expect(setItemSpy).toHaveBeenCalledWith(SessionStorageKeys.FromInitialPage, 'true');
-        expect(navigateSpy).toHaveBeenCalledWith(['/creation/form', gameId, maxPlayers], { queryParams: { access: GameAccess.Public } });
+        expect(navigateSpy).toHaveBeenCalledWith(['/creation/form', gameId, maxPlayers], { queryParams: { access: GameAccess.FriendsOnly } });
+        expect(component['pendingMap']).toBeNull();
     });
 });

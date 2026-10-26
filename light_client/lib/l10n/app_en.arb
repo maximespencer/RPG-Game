@@ -176,7 +176,7 @@
   "writeMessageHint": "Write a message...",
 
   "creationTitle": "CREATE A GAME",
-  "gameAccessLabel": "Who can join?",
+  "gameAccessLabel": "Choose a game visibiliy",
   "gameAccessPublic": "Public",
   "gameAccessFriendsOnly": "Friends only",
   "noMapsAvailable": "No maps available.",

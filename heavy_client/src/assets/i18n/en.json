@@ -130,7 +130,7 @@
     "creation": {
         "title": "CREATE A GAME",
         "lastModified": "Modified on {{date}}",
-        "accessLabel": "Who can join?",
+        "accessLabel": "Choose a game visibiliy",
         "public": "Public",
         "friendsOnly": "Friends only"
     },
@@ -144,12 +144,10 @@
         "friendsOnly": "Friends only",
         "friendsOnlyDenied": "This game is only available to friends of its organizer."
     },
-
     "gameMode": {
         "classic": "Classic",
         "ctf": "CTF"
     },
-
     "wait": {
         "characterAvatar": "Character avatar",
         "title": "WAITING ROOM",
@@ -196,13 +194,11 @@
         "title": "SELECT A MAP",
         "confirmDeleteMap": "Are you sure you want to delete the map {{name}}?"
     },
-
     "mapState": {
         "public": "Public",
         "private": "Private",
         "shared": "Private-shared"
     },
-
     "map": {
         "stateSelect": "Map state",
         "ownedBy": "By",
@@ -265,7 +261,6 @@
         "attachLabel": "Reattach chat",
         "loading": "Loading chat…",
         "windowError": "Unable to open the chat window. Please try again.",
-
         "open": "Open chat",
         "close": "Close chat",
         "general": "General",

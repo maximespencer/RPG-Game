@@ -23,13 +23,11 @@
         "reset": "Réinitialiser",
         "continue": "Continuer"
     },
-
     "welcome": {
         "login": "Se connecter",
         "signup": "Créer un compte",
         "team": "Équipe 202"
     },
-
     "home": {
         "joinGame": "Joindre une partie",
         "createGame": "Créer une partie",
@@ -37,7 +35,6 @@
         "friends": "Amis",
         "boutique": "Boutique"
     },
-
     "friends": {
         "title": "Amis",
         "navigationLabel": "Sections de la page des amis",
@@ -97,7 +94,6 @@
             "friendOnline": "{{username}} est maintenant en ligne."
         }
     },
-
     "boutique": {
         "title": "Boutique",
         "navigationLabel": "Sections de la boutique",
@@ -111,7 +107,6 @@
         "confirmPurchase": "Acheter {{name}} pour {{price}} pièces ?",
         "comingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
     },
-
     "alert": {
         "noMapsAvailable": "Aucune carte disponible.",
         "mapAlreadyDeleted": "La carte a déjà été supprimée.",
@@ -132,15 +127,13 @@
         "noGames": "Aucune partie disponible",
         "mapDeleted": "La carte que vous aviez choisie a été supprimée."
     },
-
     "creation": {
         "title": "CREER UNE PARTIE",
         "lastModified": "Modifié le {{date}}",
-        "accessLabel": "Qui peut joindre ?",
+        "accessLabel": "Choisis une visibilité de partie",
         "public": "Publique",
         "friendsOnly": "Amis seulement"
     },
-
     "join": {
         "title": "JOINDRE UNE PARTIE",
         "organizer": "Organisateur",
@@ -151,12 +144,10 @@
         "friendsOnly": "Amis seulement",
         "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur."
     },
-
     "gameMode": {
         "classic": "Classique",
         "ctf": "CTF"
     },
-
     "wait": {
         "characterAvatar": "Avatar du personnage",
         "title": "PAGE D’ATTENTE",
@@ -176,7 +167,6 @@
         "dropInDropOutOn": "Drop-in / Drop-out : activé",
         "dropInDropOutOff": "Drop-in / Drop-out : désactivé"
     },
-
     "character": {
         "title": "CREER UN PERSONNAGE",
         "reset": "Réinitialiser",
@@ -200,18 +190,15 @@
         "defenseLabel": "Défense ({{defense}} + {{die}})",
         "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques."
     },
-
     "admin": {
         "title": "SELECTIONNER UNE CARTE",
         "confirmDeleteMap": "Êtes-vous sûr de vouloir supprimer la carte {{name}} ?"
     },
-
     "mapState": {
         "public": "Public",
         "private": "Privé",
         "shared": "Privé-partagé"
     },
-
     "map": {
         "stateSelect": "État de la carte",
         "ownedBy": "Par",
@@ -221,7 +208,6 @@
         "delete": "Supprimer",
         "deleteAria": "Supprimer la carte"
     },
-
     "editor": {
         "title": "MODIFIER UNE CARTE",
         "confirmLeave": "Êtes-vous sûr de vouloir retourner en arrière ? Toutes les modifications seront perdues.",
@@ -268,7 +254,6 @@
         "gameTypeClassic": "Classique",
         "gameTypeCtf": "CTF"
     },
-
     "chat": {
         "detach": "Détacher",
         "attach": "Réintégrer",
@@ -276,7 +261,6 @@
         "attachLabel": "Réintégrer le clavardage",
         "loading": "Chargement du clavardage…",
         "windowError": "Impossible d’ouvrir la fenêtre de clavardage. Réessaie.",
-
         "open": "Ouvrir le chat",
         "close": "Fermer le chat",
         "general": "Général",
@@ -289,14 +273,12 @@
         "filterMentionsOnly": "Afficher les entrées qui me mentionnent seulement",
         "messageTooLong": "Message trop long (max 200 caractères)."
     },
-
     "login": {
         "title": "Se connecter",
         "identifierHint": "Pseudonyme ou courriel",
         "inProgress": "Connexion en cours...",
         "newHere": "Nouveau ici ?"
     },
-
     "signup": {
         "createAccount": "Créer mon compte",
         "inProgress": "Création en cours...",
@@ -307,7 +289,6 @@
         "passwordInvalid": "Le mot de passe ne respecte pas les critères ci-dessous",
         "passwordsMatch": "Les mots de passe correspondent"
     },
-
     "profilePicture": {
         "chooseAvatar": "Choisir un avatar",
         "changeAvatar": "Changer d’avatar",
@@ -315,7 +296,6 @@
         "noAvatarAvailable": "Aucun avatar disponible.",
         "importPhoto": "Importer une photo"
     },
-
     "account": {
         "title": "Mon compte",
         "tabProfile": "Profil",
@@ -352,7 +332,6 @@
         "deleteConfirmKeyword": "SUPPRIMER",
         "deletePermanently": "Supprimer définitivement"
     },
-
     "auth": {
         "usernameRequired": "Veuillez entrer un pseudonyme",
         "usernameTooShort": "Le pseudonyme doit contenir au moins 3 caractères",

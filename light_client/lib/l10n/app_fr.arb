@@ -200,7 +200,7 @@
   "writeMessageHint": "Écrire un message...",
 
   "creationTitle": "CREER UNE PARTIE",
-  "gameAccessLabel": "Qui peut joindre ?",
+  "gameAccessLabel": "Choisis une visibilité de partie",
   "gameAccessPublic": "Publique",
   "gameAccessFriendsOnly": "Amis seulement",
   "noMapsAvailable": "Aucune carte disponible.",

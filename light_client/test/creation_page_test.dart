@@ -100,6 +100,25 @@ void main() {
     expect(find.text('Privé-partagé'), findsOneWidget);
   });
 
+  testWidgets('asks who may join only after a map is selected', (tester) async {
+    final service = VisibleMapsService(
+      accessToken: () => 'tok',
+      client: MockClient(
+        (_) async => http.Response(_mapsJson('Station', 'public'), 200),
+      ),
+    );
+
+    await pumpPage(tester, service, FakeAppSocket()..connected = true);
+    expect(find.text('Qui peut joindre ?'), findsNothing);
+
+    await tester.tap(find.text('Station'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Qui peut joindre ?'), findsOneWidget);
+    expect(find.text('Publique'), findsOneWidget);
+    expect(find.text('Amis seulement'), findsOneWidget);
+  });
+
   testWidgets('shows who created each map, or « — » when unknown', (
     tester,
   ) async {
