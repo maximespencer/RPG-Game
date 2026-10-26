@@ -431,5 +431,50 @@
   "@boutiqueConfirmPurchase": {
     "placeholders": { "name": {"type": "String"}, "price": {"type": "int"} }
   },
-  "boutiqueComingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
+  "boutiqueComingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant.",
+  "tutorialStepCounter": "Étape {current} / {total}",
+  "@tutorialStepCounter": {
+    "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }
+  },
+  "tutorialBack": "Retour",
+  "tutorialNext": "Suivant",
+  "tutorialFinish": "On joue !",
+  "tutorialClose": "Fermer le tutoriel",
+  "tutorialGuideName": "Commandant",
+  "tutorialWelcomeTitle": "Bienvenue à bord",
+  "tutorialWelcomeBody": "Bienvenue à bord, recrue ! Je suis le Commandant. Donne-moi cinq minutes et ta première mission n'aura plus de secret pour toi.",
+  "tutorialHomeTitle": "Ta base",
+  "tutorialHomeBody": "Voici ta base. Lance ou rejoins une partie au centre ; tes amis, la boutique et ton compte sont en haut.",
+  "tutorialAccountTitle": "Ton compte",
+  "tutorialAccountBody": "Touche ton avatar pour ouvrir ton compte : change ton nom et ton apparence, consulte tes statistiques, et choisis ton thème et ta langue dans Préférences.",
+  "tutorialFriendsTitle": "Ton équipage",
+  "tutorialFriendsBody": "Personne n'envahit seul. Cherche un pseudonyme pour envoyer une demande d'amitié, et accepte les tiennes dans Demandes. Tu verras qui est en ligne.",
+  "tutorialChatTitle": "Reste en contact",
+  "tutorialChatBody": "Ouvre le clavardage depuis n'importe quel écran. Général est pour tout le monde ; dans une partie, un canal réservé à ses joueurs apparaît.",
+  "tutorialShopTitle": "La boutique",
+  "tutorialShopBody": "Dépense tes pièces à la boutique : nouveaux avatars de jeu, avatars de profil et couleurs de pseudonyme.",
+  "tutorialModeClassicTitle": "Mode : Classique",
+  "tutorialModeClassicBody": "En Classique, c'est chacun pour soi : le premier à gagner 3 combats remporte la partie. En combat, choisis Offensive ou Défensive à chaque manche.",
+  "tutorialModeCtfTitle": "Mode : Capture du drapeau",
+  "tutorialModeCtfBody": "En Capture du drapeau, on joue en équipes. Prends le drapeau et ramène-le à ta case de départ pour faire gagner ton équipe.",
+  "tutorialCreateMapTitle": "Créer une partie : la carte",
+  "tutorialCreateMapBody": "Pour créer une partie, touche Créer une partie et choisis une carte. Chaque carte affiche son mode, Classique ou CTF, et un badge qui indique si elle est publique, privée ou privée-partagée.",
+  "tutorialCreateCharacterTitle": "Créer une partie : ton personnage",
+  "tutorialCreateCharacterBody": "Ensuite, crée ton personnage : choisis un avatar, un bonus de +2 en vie ou en rapidité, et l'attaque ou la défense pour ton dé de combat.",
+  "tutorialWaitingRoomTitle": "La salle d'attente",
+  "tutorialWaitingRoomBody": "Ton équipage se rassemble ici. Ajoute des joueurs virtuels, retire quelqu'un ou active le Drop-in / Drop-out, puis lance dès que vous êtes au moins deux. Tes amis peuvent aussi entrer via Joindre une partie.",
+  "tutorialPlayMoveTitle": "Jouer : se déplacer",
+  "tutorialPlayMoveBody": "À ton tour, touche une tuile pour t'y déplacer. Chaque terrain coûte différemment : la glace est gratuite, les astéroïdes te bloquent. Garde le doigt une seconde sur une tuile pour savoir ce qu'elle fait.",
+  "tutorialPlayActionsTitle": "Jouer : actions et combat",
+  "tutorialPlayActionsBody": "Utilise une action pour ouvrir une porte ou défier un joueur proche.",
+  "tutorialPlayTurnTitle": "Jouer : finir ton tour",
+  "tutorialPlayTurnBody": "Surveille le chronomètre et touche Fin du tour quand tu as fini. Abandonner te ramène à l'accueil. Avec le Drop-in / Drop-out activé, tu peux revenir via Joindre une partie tant qu'une place est libre, et garder tes victoires ; sinon, c'est définitif.",
+  "tutorialDoneTitle": "En route pour ta mission",
+  "tutorialDoneBody": "C'est tout, recrue ! Pour revoir ce tutoriel quand tu veux, ouvre Compte → Préférences et touche Recommencer. Maintenant, va créer ta première partie.",
+  "tutorialSectionLabel": "Tutoriel",
+  "tutorialResume": "Reprendre (étape {current} / {total})",
+  "@tutorialResume": {
+    "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }
+  },
+  "tutorialRestart": "Recommencer"
 }

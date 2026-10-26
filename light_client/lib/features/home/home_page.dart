@@ -1,18 +1,41 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../auth/auth_scope.dart';
 import '../boutique/boutique_page.dart';
 import '../creation/creation_page.dart';
 import '../friends/friends_page.dart';
 import '../friends/friends_scope.dart';
 import '../join/join_game_page.dart';
+import '../tutorial/tutorial_page.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    // The app is re-keyed on every login, so this runs once per session. The
+    // tutorial saves its first step as soon as it opens, which is what keeps
+    // it from coming back on the next login (SRS 3.10.1.1).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (AuthScope.of(context).user?.hasStartedTutorial == false) {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const TutorialPage()));
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

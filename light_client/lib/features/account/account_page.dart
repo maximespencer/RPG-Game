@@ -16,6 +16,8 @@ import '../auth/auth_visuals.dart';
 import '../auth/avatar_selection.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
+import '../tutorial/tutorial_page.dart';
+import '../tutorial/tutorial_step.dart';
 import 'delete_account_dialog.dart';
 import 'user_statistics_service.dart';
 
@@ -1133,7 +1135,54 @@ class _PreferencesTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        const _TutorialSection(),
       ],
+    );
+  }
+}
+
+/// Resume / restart the light client tutorial (SRS 3.10.1.15-16).
+class _TutorialSection extends StatelessWidget {
+  const _TutorialSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final user = AuthScope.of(context).user;
+    // An unknown id (a step since removed) resumes at the first card.
+    final resumeAt =
+        TutorialStep.fromId(user?.tutorialStep) ?? TutorialStep.welcome;
+
+    void open(TutorialStep step) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => TutorialPage(initialStep: step)),
+    );
+
+    return _AccountSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionLabel(l10n.tutorialSectionLabel),
+          if (user?.tutorialCompleted != true) ...[
+            _RetroButton(
+              buttonKey: const ValueKey('tutorial-resume'),
+              label: l10n.tutorialResume(
+                resumeAt.index + 1,
+                TutorialStep.values.length,
+              ),
+              color: AppTheme.midBlue,
+              onPressed: () => open(resumeAt),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _RetroButton(
+            buttonKey: const ValueKey('tutorial-restart'),
+            label: l10n.tutorialRestart,
+            color: AppTheme.purple,
+            onPressed: () => open(TutorialStep.welcome),
+          ),
+        ],
+      ),
     );
   }
 }

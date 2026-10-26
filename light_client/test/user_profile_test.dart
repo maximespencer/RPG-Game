@@ -65,4 +65,38 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('a row without tutorial columns has never started the tutorial', () {
+    final profile = UserProfile.fromJson({
+      'id': 'account-id',
+      'username': 'Victor',
+      'avatar': 'assets/images/avatar1.webp',
+      'is_online': false,
+    });
+
+    expect(profile.tutorialStep, isNull);
+    expect(profile.tutorialCompleted, isFalse);
+    expect(profile.hasStartedTutorial, isFalse);
+  });
+
+  test('reads tutorial progress and lets copyWith change it', () {
+    final profile = UserProfile.fromJson({
+      'id': 'account-id',
+      'username': 'Victor',
+      'avatar': 'assets/images/avatar1.webp',
+      'is_online': false,
+      'tutorial_step': 'shop',
+      'tutorial_completed': false,
+    });
+
+    expect(profile.tutorialStep, 'shop');
+    expect(profile.hasStartedTutorial, isTrue);
+    final done = profile.copyWith(
+      tutorialStep: 'done',
+      tutorialCompleted: true,
+    );
+    expect(done.tutorialStep, 'done');
+    expect(done.tutorialCompleted, isTrue);
+    expect(done.username, 'Victor');
+  });
 }

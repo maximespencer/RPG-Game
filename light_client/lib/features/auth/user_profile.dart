@@ -7,6 +7,8 @@ class UserProfile {
     required this.isOnline,
     this.theme = 'dark',
     this.language = 'fr',
+    this.tutorialStep,
+    this.tutorialCompleted = false,
     this.customAvatarPath,
     this.customAvatarUrl,
     this.email,
@@ -29,6 +31,18 @@ class UserProfile {
   /// see AppLocale for the device-local choice used before login.
   final String language;
 
+  /// Id of the light client tutorial step last shown (`profiles.tutorial_step`),
+  /// null when never started. Stored on the account so progress follows the
+  /// user across logouts and devices (SRS 3.10.1.17-19).
+  final String? tutorialStep;
+
+  /// Whether the player finished the tutorial (`profiles.tutorial_completed`).
+  final bool tutorialCompleted;
+
+  /// False only for an account that has never opened the tutorial: the cue to
+  /// show it after login (SRS 3.10.1.1).
+  bool get hasStartedTutorial => tutorialStep != null || tutorialCompleted;
+
   /// Storage object path for a captured photo (`profiles.custom_avatar_path`).
   /// Kept so a later replacement knows what to remove from Storage; render
   /// [customAvatarUrl] instead.
@@ -48,6 +62,8 @@ class UserProfile {
     String? avatar,
     String? theme,
     String? language,
+    String? tutorialStep,
+    bool? tutorialCompleted,
     String? customAvatarPath,
     String? customAvatarUrl,
     bool clearCustomAvatar = false,
@@ -59,6 +75,8 @@ class UserProfile {
     isOnline: isOnline,
     theme: theme ?? this.theme,
     language: language ?? this.language,
+    tutorialStep: tutorialStep ?? this.tutorialStep,
+    tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
     customAvatarPath: clearCustomAvatar
         ? null
         : (customAvatarPath ?? this.customAvatarPath),
@@ -88,6 +106,8 @@ class UserProfile {
         // columns do.
         theme: json['theme'] as String? ?? 'dark',
         language: json['language'] as String? ?? 'fr',
+        tutorialStep: json['tutorial_step'] as String?,
+        tutorialCompleted: json['tutorial_completed'] as bool? ?? false,
         customAvatarPath: json['custom_avatar_path'] as String?,
         customAvatarUrl: customAvatarUrl,
       );

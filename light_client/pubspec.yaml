@@ -41,5 +41,7 @@ flutter:
     - assets/button-images/large-button-1.png
     - assets/tile-images/
     - assets/objects/
+    - assets/tutorial/en/
+    - assets/tutorial/fr/
 
   uses-material-design: true

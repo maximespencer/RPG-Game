@@ -341,6 +341,27 @@ class AuthService {
     }
   }
 
+  /// Persists the light client tutorial's progress on the caller's own profile
+  /// row so it follows the account to any other device (SRS 3.10.1.17-19).
+  /// [step] is a step id (see `TutorialStep`), never an index.
+  Future<void> updateTutorialProgress({
+    required String step,
+    required bool completed,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AuthServiceException(AuthErrorCode.profileUnavailable);
+    }
+    try {
+      await _client
+          .from('profiles')
+          .update({'tutorial_step': step, 'tutorial_completed': completed})
+          .eq('id', userId);
+    } catch (error) {
+      throw _mapError(error);
+    }
+  }
+
   /// Renames the caller's own account. The `profiles.username` unique index
   /// is the final word on availability — a caller should still check with
   /// [checkUsernameAvailable] first for immediate feedback.
@@ -538,7 +559,8 @@ class AuthService {
       final data = await _client
           .from('profiles')
           .select(
-            'id, username, avatar, is_online, custom_avatar_path, theme, language',
+            'id, username, avatar, is_online, custom_avatar_path, theme, language, '
+            'tutorial_step, tutorial_completed',
           )
           .eq('id', userId)
           .single();

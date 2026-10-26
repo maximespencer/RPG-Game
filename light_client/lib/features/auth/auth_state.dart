@@ -121,6 +121,25 @@ class AuthState extends ChangeNotifier {
     }
   }
 
+  /// Applies the tutorial progress locally right away, then persists it on the
+  /// account. Unlike theme/language it does not revert on failure: while the
+  /// tutorial is open the local step is the truth, and the next save carries
+  /// it again.
+  Future<bool> updateTutorialProgress({
+    required String step,
+    required bool completed,
+  }) async {
+    if (_disposed || !isAuthenticated) return false;
+    _user = _user?.copyWith(tutorialStep: step, tutorialCompleted: completed);
+    notifyListeners();
+    try {
+      await _service.updateTutorialProgress(step: step, completed: completed);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Applies the new username locally right away, then persists it on the
   /// account. Reverts on failure (e.g. taken in the meantime).
   Future<bool> updateUsername(String username) async {
