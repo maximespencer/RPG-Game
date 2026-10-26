@@ -100,7 +100,7 @@
         "tabs": {
             "gameAvatar": "Game avatars",
             "profileAvatar": "Profile avatars",
-            "nameColor": "Username colors"
+            "nameColor": "Username effects"
         },
         "priceLabel": "{{price}} coins",
         "bought": "Bought",
@@ -313,9 +313,9 @@
         "importPhoto": "Import a photo"
     },
     "account": {
-        "nameColorSection": "Username color",
-        "nameColorDefault": "Default",
-        "nameColorHint": "Buy colors in the boutique to customize your username.",
+        "nameColorSection": "Username effect",
+        "nameColorDefault": "No effect",
+        "nameColorHint": "Buy special effects in the boutique to customize your username.",
         "title": "My account",
         "tabProfile": "Profile",
         "tabStatistics": "Statistics",

@@ -18,6 +18,7 @@ import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
 import '../boutique/boutique_catalog.dart';
 import '../boutique/boutique_item.dart';
+import '../boutique/name_effect_text.dart';
 import '../wallet/wallet_scope.dart';
 import 'delete_account_dialog.dart';
 import 'user_statistics_service.dart';
@@ -767,7 +768,7 @@ class _ProfileTab extends StatelessWidget {
             _OptionTile(
               key: ValueKey('name-color-option-${item.id}'),
               label: item.name,
-              labelColor: item.colorValue,
+              nameColorId: item.id,
               selected: current == item.id,
               onSelected: () => select(item.id),
             ),
@@ -1203,15 +1204,15 @@ class _OptionTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
-    this.labelColor,
+    this.nameColorId,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onSelected;
 
-  /// Shows a username color as itself; null keeps the usual text color.
-  final Color? labelColor;
+  /// Shows a name-color item as itself; null keeps the usual text color.
+  final String? nameColorId;
 
   @override
   Widget build(BuildContext context) {
@@ -1243,10 +1244,11 @@ class _OptionTile extends StatelessWidget {
                       : palette.onBackgroundMuted,
                 ),
                 const SizedBox(width: 12),
-                Text(
+                NameEffectText(
                   label,
+                  itemId: nameColorId,
                   style: TextStyle(
-                    color: labelColor ?? palette.onBackground,
+                    color: palette.onBackground,
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                   ),

@@ -1,13 +1,13 @@
 import { Pipe, PipeTransform } from '@angular/core';
 import { BOUTIQUE_CATALOG } from '@app/models/boutique/boutique-catalog';
 
-const COLOR_BY_ITEM = new Map(BOUTIQUE_CATALOG.filter((item) => item.colorValue).map((item) => [item.id, item.colorValue as string]));
+const EFFECT_BY_ITEM = new Map(BOUTIQUE_CATALOG.filter((item) => item.effectClass).map((item) => [item.id, item.effectClass as string]));
 
-// Turns an equipped name-color item id into its CSS color, to bind on [style.color]. Null (the
-// default color, or an id this client does not know) leaves the name in its usual color.
+// Turns an equipped name-effect item id into the class that draws its effect (styles.scss), to bind
+// on [class]. Null (no effect, or an id this client does not know) leaves the name as it is.
 @Pipe({ name: 'nameColor' })
 export class NameColorPipe implements PipeTransform {
     transform(itemId: string | null | undefined): string | null {
-        return (itemId && COLOR_BY_ITEM.get(itemId)) || null;
+        return (itemId && EFFECT_BY_ITEM.get(itemId)) || null;
     }
 }

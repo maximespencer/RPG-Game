@@ -7,7 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../auth/account_avatar.dart';
-import '../boutique/boutique_catalog.dart';
+import '../boutique/name_effect_text.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
 
@@ -57,6 +57,8 @@ class ChatPanelState extends State<ChatPanel> {
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
   StreamSubscription<String>? _deletedSubscription;
+  StreamSubscription<({String userId, String? nameColor})>?
+  _recoloredSubscription;
   String? _lastSentContent;
 
   @override
@@ -78,6 +80,16 @@ class ChatPanelState extends State<ChatPanel> {
         }
       });
     });
+    _recoloredSubscription = _service.recoloredSenders.listen((change) {
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < _messages.length; i++) {
+          if (_messages[i].senderId == change.userId) {
+            _messages[i] = _messages[i].withNameColor(change.nameColor);
+          }
+        }
+      });
+    });
     if (widget.service == null) _service.start(widget.roomId);
     widget.onMount?.call(this);
   }
@@ -87,6 +99,7 @@ class ChatPanelState extends State<ChatPanel> {
     widget.onUnmount?.call(this);
     _subscription?.cancel();
     _deletedSubscription?.cancel();
+    _recoloredSubscription?.cancel();
     if (widget.service == null) _service.dispose();
     _controller.dispose();
     _focusNode.dispose();
@@ -190,17 +203,16 @@ class ChatPanelState extends State<ChatPanel> {
                 _senderAvatar(message),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
+                  child: NameEffectText(
                     // Stored under the shared marker, shown in the
                     // current language (3.3.1.13).
                     message.sender == ChatMessage.deletedSenderName
                         ? AppLocalizations.of(context).deletedSenderLabel
                         : message.sender,
+                    itemId: message.senderNameColor,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.spaceMono(
-                      color:
-                          nameColorFor(message.senderNameColor) ??
-                          Colors.white70,
+                      color: Colors.white70,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),

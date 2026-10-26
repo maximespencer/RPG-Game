@@ -13,8 +13,8 @@
       <app-combat-timer label="Temps combat"></app-combat-timer>
 
       <h2>
-        <span [style.color]="player1.accountNameColor | nameColor">{{ player1.character.characterName }}</span> challenge
-        <span [style.color]="player2.accountNameColor | nameColor">{{ player2.character.characterName }}</span>
+        <span [class]="player1.accountNameColor | nameColor">{{ player1.character.characterName }}</span> challenge
+        <span [class]="player2.accountNameColor | nameColor">{{ player2.character.characterName }}</span>
       </h2>
 
       <div class="players">

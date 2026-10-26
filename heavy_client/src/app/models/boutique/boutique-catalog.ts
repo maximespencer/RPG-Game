@@ -64,14 +64,16 @@ export const BOUTIQUE_CATALOG: BoutiqueItem[] = [
         previewAsset: 'assets/profile-avatars/profile16.webp',
     },
 
-    { id: 'name-color-gold', type: 'nameColor', name: 'Neon Gold', price: BOUTIQUE_ITEM_PRICES['name-color-gold'], colorValue: '#ffd60a' },
+    // Username effects. Their ids are those of the former colors, which the database and the purchases already
+    // made know.
+    { id: 'name-color-gold', type: 'nameColor', name: 'Blizzard', price: BOUTIQUE_ITEM_PRICES['name-color-gold'], effectClass: 'name-fx-frost' },
+    { id: 'name-color-pink', type: 'nameColor', name: 'Galaxy', price: BOUTIQUE_ITEM_PRICES['name-color-pink'], effectClass: 'name-fx-galaxy' },
     {
-        id: 'name-color-pink',
+        id: 'name-color-cyan',
         type: 'nameColor',
-        name: 'Plasma Pink',
-        price: BOUTIQUE_ITEM_PRICES['name-color-pink'],
-        colorValue: 'var(--warning-pink)',
+        name: 'Thunderstrike',
+        price: BOUTIQUE_ITEM_PRICES['name-color-cyan'],
+        effectClass: 'name-fx-thunder',
     },
-    { id: 'name-color-cyan', type: 'nameColor', name: 'Cyber Cyan', price: BOUTIQUE_ITEM_PRICES['name-color-cyan'], colorValue: 'var(--neon-blue)' },
-    { id: 'name-color-mint', type: 'nameColor', name: 'Mint Pulse', price: BOUTIQUE_ITEM_PRICES['name-color-mint'], colorValue: '#64ffda' },
+    { id: 'name-color-mint', type: 'nameColor', name: 'Inferno', price: BOUTIQUE_ITEM_PRICES['name-color-mint'], effectClass: 'name-fx-fire' },
 ];

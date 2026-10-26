@@ -69,7 +69,7 @@
                             <article class="profile-card">
                                 <img [src]="avatarUrl(friend)" [alt]="'friends.avatarAlt' | translate: { username: friend.username }" />
                                 <div class="profile-details">
-                                    <strong [style.color]="friend.nameColor | nameColor">{{ friend.username }}</strong>
+                                    <strong [class]="friend.nameColor | nameColor">{{ friend.username }}</strong>
                                     <span class="presence" [class.online]="friend.isOnline">
                                         <span class="presence-dot" aria-hidden="true"></span>
                                         {{ (friend.isOnline ? 'friends.online' : 'friends.offline') | translate }}
@@ -102,7 +102,7 @@
                                     [alt]="'friends.avatarAlt' | translate: { username: request.profile.username }"
                                 />
                                 <div class="profile-details">
-                                    <strong [style.color]="request.profile.nameColor | nameColor">{{ request.profile.username }}</strong>
+                                    <strong [class]="request.profile.nameColor | nameColor">{{ request.profile.username }}</strong>
                                 </div>
                                 <div class="actions">
                                     <button
@@ -141,7 +141,7 @@
                                     [alt]="'friends.avatarAlt' | translate: { username: request.profile.username }"
                                 />
                                 <div class="profile-details">
-                                    <strong [style.color]="request.profile.nameColor | nameColor">{{ request.profile.username }}</strong>
+                                    <strong [class]="request.profile.nameColor | nameColor">{{ request.profile.username }}</strong>
                                 </div>
                                 <span class="pending-label">{{ 'friends.pending' | translate }}</span>
                             </article>
@@ -178,7 +178,7 @@
                             <article class="profile-card">
                                 <img [src]="avatarUrl(result)" [alt]="'friends.avatarAlt' | translate: { username: result.username }" />
                                 <div class="profile-details">
-                                    <strong [style.color]="result.nameColor | nameColor">{{ result.username }}</strong>
+                                    <strong [class]="result.nameColor | nameColor">{{ result.username }}</strong>
                                     <span class="presence" [class.online]="result.isOnline">
                                         <span class="presence-dot" aria-hidden="true"></span>
                                         {{ (result.isOnline ? 'friends.online' : 'friends.offline') | translate }}

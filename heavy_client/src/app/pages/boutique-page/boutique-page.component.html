@@ -36,7 +36,7 @@
                 @if (item.previewAsset) {
                     <img class="item-preview" [src]="item.previewAsset" alt="" />
                 } @else {
-                    <span class="item-preview name-color-preview" [style.color]="item.colorValue">Aa</span>
+                    <span class="item-preview name-color-preview" [class]="item.effectClass">Aa</span>
                 }
 
                 <strong class="item-name">{{ item.name }}</strong>

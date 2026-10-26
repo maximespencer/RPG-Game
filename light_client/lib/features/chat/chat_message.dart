@@ -23,7 +23,7 @@ class ChatMessage {
   final String? senderAvatar;
 
   /// The sender's equipped username color: a name-color item id, null for the
-  /// default color — see `nameColorFor`.
+  /// default color — see `NameEffectText`.
   final String? senderNameColor;
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -50,6 +50,17 @@ class ChatMessage {
     senderId: senderId,
     senderAvatar: senderAvatar,
     senderNameColor: senderNameColor,
+  );
+
+  /// The message as its sender shows now that it wears another username
+  /// effect.
+  ChatMessage withNameColor(String? nameColor) => ChatMessage(
+    sender: sender,
+    content: content,
+    time: time,
+    senderId: senderId,
+    senderAvatar: senderAvatar,
+    senderNameColor: nameColor,
   );
 
   /// How a deleted account's message reads once it is gone (3.3.1.13).

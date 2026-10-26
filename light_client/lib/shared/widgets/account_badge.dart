@@ -5,7 +5,7 @@ import '../../features/auth/auth_scope.dart';
 import '../../features/auth/account_avatar.dart';
 import '../../features/account/account_page.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../../features/boutique/boutique_catalog.dart';
+import '../../features/boutique/name_effect_text.dart';
 
 /// Header account controls shared by the game and statistics pages.
 class AccountBadge extends StatelessWidget {
@@ -137,14 +137,12 @@ class AccountBadge extends StatelessWidget {
               const SizedBox(width: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 105),
-                child: Text(
+                child: NameEffectText(
                   profile.username,
+                  itemId: profile.nameColor,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: GoogleFonts.roboto(
-                    color: nameColorFor(profile.nameColor) ?? Colors.white,
-                    fontSize: 16,
-                  ),
+                  style: GoogleFonts.roboto(color: Colors.white, fontSize: 16),
                 ),
               ),
             ],

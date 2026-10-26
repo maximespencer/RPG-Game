@@ -1,4 +1,5 @@
 import { AuthEvents } from '@app/constants/auth-events';
+import { AuthService } from '@app/services/auth/auth.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { NAME_COLOR_ITEM_IDS } from '@common/constants/boutique.const';
@@ -19,6 +20,7 @@ export class ChatboxGateway {
     constructor(
         private readonly presence: SessionPresenceService,
         private readonly roomsService: RoomsService,
+        private readonly authService: AuthService,
     ) {}
 
     @SubscribeMessage(ChatEvents.SendMessage)
@@ -45,6 +47,21 @@ export class ChatboxGateway {
     @OnEvent(AuthEvents.AccountDeleted)
     handleAccountDeleted(userId: string) {
         this.server.emit(ChatEvents.SenderDeleted, { userId });
+    }
+
+    // The client equips a username effect by writing its profile itself, then asks here for its past
+    // messages to be repainted on every client. The effect is read back from the profile, never taken
+    // from the client, and only for a socket that identified as that account.
+    @SubscribeMessage(ChatEvents.NameColorChanged)
+    async handleNameColorChanged(@ConnectedSocket() client: Socket) {
+        const userId = client.data?.userId as string | undefined;
+        if (!userId) return;
+        try {
+            const { nameColor } = await this.authService.getAccountIdentity(userId);
+            this.server.emit(ChatEvents.SenderNameColorChanged, { userId, nameColor });
+        } catch {
+            // The profile could not be read: past messages keep their effect until the next change.
+        }
     }
 
     @SubscribeMessage(ChatEvents.JoinGeneralChannel)

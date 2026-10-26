@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 import 'boutique_item.dart';
 
 /// The boutique's items, mirroring heavy_client's catalog. The server charges the prices of
@@ -66,30 +64,30 @@ const boutiqueCatalog = <BoutiqueItem>[
   BoutiqueItem(
     id: 'name-color-gold',
     type: BoutiqueItemType.nameColor,
-    name: 'Neon Gold',
+    name: 'Blizzard',
     price: 50,
-    colorValue: Color(0xFFFFD60A),
+    nameEffect: NameEffect.frost,
   ),
   BoutiqueItem(
     id: 'name-color-pink',
     type: BoutiqueItemType.nameColor,
-    name: 'Plasma Pink',
+    name: 'Galaxy',
     price: 75,
-    colorValue: Color(0xFFF72585),
+    nameEffect: NameEffect.galaxy,
   ),
   BoutiqueItem(
     id: 'name-color-cyan',
     type: BoutiqueItemType.nameColor,
-    name: 'Cyber Cyan',
+    name: 'Thunderstrike',
     price: 100,
-    colorValue: Color(0xFF43EEB2),
+    nameEffect: NameEffect.thunder,
   ),
   BoutiqueItem(
     id: 'name-color-mint',
     type: BoutiqueItemType.nameColor,
-    name: 'Mint Pulse',
+    name: 'Inferno',
     price: 125,
-    colorValue: Color(0xFF64FFDA),
+    nameEffect: NameEffect.fire,
   ),
 ];
 
@@ -113,12 +111,12 @@ const exclusiveProfileAvatars = <String, String>{
   'profile-avatar-silver': 'assets/profile-avatars/profile16.webp',
 };
 
-final Map<String, Color> _colorByItem = {
+final Map<String, BoutiqueItem> _nameEffectItems = {
   for (final item in boutiqueCatalog)
-    if (item.colorValue != null) item.id: item.colorValue!,
+    if (item.nameEffect != null) item.id: item,
 };
 
-/// The color of an equipped name-color item id; null (the default color, or
-/// an id this client does not know) leaves the name in its usual color.
-Color? nameColorFor(String? itemId) =>
-    itemId == null ? null : _colorByItem[itemId];
+/// The name-effect item of an equipped id (a profile's name_color); null (no
+/// effect, or an id this client does not know) leaves the name as it is.
+BoutiqueItem? nameColorItemFor(String? itemId) =>
+    itemId == null ? null : _nameEffectItems[itemId];

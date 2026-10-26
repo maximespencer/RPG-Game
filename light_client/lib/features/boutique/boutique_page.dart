@@ -11,6 +11,7 @@ import '../wallet/wallet_balance.dart';
 import '../wallet/wallet_scope.dart';
 import 'boutique_item.dart';
 import 'boutique_state.dart';
+import 'name_effect_text.dart';
 
 class BoutiquePage extends StatefulWidget {
   const BoutiquePage({this.boutiqueState, super.key});
@@ -476,10 +477,11 @@ class _Preview extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
+      child: NameEffectText(
         'Aa',
-        style: TextStyle(
-          color: item.colorValue,
+        itemId: item.id,
+        style: const TextStyle(
+          color: Colors.white,
           fontWeight: FontWeight.bold,
           fontSize: 22,
         ),

@@ -102,6 +102,11 @@ abstract final class SocketEvents {
   static const receiveMessage = 'receiveMessage';
   // {userId}: rename that account's messages to "[supprimé]" (3.3.1.13).
   static const senderDeleted = 'chatSenderDeleted';
+  // After equipping another username effect: the server repaints this
+  // account's messages everywhere.
+  static const nameColorChanged = 'chatNameColorChanged';
+  // {userId, nameColor}: that account's messages now show this effect.
+  static const senderNameColorChanged = 'chatSenderNameColorChanged';
   static const joinGeneralChannel = 'joinGeneralChannel';
   static const generalChannelJoined = 'generalChannelJoined';
   static const generalChannelJoinRejected = 'generalChannelJoinRejected';

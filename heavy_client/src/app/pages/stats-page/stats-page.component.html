@@ -54,7 +54,7 @@
                       <td mat-cell *matCellDef="let element">
                         @if (col.key === 'player') {
                           <div class="player-cell">
-                            <div class="avatar-name" [style.color]="element.nameColor | nameColor"> {{ element.player.characterName }}</div>
+                            <div class="avatar-name" [class]="element.nameColor | nameColor"> {{ element.player.characterName }}</div>
                             <img 
                               class="avatar-image"
                               [src]="element.player.avatarSelected.avatar"

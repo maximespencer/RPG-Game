@@ -28,6 +28,7 @@ describe('ChatSessionService', () => {
     let joined$: BehaviorSubject<boolean>;
     let lost$: Subject<void>;
     let deleted$: Subject<string>;
+    let recolored$: Subject<{ userId: string; nameColor: string | null }>;
     let messages: Map<string, Subject<ChatMessage>>;
     let socket: jasmine.SpyObj<ChatboxSocketService>;
     let service: ChatSessionService;
@@ -47,11 +48,20 @@ describe('ChatSessionService', () => {
         joined$ = new BehaviorSubject(false);
         lost$ = new Subject();
         deleted$ = new Subject();
+        recolored$ = new Subject();
         messages = new Map();
-        socket = jasmine.createSpyObj('ChatboxSocketService', ['onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted']);
+        socket = jasmine.createSpyObj('ChatboxSocketService', [
+            'onMessage',
+            'sendMessage',
+            'onPartyAccessLost',
+            'onSenderDeleted',
+            'onSenderNameColorChanged',
+            'notifyNameColorChanged',
+        ]);
         socket.onMessage.and.callFake((id) => channelMessages(id).asObservable());
         socket.onPartyAccessLost.and.returnValue(lost$);
         socket.onSenderDeleted.and.returnValue(deleted$);
+        socket.onSenderNameColorChanged.and.returnValue(recolored$);
         TestBed.configureTestingModule({
             providers: [
                 { provide: AuthStateService, useValue: { currentUser$: auth$ } },
@@ -174,6 +184,35 @@ describe('ChatSessionService', () => {
         expect(general[1].sender).toBe('Carl');
         expect(service.state$.value.party.messages[0].sender).toBe(DELETED_SENDER_NAME);
         expect(JSON.parse(sessionStorage.getItem(`chat-${GENERAL_CHANNEL_ID}`) as string)[0].sender).toBe(DELETED_SENDER_NAME);
+    });
+
+    it("repaints an account's past messages with its new username effect, including stored history", () => {
+        auth$.next(user);
+        room$.next('ROOM1');
+        channelMessages(GENERAL_CHANNEL_ID).next({ sender: 'Bob', content: 'a', time: 't', senderId: 'bob', senderNameColor: 'name-color-gold' });
+        channelMessages(GENERAL_CHANNEL_ID).next({ sender: 'Carl', content: 'b', time: 't', senderId: 'carl', senderNameColor: 'name-color-gold' });
+        channelMessages('ROOM1').next({ sender: 'Bob', content: 'c', time: 't', senderId: 'bob' });
+
+        recolored$.next({ userId: 'bob', nameColor: 'name-color-mint' });
+
+        const general = service.state$.value.general.messages;
+        expect(general[0]).toEqual(jasmine.objectContaining({ sender: 'Bob', content: 'a', senderNameColor: 'name-color-mint' }));
+        expect(general[1].senderNameColor).toBe('name-color-gold');
+        expect(service.state$.value.party.messages[0].senderNameColor).toBe('name-color-mint');
+        expect(JSON.parse(sessionStorage.getItem(`chat-${GENERAL_CHANNEL_ID}`) as string)[0].senderNameColor).toBe('name-color-mint');
+    });
+
+    it('asks for its past messages to be repainted only when its own username effect changes', () => {
+        auth$.next({ ...user, nameColor: 'name-color-gold' });
+        auth$.next({ ...user, nameColor: 'name-color-gold', username: 'Alicia' });
+        expect(socket.notifyNameColorChanged).not.toHaveBeenCalled();
+
+        auth$.next({ ...user, nameColor: 'name-color-mint' });
+        auth$.next({ ...user, nameColor: null });
+        expect(socket.notifyNameColorChanged).toHaveBeenCalledTimes(2);
+
+        auth$.next({ ...user, id: 'bob', nameColor: 'name-color-pink' });
+        expect(socket.notifyNameColorChanged).toHaveBeenCalledTimes(2);
     });
 
     it('clears account data, drafts and subscriptions on logout or account replacement', () => {

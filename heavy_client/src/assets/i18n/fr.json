@@ -104,7 +104,7 @@
         "tabs": {
             "gameAvatar": "Avatars de jeu",
             "profileAvatar": "Avatars de profil",
-            "nameColor": "Couleurs de pseudonyme"
+            "nameColor": "Effets de pseudonyme"
         },
         "priceLabel": "{{price}} pièces",
         "bought": "Acheté",
@@ -328,9 +328,9 @@
     },
 
     "account": {
-        "nameColorSection": "Couleur du pseudonyme",
-        "nameColorDefault": "Par défaut",
-        "nameColorHint": "Achetez des couleurs dans la boutique pour personnaliser votre pseudonyme.",
+        "nameColorSection": "Effet du pseudonyme",
+        "nameColorDefault": "Aucun effet",
+        "nameColorHint": "Achetez des effets spéciaux dans la boutique pour personnaliser votre pseudonyme.",
         "title": "Mon compte",
         "tabProfile": "Profil",
         "tabStatistics": "Statistiques",

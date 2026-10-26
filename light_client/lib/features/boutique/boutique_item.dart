@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
-
 enum BoutiqueItemType { gameAvatar, profileAvatar, nameColor }
+
+/// The special effect a name-effect item draws on the username it is equipped
+/// on (see `NameEffectText`).
+enum NameEffect { fire, frost, thunder, galaxy }
 
 class BoutiqueItem {
   const BoutiqueItem({
@@ -9,7 +11,7 @@ class BoutiqueItem {
     required this.name,
     required this.price,
     this.previewAsset,
-    this.colorValue,
+    this.nameEffect,
   });
 
   final String id;
@@ -20,6 +22,6 @@ class BoutiqueItem {
   /// Game/profile avatar items: the image to preview.
   final String? previewAsset;
 
-  /// Name-color items: the color applied to the username display.
-  final Color? colorValue;
+  /// Name-effect items: the effect drawn on the username display.
+  final NameEffect? nameEffect;
 }

@@ -67,7 +67,7 @@
             (click)="nameColorSelected.emit(option.id)"
         >
             <span class="radio-dot" aria-hidden="true"></span>
-            <span [style.color]="option.id | nameColor">{{ option.label | translate }}</span>
+            <span [class]="option.id | nameColor">{{ option.label | translate }}</span>
         </button>
         }
     </div>

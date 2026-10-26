@@ -10,7 +10,7 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
-import '../boutique/boutique_catalog.dart';
+import '../boutique/name_effect_text.dart';
 import '../home/home_page.dart';
 import '../wallet/wallet_api.dart';
 import '../wallet/wallet_balance.dart';
@@ -266,7 +266,7 @@ class _StatsPageState extends State<StatsPage> {
       flexes: const [27, 13, 13, 13, 13, 13, 18],
       rows: data.playerRows,
       avatars: data.avatars,
-      nameColors: data.nameColors,
+      nameColorIds: data.nameColorIds,
     );
   }
 
@@ -306,7 +306,7 @@ class _StatsTable extends StatelessWidget {
     required this.flexes,
     required this.rows,
     this.avatars = const [],
-    this.nameColors = const [],
+    this.nameColorIds = const [],
   });
 
   final Gradient headerGradient;
@@ -315,8 +315,8 @@ class _StatsTable extends StatelessWidget {
   final List<List<String>> rows;
   final List<String?> avatars;
 
-  /// Each player's equipped username color, for the first column.
-  final List<Color?> nameColors;
+  /// Each player's equipped name-color item, for the first column.
+  final List<String?> nameColorIds;
 
   @override
   Widget build(BuildContext context) {
@@ -337,8 +337,8 @@ class _StatsTable extends StatelessWidget {
                 context,
                 entry.$2,
                 avatar: entry.$1 < avatars.length ? avatars[entry.$1] : null,
-                nameColor: entry.$1 < nameColors.length
-                    ? nameColors[entry.$1]
+                nameColorId: entry.$1 < nameColorIds.length
+                    ? nameColorIds[entry.$1]
                     : null,
               ),
             ),
@@ -353,7 +353,7 @@ class _StatsTable extends StatelessWidget {
     List<String> values, {
     bool header = false,
     String? avatar,
-    Color? nameColor,
+    String? nameColorId,
   }) => Row(
     children: List.generate(values.length, (index) {
       final content = index == 0 && avatar != null && !header
@@ -361,12 +361,10 @@ class _StatsTable extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Flexible(
-                  child: Text(
+                  child: NameEffectText(
                     values[index],
+                    itemId: nameColorId,
                     overflow: TextOverflow.ellipsis,
-                    style: nameColor == null
-                        ? null
-                        : TextStyle(color: nameColor),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -407,7 +405,7 @@ class _StatsViewData {
     required this.gameValues,
     required this.playerRows,
     required this.avatars,
-    required this.nameColors,
+    required this.nameColorIds,
   });
 
   factory _StatsViewData.from(
@@ -438,7 +436,7 @@ class _StatsViewData {
     }).length;
     final rows = <List<String>>[];
     final avatars = <String?>[];
-    final nameColors = <Color?>[];
+    final nameColorIds = <String?>[];
     for (final entry in players) {
       final pair = entry is List ? entry : const [];
       final stat = pair.length > 1 ? _map(pair[1]) : <String, dynamic>{};
@@ -453,7 +451,7 @@ class _StatsViewData {
         _percent(_listLength(stat['visitedTiles']), tiles.length),
       ]);
       avatars.add(_lightAvatarPath(_map(player['avatarSelected'])['avatar']));
-      nameColors.add(nameColorFor(stat['nameColor'] as String?));
+      nameColorIds.add(stat['nameColor'] as String?);
     }
     final totalSanctuaries = sanctuaryTiles ~/ 4;
     return _StatsViewData(
@@ -468,14 +466,14 @@ class _StatsViewData {
       ],
       playerRows: rows,
       avatars: avatars,
-      nameColors: nameColors,
+      nameColorIds: nameColorIds,
     );
   }
 
   final List<String> gameValues;
   final List<List<String>> playerRows;
   final List<String?> avatars;
-  final List<Color?> nameColors;
+  final List<String?> nameColorIds;
 }
 
 int _number(dynamic value) => value is num ? value.toInt() : 0;

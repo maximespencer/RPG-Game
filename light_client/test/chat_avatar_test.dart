@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/features/boutique/name_effect_text.dart';
 import 'package:flutter_application_1/features/chat/chat_message.dart';
 import 'package:flutter_application_1/features/chat/chat_panel.dart';
 import 'package:flutter_application_1/features/chat/chat_service.dart';
@@ -105,6 +106,36 @@ void main() {
       const AssetImage('assets/profile-avatars/profile3.webp'),
     ]);
     expect(find.text('bob'), findsOneWidget);
+  });
+
+  testWidgets("a sender's new username effect repaints its past messages", (
+    tester,
+  ) async {
+    await openPanel(tester);
+    for (final (sender, senderId) in [('alice', 'u-alice'), ('bob', 'u-bob')]) {
+      socket.receive(SocketEvents.receiveMessage, {
+        'roomId': 'room',
+        'message': {
+          'sender': sender,
+          'content': 'salut de $sender',
+          'time': 't',
+          'senderId': senderId,
+          'senderNameColor': 'name-color-gold',
+        },
+      });
+    }
+    await tester.pump();
+
+    socket.receive(SocketEvents.senderNameColorChanged, {
+      'userId': 'u-alice',
+      'nameColor': 'name-color-mint',
+    });
+    await tester.pump();
+
+    final effects = tester
+        .widgetList<NameEffectText>(find.byType(NameEffectText))
+        .map((name) => (name.text, name.itemId));
+    expect(effects, [('alice', 'name-color-mint'), ('bob', 'name-color-gold')]);
   });
 
   testWidgets('a deleted account reads "[deleted]" in English', (tester) async {

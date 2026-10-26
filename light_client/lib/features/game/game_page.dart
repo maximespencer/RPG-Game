@@ -19,7 +19,7 @@ import '../wallet/wallet_balance.dart';
 import '../wallet/wallet_scope.dart';
 import 'data/game_models.dart';
 import 'game_session_controller.dart';
-import '../boutique/boutique_catalog.dart';
+import '../boutique/name_effect_text.dart';
 
 const _purple = Color(0xFF7900BF);
 const _blue = Color(0xFF4867E8);
@@ -1255,10 +1255,9 @@ class _PlayerPanel extends StatelessWidget {
   const _PlayerPanel({required this.controller});
   final GameSessionController controller;
 
-  Color _nameColor(GamePlayer player) {
-    if (controller.mode != GameMode.ctf) {
-      return nameColorFor(player.accountNameColor) ?? Colors.white;
-    }
+  // In CTF a name takes its team's color instead of its equipped one.
+  Color? _teamColor(GamePlayer player) {
+    if (controller.mode != GameMode.ctf) return null;
     for (var index = 0; index < controller.teams.length; index++) {
       if (controller.teams[index].members.any(
         (member) => member.playerId == player.playerId,
@@ -1316,13 +1315,16 @@ class _PlayerPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
+                  child: NameEffectText(
                     '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.character.name ?? AppLocalizations.of(context).gameUnnamedPlayer}',
+                    itemId: _teamColor(player) == null
+                        ? player.accountNameColor
+                        : null,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: _pixelStyle(context, 16, color: Colors.white)
                         .copyWith(
-                          color: _nameColor(player),
+                          color: _teamColor(player) ?? Colors.white,
                           decoration: player.isActive
                               ? TextDecoration.none
                               : TextDecoration.lineThrough,

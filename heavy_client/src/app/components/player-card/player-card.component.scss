@@ -119,10 +119,6 @@
 }
 
 // The account's username color; in CTF the team colors below take precedence.
-.player-name {
-    color: var(--name-color, inherit);
-}
-
 :host(.team-a) .player-name {
     color: #0eebc2;
 }
