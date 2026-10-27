@@ -19,7 +19,6 @@ import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.s
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { GameType } from '@common/enums/game-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { Team } from '@common/enums/team.enum';
 import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
@@ -47,7 +46,6 @@ import { Subscription } from 'rxjs';
 export class GamePageComponent implements OnInit, OnDestroy {
   protected gameType = GameType;
   protected alertType = AlertType;
-  protected sanctuaryMode = SanctuaryMode;
 
   protected gameOverWinner: string | null = null;
   protected message: string | null = null;
@@ -93,7 +91,6 @@ export class GamePageComponent implements OnInit, OnDestroy {
   handleUnload(): void {
     this.abandonGame();
   }
-  protected get isSanctuaryAction() { return this.gameCoordinator.isSanctuaryAction; }
   protected get pendingTransfer() { return this.flagTransfer.pendingTransfer; }
   protected get flagTransferRequestMessage() { return this.flagTransfer.flagTransferRequestMessage; }
   protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
@@ -109,11 +106,6 @@ export class GamePageComponent implements OnInit, OnDestroy {
   protected handleFlagTransferAction(action: string) {
     if (action === 'accept') this.acceptFlagRequest();
     else if (action === 'reject') this.refuseFlagRequest();
-  }
-
-  protected handleSanctuaryAction(mode: string): void {
-    this.gameCoordinator.handleSanctuaryAction(mode);
-    this.gameCoordinator.clearSanctuaryAction();
   }
 
   protected endTurn() {

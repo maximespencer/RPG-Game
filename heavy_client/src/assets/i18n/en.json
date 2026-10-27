@@ -265,8 +265,6 @@
         "tileDescriptionClosedDoor": "Airtight door: it must be open to pass through. (If open, movement cost: 1)",
         "tileDescriptionWall": "Asteroid: impassable, it blocks the way like a wall.",
         "tileDescriptionSky": "Space: gravity is reduced. (Movement cost: 2)",
-        "objectDescriptionFightSanctuary": "Combat sanctuary: special zone for fights in space.",
-        "objectDescriptionHealingSanctuary": "Healing sanctuary: special zone to restore life.",
         "objectDescriptionFlag": "Space flag: objective to capture.",
         "objectDescriptionStartingPoint": "Starting point: where players spawn.",
         "objectDescriptionShuttle": "Spaceship: use it on a space tile only to move at a cost of 1 instead of 2.",

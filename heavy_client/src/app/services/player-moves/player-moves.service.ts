@@ -40,6 +40,6 @@ export class PlayerMovesService {
 
   private isValidJumpDestination(tile: GameTile): boolean {
     return !tile.player && tile.type !== TileType.ClosedDoor &&
-      tile.type !== TileType.Wall && !this.tileService.hasSanctuary(tile);
+      tile.type !== TileType.Wall;
   }
 }

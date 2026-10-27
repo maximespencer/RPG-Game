@@ -12,8 +12,6 @@
                     <img
                         class="tile-item"
                         [src]="getItemImage(item)"
-                        [class.disabled]="isActiveSanctuary"
-                        [style.pointerEvents]="isActiveSanctuary ? 'none' : 'auto'"
                         [ngClass]="{
                         'starting-point-highlight': shouldHighlightStartingPoint(item)
                       }"

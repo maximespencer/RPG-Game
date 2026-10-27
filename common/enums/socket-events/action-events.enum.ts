@@ -16,8 +16,5 @@ export enum ActionEvents {
     UnboardSpaceShip = 'unboardSpaceShip',
     UnboardedSpaceship = 'unboardedSpaceShip',
     InvalidFlagTransfer = 'invalidFlagTransfer',
-    SanctuaryAction = 'sanctuaryAction',
-    AcceptSanctuaryAction = 'acceptSanctuaryAction',
-    SanctuariesUpdate = 'sanctuariesUpdate',
 
 }

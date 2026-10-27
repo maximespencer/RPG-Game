@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- This test file is intentionally long to ensure complete coverage */
+ 
 import { TestBed } from '@angular/core/testing';
 import { TILES_COST } from '@app/consts/tile-cost-consts';
 import { TILE_DESCRIPTIONS } from '@app/consts/tile-description.consts';
@@ -312,7 +312,7 @@ describe('TileService', () => {
     });
   });
 
-  describe('sanctuary & shuttle detection', () => {
+  describe('shuttle detection', () => {
 
     it('should return true when tile contains a Shuttle', () => {
       const mockTile: GameTile = {
@@ -338,150 +338,8 @@ describe('TileService', () => {
       expect(result).toBeFalse();
     });
   
-    it('should return true when tile contains a FightSanctuary', () => {
-      const mockTile: GameTile = {
-        position: { x: 0, y: 0 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.FightSanctuary, sanctuaryId: 'S1' }],
-        player: undefined
-      };
-  
-      const result = service.hasSanctuary(mockTile);
-      expect(result).toBeTrue();
-    });
-  
-    it('should return true when tile contains a HealingSanctuary', () => {
-      const mockTile: GameTile = {
-        position: { x: 0, y: 0 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.HealingSanctuary, sanctuaryId: 'S2' }],
-        player: undefined
-      };
-  
-      const result = service.hasSanctuary(mockTile);
-      expect(result).toBeTrue();
-    });
-  
-    it('should return false when tile does not contain a sanctuary', () => {
-      const mockTile: GameTile = {
-        position: { x: 1, y: 1 },
-        type: TileType.Sky,
-        items: [],
-        player: undefined
-      };
-  
-      const result = service.hasSanctuary(mockTile);
-      expect(result).toBeFalse();
-    });
-  
-    it('should return sanctuaryId when sanctuary item exists', () => {
-      const mockTile: GameTile = {
-        position: { x: 2, y: 2 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.FightSanctuary, sanctuaryId: 'ABC123' }],
-        player: undefined
-      };
-  
-      expect(service.getSanctuaryId(mockTile)).toBe('ABC123');
-    });
-  
-    it('should return empty string when no sanctuaryId is found', () => {
-      const mockTile: GameTile = {
-        position: { x: 1, y: 1 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.Flag }], 
-        player: undefined
-      };
-  
-      expect(service.getSanctuaryId(mockTile)).toBe('');
-    });
-  });
-
-  describe('isSanctuaryNeighborTransitive', () => {
-
-    it('should return true when tile is a direct neighbor', () => {
-      const mockBoard = makeGameBoard(BoardSize.Small, TileType.Sky);
-  
-      const referencePosition: Vec2 = { x: 1, y: 1 };
-      const directNeighbor = mockBoard.tiles.find(t => t.position.x === 1 && t.position.y === 2);
-      expect(directNeighbor).toBeTruthy();
-  
-      const result = service.isSanctuaryNeighborTransitive(directNeighbor as GameTile, referencePosition, mockBoard);
-      expect(result).toBeTrue();
-    });
-  
-    it('should return true when tile shares a SanctuaryId with a neighbor of referencePosition', () => {
-      const mockBoard = makeGameBoard(BoardSize.Small, TileType.Sky);
-  
-      const referencePosition: Vec2 = { x: 1, y: 1 };
-  
-      const neighborTile = mockBoard.tiles.find(t => t.position.x === 1 && t.position.y === 2);
-      expect(neighborTile).toBeTruthy();
-      (neighborTile as GameTile).items = [{ type: ObjectType.FightSanctuary, sanctuaryId: 'S1' }];
-  
-      const farTile: GameTile = {
-        position: { x: 2, y: 2 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.FightSanctuary, sanctuaryId: 'S1' }],
-        player: undefined
-      };
-  
-      const result = service.isSanctuaryNeighborTransitive(farTile, referencePosition, mockBoard);
-      expect(result).toBeTrue();
-    });
-  
-    it('should return false when sanctuaryId does not match neighbor sanctuaryIds', () => {
-      const mockBoard = makeGameBoard(BoardSize.Small, TileType.Sky);
-  
-      const referencePosition: Vec2 = { x: 1, y: 1 };
-  
-      const neighborTile = mockBoard.tiles.find(t => t.position.x === 1 && t.position.y === 2);
-      expect(neighborTile).toBeTruthy();
-      (neighborTile as GameTile).items = [{ type: ObjectType.FightSanctuary, sanctuaryId: 'A' }];
-  
-      const farTile: GameTile = {
-        position: { x: 2, y: 2 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.FightSanctuary, sanctuaryId: 'B' }],
-        player: undefined
-      };
-  
-      const result = service.isSanctuaryNeighborTransitive(farTile, referencePosition, mockBoard);
-      expect(result).toBeFalse();
-    });
-  
-    it('should return false when neighbors have no sanctuary', () => {
-      const mockBoard = makeGameBoard(BoardSize.Small, TileType.Sky);
-  
-      const referencePosition: Vec2 = { x: 1, y: 1 };
-  
-      const farTile: GameTile = {
-        position: { x: 2, y: 2 },
-        type: TileType.Sky,
-        items: [{ type: ObjectType.FightSanctuary, sanctuaryId: 'X' }],
-        player: undefined
-      };
-  
-      const result = service.isSanctuaryNeighborTransitive(farTile, referencePosition, mockBoard);
-      expect(result).toBeFalse();
-    });
-  
-    it('should return false when tile has no sanctuaryId', () => {
-      const mockBoard = makeGameBoard(BoardSize.Small, TileType.Sky);
-  
-      const referencePosition: Vec2 = { x: 1, y: 1 };
-  
-      const tileNoSanctuary: GameTile = {
-        position: { x: 2, y: 2 },
-        type: TileType.Sky,
-        items: [],
-        player: undefined
-      };
-  
-      const result = service.isSanctuaryNeighborTransitive(tileNoSanctuary, referencePosition, mockBoard);
-      expect(result).toBeFalse();
-    });
   
   });
+
   
 });

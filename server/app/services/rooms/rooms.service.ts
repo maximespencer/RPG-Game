@@ -71,7 +71,6 @@ export class RoomsService {
             boardSize: map.size,
             isDebug: false,
             gameMode: map.mode,
-            sanctuaryStates: {},
         };
 
         this.games.push(game);

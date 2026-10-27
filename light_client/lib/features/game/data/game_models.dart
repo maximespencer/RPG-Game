@@ -135,20 +135,14 @@ class GamePlayer {
 }
 
 class BoardItem {
-  const BoardItem({required this.type, this.sanctuaryId, this.imagePath});
+  const BoardItem({required this.type});
 
   factory BoardItem.fromJson(Object? json) {
     final map = _jsonMap(json, 'item');
-    return BoardItem(
-      type: _jsonString(map['type'], 'item.type'),
-      sanctuaryId: map['sanctuaryId']?.toString(),
-      imagePath: map['imagePathSanctuary']?.toString(),
-    );
+    return BoardItem(type: _jsonString(map['type'], 'item.type'));
   }
 
   final String type;
-  final String? sanctuaryId;
-  final String? imagePath;
 }
 
 class GameTile {

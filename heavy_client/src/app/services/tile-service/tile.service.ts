@@ -45,32 +45,11 @@ export class TileService {
     return hasItem(ObjectType.Shuttle, tile);
   }
 
-  hasSanctuary(tile: GameTile): boolean {
-    return hasItem(ObjectType.FightSanctuary, tile) || hasItem(ObjectType.HealingSanctuary, tile);
-  }
-  getSanctuaryId(tile: GameTile): string {
-    return tile.items.find(item => !!item.sanctuaryId)?.sanctuaryId ?? '';
-  }
   isTileNeighbor(fisrtTilePosition: Vec2, secondTilePosition: Vec2): boolean {
     const distanceX = Math.abs(fisrtTilePosition.x - secondTilePosition.x);
     const distanceY = Math.abs(fisrtTilePosition.y - secondTilePosition.y);
     return (distanceX === 1 && distanceY === 0) || (distanceX === 0 && distanceY === 1);
   }
-  isSanctuaryNeighborTransitive(tile: GameTile, referencePosition: Vec2, board: GameBoard): boolean {
-    if (this.isTileNeighbor(tile.position, referencePosition)) return true;
-
-    const directNeighbors = this.findNeighboringTiles(referencePosition, board);
-    const neighborSanctuaryIds = directNeighbors
-      .map(t => this.getSanctuaryId(t))
-      .filter(id => id);
-
-    const tileSanctuaryId = this.getSanctuaryId(tile);
-    if (tileSanctuaryId && neighborSanctuaryIds.includes(tileSanctuaryId)) return true;
-
-    return false;
-  }
-
-
   findLinkedTilePosition(currTile: GameTile, tiles: GameTile[]) {
     if (!currTile.teleportationData) return;
 

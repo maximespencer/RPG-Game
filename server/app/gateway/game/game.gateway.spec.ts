@@ -83,8 +83,6 @@ describe('GameGateway', () => {
             updatePosition: jest.fn(),
             tileHasitem: jest.fn(),
             dropFlag: jest.fn(),
-            resetSanctuariesForPlayer: jest.fn(),
-            checkSanctuaryStates: jest.fn(),
         };
 
         mockTurnService = {
@@ -260,7 +258,6 @@ describe('GameGateway', () => {
         it('should call handlePendingFlagRequest and startPlayerTurn when a flag request exists', () => {
             (mockFlagService.getRequest as jest.Mock).mockReturnValue({ from: 'A', to: 'B' });
             mockRoomsService.findGameByRoomId.mockReturnValue({} as Game);
-            mockGameService.checkSanctuaryStates.mockReturnValue({});
 
             const spyPending = jest
                 .spyOn(gateway as unknown as { handlePendingFlagRequest: (roomId: string) => void }, 'handlePendingFlagRequest')
@@ -293,14 +290,12 @@ describe('GameGateway', () => {
         it('should ignore a duplicate end-turn request while the next turn is transitioning', () => {
             const game = { currPlayer: {} as Player } as Game;
             mockRoomsService.findGameByRoomId.mockReturnValue(game);
-            mockGameService.checkSanctuaryStates.mockReturnValue({});
             mockTurnService.nextTurn.mockReturnValue({} as Player);
 
             gateway.handleEndTurn('room1');
             gateway.handleEndTurn('room1');
 
             expect(mockTurnService.nextTurn).toHaveBeenCalledTimes(1);
-            expect(mockGameService.checkSanctuaryStates).toHaveBeenCalledTimes(1);
         });
 
         it('should ignore an end-turn request sent by a player whose turn has ended', () => {
@@ -311,7 +306,6 @@ describe('GameGateway', () => {
 
             gateway.handleEndTurn('room1', { id: 'previous-socket' } as Socket);
 
-            expect(mockGameService.checkSanctuaryStates).not.toHaveBeenCalled();
             expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
         });
 
@@ -323,7 +317,6 @@ describe('GameGateway', () => {
 
             gateway.handleEndTurnEvent({ roomId: 'room1', playerId: 'previous-bot' });
 
-            expect(mockGameService.checkSanctuaryStates).not.toHaveBeenCalled();
             expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
         });
     });

@@ -19,12 +19,6 @@ export const JournalMessage = {
     [LogType.DoorClosed]: `{player} a fermé une porte.`,
     [LogType.SpaceshipEmbark]: `{player} est monté à bord d'un vaisseau.`,
     [LogType.SpaceshipDisembark]: `{player} a quitté le vaisseau.`,
-    [LogType.HealthSanctuaryUsed]: `{player} a utilisé un sanctuaire de soin en mode normal.`,
-    [LogType.HealthSanctuaryGambleSuccess]: `{player} a utilisé un sanctuaire de soin et a remporté le double ou rien.`,
-    [LogType.HealthSanctuaryGambleFail]: `{player} a utilisé un sanctuaire de soin et a échoué le double ou rien.`,
-    [LogType.CombatSanctuaryUsed]: `{player} a utilisé un sanctuaire de combat en mode normal.`,
-    [LogType.CombatSanctuaryGambleSuccess]: `{player} a utilisé un sanctuaire de combat et a remporté le double ou rien.`,
-    [LogType.CombatSanctuaryGambleFail]: `{player} a utilisé un sanctuaire de combat et a échoué le double ou rien.`,
     [LogType.Teleportation]: `{player} s'est téléporté de {from} vers {to}.`,
 
     [LogType.CombatLog]: `CombatLog`,

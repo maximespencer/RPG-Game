@@ -6,7 +6,6 @@ import { GameEventOrchestratorService } from '@app/services/game-orchestrator/ga
 import { GameStateFacadeService as GameState } from '@app/services/game-state-facade/game-state-facade.service';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
-import { ObjectType } from '@common/enums/object-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
@@ -45,7 +44,6 @@ export class GameCoordinatorService {
   readonly turnStarted$ = this.eventOrchestrator.turnStarted$;
   readonly ctfGameOver$ = this.eventOrchestrator.ctfGameOver$;
 
-  get isSanctuaryAction(): boolean { return this.opsHandler.isSanctuaryAction; }
   get roomId(): string { return this.gameState.roomId; }
   get gameMode(): GameType { return this.gameState.gameMode; }
   get myPlayer(): Player { return this.gameState.myPlayer; }
@@ -65,7 +63,6 @@ export class GameCoordinatorService {
   get maxMoves(): number { return this.gameState.maxMoves; }
   get isDebugMode(): boolean { return this.gameState.isDebugMode; }
   get isWaiting() { return this.opsHandler.isWaiting; }
-  get sanctuaryStates$() { return this.eventOrchestrator.sanctuaryStates$; }
 
   // ==== GAME SESSION ==== //
 
@@ -156,10 +153,6 @@ export class GameCoordinatorService {
   isOnSpaceShip() {
     return this.gameState.isOnSpaceShip();
   }
-  hasUsedSameTypeSanctuary(sanctuaryType: ObjectType | undefined): boolean {
-    if (!sanctuaryType) return false;
-    return this.eventOrchestrator.hasUsedSameTypeSanctuary(sanctuaryType);
-  }
   handleActionOnTile(tile: GameTile): void {
     this.opsHandler.handleActionOnTile(tile);
   }
@@ -190,17 +183,6 @@ export class GameCoordinatorService {
     if (this.gameState.nActionsRemaining > 0) return;
     const shouldEnd = this.gameState.shouldTurnEnd(accessibleTiles) && !this.opsHandler.isActionPossible();
     if (shouldEnd) this.stopTurn();
-  }
-
-  handleSanctuaryAction(mode: string): void {
-    this.eventOrchestrator.sanctuaryAction(mode);
-
-    const accessibleTiles = this.getAccessibleTiles();
-    this.handleIfTurnShouldEnd(accessibleTiles);
-  }
-
-  clearSanctuaryAction() {
-    this.opsHandler.clearSanctuaryAction();
   }
 
 }

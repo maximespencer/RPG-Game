@@ -72,7 +72,6 @@ describe('StatsService', () => {
       expect(stats.nTurns).toBe(0);
       expect(stats.visitedTiles).toEqual(new Set());
       expect(stats.usedDoors).toEqual(new Set());
-      expect(stats.visitedSanctuaries).toEqual(new Set());
     });
 
     it('should not create duplicate stats if game stats already exist', () => {

@@ -1,18 +1,14 @@
-import { SANCTUARY_BONUS_NORMAL } from '@app/constants/sanctuary-bonus.const';
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { ActionService } from '@app/services/action/action.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
 import { InteractionContext, InteractionService } from '@app/services/interaction/interaction.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
-import { BONUS_VALUE, DEFAULT_VALUE } from '@common/constants/combat.consts';
 import { SPACESHIP_BONUS_MOVES } from '@common/constants/tile-cost-consts';
-import { AttributeEnum } from '@common/enums/attribute.enum';
 import { GameType } from '@common/enums/game-type.enum';
 import { LogType } from '@common/enums/journal-log-type.enum';
 import { MoveType } from '@common/enums/move-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
@@ -44,39 +40,12 @@ export class ActionGateway {
 
     @SubscribeMessage(ActionEvents.InteractionIntent)
     // Routes one validated intent across the finite set of interaction types.
-    // eslint-disable-next-line complexity
     handleInteractionIntent(
         @ConnectedSocket() client: Socket,
         @MessageBody() intent: InteractionIntent,
     ) {
         const context = this.interactionService.resolve(client.id, intent);
         if (!context) return this.rejectInteraction(client, 'Interaction invalide.');
-
-        const sanctuary = context.target.items.find(item => item.sanctuaryId &&
-            (item.type === ObjectType.FightSanctuary || item.type === ObjectType.HealingSanctuary));
-        if (sanctuary) {
-            if (!intent.sanctuaryMode) {
-                return client.emit(ActionEvents.InteractionResolved, {
-                    kind: 'sanctuaryChoice',
-                    targetPosition: context.target.position,
-                    sanctuaryType: sanctuary.type,
-                    sanctuaryId: sanctuary.sanctuaryId,
-                });
-            }
-            if (intent.sanctuaryMode !== SanctuaryMode.Normal && intent.sanctuaryMode !== SanctuaryMode.Gamble) {
-                return this.rejectInteraction(client, 'Mode de sanctuaire invalide.');
-            }
-            if (this.hasUsedSanctuaryType(context, sanctuary.type)) {
-                return this.rejectInteraction(client, 'Ce type de sanctuaire a déjà été utilisé.');
-            }
-            this.handleSanctuaryRequest({
-                roomId: context.game.roomId,
-                sanctuaryType: sanctuary.type,
-                sanctuaryId: sanctuary.sanctuaryId,
-                mode: intent.sanctuaryMode,
-            });
-            return this.completeInteraction(client, context, 'sanctuary');
-        }
 
         if (context.target.player) return this.handlePlayerInteraction(client, context);
 
@@ -181,76 +150,8 @@ export class ActionGateway {
     private isValidUnboardTarget(target: { type: TileType; player?: Player; items: { type: ObjectType }[] }): boolean {
         const allowedTypes = [TileType.Moon, TileType.Teleportation, TileType.OpenedDoor, TileType.Ice, TileType.Sky];
         return allowedTypes.includes(target.type) && !target.player &&
-            !target.items.some(item => item.type === ObjectType.Shuttle ||
-                item.type === ObjectType.FightSanctuary || item.type === ObjectType.HealingSanctuary);
+            !target.items.some(item => item.type === ObjectType.Shuttle);
     }
-
-    private hasUsedSanctuaryType(context: InteractionContext, sanctuaryType: ObjectType): boolean {
-        return Object.entries(context.game.sanctuaryStates ?? {}).some(([sanctuaryId, state]) =>
-            state.player.playerId === context.player.playerId && context.game.board.tiles.some(tile =>
-                tile.items.some(item => item.sanctuaryId === sanctuaryId && item.type === sanctuaryType)
-            )
-        );
-    }
-
-    handleSanctuaryRequest(@MessageBody() data: {
-        roomId: string,
-        sanctuaryType: ObjectType,
-        sanctuaryId: string,
-        mode: string
-    }) {
-
-        const { roomId, sanctuaryType, sanctuaryId, mode } = data;
-        const game = this.roomService.findGameByRoomId(roomId);
-        const currPlayer = game.currPlayer;
-        const maxLifePoints = currPlayer.character.bonusPlus2 === AttributeEnum.Life ? BONUS_VALUE : DEFAULT_VALUE;
-
-        let newLifePoints: number;
-        let combatBonus: number;
-
-        const oldLifePoints = currPlayer.nLifePoints;
-
-        let logType: LogType;
-
-        if (mode === SanctuaryMode.Normal) {
-            if (sanctuaryType === ObjectType.HealingSanctuary) {
-                newLifePoints = this.actionService.normalHealing(currPlayer, maxLifePoints);
-                logType = LogType.HealthSanctuaryUsed;
-            } else {
-                combatBonus = SANCTUARY_BONUS_NORMAL;
-                logType = LogType.CombatSanctuaryUsed;
-            }
-        }
-
-        if (mode === SanctuaryMode.Gamble) {
-            if (sanctuaryType === ObjectType.HealingSanctuary) {
-                newLifePoints = this.actionService.doubleOrNothingHealing(currPlayer, maxLifePoints);
-                logType = newLifePoints !== oldLifePoints
-                    ? LogType.HealthSanctuaryGambleSuccess
-                    : LogType.HealthSanctuaryGambleFail;
-
-            } else {
-                combatBonus = this.actionService.doubleOrNothingCombat();
-                logType = combatBonus
-                    ? LogType.CombatSanctuaryGambleSuccess
-                    : LogType.CombatSanctuaryGambleFail;
-            }
-        }
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [game.currPlayer.character.characterName],
-            type: logType,
-            globalType: LogType.ActionLog,
-        });
-
-        this.actionService.useSanctuary(game, currPlayer, sanctuaryId, sanctuaryType, combatBonus);
-        // A combat sanctuary does not calculate healing. Do not erase the
-        // player's life points with an undefined value in that case.
-        if (newLifePoints !== undefined) currPlayer.nLifePoints = newLifePoints;
-        this.server.to(currPlayer.socketId).emit(ActionEvents.AcceptSanctuaryAction, { currPlayer });
-        this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, game.sanctuaryStates);
-    }
-
 
     handleToggleDoorRequest(@MessageBody() data: { position: Vec2, roomId: string, tileType: TileType }) {
 

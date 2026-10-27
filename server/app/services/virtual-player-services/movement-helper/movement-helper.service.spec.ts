@@ -102,22 +102,6 @@ describe('MovementHelperService', () => {
       expect(service.resolveEffectiveTileType(tile)).toBeNull();
     });
 
-    it('should return null for tile containing a HealingSanctuary', () => {
-      const tile = {
-        type: TileType.Sky,
-        items: [{ type: ObjectType.HealingSanctuary }],
-      } as unknown as GameTile;
-      expect(service.resolveEffectiveTileType(tile)).toBeNull();
-    });
-
-    it('should return null for tile containing a FightSanctuary', () => {
-      const tile = {
-        type: TileType.Sky,
-        items: [{ type: ObjectType.FightSanctuary }],
-      } as unknown as GameTile;
-      expect(service.resolveEffectiveTileType(tile)).toBeNull();
-    });
-
     it('should return OpenedDoor for ClosedDoor', () => {
       const tile = { type: TileType.ClosedDoor } as unknown as GameTile;
       expect(service.resolveEffectiveTileType(tile)).toBe(TileType.OpenedDoor);
