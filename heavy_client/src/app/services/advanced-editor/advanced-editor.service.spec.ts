@@ -44,72 +44,6 @@ describe('AdvancedEditorService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should emit sanctuary remove', () => {
-    const mockTile: Tile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: null };
-    const signalSpy = spyOn(service['sanctuaryRemove'], 'set');
-    service['emitSanctuaryRemove'](mockTile);
-    expect(signalSpy).toHaveBeenCalledWith(mockTile);
-  });
-
-  it('should return sanctuaryRemoveSignal as readonly', () => {
-    expect(service.sanctuaryRemoveSignal).toBeTruthy();
-  });
-
-  describe('Sanctuary handling', () => {
-    it('should detect sanctuary items correctly', () => {
-      expect(service.isSanctuary({ type: ObjectType.FightSanctuary })).toBeTrue();
-      expect(service.isSanctuary({ type: ObjectType.HealingSanctuary })).toBeTrue();
-      expect(service.isSanctuary({ type: ObjectType.StartingPoint })).toBeFalse();
-      expect(service.isSanctuary(null)).toBeFalse();
-    });
-
-    it('should remove sanctuary and increase count once', () => {
-      const sanctuaryItem: ObjectItem = { type: ObjectType.FightSanctuary };
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const tile = board.tiles.find(t => t.position.x === 1 && t.position.y === 1)!; //set up right, shouldnt be null
-      tile.item = sanctuaryItem;
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const neighbor = board.tiles.find(t => t.position.x === 2 && t.position.y === 1)!;//set up right, shouldnt be null
-      neighbor.item = sanctuaryItem;
-
-      service.removeSanctuary(tile, board.tiles);
-      expect(objectItemServiceSpy.increaseObjectCount).toHaveBeenCalledWith(ObjectType.FightSanctuary);
-    });
-
-    it('should not remove sanctuary if tile has no item', () => {
-      const tile: Tile = { type: TileType.Sky, position: { x: 0, y: 0 }, item: null };
-      service.removeSanctuary(tile, board.tiles);
-      expect(objectItemServiceSpy.increaseObjectCount).not.toHaveBeenCalled();
-    });
-
-    it('should place sanctuary when valid positions exist', () => {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const tile = board.tiles.find(t => t.position.x === 0 && t.position.y === 0)!; //set up right, shouldnt be null
-      const item: ObjectItem = { type: ObjectType.FightSanctuary, sanctuaryId: 's1' };
-      service['placeSanctuary'](item, tile, BoardSize.Small, board.tiles);
-      const placed = board.tiles.some(t => t.item?.type === ObjectType.FightSanctuary);
-      expect(placed).toBeTrue();
-    });
-  });
-
-  describe('getSanctuaryTilesPosition', () => {
-    const X_Y_POSITION = 15;
-    it('should return [] when dragged tile is outside board boundaries', () => {
-      const boardSize = BoardSize.Small; 
-  
-      const draggedTile: Tile = {
-        type: TileType.Sky,
-        position: { x: X_Y_POSITION, y: X_Y_POSITION }, 
-        item: null
-      };
-  
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing private method only for unit testing
-      const result = (service as any).getSanctuaryTilesPosition(draggedTile, boardSize);
-  
-      expect(result).toEqual([]);
-    });
-  });
-
   describe('Item handling', () => {
     it('should add item to an empty tile', () => {
       const tile: Tile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: null };
@@ -134,26 +68,10 @@ describe('AdvancedEditorService', () => {
   });
 
   describe('handleDropBackInToolbox', () => {
-    it('should remove sanctuary if tile contains one', () => {
-      const tile: Tile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: { type: ObjectType.HealingSanctuary } };
-      // We disable the rule here because Jest cannot spy on private methods otherwise.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      spyOn(service as any, 'emitSanctuaryRemove');
-      spyOn(service, 'isSanctuary').and.returnValue(true);
 
-      const event = {
-        previousContainer: { id: 'tile-1-1' },
-        item: { data: tile }
-      } as unknown as CdkDragDrop<ObjectItem[]>;
-
-      service.handleDropBackInToolbox(event);
-      expect(service['emitSanctuaryRemove']).toHaveBeenCalledWith(tile);
-    });
-
-    it('should remove tile item if not sanctuary', () => {
+    it('should remove tile item when dropped back in the toolbox', () => {
       const tile: Tile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: { type: ObjectType.StartingPoint } };
       spyOn(service, 'removeTileItem');
-      spyOn(service, 'isSanctuary').and.returnValue(false);
 
       const event = {
         previousContainer: { id: 'tile-1-1' },
@@ -171,57 +89,40 @@ describe('AdvancedEditorService', () => {
       const item: ObjectItem = { type: ObjectType.Flag };
       const event = { item: { data: item } } as unknown as CdkDragDrop<ObjectItem>;
       spyOn(service, 'addTileItem');
-      service.handleObjectDropFromToolbox(event, tile, BoardSize.Small, board.tiles);
+      service.handleObjectDropFromToolbox(event, tile);
       expect(service.addTileItem).toHaveBeenCalledWith(tile, item);
-    });
-
-    it('should handle sanctuary drop from toolbox', () => {
-      const tile = board.tiles[0];
-      const item: ObjectItem = { type: ObjectType.HealingSanctuary };
-      const event = { item: { data: item } } as unknown as CdkDragDrop<ObjectItem>;
-      // We disable the rule here because Jest cannot spy on private methods otherwise.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      spyOn(service as any, 'placeSanctuary');
-      service.handleObjectDropFromToolbox(event, tile, BoardSize.Small, board.tiles);
-      expect(service['placeSanctuary']).toHaveBeenCalledWith(item, tile, BoardSize.Small, board.tiles);
     });
 
     it('should return early and NOT drop shuttle when isAllowedShuttleDrop returns false', () => {
       const tile: Tile = {
-        type: TileType.Wall, 
+        type: TileType.Wall,
         position: { x: 0, y: 0 },
         item: null
       };
-    
+
       const shuttleItem: ObjectItem = { type: ObjectType.Shuttle };
-    
+
       const event = {
         item: { data: shuttleItem }
       } as unknown as CdkDragDrop<ObjectItem>;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- forcing private method return for coverage
       spyOn(service as any, 'isAllowedShuttleDrop').and.returnValue(false);
-    
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- spying private method for test coverage
-      const sanctuarySpy = spyOn<any>(service, 'placeSanctuary');
       const addSpy = spyOn(service, 'addTileItem');
-    
-      service.handleObjectDropFromToolbox(event, tile, BoardSize.Small, board.tiles);
-    
-      expect(sanctuarySpy).not.toHaveBeenCalled();
+
+      service.handleObjectDropFromToolbox(event, tile);
+
       expect(addSpy).not.toHaveBeenCalled();
     });
   });
 
   describe('handleObjectDropFromTile', () => {
-    let mockBoard: Tile[];
     let sourceTile: Tile;
     let targetTile: Tile;
 
     beforeEach(() => {
       sourceTile = { type: TileType.Sky, position: { x: 0, y: 0 }, item: { type: ObjectType.StartingPoint } };
       targetTile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: null };
-      mockBoard = [sourceTile, targetTile];
     });
 
     it('should handle dropping a normal item from a tile', () => {
@@ -230,46 +131,12 @@ describe('AdvancedEditorService', () => {
       spyOn(service, 'removeTileItem');
       spyOn(service, 'addTileItem');
 
-      service.handleObjectDropFromTile(mockEvent, targetTile, BoardSize.Small, mockBoard);
+      service.handleObjectDropFromTile(mockEvent, targetTile);
 
       expect((service).removeTileItem).toHaveBeenCalledWith(sourceTile);
       expect((service).addTileItem).toHaveBeenCalledWith(targetTile, sourceTile.item as ObjectItem);
     });
-   
   
-    it('should handle dropping a sanctuary from a tile', () => {
-      const sanctuaryItem = { type: ObjectType.FightSanctuary };
-      sourceTile.item = sanctuaryItem;
-      const mockEvent = { item: { data: sourceTile } } as unknown as CdkDragDrop<Tile>;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      spyOn<any>(service, 'handleSanctuaryDropFromTile');//private
-
-      // make isSanctuary return true for the source item
-      spyOn(service, 'isSanctuary').and.returnValue(true);
-
-      service.handleObjectDropFromTile(mockEvent, targetTile, BoardSize.Small, mockBoard);
-
-      expect(service.isSanctuary).toHaveBeenCalledWith(sanctuaryItem);
-      expect(service['handleSanctuaryDropFromTile'])
-        .toHaveBeenCalledWith(sanctuaryItem, targetTile, sourceTile, BoardSize.Small, mockBoard);
-    });
-
-    it('should call removeSanctuary and placeSanctuary when handling sanctuary drop from a tile', () => {
-      sourceTile = { type: TileType.Sky, position: { x: 0, y: 0 }, item: { type: ObjectType.FightSanctuary } };
-      const draggedTile: Tile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: null };
-      board = { tiles: [sourceTile, draggedTile] };
-      const objectItem: ObjectItem = { type: ObjectType.FightSanctuary };
-
-      spyOn(service, 'removeSanctuary');
-      // We disable the rule here because Jest cannot spy on private methods otherwise.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      spyOn(service as any, 'placeSanctuary');
-
-      service['handleSanctuaryDropFromTile'](objectItem, draggedTile, sourceTile, BoardSize.Small, board.tiles);
-
-      expect((service)['removeSanctuary']).toHaveBeenCalledWith(sourceTile, board.tiles);
-      expect((service)['placeSanctuary']).toHaveBeenCalledWith(objectItem, draggedTile, BoardSize.Small, board.tiles);
-    });
 
     it('should NOT drop shuttle on invalid tile (non-Sky)', () => {
       sourceTile.item = { type: ObjectType.Shuttle };
@@ -285,7 +152,7 @@ describe('AdvancedEditorService', () => {
       spyOn(service, 'removeTileItem');
       spyOn(service, 'addTileItem');
 
-      service.handleObjectDropFromTile(event, nonSkyTile, BoardSize.Small, mockBoard);
+      service.handleObjectDropFromTile(event, nonSkyTile);
 
       expect(service.removeTileItem).not.toHaveBeenCalled();
       expect(service.addTileItem).not.toHaveBeenCalled();
@@ -305,54 +172,12 @@ describe('AdvancedEditorService', () => {
       spyOn(service, 'removeTileItem');
       spyOn(service, 'addTileItem');
 
-      service.handleObjectDropFromTile(event, skyTile, BoardSize.Small, mockBoard);
+      service.handleObjectDropFromTile(event, skyTile);
 
       expect(service.removeTileItem).toHaveBeenCalledWith(sourceTile);
       expect(service.addTileItem).toHaveBeenCalledWith(skyTile, sourceTile.item as ObjectItem);
     });
 
-  });
-  describe('findSanctuaryTilesWithId', () => {
-    let sanctuaryTile: Tile;
-    let otherSanctuaryTile: Tile;
-    let nonSanctuaryTile: Tile;
-
-    beforeEach(() => {
-      sanctuaryTile = { type: TileType.Sky, position: { x: 0, y: 0 }, item: { type: ObjectType.FightSanctuary, sanctuaryId: 's1' } };
-      otherSanctuaryTile = { type: TileType.Sky, position: { x: 0, y: 1 }, item: { type: ObjectType.FightSanctuary, sanctuaryId: 's1' } };
-      nonSanctuaryTile = { type: TileType.Sky, position: { x: 1, y: 1 }, item: { type: ObjectType.StartingPoint } };
-
-      board.tiles[0] = sanctuaryTile;
-      board.tiles[1] = otherSanctuaryTile;
-      board.tiles[2] = nonSanctuaryTile;
-    });
-
-    it('should return all tiles with same sanctuaryId if the tile is a sanctuary', () => {
-      const result = service.findSanctuaryTilesWithId(sanctuaryTile, board.tiles);
-      expect(result.length).toBe(2);
-      expect(result).toContain(sanctuaryTile);
-      expect(result).toContain(otherSanctuaryTile);
-    });
-
-    it('should return empty array if the tile is not a sanctuary', () => {
-      const result = service.findSanctuaryTilesWithId(nonSanctuaryTile, board.tiles);
-      expect(result).toEqual([]);
-    });
-
-    it('should return empty array if the tile has no item', () => {
-      const emptyTile: Tile = { type: TileType.Sky, position: { x: 2, y: 2 }, item: null };
-      const result = service.findSanctuaryTilesWithId(emptyTile, board.tiles);
-      expect(result).toEqual([]);
-    });
-
-    it('should ignore sanctuary tiles with different sanctuaryId', () => {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      otherSanctuaryTile.item!.sanctuaryId = 's2';//shouldnt be null, set up correctly
-      const result = service.findSanctuaryTilesWithId(sanctuaryTile, board.tiles);
-      expect(result.length).toBe(1);
-      expect(result).toContain(sanctuaryTile);
-      expect(result).not.toContain(otherSanctuaryTile);
-    });
   });
 
   it('should call cancelFirstTeleportation when tool changes', () => {
@@ -390,7 +215,6 @@ describe('AdvancedEditorService', () => {
       item: null,
       teleportationData: undefined
     };
-
 
     service['lastTeleportationId'] = 'ABC123';
     service['teleportationPairIndexMap'].set('ABC123', 1);
@@ -519,7 +343,6 @@ describe('AdvancedEditorService', () => {
 
     service['removeTeleportationPair'](localBoard, 'PAIR1');
 
-
     expect(tile1.type).toBe(TileType.Moon);
     expect(tile2.type).toBe(TileType.Moon);
     expect(tile1.teleportationData).toBeUndefined();
@@ -545,7 +368,6 @@ describe('AdvancedEditorService', () => {
 
     expect(tile.type).toBe(TileType.Sky);
   });
-
 
   it('should return false when tileType is not Teleportation', () => {
     const boardMock = makeBoard(BoardSize.Small, TileType.Sky);
@@ -573,7 +395,6 @@ describe('AdvancedEditorService', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const restoreSpy = spyOn(service as any, 'restorePreviousType');
 
-
     service.handleTeleportationRemoval(tile);
 
     expect(restoreSpy).toHaveBeenCalledWith(tile);
@@ -596,7 +417,6 @@ describe('AdvancedEditorService', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const removeSpy = spyOn(service as any, 'removeTeleportationPair');
 
-
     const boardMock = { tiles: [tile] } as Board;
 
     Object.defineProperty(editorServiceSpy, 'board', {
@@ -615,83 +435,6 @@ describe('AdvancedEditorService', () => {
     service.resetTeleportationPairCounter();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accessing private property for testing
     expect((service as any).teleportationPairCounter).toBe(0);
-  });
-
-  it('should return early when getSanctuaryTilesPosition returns null', () => {
-    const tile: Tile = {
-      type: TileType.Sky,
-      position: { x: 2, y: 2 },
-      item: null
-    };
-  
-    const item: ObjectItem = { type: ObjectType.FightSanctuary };
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking private method for coverage
-    spyOn<any>(service, 'getSanctuaryTilesPosition').and.returnValue(null);
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- spying private method for testing
-    const addSpy = spyOn<any>(service, 'addSanctuaryTile');
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- calling private method for test coverage
-    (service as any).placeSanctuary(item, tile, BoardSize.Small, board.tiles);
-  
-    expect(addSpy).not.toHaveBeenCalled(); 
-  });
-
-  it('should return [] when sanctuary item has no sanctuaryId', () => {
-    const tile: Tile = {
-      type: TileType.Sky,
-      position: { x: 0, y: 0 },
-      item: { type: ObjectType.FightSanctuary } 
-    };
-  
-    const result = service.findSanctuaryTilesWithId(tile, board.tiles);
-  
-    expect(result).toEqual([]);
-  });
-
-  it('should return early in addSanctuaryTile when tile type is blocked', () => {
-    const tile: Tile = {
-      type: TileType.Wall, // ❗ blocked type
-      position: { x: 3, y: 3 },
-      item: null
-    };
-  
-    const item: ObjectItem = { type: ObjectType.FightSanctuary };
-  
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- spying internal calls
-    const innerAddTileSpy = spyOn<any>(service, 'addTileItem');
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- calling private method for coverage
-    (service as any).addSanctuaryTile(tile, item, 0, 'SID');
-  
-    expect(innerAddTileSpy).not.toHaveBeenCalled(); 
-  });
-
-  it('should return early when sanctuary positions are not available', () => {
-    const tile: Tile = {
-      type: TileType.Sky,
-      position: { x: 2, y: 2 },
-      item: null
-    };
-  
-    const item: ObjectItem = { type: ObjectType.FightSanctuary };
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking private method for test coverage
-    spyOn<any>(service, 'getSanctuaryTilesPosition').and.returnValue([
-      { x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 1 }, { x: 1, y: 1 }
-    ]);
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking private method for test coverage
-    spyOn<any>(service, 'isSanctuaryDropPossible').and.returnValue(false);
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- spying private method for coverage
-    const addSpy = spyOn<any>(service, 'addSanctuaryTile');
-  
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- calling private method for coverage
-    (service as any).placeSanctuary(item, tile, BoardSize.Small, board.tiles);
-  
-    expect(addSpy).not.toHaveBeenCalled();
   });
 
   it('should return early when teleportationData is not created after initializeTeleportationData', () => {

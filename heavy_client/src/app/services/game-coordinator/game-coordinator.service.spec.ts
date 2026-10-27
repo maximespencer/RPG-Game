@@ -1,4 +1,4 @@
-/* eslint-disable max-lines */
+ 
 import { TestBed } from '@angular/core/testing';
 import { TurnPhase } from '@app/enums/turn-phases.enum';
 import { GameOpsHandlerService } from '@app/services/game-ops-handler/game-ops-handler.service';
@@ -64,7 +64,6 @@ describe('GameCoordinatorService', () => {
       'toggleDebugMode',
       'initializeListeners',
       'unsubscribeEvents',
-      'sanctuaryAction',
       'resetActionService',
       'requestInteractionState'
     ]);
@@ -77,7 +76,6 @@ describe('GameCoordinatorService', () => {
       'handleActionOnTile',
       'isActionPossible',
       'isOnSpaceShip',
-      'clearSanctuaryAction',
     ]);
 
     TestBed.configureTestingModule({
@@ -97,15 +95,6 @@ describe('GameCoordinatorService', () => {
   });
 
   describe('getters', () => {
-    it('should get isSanctuaryAction from opsHandler', () => {
-      const VALUE = true;
-
-      Object.defineProperty(mockOpsHandler, 'isSanctuaryAction', {
-        get: () => VALUE,
-      });
-
-      expect(service.isSanctuaryAction).toBe(VALUE);
-    });
 
     it('should get roomId', () => {
       const mockId = '1234';
@@ -120,7 +109,6 @@ describe('GameCoordinatorService', () => {
 
       expect(service.gameMode).toEqual(GameType.Ctf);
     });
-
 
     it('should get myPlayer', () => {
       const mockPlayer = mockPlayer1;
@@ -299,14 +287,6 @@ describe('GameCoordinatorService', () => {
 
   describe('user ops (delegates to opsHandler)', () => {
 
-    it('should call clearSanctuaryAction on opsHandler', () => {
-      mockOpsHandler.clearSanctuaryAction = jasmine.createSpy();
-
-      service.clearSanctuaryAction();
-
-      expect(mockOpsHandler.clearSanctuaryAction).toHaveBeenCalled();
-    });
-
     it('should call handleMove', () => {
       const direction = DIRECTIONS.north;
       const accessibleTiles: GameTile[] = [];
@@ -434,18 +414,4 @@ describe('GameCoordinatorService', () => {
     });
   });
 
-  describe('handleSanctuaryAction', () => {
-    it('should call eventOrchestrator.sanctuaryAction with correct params', () => {
-      const ACTION = 'normal';
-
-      mockEventOrchestrator.sanctuaryAction = jasmine.createSpy();
-
-      service.handleSanctuaryAction(ACTION);
-
-      expect(mockEventOrchestrator.sanctuaryAction).toHaveBeenCalledWith(
-        ACTION
-      );
-    });
-
-  });
 });

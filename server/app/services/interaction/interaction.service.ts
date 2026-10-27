@@ -30,7 +30,7 @@ export class InteractionService {
             tile.position.x === intent.targetPosition.x &&
             tile.position.y === intent.targetPosition.y
         );
-        if (!target || !this.isValidTarget(game, game.currPlayer, target)) return null;
+        if (!target || !this.isNeighbor(game.currPlayer, target)) return null;
 
         return { game, player: game.currPlayer, target };
     }
@@ -45,7 +45,7 @@ export class InteractionService {
             !game.currPlayer.isActive || game.currPlayer.isFrozen ||
             (game.actionsRemaining ?? 0) <= 0) return [];
         return game.board.tiles
-            .filter(tile => this.isValidTarget(game, game.currPlayer, tile) && this.hasInteraction(game, game.currPlayer, tile))
+            .filter(tile => this.isNeighbor(game.currPlayer, tile) && this.hasInteraction(game, game.currPlayer, tile))
             .map(tile => tile.position);
     }
 
@@ -57,24 +57,9 @@ export class InteractionService {
         return distance === 1;
     }
 
-    private isValidTarget(game: Game, player: Player, target: GameTile): boolean {
-        if (this.isNeighbor(player, target)) return true;
-        const sanctuaryId = target.items.find(item => item.sanctuaryId)?.sanctuaryId;
-        if (!sanctuaryId || !player.position) return false;
-        return game.board.tiles.some(tile =>
-            this.isNeighbor(player, tile) &&
-            tile.items.some(item => item.sanctuaryId === sanctuaryId &&
-                (item.type === ObjectType.FightSanctuary || item.type === ObjectType.HealingSanctuary))
-        );
-    }
-
     // Centralized interaction matrix; clients only render the resulting positions.
     // eslint-disable-next-line complexity
     private hasInteraction(game: Game, player: Player, target: GameTile): boolean {
-        const sanctuary = target.items.find(item => item.sanctuaryId &&
-            (item.type === ObjectType.FightSanctuary || item.type === ObjectType.HealingSanctuary));
-        if (sanctuary) return !this.hasUsedSanctuaryType(game, player, sanctuary.type);
-
         if (target.player) {
             const sameTeam = game.gameMode === GameType.Ctf && (game.teams?.some(team =>
                 team.members.some(member => member.playerId === player.playerId) &&
@@ -101,16 +86,8 @@ export class InteractionService {
 
     private isValidUnboardTarget(target: GameTile): boolean {
         const allowedTypes = [TileType.Moon, TileType.Teleportation, TileType.OpenedDoor, TileType.Ice, TileType.Sky];
-        return allowedTypes.includes(target.type) && !target.player && !target.items.some(item =>
-            item.type === ObjectType.Shuttle || item.type === ObjectType.FightSanctuary || item.type === ObjectType.HealingSanctuary
-        );
+        return allowedTypes.includes(target.type) && !target.player &&
+            !target.items.some(item => item.type === ObjectType.Shuttle);
     }
 
-    private hasUsedSanctuaryType(game: Game, player: Player, sanctuaryType: ObjectType): boolean {
-        return Object.entries(game.sanctuaryStates ?? {}).some(([sanctuaryId, state]) =>
-            state.player.playerId === player.playerId && game.board.tiles.some(tile =>
-                tile.items.some(item => item.sanctuaryId === sanctuaryId && item.type === sanctuaryType)
-            )
-        );
-    }
 }

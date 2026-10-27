@@ -38,14 +38,7 @@ export class MovementHelperService {
     }
 
     resolveEffectiveTileType(tile: GameTile): TileType | null {
-        const { type, items } = tile;
-
-        if (items?.some(obj =>
-            obj.type === ObjectType.HealingSanctuary ||
-            obj.type === ObjectType.FightSanctuary
-        )) {
-            return null;
-        }
+        const { type } = tile;
 
         if (type === TileType.Wall) return null;
         if (type === TileType.Teleportation) return null;

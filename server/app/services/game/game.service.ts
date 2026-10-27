@@ -1,4 +1,3 @@
-import { SECOND_TURN, THIRD_TURN } from '@app/constants/sanctuary-turn-counts.const';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { DIRECTIONS } from '@common/constants/directions.consts';
 import { AttributeEnum } from '@common/enums/attribute.enum';
@@ -6,13 +5,11 @@ import { GameType } from '@common/enums/game-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { Team } from '@common/enums/team.enum';
 import { TileType } from '@common/enums/tile-type.enum';
-import { CombatPlayer } from '@common/interfaces/combat/combat-player.interface';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { ObjectItem } from '@common/interfaces/object.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { Injectable } from '@nestjs/common';
@@ -364,47 +361,4 @@ export class GameService {
         return tile.items.some(item => item.type === itemType);
     }
 
-    checkSanctuaryStates(game: Game, player: Player): Record<string, SanctuaryData> {
-
-        for (const sanctuaryId of Object.keys(game.sanctuaryStates)) {
-            const sanctuary = game.sanctuaryStates[sanctuaryId];
-
-            if (sanctuary.active && sanctuary.player === player) {
-                sanctuary.activeRounds++;
-            }
-            // after 2 turns of THIS player, effect is done
-            if (sanctuary.activeRounds === SECOND_TURN) {
-                sanctuary.combatBonus = undefined;
-            }
-            // on the 3d round, sanctuary re-activates for other players
-            if (sanctuary.activeRounds === THIRD_TURN) {
-                sanctuary.active = false;
-                sanctuary.activeRounds = 0;
-                sanctuary.player = {} as Player;
-            }
-        }
-
-        return game.sanctuaryStates;
-    }
-    resetSanctuariesForPlayer(game: Game, player: Player): void {
-        for (const sanctuaryState of Object.values(game.sanctuaryStates)) {
-            if (sanctuaryState.player.playerId === player.playerId && sanctuaryState.active) {
-                sanctuaryState.active = false;
-                sanctuaryState.activeRounds = 0;
-                sanctuaryState.player = {} as Player;
-                sanctuaryState.combatBonus = undefined;
-            }
-        }
-    }
-    getPlayerCombatBonus(game: Game, player: CombatPlayer): number {
-        if (!game?.sanctuaryStates) return 0;
-
-        const owner = Object.values(game.sanctuaryStates).find(
-            (state) =>
-                state.player.playerId === player.player.playerId &&
-                state.active
-        );
-
-        return owner ? owner.combatBonus : 0;
-    }
 }

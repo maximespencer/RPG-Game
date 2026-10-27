@@ -66,8 +66,7 @@ describe('CombatService', () => {
         mockGameService = {
             isPlayerOnIce: jest.fn().mockReturnValue(false),
             findTileFromPosition: jest.fn(),
-            findNearestFreeTile: jest.fn(),
-            getPlayerCombatBonus: jest.fn()
+            findNearestFreeTile: jest.fn()
         };
 
         mockTimerService = {
@@ -156,7 +155,6 @@ describe('CombatService', () => {
     it('calculateScore applies correct bonuses and penalties', () => {
         const player = mockCombatPlayer1();
         const roomId = 'room1';
-        mockGameService.getPlayerCombatBonus.mockReturnValue(0);
 
 
         player.choice = CombatChoice.Attack;
@@ -344,7 +342,6 @@ describe('CombatService', () => {
 
         attacker.choice = CombatChoice.Attack;
         defender.choice = CombatChoice.Defense;
-        mockGameService.getPlayerCombatBonus.mockReturnValue(0);
 
 
         const report = (service)['resolveCombat'](combat);
@@ -391,7 +388,6 @@ describe('CombatService', () => {
         const attacker = mockCombatPlayer1();
         attacker.choice = CombatChoice.Attack;
         const roomId = 'room1';
-        mockGameService.getPlayerCombatBonus.mockReturnValue(0);
 
         const base = (service)['calculateScore'](attacker, 'attack', roomId);
         expect(base.score).toBeGreaterThan(DEFAULT_VALUE / 2);
@@ -408,7 +404,6 @@ describe('CombatService', () => {
         const defender = mockCombatPlayer2();
         defender.choice = CombatChoice.Defense;
         const roomId = 'room1';
-        mockGameService.getPlayerCombatBonus.mockReturnValue(0);
 
         const attackerDiceFaces =
             attacker.player.character.diceBonus === 'attack' ? BONUS_VALUE : DEFAULT_VALUE;
@@ -468,7 +463,6 @@ describe('CombatService', () => {
     it('calculateScore applies dice bonus for matching attribute', () => {
         const player = mockCombatPlayer1();
         const roomId = 'room1';
-        mockGameService.getPlayerCombatBonus.mockReturnValue(0);
 
         player.player.character.diceBonus = AttributeEnum.Attack;
         player.choice = CombatChoice.Attack;

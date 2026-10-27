@@ -44,7 +44,6 @@ export class StatsGateway {
         ]),
       visitedTiles: Array.from(gameStats.visitedTiles),
       usedDoors: Array.from(gameStats.usedDoors),
-      visitedSanctuaries: Array.from(gameStats.visitedSanctuaries),
       flagHolders: gameStats.flagHolders ? Array.from(gameStats.flagHolders) : undefined
     };
   }

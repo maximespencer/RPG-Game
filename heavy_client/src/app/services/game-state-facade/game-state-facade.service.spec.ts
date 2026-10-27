@@ -61,7 +61,6 @@ describe('GameStateFacadeService', () => {
       'updatePlayerPosition',
       'updatePlayersAfterCombat',
       'splitPlayersInTeams',
-      'updatePlayerAfterSanctuary',
     ]);
 
     mockTurnState = jasmine.createSpyObj('TurnStateService', [
@@ -210,7 +209,6 @@ describe('GameStateFacadeService', () => {
       { name: Team.TeamB, members: [mockPlayer2] },
     ];
     const game = { ...mockGame, teams: mockTeams, currPlayer: mockPlayer2 };
-
 
     beforeEach(() => {
       Object.defineProperty(mockPlayerState, 'myPlayer', {
@@ -559,17 +557,6 @@ describe('GameStateFacadeService', () => {
       service.setActionMode(true);
 
       expect(mockTurnState.setActionMode).toHaveBeenCalledWith(true);
-    });
-  });
-
-  describe('updatePlayerAfterSanctuary', () => {
-    it('should call updatePlayerAfterSanctuary from playerStateService', () => {
-      const mockPlayer = { ...mockPlayer1, nLifePoints: 42 };
-
-      service.updatePlayerAfterSanctuary(mockPlayer);
-
-      expect(mockPlayerState.updatePlayerAfterSanctuary)
-        .toHaveBeenCalledWith(mockPlayer);
     });
   });
 

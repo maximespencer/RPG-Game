@@ -256,8 +256,6 @@
         "tileDescriptionClosedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer.(Si ouverte, coût de mouvement: 1)",
         "tileDescriptionWall": "Asteroide : infranchissable, il bloque le passage comme un mur.",
         "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)",
-        "objectDescriptionFightSanctuary": "Sanctuaire de combat: zone spéciale pour les affrontements dans l'espace.",
-        "objectDescriptionHealingSanctuary": "Sanctuaire de soin: zone spéciale pour restaurer la vie.",
         "objectDescriptionFlag": "Drapeau spatial: objectif à capturer.",
         "objectDescriptionStartingPoint": "Point de départ: lieu d'apparition des joueurs.",
         "objectDescriptionShuttle": "Vaisseau spatiale : utilisez le sur la tuile d'espace seulement pour vous déplacer au coût de 1 au lieu de 2.",

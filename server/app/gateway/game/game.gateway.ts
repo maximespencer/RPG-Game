@@ -93,9 +93,6 @@ export class GameGateway implements OnGatewayDisconnect {
         // A delayed TimerEnd response from the previous client must never end
         // the player who has since received the turn.
         if (client && game.currPlayer?.socketId !== client.id) return;
-        const sanctuaryStates = this.gameService.checkSanctuaryStates(game, game.currPlayer);
-
-        this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, sanctuaryStates);
         const flagRequest = this.flagTransferService.getRequest(roomId);
         if (flagRequest) {
             this.handlePendingFlagRequest(roomId);
@@ -151,7 +148,6 @@ export class GameGateway implements OnGatewayDisconnect {
         }
 
         this.disableDebug(player, game, client, roomId);
-        this.gameService.resetSanctuariesForPlayer(game, player);
         this.removePlayerFromBoard(player, game);
         this.dropInDropOutService.dropOut(game, player, client.data?.userId);
         this.handleCombatAbandoned(player, roomId, game);
@@ -159,7 +155,6 @@ export class GameGateway implements OnGatewayDisconnect {
         this.socketManager.leaveRoom(client, roomId);
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
-        this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, game.sanctuaryStates);
 
         this.server.to(roomId).emit(ChatEvents.SendLog, {
             mentionedPlayers: [player.character.characterName],

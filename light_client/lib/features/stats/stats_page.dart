@@ -242,10 +242,9 @@ class _StatsPageState extends State<StatsPage> {
         l10n.statsTeleportationCount,
         l10n.statsTilesVisitedAtLeastOnce,
         l10n.statsDoorsUsed,
-        l10n.statsSanctuariesUsed,
         l10n.statsFlagHolderCount,
       ],
-      flexes: const [10, 11, 18, 18, 15, 17, 17],
+      flexes: const [10, 11, 18, 18, 15, 17],
       rows: [data.gameValues],
     );
   }
@@ -426,14 +425,6 @@ class _StatsViewData {
       final type = _map(tile)['type'];
       return type == 'ClosedDoor' || type == 'OpenedDoor';
     }).length;
-    final sanctuaryTiles = tiles.where((tile) {
-      final items = _map(tile)['items'];
-      return items is List &&
-          items.any((item) {
-            final type = _map(item)['type'];
-            return type == 'FightSanctuary' || type == 'HealingSanctuary';
-          });
-    }).length;
     final rows = <List<String>>[];
     final avatars = <String?>[];
     final nameColorIds = <String?>[];
@@ -453,7 +444,6 @@ class _StatsViewData {
       avatars.add(_lightAvatarPath(_map(player['avatarSelected'])['avatar']));
       nameColorIds.add(stat['nameColor'] as String?);
     }
-    final totalSanctuaries = sanctuaryTiles ~/ 4;
     return _StatsViewData(
       gameValues: [
         duration == null ? 'N/A' : _formatDuration(duration),
@@ -461,7 +451,6 @@ class _StatsViewData {
         _optionalCount(stats['nTeleportations']),
         _percent(_listLength(stats['visitedTiles']), tiles.length),
         _percent(_listLength(stats['usedDoors']), totalDoors),
-        _percent(_listLength(stats['visitedSanctuaries']), totalSanctuaries),
         _optionalListCount(stats['flagHolders']),
       ],
       playerRows: rows,

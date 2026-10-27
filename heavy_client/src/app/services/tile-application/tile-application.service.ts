@@ -3,7 +3,6 @@ import { Injectable } from '@angular/core';
 import { TileApplicationType } from '@app/enums/tile-application-types.enum';
 import { AdvancedEditorService } from '@app/services/advanced-editor/advanced-editor.service';
 import { EditorService } from '@app/services/editor-service/editor.service';
-import { BoardSize } from '@common/enums/board-size.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { ObjectItem } from '@common/interfaces/object.interface';
 import { Tile } from '@common/interfaces/tile.interface';
@@ -71,7 +70,7 @@ export class TileApplicationService {
   /**
   * Replace old tile with new
   */
-  replaceTile(tile: Tile, tiles: Tile[], applicationType: TileApplicationType): void {
+  replaceTile(tile: Tile, applicationType: TileApplicationType): void {
     const currSelectedTile = this.selectedTileTypeSubject.value;
     const isPaintApplyTeleportation = applicationType === TileApplicationType.Paint && currSelectedTile === TileType.Teleportation;
     if (!currSelectedTile || isPaintApplyTeleportation) {
@@ -79,7 +78,6 @@ export class TileApplicationService {
     }
 
     if (currSelectedTile === TileType.Teleportation && currSelectedTile !== tile.type) {
-      if (this.advancedEditorService.isSanctuary(tile.item)) return;
       this.advancedEditorService.handleTeleportationPlacement(tile);
     }
 
@@ -91,12 +89,9 @@ export class TileApplicationService {
       return;
     } else {
       if (currSelectedTile === TileType.ClosedDoor || currSelectedTile === TileType.Wall) {
-        if (this.advancedEditorService.isSanctuary(tile.item)) {
-          this.advancedEditorService.removeSanctuary(tile, tiles);
-        } else if (tile.item) {
+        if (tile.item) {
           this.advancedEditorService.removeTileItem(tile);
         }
-
       }
       tile.type = currSelectedTile as TileType;
     }
@@ -119,14 +114,12 @@ export class TileApplicationService {
 
 
   /**
-   * decides whether to supress tile, item or sanctuary
+   * decides whether to supress tile or item
    */
-  handleRightClickOnTile(tile: Tile, tiles: Tile[]): void {
+  handleRightClickOnTile(tile: Tile): void {
     if (!tile) return;
 
-    if (this.advancedEditorService.isSanctuary(tile.item)) {
-      this.advancedEditorService.removeSanctuary(tile, tiles);
-    } else if (tile.item) {
+    if (tile.item) {
       this.advancedEditorService.removeTileItem(tile);
     } else {
       this.removeTile(tile);
@@ -141,15 +134,15 @@ export class TileApplicationService {
   }
 
 
-  onObjectDropOnBoard(event: CdkDragDrop<ObjectItem | Tile>, tile: Tile, size: BoardSize, board: Tile[]): void {
+  onObjectDropOnBoard(event: CdkDragDrop<ObjectItem | Tile>, tile: Tile): void {
     if (!event.isPointerOverContainer) {
       return;
     }
 
     if (event.previousContainer.id !== 'object-palette-list') {
-      this.advancedEditorService.handleObjectDropFromTile(event as CdkDragDrop<Tile>, tile, size, board);
+      this.advancedEditorService.handleObjectDropFromTile(event as CdkDragDrop<Tile>, tile);
     } else if (event.container.id.startsWith('tile-')) {
-      this.advancedEditorService.handleObjectDropFromToolbox(event as CdkDragDrop<ObjectItem>, tile, size, board);
+      this.advancedEditorService.handleObjectDropFromToolbox(event as CdkDragDrop<ObjectItem>, tile);
     }
   }
   /**

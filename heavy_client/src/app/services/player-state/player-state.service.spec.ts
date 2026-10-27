@@ -220,7 +220,6 @@ describe('PlayerStateService', () => {
     });
   });
 
-
   describe('splitPlayersInTeams', () => {
     it('should split players from players list into teams', () => {
       service.setPlayers([mockPlayers[0], mockPlayers[1]]);
@@ -237,77 +236,6 @@ describe('PlayerStateService', () => {
       const teams = service.teams;
       expect(teams[0].members[0]).toEqual(mockPlayers[0]);
       expect(teams[1].members[0]).toEqual(mockPlayers[1]);
-    });
-  });
-
-  describe('updatePlayerAfterSanctuary', () => {
-    it('should update the player in players list', () => {
-      const players = [mockPlayers[0], mockPlayers[1]];
-      service.setPlayers(players);
-
-      const updatedLife = 88;
-      const updated = { ...mockPlayers[1], nLifePoints: updatedLife };
-
-      service.updatePlayerAfterSanctuary(updated);
-
-      const stored = service.players.find(p => p.playerId === updated.playerId);
-      expect(stored?.nLifePoints).toBe(updatedLife);
-    });
-
-    it('should update myPlayerData when updated player is myPlayer', () => {
-      const myPlayerLife = 40;
-      const updatedLife = 99;
-
-      const my = { ...mockPlayers[0], nLifePoints: myPlayerLife };
-      service.initializeMyPlayer(my);
-
-      const updated = { ...mockPlayers[0], nLifePoints: updatedLife };
-
-      service.updatePlayerAfterSanctuary(updated);
-
-      expect(service['myPlayerData'].nLifePoints).toBe(updatedLife);
-    });
-
-    it('should not update myPlayerData if ids do not match', () => {
-      const initialLife = 40;
-      const otherLife = 99;
-
-      const my = { ...mockPlayers[0], nLifePoints: initialLife };
-      service.initializeMyPlayer(my);
-
-      const updated = { ...mockPlayers[1], nLifePoints: otherLife };
-
-      service.updatePlayerAfterSanctuary(updated);
-
-      expect(service['myPlayerData'].nLifePoints).toBe(initialLife);
-    });
-
-    it('should update currentPlayer when ids match', () => {
-      const initialLife = 20;
-      const updatedLife = 77;
-
-      const current = { ...mockPlayers[1], nLifePoints: initialLife };
-      service.setCurrentPlayer(current);
-
-      const updated = { ...mockPlayers[1], nLifePoints: updatedLife };
-
-      service.updatePlayerAfterSanctuary(updated);
-
-      expect(service.currentPlayer?.nLifePoints).toBe(updatedLife);
-    });
-
-    it('should not update currentPlayer when ids do not match', () => {
-      const originalLife = 20;
-      const updatedLife = 99;
-
-      const current = { ...mockPlayers[1], nLifePoints: originalLife };
-      service.setCurrentPlayer(current);
-
-      const updated = { ...mockPlayers[0], nLifePoints: updatedLife };
-
-      service.updatePlayerAfterSanctuary(updated);
-
-      expect(service.currentPlayer?.nLifePoints).toBe(originalLife);
     });
   });
 

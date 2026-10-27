@@ -86,7 +86,6 @@ class _GamePageState extends State<GamePage> {
     _subscriptions
       ..add(_controller.gameTerminations.listen(_handleGameTerminated))
       ..add(_controller.gameAbandons.listen((_) => _returnHome()))
-      ..add(_controller.sanctuaryChoices.listen(_chooseSanctuaryMode))
       ..add(_controller.flagTransferRequests.listen(_answerFlagTransfer))
       ..add(_controller.flagTransferErrors.listen(_showFlagTransferError))
       ..add(_controller.combatEvents.listen(_handleCombatEvent));
@@ -782,28 +781,6 @@ class _GamePageState extends State<GamePage> {
       MaterialPageRoute<void>(builder: (_) => const HomePage()),
       (_) => false,
     );
-  }
-
-  Future<void> _chooseSanctuaryMode(Position position) async {
-    if (!mounted) return;
-    final choice = await showPixelAlert<String>(
-      context,
-      message: AppLocalizations.of(context).gameSanctuaryChoice,
-      type: PixelAlertType.info,
-      buttons: {
-        AppLocalizations.of(context).gameNormalChoice: 'normal',
-        AppLocalizations.of(context).gameGambleChoice: 'gamble',
-      },
-    );
-    if (!mounted || choice == null) return;
-    final tile = _controller.board.tiles.cast<GameTile?>().firstWhere(
-      (tile) =>
-          tile?.position.x == position.x && tile?.position.y == position.y,
-      orElse: () => null,
-    );
-    if (tile != null) {
-      _controller.requestInteraction(tile, sanctuaryMode: choice);
-    }
   }
 
   Future<void> _answerFlagTransfer(Map<String, dynamic> request) async {
@@ -1621,13 +1598,7 @@ String _tileDescription(AppLocalizations l10n, TileType type) => switch (type) {
 };
 
 String _itemImage(BoardItem item) {
-  final custom = item.imagePath;
-  if (custom != null && custom.isNotEmpty) {
-    return 'assets/objects/${custom.replaceAll('\\', '/').split('/').last}';
-  }
   return switch (item.type) {
-    'FightSanctuary' => 'assets/objects/combat.png',
-    'HealingSanctuary' => 'assets/objects/heal.png',
     'Flag' => 'assets/objects/flag.png',
     'StartingPoint' => 'assets/objects/starting-point.png',
     'Shuttle' => 'assets/objects/shuttle.png',

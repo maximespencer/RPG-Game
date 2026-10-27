@@ -37,7 +37,6 @@ export class StatsStateService {
             nTurns: 0,
             visitedTiles: new Set<string>(),
             usedDoors: new Set<string>(),
-            visitedSanctuaries: new Set<string>(),
         };
 
         const numTeleportationTiles: number = getNumTileType(TileType.Teleportation, game.board.tiles);

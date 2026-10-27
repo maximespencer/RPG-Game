@@ -160,8 +160,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
       };
 
       mockRoomsService.findGameByRoomId.mockReturnValue(mockGame);
@@ -186,8 +185,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 
@@ -213,8 +211,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 
@@ -236,8 +233,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 
@@ -271,8 +267,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 
@@ -292,8 +287,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 
@@ -313,8 +307,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 
@@ -602,8 +595,7 @@ describe('GameService', () => {
         isLocked: false,
         boardSize: BoardSize.Small,
         isDebug: false,
-        gameMode: GameType.Classic,
-        sanctuaryStates: {}
+        gameMode: GameType.Classic
 
       };
 

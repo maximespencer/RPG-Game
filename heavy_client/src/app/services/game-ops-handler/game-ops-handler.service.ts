@@ -2,7 +2,6 @@ import { Injectable } from '@angular/core';
 import { ActionService } from '@app/services/game-actions/action.service';
 import { PlayerMovesService } from '@app/services/player-moves/player-moves.service';
 import { GameStateFacadeService as GameState } from '@app/services/game-state-facade/game-state-facade.service';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 
@@ -22,7 +21,6 @@ export class GameOpsHandlerService {
   ) {}
 
   get isWaiting() { return this.actionService.isWaitingForResponse; }
-  get isSanctuaryAction() { return this.actionService.isSanctuaryAction; }
 
   // ==== MOVEMENT OPERATIONS ==== //
 
@@ -79,7 +77,7 @@ export class GameOpsHandlerService {
   /**
    * Handles an action request on a tile
    */
-  handleActionOnTile(tile: GameTile, mode?: SanctuaryMode): void {
+  handleActionOnTile(tile: GameTile): void {
     const isActionValid = this.gameState.isActionMode && this.gameState.nActionsRemaining > 0;
     if (!this.gameState.isMyTurn || !isActionValid) return;
 
@@ -95,7 +93,6 @@ export class GameOpsHandlerService {
         tile,
         board,
         isOnSpaceShip: this.gameState.isOnSpaceShip(),
-        sanctuaryAction: mode,
         gameMode: this.gameState.gameMode,
         teams: this.gameState.teams
       }
@@ -117,9 +114,5 @@ export class GameOpsHandlerService {
 
   private canActThisTurn(): boolean {
     return this.gameState.isMyTurn && this.gameState.nActionsRemaining > 0;
-  }
-
-  clearSanctuaryAction() {
-    this.actionService.isSanctuaryAction = false;
   }
 }
