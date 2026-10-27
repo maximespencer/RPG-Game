@@ -3,16 +3,23 @@ import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
 import 'package:flutter_application_1/features/chat/active_room.dart';
+import 'package:flutter_application_1/features/friends/friends_models.dart';
+import 'package:flutter_application_1/features/friends/friends_scope.dart';
+import 'package:flutter_application_1/features/friends/friends_state.dart';
 import 'package:flutter_application_1/features/game/game_page.dart';
 import 'package:flutter_application_1/features/home/home_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_page.dart';
 import 'package:flutter_application_1/features/waiting/waiting_room_service.dart';
+import 'package:flutter_application_1/features/wallet/wallet_scope.dart';
+import 'package:flutter_application_1/features/wallet/wallet_state.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'helpers/fake_app_socket.dart';
 import 'helpers/fake_auth_service.dart';
+import 'helpers/fake_friends.dart';
+import 'helpers/fake_wallet.dart';
 
 // The waiting room's modals must match the heavy client's wait page.
 void main() {
@@ -21,13 +28,30 @@ void main() {
   late FakeAppSocket socket;
   late FakeAuthService authService;
   late AuthState auth;
+  // Home (where the room leads back to) needs them.
+  late FriendsState friends;
+  late WalletState wallet;
 
   setUp(() {
     socket = FakeAppSocket()..connected = true;
     authService = FakeAuthService();
     auth = AuthState(service: authService);
+    friends = FriendsState(
+      auth: auth,
+      api: FakeFriendsApi()
+        ..snapshot = const FriendsSnapshot(
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+        ),
+      socket: socket,
+      profileChanges: FakeFriendProfileChanges(),
+    );
+    wallet = WalletState(auth: auth, api: FakeWalletApi(), socket: socket);
     addTearDown(authService.events.close);
     addTearDown(auth.dispose);
+    addTearDown(friends.dispose);
+    addTearDown(wallet.dispose);
   });
 
   Future<void> openRoom(WidgetTester tester, {bool isOrganizer = false}) async {
@@ -37,19 +61,25 @@ void main() {
     await tester.pumpWidget(
       AuthScope(
         state: auth,
-        child: MaterialApp(
-          locale: const Locale('fr'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: WaitingRoomPage(
-            session: GameSession(
-              roomId: 'room1',
-              maxPlayers: 2,
-              playerId: 'p1',
-              playerName: 'Bob',
-              isOrganizer: isOrganizer,
+        child: FriendsScope(
+          state: friends,
+          child: WalletScope(
+            state: wallet,
+            child: MaterialApp(
+              locale: const Locale('fr'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: WaitingRoomPage(
+                session: GameSession(
+                  roomId: 'room1',
+                  maxPlayers: 2,
+                  playerId: 'p1',
+                  playerName: 'Bob',
+                  isOrganizer: isOrganizer,
+                ),
+                service: WaitingRoomService(appSocket: socket),
+              ),
             ),
-            service: WaitingRoomService(appSocket: socket),
           ),
         ),
       ),

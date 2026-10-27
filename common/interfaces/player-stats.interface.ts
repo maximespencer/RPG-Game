@@ -2,6 +2,8 @@ import { Character } from './character.interface'
 
 export interface PlayerStats {
     player: Partial<Character>, // name, character image
+    // The account's equipped username color, as on Player.accountNameColor.
+    nameColor?: string | null,
     playerId: string,
     nCombats: number,
     nVictories: number,

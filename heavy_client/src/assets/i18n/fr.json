@@ -100,12 +100,28 @@
         "tabs": {
             "gameAvatar": "Avatars de jeu",
             "profileAvatar": "Avatars de profil",
-            "nameColor": "Couleurs de pseudonyme"
+            "nameColor": "Effets de pseudonyme"
         },
         "priceLabel": "{{price}} pièces",
         "bought": "Acheté",
         "confirmPurchase": "Acheter {{name}} pour {{price}} pièces ?",
-        "comingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
+        "balanceHeading": "Votre solde",
+        "equip": "Équiper",
+        "equipped": "Équipé",
+        "unequip": "Retirer",
+        "errors": {
+            "insufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
+            "alreadyOwned": "Vous possédez déjà cet élément.",
+            "unknownItem": "Cet élément n'est plus offert dans la boutique.",
+            "failed": "L'achat n'a pas pu être complété. Réessayez.",
+            "equipFailed": "L'élément n'a pas pu être équipé. Réessayez."
+        }
+    },
+    "wallet": {
+        "balanceLabel": "Pièces",
+        "balanceAria": "Solde : {{balance}} pièces",
+        "victoryReward": "Victoire ! Vous gagnez {{amount}} pièces.",
+        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces."
     },
     "alert": {
         "noMapsAvailable": "Aucune carte disponible.",
@@ -297,6 +313,9 @@
         "importPhoto": "Importer une photo"
     },
     "account": {
+        "nameColorSection": "Effet du pseudonyme",
+        "nameColorDefault": "Aucun effet",
+        "nameColorHint": "Achetez des effets spéciaux dans la boutique pour personnaliser votre pseudonyme.",
         "title": "Mon compte",
         "tabProfile": "Profil",
         "tabStatistics": "Statistiques",

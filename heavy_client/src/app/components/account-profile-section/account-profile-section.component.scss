@@ -63,3 +63,45 @@ input {
     cursor: not-allowed;
     background: #555;
 }
+
+.name-color-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.name-color-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(var(--glass-base-rgb), calc(0.6 * var(--glass-alpha-mult)));
+    border: 2px solid rgba(var(--glass-border-rgb), 0.4);
+    border-radius: 10px;
+    color: var(--on-background);
+    font: 700 16px var(--font-text);
+    cursor: pointer;
+}
+
+.name-color-option.selected {
+    border-color: var(--mid-blue);
+}
+
+.radio-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--on-background-muted);
+    flex-shrink: 0;
+}
+
+.name-color-option.selected .radio-dot {
+    border-color: var(--mid-blue);
+    background: var(--mid-blue);
+}
+
+.hint {
+    margin: 12px 0 0;
+    color: var(--on-background-muted);
+    font-size: 0.9rem;
+}

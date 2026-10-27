@@ -14,8 +14,12 @@ import '../chat/active_room.dart';
 import '../chat/shake_detector.dart';
 import '../home/home_page.dart';
 import '../stats/stats_page.dart';
+import '../wallet/wallet_api.dart';
+import '../wallet/wallet_balance.dart';
+import '../wallet/wallet_scope.dart';
 import 'data/game_models.dart';
 import 'game_session_controller.dart';
+import '../boutique/name_effect_text.dart';
 
 const _purple = Color(0xFF7900BF);
 const _blue = Color(0xFF4867E8);
@@ -723,9 +727,45 @@ class _GamePageState extends State<GamePage> {
   Future<void> _handleGameTerminated(GameNotice notice) async {
     if (_leavingGame || !mounted) return;
     _leavingGame = true;
-    await showPixelError(context, message: _gameNotice(notice));
+    var message = _gameNotice(notice);
+    if (notice == GameNotice.terminated) {
+      final reward = await _awaitReward();
+      if (!mounted) return;
+      if (reward != null) {
+        message =
+            '$message ${rewardMessage(AppLocalizations.of(context), reward)}';
+      }
+    }
+    if (!mounted) return;
+    await showPixelError(context, message: message);
     if (mounted) _returnHome();
   }
+
+  // A game cut short sends its players home instead of to the stats, so what
+  // it paid is told with its notice. The server pays it right after ending
+  // the game: it is waited for a moment.
+  Future<GameReward?> _awaitReward() async {
+    final wallet = WalletScope.maybeOf(context);
+    if (wallet == null) return null;
+    final roomId = _controller.roomId;
+    final arrived = wallet.rewardFor(roomId);
+    if (arrived != null) return arrived;
+
+    final completer = Completer<GameReward?>();
+    void onWallet() {
+      final reward = wallet.rewardFor(roomId);
+      if (reward != null && !completer.isCompleted) completer.complete(reward);
+    }
+
+    wallet.addListener(onWallet);
+    try {
+      return await completer.future.timeout(_rewardWait, onTimeout: () => null);
+    } finally {
+      wallet.removeListener(onWallet);
+    }
+  }
+
+  static const _rewardWait = Duration(seconds: 2);
 
   String _gameNotice(GameNotice notice) {
     final l10n = AppLocalizations.of(context);
@@ -1215,8 +1255,9 @@ class _PlayerPanel extends StatelessWidget {
   const _PlayerPanel({required this.controller});
   final GameSessionController controller;
 
-  Color _nameColor(GamePlayer player) {
-    if (controller.mode != GameMode.ctf) return Colors.white;
+  // In CTF a name takes its team's color instead of its equipped one.
+  Color? _teamColor(GamePlayer player) {
+    if (controller.mode != GameMode.ctf) return null;
     for (var index = 0; index < controller.teams.length; index++) {
       if (controller.teams[index].members.any(
         (member) => member.playerId == player.playerId,
@@ -1274,13 +1315,16 @@ class _PlayerPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
+                  child: NameEffectText(
                     '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.character.name ?? AppLocalizations.of(context).gameUnnamedPlayer}',
+                    itemId: _teamColor(player) == null
+                        ? player.accountNameColor
+                        : null,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: _pixelStyle(context, 16, color: Colors.white)
                         .copyWith(
-                          color: _nameColor(player),
+                          color: _teamColor(player) ?? Colors.white,
                           decoration: player.isActive
                               ? TextDecoration.none
                               : TextDecoration.lineThrough,

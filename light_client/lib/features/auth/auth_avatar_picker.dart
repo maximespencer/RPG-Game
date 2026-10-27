@@ -5,19 +5,29 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import 'account_avatar.dart';
 import 'auth_visuals.dart';
+import '../boutique/boutique_catalog.dart';
 import 'avatar_selection.dart';
 import 'registration_rules.dart';
+
+/// A new account owns nothing yet: the boutique's exclusive profile avatars
+/// are left out unless the caller says otherwise.
+bool _isFreeAvatar(String path) =>
+    !exclusiveProfileAvatars.values.contains(path);
 
 class AuthAvatarPicker extends StatelessWidget {
   const AuthAvatarPicker({
     required this.value,
     required this.enabled,
     required this.onChanged,
+    this.canUse = _isFreeAvatar,
     super.key,
   });
   final AvatarSelection? value;
   final bool enabled;
   final ValueChanged<AvatarSelection> onChanged;
+
+  /// Which predefined avatars to offer, by asset path.
+  final bool Function(String path) canUse;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +50,8 @@ class AuthAvatarPicker extends StatelessWidget {
           : () async {
               final picked = await showDialog<AvatarSelection>(
                 context: context,
-                builder: (context) => _AvatarDialog(selected: selected),
+                builder: (context) =>
+                    _AvatarDialog(selected: selected, canUse: canUse),
               );
               if (context.mounted && picked != null) onChanged(picked);
             },
@@ -81,8 +92,9 @@ class AuthAvatarPicker extends StatelessWidget {
 }
 
 class _AvatarDialog extends StatefulWidget {
-  const _AvatarDialog({this.selected});
+  const _AvatarDialog({required this.canUse, this.selected});
   final AvatarSelection? selected;
+  final bool Function(String path) canUse;
 
   @override
   State<_AvatarDialog> createState() => _AvatarDialogState();
@@ -158,41 +170,46 @@ class _AvatarDialogState extends State<_AvatarDialog> {
                       index < RegistrationRules.avatars.length;
                       index++
                     )
-                      Semantics(
-                        button: true,
-                        label: l10n.avatarSemanticLabelIndex(index + 1),
-                        selected:
-                            widget.selected ==
-                            PredefinedAvatar(RegistrationRules.avatars[index]),
-                        child: InkWell(
-                          key: ValueKey('signup-avatar-${index + 1}'),
-                          customBorder: const CircleBorder(),
-                          onTap: () => Navigator.of(context).pop(
-                            PredefinedAvatar(RegistrationRules.avatars[index]),
-                          ),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                width: 3,
-                                color:
-                                    widget.selected ==
-                                        PredefinedAvatar(
-                                          RegistrationRules.avatars[index],
-                                        )
-                                    ? const Color(0xFF00AAFF)
-                                    : Colors.transparent,
+                      if (widget.canUse(RegistrationRules.avatars[index]))
+                        Semantics(
+                          button: true,
+                          label: l10n.avatarSemanticLabelIndex(index + 1),
+                          selected:
+                              widget.selected ==
+                              PredefinedAvatar(
+                                RegistrationRules.avatars[index],
+                              ),
+                          child: InkWell(
+                            key: ValueKey('signup-avatar-${index + 1}'),
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.of(context).pop(
+                              PredefinedAvatar(
+                                RegistrationRules.avatars[index],
                               ),
                             ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                RegistrationRules.avatars[index],
-                                fit: BoxFit.cover,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  width: 3,
+                                  color:
+                                      widget.selected ==
+                                          PredefinedAvatar(
+                                            RegistrationRules.avatars[index],
+                                          )
+                                      ? const Color(0xFF00AAFF)
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              child: ClipOval(
+                                child: Image.asset(
+                                  RegistrationRules.avatars[index],
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
                   ],
                 ),
                 const SizedBox(height: 20),

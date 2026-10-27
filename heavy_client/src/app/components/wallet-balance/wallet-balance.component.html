@@ -1,0 +1,9 @@
+<div
+    class="wallet-balance"
+    role="status"
+    [title]="'wallet.balanceLabel' | translate"
+    [attr.aria-label]="'wallet.balanceAria' | translate: { balance: wallet.balance() ?? '…' }"
+>
+    <mat-icon aria-hidden="true">toll</mat-icon>
+    <span class="amount" aria-hidden="true">{{ wallet.balance() ?? '…' }}</span>
+</div>

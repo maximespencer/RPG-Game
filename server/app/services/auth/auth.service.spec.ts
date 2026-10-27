@@ -318,14 +318,19 @@ describe('AuthService', () => {
         });
     });
     describe('getAccountIdentity', () => {
-        it('returns the username and the predefined avatar', async () => {
+        it('returns the username, the predefined avatar and the username color', async () => {
             selectMaybeSingle.mockResolvedValue({
-                // eslint-disable-next-line @typescript-eslint/naming-convention -- custom_avatar_path is a Supabase column name
-                data: { username: 'alice', avatar: 'assets/profile-avatars/profile3.webp', custom_avatar_path: null },
+                /* eslint-disable @typescript-eslint/naming-convention -- Supabase column names */
+                data: { username: 'alice', avatar: 'assets/profile-avatars/profile3.webp', custom_avatar_path: null, name_color: 'name-color-gold' },
+                /* eslint-enable @typescript-eslint/naming-convention */
                 error: null,
             });
 
-            await expect(service.getAccountIdentity('u1')).resolves.toEqual({ username: 'alice', avatar: 'assets/profile-avatars/profile3.webp' });
+            await expect(service.getAccountIdentity('u1')).resolves.toEqual({
+                username: 'alice',
+                avatar: 'assets/profile-avatars/profile3.webp',
+                nameColor: 'name-color-gold',
+            });
             expect(from).toHaveBeenCalledWith('profiles');
             expect(getPublicUrl).not.toHaveBeenCalled();
         });
@@ -338,7 +343,11 @@ describe('AuthService', () => {
             });
             getPublicUrl.mockReturnValue({ data: { publicUrl: 'https://cdn/avatars/u1/a.png' } });
 
-            await expect(service.getAccountIdentity('u1')).resolves.toEqual({ username: 'alice', avatar: 'https://cdn/avatars/u1/a.png' });
+            await expect(service.getAccountIdentity('u1')).resolves.toEqual({
+                username: 'alice',
+                avatar: 'https://cdn/avatars/u1/a.png',
+                nameColor: null,
+            });
             expect(getPublicUrl).toHaveBeenCalledWith('u1/a.png');
         });
 

@@ -41,7 +41,7 @@ describe('WaitPageComponent', () => {
             'emitSetDropInDropOut',
         ]);
         gameType$ = new Subject<GameType | null>();
-        mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame']);
+        mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['initGame', 'initEventListeners']);
 
         mockSocketService = jasmine.createSpyObj('SocketClientService', ['onObservable', 'send']);
         mockSocketService.send.and.stub();
@@ -298,6 +298,8 @@ describe('WaitPageComponent', () => {
 
         it('should send StartGame for its room', () => {
             component['roomId'] = 'room123';
+            component['isCurrentOrganizer'] = true;
+            component.players = [someone('Alice'), someone('Bob')];
             component['startGame']();
             expect(mockWaitingRoomService.emitStartGame).toHaveBeenCalledWith('room123');
         });
@@ -318,12 +320,16 @@ describe('WaitPageComponent', () => {
 
         it('should send the organizer choice for its room', () => {
             component['roomId'] = 'room123';
+            component['isCurrentOrganizer'] = true;
+            component.players = [someone('Alice'), someone('Bob')];
             component['toggleDropInDropOut'](true);
             expect(mockWaitingRoomService.emitSetDropInDropOut).toHaveBeenCalledWith('room123', true);
         });
 
         it('should show the option the server reports', () => {
             component['roomId'] = 'room123';
+            component['isCurrentOrganizer'] = true;
+            component.players = [someone('Alice'), someone('Bob')];
             component.initializeSockets();
             const handlers = mockWaitingRoomService.setupRoom.calls.mostRecent().args[2];
             handlers.onDropInDropOut?.(true);

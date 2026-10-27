@@ -6,6 +6,8 @@ export interface FriendProfileSummary {
     avatar: AvatarEnum;
     customAvatarPath?: string | null;
     isOnline: boolean;
+    // The equipped username color: a name-color item id, null for the default color.
+    nameColor?: string | null;
 }
 
 export interface FriendRequestSummary {

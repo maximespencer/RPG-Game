@@ -15,7 +15,7 @@ describe('CharacterFormService', () => {
   let roomsService: jest.Mocked<RoomsService>;
   const mapService = { getMap: jest.fn() };
   const mockClient = { id: 'socket123', data: { userId: 'user-1' } } as unknown as Socket;
-  const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp' };
+  const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp', nameColor: 'name-color-gold' };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -93,6 +93,15 @@ describe('CharacterFormService', () => {
     service.createGame(mockClient, {} as Map, player, identity);
 
     expect(player.isOrganizer).toBe(true);
+  });
+
+  it('should show the player with the account username color', () => {
+    const player = { playerId: 'p1', character: {} } as unknown as Player;
+    roomsService.createGame.mockReturnValue({ roomId: 'r1' } as Game);
+
+    service.createGame(mockClient, {} as Map, player, identity);
+
+    expect(player.accountNameColor).toBe('name-color-gold');
   });
 
   it('should never let a joining player claim to be the organizer', () => {

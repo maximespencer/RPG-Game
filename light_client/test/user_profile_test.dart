@@ -65,4 +65,18 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('reads the equipped username color, and lets copyWith clear it', () {
+    final profile = UserProfile.fromJson({
+      'id': 'account-id',
+      'username': 'Player',
+      'avatar': 'assets/profile-avatars/profile1.webp',
+      'is_online': true,
+      'name_color': 'name-color-gold',
+    });
+
+    expect(profile.nameColor, 'name-color-gold');
+    expect(profile.copyWith(username: 'Other').nameColor, 'name-color-gold');
+    expect(profile.copyWith(clearNameColor: true).nameColor, isNull);
+  });
 }

@@ -98,8 +98,7 @@ void main() {
         'Bearer ${fixture.accessToken}',
       );
       expect(fixture.requests[3].url.queryParameters, {
-        'select':
-            'id,username,avatar,is_online,custom_avatar_path,theme,language',
+        'select': 'id,username,avatar,is_online,custom_avatar_path,theme,language,name_color',
         'id': 'eq.$_userId',
       });
       expect(fixture.client.auth.currentSession?.user.id, _userId);

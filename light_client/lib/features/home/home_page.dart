@@ -6,6 +6,7 @@ import '../creation/creation_page.dart';
 import '../friends/friends_page.dart';
 import '../friends/friends_scope.dart';
 import '../join/join_game_page.dart';
+import '../wallet/wallet_balance.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/account_badge.dart';
@@ -68,6 +69,8 @@ class _AccountActions extends StatelessWidget {
               MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
             ),
           ),
+          const SizedBox(width: 16),
+          const WalletBalance(),
           const SizedBox(width: 16),
           const Expanded(
             child: Align(

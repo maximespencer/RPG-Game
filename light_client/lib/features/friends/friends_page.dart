@@ -9,6 +9,7 @@ import 'friends_api.dart';
 import 'friends_models.dart';
 import 'friends_scope.dart';
 import 'friends_state.dart';
+import '../boutique/name_effect_text.dart';
 
 enum FriendsSection { friends, requests, search }
 
@@ -777,10 +778,12 @@ class _ProfileCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                NameEffectText(
                   profile.username,
+                  itemId: profile.nameColor,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: DefaultTextStyle.of(context).style
+                      .copyWith(fontWeight: FontWeight.bold),
                 ),
                 if (showPresence) ...[
                   const SizedBox(height: 5),

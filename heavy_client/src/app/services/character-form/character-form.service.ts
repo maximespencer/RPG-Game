@@ -47,6 +47,10 @@ export class CharacterFormService {
         return this.authState.currentUser$.value?.username ?? '';
     }
 
+    // The account's equipped username color (a name-color item id), shown next to the username.
+    get nameColor(): string | null {
+        return this.authState.currentUser$.value?.nameColor ?? null;
+    }
     setGameAccess(access: GameAccess): void {
         this.gameAccess = access;
     }

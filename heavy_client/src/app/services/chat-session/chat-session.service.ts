@@ -22,6 +22,7 @@ export class ChatSessionService implements OnDestroy {
   private partySubscription?: Subscription;
   private userId: string | null = null;
   private avatar: string | null = null;
+  private nameColor: string | null = null;
   private readonly supabase = inject(SupabaseService);
   private contextRoomId: string | null = null;
 
@@ -53,6 +54,7 @@ export class ChatSessionService implements OnDestroy {
         content: action.text.trim(),
         time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
         senderAvatar: this.avatar,
+        senderNameColor: this.nameColor,
       });
       // The server echo is the sole source of messages; never append an optimistic duplicate.
       this.update({ [action.channel]: { ...state[action.channel], draft: '' } });
@@ -69,7 +71,7 @@ export class ChatSessionService implements OnDestroy {
   }
 
   private setUser(user: UserProfile | null): void {
-    this.setAvatar(user);
+    this.setSenderLook(user);
     if (user?.id === this.userId) {
       this.update({ username: user.username });
       return;
@@ -90,16 +92,27 @@ export class ChatSessionService implements OnDestroy {
     }
     this.state$.next(state);
     if (!user) return;
+    this.listenToAccount();
+    this.setRoom(this.contextRoomId);
+  }
+
+  private listenToAccount(): void {
     this.accountSubscriptions.add(this.socket.onMessage(GENERAL_CHANNEL_ID).subscribe((message) => {
       this.storage.addMessage(GENERAL_CHANNEL_ID, message);
       this.update({ general: { ...this.state$.value.general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] } });
     }));
-    this.accountSubscriptions.add(this.socket.onSenderDeleted().subscribe((deletedId) => this.anonymizeSender(deletedId)));
+    this.accountSubscriptions.add(this.socket.onSenderDeleted().subscribe((deletedId) => {
+      this.storage.anonymizeSender(deletedId);
+      this.refreshMessages();
+    }));
+    this.accountSubscriptions.add(this.socket.onSenderNameColorChanged().subscribe(({ userId, nameColor }) => {
+      this.storage.recolorSender(userId, nameColor);
+      this.refreshMessages();
+    }));
     this.accountSubscriptions.add(this.socket.onPartyAccessLost().subscribe(() => {
       this.contextRoomId = null;
       this.setRoom(null);
     }));
-    this.setRoom(this.contextRoomId);
   }
 
   private setRoom(roomId: string | null): void {
@@ -125,12 +138,17 @@ export class ChatSessionService implements OnDestroy {
     });
   }
 
-  private setAvatar(user: UserProfile | null): void {
+  // How this account's messages show it. Equipping another username effect while signed in also
+  // repaints its past messages on every client.
+  private setSenderLook(user: UserProfile | null): void {
     this.avatar = user ? this.supabase.getProfileAvatarUrl(user) : null;
+    const nameColor = user?.nameColor ?? null;
+    if (user && user.id === this.userId && nameColor !== this.nameColor) this.socket.notifyNameColorChanged();
+    this.nameColor = nameColor;
   }
 
-  private anonymizeSender(userId: string): void {
-    this.storage.anonymizeSender(userId);
+  // After the storage rewrote past messages: shows every channel's messages as stored.
+  private refreshMessages(): void {
     const { general, party, partyRoomId } = this.state$.value;
     this.update({
       general: { ...general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] },

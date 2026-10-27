@@ -1,3 +1,4 @@
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CommonModule } from '@angular/common';
 import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
@@ -11,7 +12,7 @@ import { JournalLog } from '@common/interfaces/journal-log.interface';
 
 @Component({
     selector: 'app-chatbox',
-    imports: [TranslatePipe, CommonModule, FormsModule, MatIconModule],
+    imports: [TranslatePipe, CommonModule, FormsModule, MatIconModule, NameColorPipe],
     templateUrl: './chatbox.component.html',
     styleUrls: ['./chatbox.component.scss'],
 })

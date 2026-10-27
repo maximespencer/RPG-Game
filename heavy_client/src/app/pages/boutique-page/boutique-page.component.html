@@ -1,7 +1,10 @@
 <app-page-header title="boutique.title" returnPath="/home" [showUserBadge]="true"></app-page-header>
 
 <main class="boutique-page">
-    <p class="notice">{{ 'boutique.comingSoonNotice' | translate }}</p>
+    <div class="balance-row">
+        <span>{{ 'boutique.balanceHeading' | translate }}</span>
+        <app-wallet-balance></app-wallet-balance>
+    </div>
 
     <nav class="section-tabs" [attr.aria-label]="'boutique.navigationLabel' | translate">
         <button
@@ -33,15 +36,31 @@
                 @if (item.previewAsset) {
                     <img class="item-preview" [src]="item.previewAsset" alt="" />
                 } @else {
-                    <span class="item-preview name-color-preview" [style.color]="item.colorValue">Aa</span>
+                    <span class="item-preview name-color-preview" [class]="item.effectClass">Aa</span>
                 }
 
                 <strong class="item-name">{{ item.name }}</strong>
 
                 @if (store.isOwned(item.id)) {
-                    <span class="status-badge bought">{{ 'boutique.bought' | translate }}</span>
+                    @if (equipment.isEquipped(item)) {
+                        <span class="status-badge equipped">{{ 'boutique.equipped' | translate }}</span>
+                        @if (item.type === 'nameColor') {
+                            <button class="equip-button secondary" [disabled]="isEquipping" (click)="unequipNameColor()">
+                                {{ 'boutique.unequip' | translate }}
+                            </button>
+                        }
+                    } @else if (equipment.canEquip(item)) {
+                        <button class="equip-button" [disabled]="isEquipping" (click)="equip(item)">{{ 'boutique.equip' | translate }}</button>
+                    } @else {
+                        <span class="status-badge bought">{{ 'boutique.bought' | translate }}</span>
+                    }
                 } @else {
-                    <button class="price-tag" (click)="requestPurchase(item)">
+                    <button
+                        class="price-tag"
+                        [class.unaffordable]="!store.canAfford(item)"
+                        [disabled]="isPurchasing"
+                        (click)="requestPurchase(item)"
+                    >
                         {{ 'boutique.priceLabel' | translate: { price: item.price } }}
                     </button>
                 }
@@ -55,5 +74,13 @@
     [type]="alertType.Info"
     [buttons]="[{ label: 'common.cancel', action: 'cancel' }, { label: 'common.confirm', action: 'confirm' }]"
     (action)="handlePurchaseAction($event)"
+>
+</app-alert-modal>
+
+<app-alert-modal
+    [message]="purchaseErrorKey"
+    [type]="alertType.Error"
+    [buttons]="[{ label: 'OK', action: 'close' }]"
+    (action)="purchaseErrorKey = null"
 >
 </app-alert-modal>

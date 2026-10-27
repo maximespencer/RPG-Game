@@ -103,10 +103,17 @@ abstract final class SocketEvents {
   static const receiveMessage = 'receiveMessage';
   // {userId}: rename that account's messages to "[supprimé]" (3.3.1.13).
   static const senderDeleted = 'chatSenderDeleted';
+  // After equipping another username effect: the server repaints this
+  // account's messages everywhere.
+  static const nameColorChanged = 'chatNameColorChanged';
+  // {userId, nameColor}: that account's messages now show this effect.
+  static const senderNameColorChanged = 'chatSenderNameColorChanged';
   static const joinGeneralChannel = 'joinGeneralChannel';
   static const generalChannelJoined = 'generalChannelJoined';
   static const generalChannelJoinRejected = 'generalChannelJoinRejected';
   static const friendsChanged = 'friendsChanged';
+  // {balance, reward?}: the account's new balance, and what a game just paid it.
+  static const walletUpdated = 'walletUpdated';
   // No payload: refetch the playable maps (3.6.2.26).
   static const mapsChanged = 'maps.changed';
 }

@@ -11,7 +11,7 @@ import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admi
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { PostgrestError } from '@supabase/supabase-js';
 
-const PROFILE_COLUMNS = 'id, username, avatar, custom_avatar_path, is_online, is_deleted';
+const PROFILE_COLUMNS = 'id, username, avatar, custom_avatar_path, name_color, is_online, is_deleted';
 const RELATIONSHIP_COLUMNS = `
     id,
     requester_id,
@@ -32,6 +32,7 @@ interface ProfileRow {
     username: string;
     avatar: AvatarEnum;
     custom_avatar_path: string | null;
+    name_color?: string | null;
     is_online: boolean;
     is_deleted: boolean;
 }
@@ -300,6 +301,7 @@ export class FriendshipsRepository {
             avatar: row.avatar,
             customAvatarPath: row.custom_avatar_path,
             isOnline: row.is_online,
+            nameColor: row.name_color ?? null,
         };
     }
 

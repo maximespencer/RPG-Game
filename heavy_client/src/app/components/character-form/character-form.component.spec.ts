@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
@@ -18,6 +19,7 @@ import { CharacterFormComponent } from './character-form.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
 describe('CharacterFormComponent', () => {
+    let mockWalletStore: { canUseAvatar: jasmine.Spy };
     let component: CharacterFormComponent;
     let fixture: ComponentFixture<CharacterFormComponent>;
     let routerSpy: jasmine.SpyObj<Router>;
@@ -35,6 +37,7 @@ describe('CharacterFormComponent', () => {
     });
 
     beforeEach(async () => {
+        mockWalletStore = { canUseAvatar: jasmine.createSpy('canUseAvatar').and.returnValue(true) };
         routerSpy = jasmine.createSpyObj('Router', ['navigate']);
         formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
             'loadCharacter',
@@ -44,6 +47,7 @@ describe('CharacterFormComponent', () => {
             'updateAvatars',
             'handleGameLocked',
             'setUpAvatars',
+            'setGameAccess',
         ]);
         socketSpy = jasmine.createSpyObj('CharacterFormSocketService', ['initialize', 'onAllEvents', 'emitAvatars', 'onDropInAccepted', 'onError']);
         coordinatorSpy = jasmine.createSpyObj('GameCoordinatorService', ['enterGameInProgress']);
@@ -62,6 +66,7 @@ describe('CharacterFormComponent', () => {
         await TestBed.configureTestingModule({
             imports: [CharacterFormComponent],
             providers: [
+                { provide: WalletStoreService, useValue: mockWalletStore },
                 provideTranslateService(),
                 { provide: Router, useValue: routerSpy },
                 { provide: ActivatedRoute, useValue: routeStub },
@@ -101,6 +106,18 @@ describe('CharacterFormComponent', () => {
         component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
         component.generateRandomCharacter();
         expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.avatars, component.character);
+    });
+
+    it('should only offer the exclusive avatars the account bought', () => {
+        component.avatars = [
+            { avatar: AvatarEnum.Avatar1, isTaken: false },
+            { avatar: AvatarEnum.Avatar10, isTaken: false },
+        ];
+        mockWalletStore.canUseAvatar.and.callFake((avatar: AvatarEnum) => avatar !== AvatarEnum.Avatar10);
+
+        expect(component.selectableAvatars).toEqual([{ avatar: AvatarEnum.Avatar1, isTaken: false }]);
+        component.generateRandomCharacter();
+        expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.selectableAvatars, component.character);
     });
 
     it('should not submit character when submitClickCount is higher than 0', () => {

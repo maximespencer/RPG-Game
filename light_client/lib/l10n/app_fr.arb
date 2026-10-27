@@ -425,7 +425,7 @@
   "boutiqueNavigationLabel": "Sections de la boutique",
   "boutiqueTabGameAvatar": "Avatars de jeu",
   "boutiqueTabProfileAvatar": "Avatars de profil",
-  "boutiqueTabNameColor": "Couleurs de pseudonyme",
+  "boutiqueTabNameColor": "Effets de pseudonyme",
   "boutiquePriceLabel": "{price} pièces",
   "@boutiquePriceLabel": {
     "placeholders": { "price": {"type": "int"} }
@@ -435,5 +435,29 @@
   "@boutiqueConfirmPurchase": {
     "placeholders": { "name": {"type": "String"}, "price": {"type": "int"} }
   },
-  "boutiqueComingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
+  "boutiqueBalanceHeading": "Votre solde",
+  "boutiqueEquip": "Équiper",
+  "boutiqueEquipped": "Équipé",
+  "boutiqueUnequip": "Retirer",
+  "boutiqueErrorEquipFailed": "L'élément n'a pas pu être équipé. Réessayez.",
+  "nameColorSectionLabel": "Effet du pseudonyme",
+  "nameColorDefault": "Aucun effet",
+  "nameColorHint": "Achetez des effets spéciaux dans la boutique pour personnaliser votre pseudonyme.",
+  "boutiqueErrorInsufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
+  "boutiqueErrorAlreadyOwned": "Vous possédez déjà cet élément.",
+  "boutiqueErrorUnknownItem": "Cet élément n'est plus offert dans la boutique.",
+  "boutiqueErrorFailed": "L'achat n'a pas pu être complété. Réessayez.",
+  "walletBalanceLabel": "Pièces",
+  "walletBalanceSemantics": "Solde : {balance} pièces",
+  "@walletBalanceSemantics": {
+    "placeholders": { "balance": {"type": "String"} }
+  },
+  "walletVictoryReward": "Victoire ! Vous gagnez {amount} pièces.",
+  "@walletVictoryReward": {
+    "placeholders": { "amount": {"type": "int"} }
+  },
+  "walletConsolationReward": "Prix de consolation : vous gagnez {amount} pièces.",
+  "@walletConsolationReward": {
+    "placeholders": { "amount": {"type": "int"} }
+  }
 }

@@ -1,6 +1,7 @@
 import { VIRTUAL_PLAYER_CONSTS } from '@app/constants/virtual-player.consts';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { AGGRESSIVE_BOT_NAMES, DEFENSIVE_BOT_NAMES } from '@app/utils/bot-names.utils';
+import { EXCLUSIVE_GAME_AVATARS } from '@common/constants/boutique.const';
 import { BONUS_VALUE, DEFAULT_VALUE } from '@common/constants/combat.consts';
 import { AttributeEnum, BonusPlus2, DiceBonus } from '@common/enums/attribute.enum';
 import { ProfileType } from '@common/enums/profile-type.enum';
@@ -9,6 +10,8 @@ import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { VirtualPlayer } from '@common/interfaces/virtual-player.interface';
 import { Injectable } from '@nestjs/common';
+
+const EXCLUSIVE_AVATARS = new Set(Object.values(EXCLUSIVE_GAME_AVATARS));
 
 @Injectable()
 export class VirtualPlayerService {
@@ -32,7 +35,8 @@ export class VirtualPlayerService {
     }
 
     private selectAvailableAvatar(game: Game) {
-        const available = game.availableAvatars.filter(avatar => !avatar.isTaken);
+        // Exclusive avatars stay free for the players who bought them.
+        const available = game.availableAvatars.filter(avatar => !avatar.isTaken && !EXCLUSIVE_AVATARS.has(avatar.avatar));
         if (available.length === 0) return null;
         const selected = available[Math.floor(Math.random() * available.length)];
         this.roomsService.updateAvatarStatus(game, selected.avatar, true);

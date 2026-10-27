@@ -19,7 +19,7 @@
                     } @else {
                     <span class="sender-avatar placeholder" aria-hidden="true"><mat-icon>person</mat-icon></span>
                     }
-                    <span class="sender-name">{{ message.sender === deletedSender ? ('chat.deletedSender' | translate) : message.sender }}</span>
+                    <span class="sender-name" [class]="message.senderNameColor | nameColor">{{ message.sender === deletedSender ? ('chat.deletedSender' | translate) : message.sender }}</span>
                     <span>[{{ message.time }}]</span>:
                 </div>
                 <span class="content">{{ message.content }}</span>

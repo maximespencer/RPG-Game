@@ -6,6 +6,7 @@ import { SocketManagerService } from '@app/services/socket-manager/socket-manage
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
 import { WaitingRoomService } from '@app/services/waiting-room/waiting-room.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { GameAccess } from '@common/enums/game-access.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
@@ -26,6 +27,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
   @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
   @Inject(AuthService) private readonly authService: AuthService;
+  @Inject(WalletService) private readonly walletService: WalletService;
   @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
 
   constructor(
@@ -52,6 +54,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     const identity = await this.findIdentity(client);
     if (!identity) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.ProfileUnavailable);
+
+    if (!(await this.ownsSelectedAvatar(client, data?.player))) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AvatarNotOwned);
 
     // Checked after the await so two quick CreateGame from one socket cannot both get through.
     if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
@@ -95,6 +99,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     // Before every other check, so none of them can go stale while the profile is read.
     const identity = await this.findIdentity(client);
     if (!identity) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.ProfileUnavailable);
+
+    if (!(await this.ownsSelectedAvatar(client, data?.player))) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AvatarNotOwned);
 
     const game = this.roomsService.findGameByRoomId(data.roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
@@ -248,6 +254,15 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
       return await this.authService.getAccountIdentity(client.data.userId);
     } catch {
       return null;
+    }
+  }
+
+  // Exclusive avatars are sold in the boutique: only the accounts that bought one may play it.
+  private async ownsSelectedAvatar(client: Socket, player: Player | undefined): Promise<boolean> {
+    try {
+      return await this.walletService.ownsAvatar(client.data.userId, player?.character?.avatarSelected?.avatar);
+    } catch {
+      return false;
     }
   }
 

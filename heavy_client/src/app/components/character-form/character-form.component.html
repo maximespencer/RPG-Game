@@ -14,7 +14,7 @@
 <div class="form-container">
     <div class="form-left">
         <app-avatar-selector
-            [avatars]="avatars"
+            [avatars]="selectableAvatars"
             [selectedAvatar]="character.avatarSelected"
             (avatarSelected)="selectAvatar($event)"
         ></app-avatar-selector>
@@ -36,7 +36,7 @@
         </div>
 
         <p class="playing-as">
-            {{ 'character.playingAs' | translate }} <strong>{{ username }}</strong>
+            {{ 'character.playingAs' | translate }} <strong [class]="nameColor | nameColor">{{ username }}</strong>
         </p>
 
         <app-attribute [(bonusPlus2)]="character.bonusPlus2" [(diceBonus)]="character.diceBonus"></app-attribute>

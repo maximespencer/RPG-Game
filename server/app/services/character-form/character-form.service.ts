@@ -90,5 +90,6 @@ export class CharacterFormService {
     private static applyIdentity(player: Player, identity: AccountIdentity): void {
         player.character.characterName = identity.username;
         player.accountAvatar = identity.avatar;
+        player.accountNameColor = identity.nameColor;
     }
 }

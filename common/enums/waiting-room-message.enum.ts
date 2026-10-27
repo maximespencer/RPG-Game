@@ -10,6 +10,7 @@ export enum Messages {
     OrganizerLeft = 'L’organisateur a quitté la salle. Partie annulée.',
     MinPlayersRequired = 'Au moins deux joueurs sont nécessaires pour commencer.',
     AvatarNotFound = 'AvatarNotFound',
+    AvatarNotOwned = 'Cet avatar exclusif doit d’abord être acheté dans la boutique.',
     PlayerNotFound = 'PlayerNotFound',
     CannotKickOrganizer = 'L’organisateur ne peut pas être exclu de sa partie.',
     GameStarted = 'La partie a commencé. Vous ne pouvez plus rejoindre cette salle.',

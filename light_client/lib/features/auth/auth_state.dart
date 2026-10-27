@@ -35,6 +35,7 @@ class AuthState extends ChangeNotifier {
   final AuthService _service;
   late final StreamSubscription<void> _subscription;
   late final StreamSubscription<AuthErrorCode> _interruptions;
+  final _nameColorSaved = StreamController<String?>.broadcast(sync: true);
   AuthStatus _status = AuthStatus.unauthenticated;
   UserProfile? _user;
   AuthServiceException? _error;
@@ -49,6 +50,10 @@ class AuthState extends ChangeNotifier {
   int _sessionRevision = 0;
 
   AuthStatus get status => _status;
+
+  /// The username effect, each time one is saved on the account (null for
+  /// none). [user] changes before the save; this only once it succeeded.
+  Stream<String?> get nameColorSaved => _nameColorSaved.stream;
   UserProfile? get user => _user;
   String? get accessToken => isAuthenticated ? _service.accessToken : null;
   AuthServiceException? get error => _error;
@@ -111,6 +116,29 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
     try {
       await _service.updateLanguage(language);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  /// Applies the username color locally right away, then persists it on the
+  /// account. Reverts on failure (e.g. a color the account does not own).
+  Future<bool> updateNameColor(String? nameColor) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(
+      nameColor: nameColor,
+      clearNameColor: nameColor == null,
+    );
+    notifyListeners();
+    try {
+      await _service.updateNameColor(nameColor);
+      if (!_disposed) _nameColorSaved.add(nameColor);
       return true;
     } catch (_) {
       if (!_disposed) {
@@ -355,6 +383,7 @@ class AuthState extends ChangeNotifier {
     _attempt++;
     _subscription.cancel();
     _interruptions.cancel();
+    _nameColorSaved.close();
     super.dispose();
   }
 }

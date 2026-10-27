@@ -111,6 +111,7 @@ export class StatsStateService {
                 characterName: character.characterName,
                 avatarSelected: structuredClone(character.avatarSelected),
             },
+            nameColor: player.accountNameColor ?? null,
             playerId: player.playerId,
             nCombats: 0,
             nVictories: 0,

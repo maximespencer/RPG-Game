@@ -13,6 +13,7 @@ import { CharacterFormSocketService } from '@app/services/character-form-socket/
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { GameAccess } from '@common/enums/game-access.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
@@ -21,6 +22,7 @@ import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { AttributeComponent } from 'src/app/components/attribute/attribute.component';
 import { AvatarSelectorComponent } from 'src/app/components/avatar-selector/avatar-selector.component';
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { TranslatePipe } from '@ngx-translate/core';
 
 const QUIT_BUTTON = { label: 'character.quit', action: 'quit' };
@@ -29,7 +31,16 @@ const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
 
 @Component({
     selector: 'app-character-form',
-    imports: [AvatarSelectorComponent, AttributeComponent, PageHeaderComponent, MatIconModule, AlertModalComponent, CommonModule, TranslatePipe],
+    imports: [
+        AvatarSelectorComponent,
+        AttributeComponent,
+        PageHeaderComponent,
+        MatIconModule,
+        AlertModalComponent,
+        CommonModule,
+        TranslatePipe,
+        NameColorPipe,
+    ],
     templateUrl: './character-form.component.html',
     styleUrls: ['./character-form.component.scss'],
 })
@@ -39,6 +50,7 @@ export class CharacterFormComponent implements OnInit {
     private access = GameAccess.Public;
     private readonly destroyRef = inject(DestroyRef);
     private readonly gameCoordinator = inject(GameCoordinatorService);
+    private readonly walletStore = inject(WalletStoreService);
 
     private submitClickCount = 0;
 
@@ -81,11 +93,20 @@ export class CharacterFormComponent implements OnInit {
     }
 
     generateRandomCharacter(): void {
-        this.characterFormService.generateRandomCharacter(this.avatars, this.character);
+        this.characterFormService.generateRandomCharacter(this.selectableAvatars, this.character);
+    }
+
+    // The boutique's exclusive avatars only show up for the accounts that bought them.
+    get selectableAvatars(): Avatar[] {
+        return (this.avatars ?? []).filter((avatar) => this.walletStore.canUseAvatar(avatar.avatar));
     }
 
     get username(): string {
         return this.characterFormService.username;
+    }
+
+    get nameColor(): string | null {
+        return this.characterFormService.nameColor;
     }
 
     // What still keeps Enregistrer disabled, shown next to it.

@@ -1,3 +1,4 @@
+import { AccountIdentity } from '@app/services/auth/auth.service';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { BONUS_VALUE, DEFAULT_VALUE } from '@common/constants/combat.consts';
@@ -31,9 +32,10 @@ export class DropInDropOutService {
      * Seats a player in a started [game], with full life points. An account that dropped out of this
      * game before gets its very own entry back (name, avatar, attributes, wins and stats) whatever
      * [incoming] says; anyone else joins as [incoming] with 0 wins, or is told to make a character
-     * first when [incoming] is missing.
+     * first when [incoming] is missing. Either way the player wears the account's current [identity]
+     * (profile avatar and username color), as on create/join.
      */
-    dropIn(game: Game, incoming: Player | null, socketId: string, userId: string): DropInResult {
+    dropIn(game: Game, incoming: Player | null, socketId: string, userId: string, identity: AccountIdentity): DropInResult {
         if (!this.roomsService.canDropIn(game)) {
             const message = game.isDropInDropOut ? Messages.GameLocked : Messages.DropInUnavailable;
             return { error: { code: SocketErrorCode.GAME_LOCKED, message } };
@@ -42,6 +44,9 @@ export class DropInDropOutService {
         const returningId = this.roomsService.takeDeparture(game.roomId, userId);
         const previous = game.players.find((existing) => !existing.isActive && existing.playerId === returningId);
         if (previous) {
+            // Only what may have been equipped meanwhile: the name stays the one the others knew.
+            previous.accountAvatar = identity.avatar;
+            previous.accountNameColor = identity.nameColor;
             const comeback = this.seat(game, previous, socketId, true);
             // Still away: the record stays for the next try.
             if (comeback.error) this.roomsService.recordDeparture(game.roomId, userId, previous.playerId);
@@ -57,8 +62,16 @@ export class DropInDropOutService {
             return { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.DuplicatePlayer } };
         }
 
+        // A player is the account that joined (3.5.1.9): whatever name or avatar the client sent is replaced.
+        incoming.character.characterName = identity.username;
         this.roomsService.setPlayerName(incoming, game);
-        Object.assign(incoming, { isOrganizer: false, isVirtual: false, nWins: 0 });
+        Object.assign(incoming, {
+            isOrganizer: false,
+            isVirtual: false,
+            nWins: 0,
+            accountAvatar: identity.avatar,
+            accountNameColor: identity.nameColor,
+        });
         const result = this.seat(game, incoming, socketId, false);
         if (result.error) return result;
 
