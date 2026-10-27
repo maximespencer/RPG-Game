@@ -55,6 +55,7 @@ void main() {
           body: ChatPanel(
             roomId: 'room',
             playerName: 'moi',
+            userId: 'u-moi',
             playerAvatar: 'assets/profile-avatars/profile2.webp',
             service: chat,
           ),
@@ -117,5 +118,31 @@ void main() {
 
     expect(find.text('[deleted]'), findsOneWidget);
     expect(find.text(ChatMessage.deletedSenderName), findsNothing);
+  });
+
+  testWidgets('own messages are found by account id, not by name', (
+    tester,
+  ) async {
+    await openPanel(tester);
+    // Sent before renaming away from "ancien"; "moi" now belongs to another account.
+    receive('ancien', 'u-moi', null);
+    receive('moi', 'u-autre', null);
+    await tester.pump();
+
+    Alignment alignmentOf(String content) =>
+        tester
+                .widget<Align>(
+                  find
+                      .ancestor(
+                        of: find.text(content),
+                        matching: find.byType(Align),
+                      )
+                      .first,
+                )
+                .alignment
+            as Alignment;
+
+    expect(alignmentOf('salut de ancien'), Alignment.centerRight);
+    expect(alignmentOf('salut de moi'), Alignment.centerLeft);
   });
 }

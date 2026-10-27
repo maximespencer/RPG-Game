@@ -143,10 +143,13 @@ confirme que cette session GoTrue détient le bail. Un socket identifié
 (`watchSession` ou `joinGeneralChannel`) fait renouveler le bail toutes les 2 s
 (`touch_sessions`). À la déconnexion du dernier socket d'un compte, le bail est
 libéré après cinq secondes de grâce (`release_session_for`, clôturé par la session
-GoTrue). Si le client ou le serveur est tué, plus rien ne renouvelle le bail, qui
-expire seul après 8 s : aucune libération n'a besoin de s'exécuter. Un
-renouvellement refusé (bail repris ou expiré) déconnecte le socket avec
-`sessionRevoked`.
+GoTrue) ; le bail continue d'être renouvelé pendant cette grâce, pour qu'une
+reconnexion rapide ne le trouve jamais expiré. Si le client ou le serveur est tué,
+plus rien ne renouvelle le bail, qui expire seul après 8 s : aucune libération n'a
+besoin de s'exécuter. Un renouvellement ou une identification refusé déconnecte le
+socket ; `session_status` dit pourquoi : `sessionRevoked` seulement si une autre
+session GoTrue détient le bail (vraie reprise sur un autre appareil),
+`sessionExpired` si le bail a simplement expiré ou été libéré.
 
 **La suppression de compte** est à deux niveaux, par conception :
 - `softDeleteOwnProfile()` (client, RPC protégée par RLS) — anonymise le profil immédiatement, laisse le compte d'authentification lui-même intact.
