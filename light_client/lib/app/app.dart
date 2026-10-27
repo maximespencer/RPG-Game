@@ -88,17 +88,7 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
   void _syncLocaleFromAccount() {
     final profile = _auth.user;
     if (profile == null) return;
-    // A pre-auth choice made right before this login completed wins over the
-    // account's (possibly still-default) value: push it up instead of
-    // letting it be silently overwritten.
-    if (_appLocale.hasUnsyncedChoice) {
-      final chosen = _appLocale.option;
-      _appLocale.markSynced();
-      if (profile.language != chosen.value) {
-        unawaited(_auth.updateLanguage(chosen.value));
-      }
-      return;
-    }
+    // The account's language always wins, even over a choice made pre-auth.
     unawaited(
       _appLocale.adoptAccountOption(
         AppLanguageOption.fromValue(profile.language),
