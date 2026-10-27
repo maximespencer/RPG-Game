@@ -11,6 +11,7 @@ class AvailableGame {
     this.hasStarted = false,
     this.isDropInDropOut = false,
     this.isFriendsOnly = false,
+    this.entryFee = 0,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
@@ -49,6 +50,7 @@ class AvailableGame {
       hasStarted: hasStarted,
       isDropInDropOut: json['isDropInDropOut'] == true,
       isFriendsOnly: json['access'] == 'friendsOnly',
+      entryFee: (json['entryFee'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -63,6 +65,9 @@ class AvailableGame {
   final bool hasStarted;
   final bool isDropInDropOut;
   final bool isFriendsOnly;
+
+  /// Coins every player pays to enter, the organizer included; 0 when free.
+  final int entryFee;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;

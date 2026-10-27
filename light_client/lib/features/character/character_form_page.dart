@@ -53,6 +53,7 @@ String localizedGameRequestError(
   GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
   GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
   GameRequestErrorCode.accessDenied => l10n.gameFriendsOnlyDenied,
+  GameRequestErrorCode.insufficientFunds => l10n.entryFeeInsufficientFunds,
   GameRequestErrorCode.server => l10n.serverErrorMessage,
 };
 
@@ -72,6 +73,8 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   );
   bool _saving = false;
   bool _locked = false;
+  // Set by the organizer when creating the game; every player pays it.
+  final _entryFee = TextEditingController(text: '0');
 
   @override
   void initState() {
@@ -117,6 +120,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       subscription.cancel();
     }
     _gameService.dispose();
+    _entryFee.dispose();
     super.dispose();
   }
 
@@ -213,6 +217,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         maxPlayers: widget.maxPlayers,
         gameMode: widget.gameMode,
         access: widget.access,
+        entryFee: _isCreating ? _entryFeeValue ?? 0 : 0,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -244,6 +249,24 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     final avatar = _draft.avatar;
     if (avatar == null || !_canUse(avatar)) return l10n.chooseAvatarError;
     if (_isTaken(avatar)) return l10n.avatarTakenError;
+    return _entryFeeError(l10n);
+  }
+
+  bool get _isCreating => widget.roomId == null;
+
+  int? get _entryFeeValue {
+    final text = _entryFee.text.trim();
+    return text.isEmpty ? 0 : int.tryParse(text);
+  }
+
+  // The organizer pays the price too, so it cannot go above their balance.
+  int get _maxEntryFee => WalletScope.maybeOf(context)?.balance ?? 0;
+
+  String? _entryFeeError(AppLocalizations l10n) {
+    if (!_isCreating) return null;
+    final entryFee = _entryFeeValue;
+    if (entryFee == null || entryFee < 0) return l10n.entryFeeInvalid;
+    if (entryFee > _maxEntryFee) return l10n.entryFeeTooHigh;
     return null;
   }
 
@@ -542,6 +565,10 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                 : Column(children: [bonus, const SizedBox(height: 16), dice]);
           },
         ),
+        if (_isCreating) ...[
+          const SizedBox(height: 8),
+          _entryFeeField(l10n, palette),
+        ],
         const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -572,6 +599,49 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       ],
     );
   }
+
+  Widget _entryFeeField(AppLocalizations l10n, AppPalette palette) => Column(
+    children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.toll, color: Color(0xFFFFD60A)),
+          const SizedBox(width: 6),
+          Text(
+            l10n.entryFeeLabel,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 100,
+            child: TextField(
+              key: const ValueKey('entry-fee-field'),
+              controller: _entryFee,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              onChanged: (_) => setState(() {}),
+              style: GoogleFonts.spaceMono(color: Colors.black),
+              decoration: const InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                  borderSide: BorderSide(color: Colors.black, width: 3),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        l10n.entryFeeHint(_maxEntryFee),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: palette.onBackgroundMuted, fontSize: 12),
+      ),
+    ],
+  );
 
   // The heavy form's field error: warning pink, 0.9rem.
   static final _errorStyle = GoogleFonts.spaceMono(

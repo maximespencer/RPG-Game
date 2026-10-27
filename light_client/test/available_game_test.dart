@@ -31,5 +31,18 @@ void main() {
     expect(game.avatarImages, ['assets/avatars/avatar4.webp']);
     expect(game.mode, 'Classique');
     expect(game.isFriendsOnly, isTrue);
+    expect(game.entryFee, 0);
+  });
+
+  test('reads the entry price of a paying game', () {
+    final game = AvailableGame.fromJson({
+      'roomId': 'room-1',
+      'boardSize': 10,
+      'maxPlayers': 2,
+      'entryFee': 25,
+      'players': <dynamic>[],
+    });
+
+    expect(game.entryFee, 25);
   });
 }

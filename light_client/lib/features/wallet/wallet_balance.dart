@@ -7,10 +7,14 @@ import 'wallet_api.dart';
 import 'wallet_scope.dart';
 
 /// What [reward] paid, as told at the end of a game.
-String rewardMessage(AppLocalizations l10n, GameReward reward) =>
-    reward.isWinner
-    ? l10n.walletVictoryReward(reward.amount)
-    : l10n.walletConsolationReward(reward.amount);
+String rewardMessage(AppLocalizations l10n, GameReward reward) {
+  final prize = reward.isWinner
+      ? l10n.walletVictoryReward(reward.amount)
+      : l10n.walletConsolationReward(reward.amount);
+  return reward.entryFeeShare > 0
+      ? '$prize ${l10n.walletEntryFeeShare(reward.entryFeeShare)}'
+      : prize;
+}
 
 /// The account's coins, rebuilt as soon as the server reports a gain or a
 /// purchase. Mirrors heavy's `app-wallet-balance` pill.

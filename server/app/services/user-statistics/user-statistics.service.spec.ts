@@ -1,4 +1,5 @@
 import { UserStatisticsRepository } from '@app/services/user-statistics/user-statistics.repository';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { WalletService } from '@app/services/wallet/wallet.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { Game } from '@common/interfaces/game.interface';
@@ -26,13 +27,17 @@ describe('UserStatisticsService', () => {
     const repository = { recordCompletedGame, getStatistics } as unknown as UserStatisticsRepository;
     const grantGameRewards = jest.fn();
     const walletService = { grantGameRewards } as unknown as WalletService;
+    const getPot = jest.fn();
+    const clearEntryFees = jest.fn();
+    const entryFeeService = { getPot, clear: clearEntryFees } as unknown as EntryFeeService;
     let service: UserStatisticsService;
 
     beforeEach(() => {
         jest.clearAllMocks();
         recordCompletedGame.mockResolvedValue(undefined);
         grantGameRewards.mockResolvedValue(undefined);
-        service = new UserStatisticsService(repository, walletService);
+        getPot.mockReturnValue(0);
+        service = new UserStatisticsService(repository, walletService, entryFeeService);
     });
 
     afterEach(() => {
@@ -125,7 +130,23 @@ describe('UserStatisticsService', () => {
             gameMode: GameType.Ctf,
             presentUserIds: ['user-1', 'user-2'],
             winnerUserIds: new Set(['user-1']),
+            entryFeePot: 0,
         });
+    });
+
+    it('shares the entry fees paid for the game and then forgets them', async () => {
+        const startedGame = game([player('player-1'), player('player-2')]);
+        service.registerParticipant('room-1', 'user-1', 'player-1', 'socket-1');
+        service.registerParticipant('room-1', 'user-2', 'player-2', 'socket-2');
+        service.startGame(startedGame);
+        const pot = 60;
+        getPot.mockReturnValue(pot);
+
+        await service.completeGame(startedGame, ['player-1']);
+
+        expect(getPot).toHaveBeenCalledWith('room-1');
+        expect(grantGameRewards).toHaveBeenCalledWith(expect.objectContaining({ entryFeePot: pot }));
+        expect(clearEntryFees).toHaveBeenCalledWith('room-1');
     });
 
     it('pays every player still in a game that ends without a winner', async () => {

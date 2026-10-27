@@ -11,6 +11,8 @@ export interface Game {
     roomId: string,
     organizerUserId?: string,
     access?: GameAccess,
+    // Coins every human player pays to enter (the organizer too); 0 or missing for a free game.
+    entryFee?: number,
     players: Player[],
     currPlayer?: Player,
     mapId: string,

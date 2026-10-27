@@ -1,7 +1,8 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
-import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
+import { DropInDropOutService, DropInResult } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
 import { GameAccessService } from '@app/services/game-access/game-access.service';
@@ -54,6 +55,7 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(WalletService) private readonly walletService: WalletService;
     @Inject(AuthService) private readonly authService: AuthService;
     @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
+    @Inject(EntryFeeService) private readonly entryFeeService: EntryFeeService;
     private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
@@ -206,8 +208,9 @@ export class GameGateway implements OnGatewayDisconnect {
         const isAlreadyPlaying = this.roomsService.findWaitingGameBySocketId(client.id) || this.roomsService.findStartedGameBySocketId(client.id);
         if (isAlreadyPlaying) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInGame);
 
-        const incoming = data.player ?? null;
-        const { player, isReturning, needsCharacter, error } = this.dropInDropOutService.dropIn(game, incoming, client.id, userId, identity);
+        const seating = await this.seatPayingPlayer(client, game, data.player, identity);
+        if (!seating) return;
+        const { player, isReturning, needsCharacter, error } = seating;
         if (error?.code === SocketErrorCode.GAME_LOCKED) return client.emit(WaitingRoomEvents.GameInaccessible, error.message);
         if (error) return this.emitError(client, error.code, error.message);
         if (needsCharacter) return client.emit(GameEvents.DropInNeedsCharacter, { roomId: game.roomId, maxPlayers: game.maxPlayers });
@@ -228,6 +231,31 @@ export class GameGateway implements OnGatewayDisconnect {
             const playingSockets = game.players.filter((gamePlayer) => gamePlayer.isActive).map((gamePlayer) => gamePlayer.socketId);
             this.server.to(game.roomId).except(playingSockets).emit(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
         }
+    }
+
+    /**
+     * Seats [incoming] once paid: a newcomer pays the entry fee once for the whole game (with their
+     * character), someone coming back already did. The fee is given back when no seat was taken. Null
+     * (the client already told why) when the player could not pay.
+     */
+    private async seatPayingPlayer(client: Socket, game: Game, incoming: Player | null | undefined, identity: AccountIdentity) {
+        const userId: string = client.data.userId;
+        const entryFee = incoming && !this.entryFeeService.hasPaid(game.roomId, userId) ? (game.entryFee ?? 0) : 0;
+        const refusal = await this.entryFeeService.debit(userId, entryFee);
+        if (refusal) return void this.emitError(client, refusal.code, refusal.message);
+
+        // Checked again: the game or this socket may have moved on during the debit.
+        const isStale =
+            this.roomsService.findGameByRoomId(game.roomId) !== game ||
+            !!this.roomsService.findStartedGameBySocketId(client.id) ||
+            (entryFee > 0 && this.entryFeeService.hasPaid(game.roomId, userId));
+        const result: DropInResult = isStale
+            ? { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.AlreadyInGame } }
+            : this.dropInDropOutService.dropIn(game, incoming ?? null, client.id, userId, identity);
+
+        if (!result.player) await this.entryFeeService.refund(userId, entryFee);
+        else if (entryFee > 0) this.entryFeeService.recordPayment(game.roomId, userId, result.player.playerId, entryFee);
+        return result;
     }
 
     // What a drop-in player is shown as (avatar, username color), as on create/join; or why they may not drop in.

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
@@ -38,6 +39,7 @@ const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
         MatIconModule,
         AlertModalComponent,
         CommonModule,
+        FormsModule,
         TranslatePipe,
         NameColorPipe,
     ],
@@ -67,6 +69,8 @@ export class CharacterFormComponent implements OnInit {
     isOrganizerLeft = false;
 
     avatars: Avatar[] = [];
+    // Set by the organizer when creating the game; every player, the organizer included, pays it.
+    entryFee: number | null = 0;
     character: Character = {
         characterName: null,
         avatarSelected: null,
@@ -109,13 +113,30 @@ export class CharacterFormComponent implements OnInit {
         return this.characterFormService.nameColor;
     }
 
+    get isCreating(): boolean {
+        return !this.isJoinMode;
+    }
+
+    // The organizer pays the price too, so it cannot go above their own balance.
+    get maxEntryFee(): number {
+        return this.walletStore.balance() ?? 0;
+    }
+
+    get entryFeeError(): string | null {
+        if (!this.isCreating) return null;
+        const entryFee = this.entryFee ?? 0;
+        if (!Number.isInteger(entryFee) || entryFee < 0) return CharacterFormMessages.EntryFeeInvalid;
+        if (entryFee > this.maxEntryFee) return CharacterFormMessages.EntryFeeTooHigh;
+        return null;
+    }
+
     // What still keeps Enregistrer disabled, shown next to it.
     get missingField(): string | null {
         const { bonusPlus2, diceBonus, avatarSelected } = this.character;
         if (!bonusPlus2 || !diceBonus) return CharacterFormMessages.AttributesRequired;
         if (!avatarSelected) return CharacterFormMessages.AvatarRequired;
         if (avatarSelected.isTaken) return CharacterFormMessages.AvatarTaken;
-        return null;
+        return this.entryFeeError;
     }
 
     get canSubmit(): boolean {
@@ -157,6 +178,7 @@ export class CharacterFormComponent implements OnInit {
         }
 
         this.submitClickCount++;
+        if (this.isCreating) this.characterFormService.setEntryFee(this.entryFee ?? 0);
         this.characterFormService
             .submitCharacter(this.character, this.isJoinMode, this.roomId, this.mapId, this.isDropIn)
             .pipe(takeUntilDestroyed(this.destroyRef))

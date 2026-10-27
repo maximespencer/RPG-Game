@@ -1,6 +1,7 @@
 /* eslint-disable max-lines */
 import { AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
@@ -71,6 +72,14 @@ describe('WaitingRoomGateway', () => {
     ownsAvatar: jest.fn(),
   };
 
+  const mockEntryFeeService = {
+    debit: jest.fn(),
+    refund: jest.fn(),
+    recordPayment: jest.fn(),
+    refundPlayer: jest.fn(),
+    refundRoom: jest.fn(),
+  };
+
   const mockVirtualPlayerService = {
     createVirtualPlayer: jest.fn(),
   };
@@ -95,6 +104,7 @@ describe('WaitingRoomGateway', () => {
         { provide: AuthService, useValue: mockAuthService },
         { provide: WalletService, useValue: mockWalletService },
         { provide: GameAccessService, useValue: mockGameAccessService },
+        { provide: EntryFeeService, useValue: mockEntryFeeService },
       ],
     }).compile();
 
@@ -108,6 +118,8 @@ describe('WaitingRoomGateway', () => {
     mockCharacterFormService.findPlayableMap.mockResolvedValue(storedMap);
     mockAuthService.getAccountIdentity.mockResolvedValue(identity);
     mockWalletService.ownsAvatar.mockResolvedValue(true);
+    mockEntryFeeService.debit.mockResolvedValue(null);
+    mockEntryFeeService.refund.mockResolvedValue(undefined);
     mockRoomsService.findWaitingGameBySocketId.mockReturnValue(undefined);
     mockGameAccessService.canAccess.mockResolvedValue(true);
   });
@@ -256,6 +268,118 @@ describe('WaitingRoomGateway', () => {
       SocketErrorCode.GAME_NOT_FOUND,
       Messages.GameNotFound
     );
+  });
+
+  describe('entry fee', () => {
+    const ENTRY_FEE = 25;
+    const ABOVE_BALANCE = 9999;
+    const NEGATIVE_FEE = -5;
+    const FRACTIONAL_FEE = 2.5;
+    const insufficientFunds = { code: SocketErrorCode.INSUFFICIENT_FUNDS, message: Messages.InsufficientFundsForEntry };
+    const player = { playerId: 'player-1' } as Player;
+
+    it('debits the organizer the price they set before creating the game', async () => {
+      const game = { roomId: 'room1' } as Game;
+      mockCharacterFormService.createGame.mockReturnValue({ game });
+
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player, entryFee: ENTRY_FEE });
+
+      expect(mockEntryFeeService.debit).toHaveBeenCalledWith('user1', ENTRY_FEE);
+      expect(game.entryFee).toBe(ENTRY_FEE);
+      expect(mockEntryFeeService.recordPayment).toHaveBeenCalledWith('room1', 'user1', 'player-1', ENTRY_FEE);
+    });
+
+    it('refuses a price that is negative or not an integer', async () => {
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player, entryFee: NEGATIVE_FEE });
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player, entryFee: FRACTIONAL_FEE });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, SocketErrorCode.INVALID_DATA, Messages.InvalidEntryFee);
+      expect(mockEntryFeeService.debit).not.toHaveBeenCalled();
+      expect(mockCharacterFormService.createGame).not.toHaveBeenCalled();
+    });
+
+    it('refuses a price above the organizer balance', async () => {
+      mockEntryFeeService.debit.mockResolvedValue(insufficientFunds);
+
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player, entryFee: ABOVE_BALANCE });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, insufficientFunds.code, insufficientFunds.message);
+      expect(mockCharacterFormService.createGame).not.toHaveBeenCalled();
+    });
+
+    it('gives the organizer their fee back when the game cannot be created', async () => {
+      mockCharacterFormService.createGame.mockReturnValue({ error: { code: SocketErrorCode.INVALID_DATA, message: 'Invalid' } });
+
+      await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player, entryFee: ENTRY_FEE });
+
+      expect(mockEntryFeeService.refund).toHaveBeenCalledWith('user1', ENTRY_FEE);
+      expect(mockEntryFeeService.recordPayment).not.toHaveBeenCalled();
+    });
+
+    it('debits a joining player before the waiting room', async () => {
+      const game = { roomId: 'room1', isLocked: false, entryFee: ENTRY_FEE };
+      mockRoomsService.findGameByRoomId.mockReturnValue(game);
+      mockCharacterFormService.joinGame.mockReturnValue({ updatedGame: { ...game, players: [], maxPlayers: 4 } });
+
+      await gateway.handleJoinGame(mockClient, { roomId: 'room1', player });
+
+      expect(mockEntryFeeService.debit).toHaveBeenCalledWith('user1', ENTRY_FEE);
+      expect(mockEntryFeeService.recordPayment).toHaveBeenCalledWith('room1', 'user1', 'player-1', ENTRY_FEE);
+      expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(mockClient, WaitingRoomEvents.JoinedGame, expect.anything());
+    });
+
+    it('keeps a player who cannot pay out of the waiting room', async () => {
+      mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', isLocked: false, entryFee: ENTRY_FEE });
+      mockEntryFeeService.debit.mockResolvedValue(insufficientFunds);
+
+      await gateway.handleJoinGame(mockClient, { roomId: 'room1', player });
+
+      expect(gateway['emitError']).toHaveBeenCalledWith(mockClient, insufficientFunds.code, insufficientFunds.message);
+      expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
+    });
+
+    it('gives the fee back when the game filled up during the debit', async () => {
+      const game = { roomId: 'room1', isLocked: false, entryFee: ENTRY_FEE };
+      mockRoomsService.findGameByRoomId.mockReturnValue(game);
+      mockEntryFeeService.debit.mockImplementation(async () => {
+        game.isLocked = true;
+        return null;
+      });
+
+      await gateway.handleJoinGame(mockClient, { roomId: 'room1', player });
+
+      expect(mockEntryFeeService.refund).toHaveBeenCalledWith('user1', ENTRY_FEE);
+      expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(mockClient, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+      expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
+    });
+
+    it('gives the fee back to a player leaving the waiting room', () => {
+      const players = [{ playerId: 'player-1', socketId: 'socket123' }];
+      mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', hasStarted: false, players });
+      mockWaitingRoomService.playerQuit.mockReturnValue({ updatedGame: { roomId: 'room1', players: [] } });
+
+      gateway.handlePlayerQuit(mockClient, { roomId: 'room1' });
+
+      expect(mockEntryFeeService.refundPlayer).toHaveBeenCalledWith('room1', 'player-1');
+    });
+
+    it('gives the fee back to a kicked player', () => {
+      const targetPlayer = { playerId: 'player-2', socketId: 'socket-2', isVirtual: false };
+      mockWaitingRoomService.kickPlayer.mockReturnValue({ updatedGame: { roomId: 'room1', players: [] }, targetPlayer });
+
+      gateway.handleKickPlayer(mockClient, { roomId: 'room1', targetPlayerId: 'player-2' });
+
+      expect(mockEntryFeeService.refundPlayer).toHaveBeenCalledWith('room1', 'player-2');
+    });
+
+    it('gives everyone their fee back when the organizer cancels the game', () => {
+      mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', hasStarted: false });
+      gateway['organizerQuit'] = WaitingRoomGateway.prototype['organizerQuit'];
+
+      gateway['organizerQuit'](mockClient, { roomId: 'room1' });
+
+      expect(mockEntryFeeService.refundRoom).toHaveBeenCalledWith('room1');
+    });
   });
 
   it('should reject a second match participant for the authenticated account', async () => {

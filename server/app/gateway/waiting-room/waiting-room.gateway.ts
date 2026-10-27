@@ -1,5 +1,6 @@
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
@@ -29,6 +30,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   @Inject(AuthService) private readonly authService: AuthService;
   @Inject(WalletService) private readonly walletService: WalletService;
   @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
+  @Inject(EntryFeeService) private readonly entryFeeService: EntryFeeService;
 
   constructor(
     private socketManager: SocketManagerService,
@@ -43,11 +45,14 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   }
 
   @SubscribeMessage(WaitingRoomEvents.CreateGame)
-  async handleCreateGame(client: Socket, data: { selectedMap: Map, player: Player, access?: GameAccess }) {
+  async handleCreateGame(client: Socket, data: { selectedMap: Map, player: Player, access?: GameAccess, entryFee?: number }) {
     if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
     const access = data?.access ?? GameAccess.Public;
     if (!Object.values(GameAccess).includes(access)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.InvalidData);
+
+    const entryFee = WaitingRoomGateway.parseEntryFee(data?.entryFee);
+    if (entryFee === null) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.InvalidEntryFee);
 
     const map = await this.characterFormService.findPlayableMap(data?.selectedMap?._id, client.data.userId);
     if (!map) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.MapUnavailable);
@@ -60,9 +65,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     // Checked after the await so two quick CreateGame from one socket cannot both get through.
     if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
 
-    const { game, error } = this.characterFormService.createGame(client, map, data.player, identity, access);
-
-    if (error) return this.emitError(client, error.code, error.message);
+    const game = await this.createPaidGame(client, { map, player: data.player, identity, access, entryFee });
+    if (!game) return;
 
     this.userStatisticsService.registerParticipant(game.roomId, client.data.userId, data.player.playerId, client.id);
 
@@ -118,10 +122,24 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
+    // Paid before entering the waiting room; everything checked above may have changed during the debit.
+    const entryFee = game.entryFee ?? 0;
+    const debitRefusal = await this.entryFeeService.debit(client.data.userId, entryFee);
+    if (debitRefusal) return this.emitError(client, debitRefusal.code, debitRefusal.message);
+    const refusal = this.joinRefusalAfterDebit(client, game);
+    if (refusal) {
+      await this.entryFeeService.refund(client.data.userId, entryFee);
+      return refusal();
+    }
+
     const { updatedGame, error } = this.characterFormService.joinGame(client, data.roomId, data.player, game, identity);
 
-    if (error) return this.emitError(client, error.code, error.message);
+    if (error) {
+      await this.entryFeeService.refund(client.data.userId, entryFee);
+      return this.emitError(client, error.code, error.message);
+    }
 
+    this.entryFeeService.recordPayment(updatedGame.roomId, client.data.userId, data.player.playerId, entryFee);
     this.userStatisticsService.registerParticipant(updatedGame.roomId, client.data.userId, data.player.playerId, client.id);
 
     this.lockGame(updatedGame);
@@ -171,6 +189,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (error) return this.emitError(client, error.code, error.message);
 
     this.userStatisticsService.removeWaitingParticipant(data.roomId, targetPlayer.playerId);
+    if (!targetPlayer.isVirtual) void this.entryFeeService.refundPlayer(data.roomId, targetPlayer.playerId);
 
     if (!targetPlayer.isVirtual && targetPlayer.socketId) {
       const targetSocket = this.socketManager.getSocketById(targetPlayer.socketId);
@@ -187,12 +206,15 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   @SubscribeMessage(WaitingRoomEvents.PlayerQuit)
   handlePlayerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
-    const quittingPlayer = this.roomsService.findGameByRoomId(data.roomId)?.players?.find((player) => player.socketId === socketId);
+    const room = this.roomsService.findGameByRoomId(data.roomId);
+    const quittingPlayer = room?.players?.find((player) => player.socketId === socketId);
     const result = this.waitingRoomService.playerQuit(data.roomId, socketId);
 
     if (!result) return;
 
     if (quittingPlayer) this.userStatisticsService.removeWaitingParticipant(data.roomId, quittingPlayer.playerId);
+    // Only the waiting room gives the entry fee back: once started, it stays in the pot.
+    if (quittingPlayer && !room.hasStarted && !result.isOrganizer) void this.entryFeeService.refundPlayer(data.roomId, quittingPlayer.playerId);
 
     const { isOrganizer, updatedGame } = result;
 
@@ -239,7 +261,10 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
   private organizerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
+    const hasStarted = !!this.roomsService.findGameByRoomId(data.roomId)?.hasStarted;
     this.waitingRoomService.organizerQuit(data.roomId, socketId);
+    // A game cancelled before its start gives everyone their entry fee back, the organizer included.
+    if (!hasStarted) void this.entryFeeService.refundRoom(data.roomId);
     this.userStatisticsService.cancelGame(data.roomId);
     // Only the others are told: the organizer is the one leaving, and hearing it flashed an error on its screen.
     this.socketManager.emitToRoomExcept(data.roomId, [socketId], WaitingRoomEvents.OrganizerLeft, Messages.OrganizerLeft);
@@ -264,6 +289,54 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     } catch {
       return false;
     }
+  }
+
+  // A free game when none is sent; null for anything but a whole number of coins, 0 or more.
+  private static parseEntryFee(entryFee: number | undefined): number | null {
+    const parsed = entryFee ?? 0;
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+  }
+
+  /**
+   * The organizer pays like everyone else, which also keeps the price within their own balance; the
+   * fee is given back when the game cannot be created. Null (the client already told why) on failure.
+   */
+  private async createPaidGame(
+    client: Socket,
+    { map, player, identity, access, entryFee }: { map: Map, player: Player, identity: AccountIdentity, access: GameAccess, entryFee: number },
+  ): Promise<Game | null> {
+    const debitRefusal = await this.entryFeeService.debit(client.data.userId, entryFee);
+    if (debitRefusal) {
+      this.emitError(client, debitRefusal.code, debitRefusal.message);
+      return null;
+    }
+
+    // Checked again: a second CreateGame from this socket may have gone through during the debit.
+    const { game, error } = this.isInWaitingRoom(client)
+      ? { game: undefined, error: { code: SocketErrorCode.INVALID_DATA, message: Messages.AlreadyInWaitingRoom } }
+      : this.characterFormService.createGame(client, map, player, identity, access);
+    if (error) {
+      await this.entryFeeService.refund(client.data.userId, entryFee);
+      this.emitError(client, error.code, error.message);
+      return null;
+    }
+
+    game.entryFee = entryFee;
+    this.entryFeeService.recordPayment(game.roomId, client.data.userId, player.playerId, entryFee);
+    return game;
+  }
+
+  // The checks of handleJoinGame that can go stale while the entry fee is debited: how to refuse, or null.
+  private joinRefusalAfterDebit(client: Socket, game: Game): (() => void) | null {
+    if (this.roomsService.findGameByRoomId(game.roomId) !== game) {
+      return () => this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+    }
+    if (this.isInWaitingRoom(client)) return () => this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
+    if (this.userStatisticsService.hasParticipant(game.roomId, client.data.userId)) {
+      return () => this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.DuplicatePlayer);
+    }
+    if (game.isLocked) return () => this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+    return null;
   }
 
   // SessionPresenceService sets userId once the socket's access token checks out (JoinGeneralChannel),

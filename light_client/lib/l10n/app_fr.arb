@@ -459,5 +459,25 @@
   "walletConsolationReward": "Prix de consolation : vous gagnez {amount} pièces.",
   "@walletConsolationReward": {
     "placeholders": { "amount": {"type": "int"} }
-  }
+  },
+  "walletEntryFeeShare": "Dont {amount} pièces des prix d'entrée.",
+  "@walletEntryFeeShare": {
+    "placeholders": { "amount": {"type": "int"} }
+  },
+  "entryFeeLabel": "Prix d'entrée",
+  "entryFeeHint": "Chaque joueur, vous compris, paie ce prix pour entrer (0 = gratuit, maximum {balance} pièces).",
+  "@entryFeeHint": {
+    "placeholders": { "balance": {"type": "int"} }
+  },
+  "entryFeeInvalid": "Le prix d'entrée doit être un nombre entier positif ou nul",
+  "entryFeeTooHigh": "Le prix d'entrée ne peut pas dépasser votre solde",
+  "entryFeeBadge": "Entrée : {price} pièces",
+  "@entryFeeBadge": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "entryFeeConfirm": "Cette partie coûte {price} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
+  "@entryFeeConfirm": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "entryFeeInsufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie."
 }

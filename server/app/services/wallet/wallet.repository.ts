@@ -16,6 +16,8 @@ interface OwnedItemRow {
 
 export type PurchaseResult = { kind: 'purchased'; balance: number } | { kind: WalletErrorCode.InsufficientFunds | WalletErrorCode.ItemAlreadyOwned };
 
+export type SpendResult = { kind: 'spent'; balance: number } | { kind: WalletErrorCode.InsufficientFunds };
+
 const PURCHASE_REFUSALS = [WalletErrorCode.InsufficientFunds, WalletErrorCode.ItemAlreadyOwned] as const;
 
 @Injectable()
@@ -56,6 +58,23 @@ export class WalletRepository {
         }
 
         return { kind: 'purchased', balance: Number(data) };
+    }
+
+    async spendCoins(userId: string, amount: number, startingBalance: number): Promise<SpendResult> {
+        const { data, error } = await this.supabaseAdmin.client.rpc('spend_coins', {
+            /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
+            p_user_id: userId,
+            p_amount: amount,
+            p_starting_balance: startingBalance,
+            /* eslint-enable @typescript-eslint/naming-convention */
+        });
+
+        if (error) {
+            if (error.message?.includes(WalletErrorCode.InsufficientFunds)) return { kind: WalletErrorCode.InsufficientFunds };
+            throw new InternalServerErrorException('Impossible de débiter le portefeuille');
+        }
+
+        return { kind: 'spent', balance: Number(data) };
     }
 
     // Returns the new balance of every account credited (deleted accounts are skipped).

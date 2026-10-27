@@ -226,7 +226,9 @@ void main() {
 
     expect(saveEnabled(tester), isFalse);
     // No name to fill in: the account username is shown instead (3.5.1.9).
-    expect(find.byType(TextField), findsNothing);
+    // The only field is the organizer's entry price.
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byKey(const ValueKey('entry-fee-field')), findsOneWidget);
     expect(
       find.text('Vous jouez en tant que testName', findRichText: true),
       findsOneWidget,
@@ -238,6 +240,42 @@ void main() {
     expect(saveEnabled(tester), isTrue);
     expect(find.text('Veuillez choisir les attributs'), findsNothing);
     expect(find.text('OK'), findsNothing);
+  });
+
+  testWidgets('the entry price cannot go above the organizer balance', (
+    tester,
+  ) async {
+    await auth.login(identifier: 'testName', password: 'password');
+    final api = FakeWalletApi()..balance = 50;
+    final wallet = WalletState(auth: auth, api: api, socket: socket);
+    addTearDown(wallet.dispose);
+    await openForm(tester, mapId: 'map1', wallet: wallet);
+    await tester.tap(find.text('Aléatoire'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('entry-fee-field')), '80');
+    await tester.pump();
+    expect(
+      find.text("Le prix d'entrée ne peut pas dépasser votre solde"),
+      findsOneWidget,
+    );
+    expect(saveEnabled(tester), isFalse);
+
+    await tester.enterText(find.byKey(const ValueKey('entry-fee-field')), '-3');
+    await tester.pump();
+    expect(
+      find.text("Le prix d'entrée doit être un nombre entier positif ou nul"),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(const ValueKey('entry-fee-field')), '50');
+    await tester.pump();
+    expect(saveEnabled(tester), isTrue);
+  });
+
+  testWidgets('a joining player is not asked for a price', (tester) async {
+    await openForm(tester, roomId: 'room1');
+    expect(find.byKey(const ValueKey('entry-fee-field')), findsNothing);
   });
 
   testWidgets('an avatar taken in the meantime disables Enregistrer', (

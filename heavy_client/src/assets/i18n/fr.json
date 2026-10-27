@@ -121,7 +121,8 @@
         "balanceLabel": "Pièces",
         "balanceAria": "Solde : {{balance}} pièces",
         "victoryReward": "Victoire ! Vous gagnez {{amount}} pièces.",
-        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces."
+        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces.",
+        "entryFeeShare": "Dont {{amount}} pièces des prix d'entrée."
     },
     "alert": {
         "noMapsAvailable": "Aucune carte disponible.",
@@ -158,7 +159,11 @@
         "inProgress": "En cours",
         "dropInDropOut": "Drop-in / Drop-out",
         "friendsOnly": "Amis seulement",
-        "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur."
+        "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur.",
+        "entryFeeBadge": "Entrée : {{price}} pièces",
+        "confirmEntryFee": "Cette partie coûte {{price}} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
+        "payAndJoin": "Payer et rejoindre",
+        "insufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie."
     },
     "gameMode": {
         "classic": "Classique",
@@ -204,7 +209,11 @@
         "attackLabel": "Attaque ({{attack}} + {{die}})",
         "attackDescription": "Force d'attaque, influence les dégâts infligés aux ennemis.",
         "defenseLabel": "Défense ({{defense}} + {{die}})",
-        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques."
+        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques.",
+        "entryFee": "Prix d'entrée",
+        "entryFeeHint": "Chaque joueur, vous compris, paie ce prix pour entrer (0 = gratuit, maximum {{balance}} pièces).",
+        "entryFeeInvalid": "Le prix d'entrée doit être un nombre entier positif ou nul",
+        "entryFeeTooHigh": "Le prix d'entrée ne peut pas dépasser votre solde"
     },
     "admin": {
         "title": "SELECTIONNER UNE CARTE",
