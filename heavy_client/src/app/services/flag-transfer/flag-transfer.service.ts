@@ -104,7 +104,7 @@ export class FlagTransferService {
           this.actionService.isWaitingForResponse = false;
           this.flagTransferRequestMessage = null;
           this.pendingTransfer = null;
-          this.refuseMessage = 'Transfert impossible.';
+          this.refuseMessage = 'game.flagTransferError';
 
         })
     );

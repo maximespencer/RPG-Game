@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TimerComponent } from './timer.component';
 import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.service';
 import { Subject } from 'rxjs';
+import { provideFrenchTranslations } from 'src/test-utils/french-translations.test-utils';
 
 describe('TimerComponent', () => {
   let component: TimerComponent;
@@ -19,7 +20,7 @@ describe('TimerComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TimerComponent],
-      providers: [{ provide: TurnSocketService, useValue: mockTurnSocketService }],
+      providers: [provideFrenchTranslations(), { provide: TurnSocketService, useValue: mockTurnSocketService }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TimerComponent);

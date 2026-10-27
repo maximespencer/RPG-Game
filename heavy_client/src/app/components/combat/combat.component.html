@@ -10,10 +10,10 @@
 @if (isPopupVisible) {
   <div class="overlay">
     <div class="popup">
-      <app-combat-timer label="Temps combat"></app-combat-timer>
+      <app-combat-timer label="game.combatTime"></app-combat-timer>
 
       <h2>
-        <span [class]="player1.accountNameColor | nameColor">{{ player1.character.characterName }}</span> challenge
+        <span [class]="player1.accountNameColor | nameColor">{{ player1.character.characterName }}</span> {{ 'game.combatChallenges' | translate }}
         <span [class]="player2.accountNameColor | nameColor">{{ player2.character.characterName }}</span>
       </h2>
 
@@ -38,14 +38,14 @@
       </div>
 
       <div class="actions">
-        <p>Choisissez votre posture :</p>
+        <p>{{ 'game.choosePostureLabel' | translate }}</p>
         <div class="actions-buttons">
           <button
             class="button"
             [class.selected]="selectedAction === 'atk'"
             (click)="selectAction('atk')"
             [disabled]="actionsDisabled || (choiceSubmitted && selectedAction !== 'atk')">
-            Offensive
+            {{ 'game.offensivePosture' | translate }}
           </button>
 
           <button
@@ -53,7 +53,7 @@
             [class.selected]="selectedAction === 'def'"
             (click)="selectAction('def')"
             [disabled]="actionsDisabled || (choiceSubmitted && selectedAction !== 'def')">
-            Défensive
+            {{ 'game.defensivePosture' | translate }}
           </button>
         </div>
       </div>
@@ -63,7 +63,7 @@
           <p>{{ entry }}</p>
         }
         @empty {
-          <p>En attente du début du combat</p>
+          <p>{{ 'game.awaitingCombatStart' | translate }}</p>
         }
       </div>
     </div>

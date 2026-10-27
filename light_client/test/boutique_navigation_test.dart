@@ -97,6 +97,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('boutique-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Boutique'), findsOneWidget);
+    expect(find.text('Shop'), findsOneWidget);
   });
 }

@@ -10,6 +10,7 @@ import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { BehaviorSubject, of } from 'rxjs';
 import { CharacterFormService } from './character-form.service';
+import { provideFrenchTranslations } from 'src/test-utils/french-translations.test-utils';
 
 describe('CharacterFormService', () => {
   let service: CharacterFormService;
@@ -32,7 +33,7 @@ describe('CharacterFormService', () => {
     ]);
 
     TestBed.configureTestingModule({
-      providers: [
+      providers: [provideFrenchTranslations(), 
         { provide: SessionStorageService, useValue: sessionStorageServiceSpy },
         { provide: CharacterFormSocketService, useValue: socketServiceSpy },
         { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject({ username: 'alice' }) } },
