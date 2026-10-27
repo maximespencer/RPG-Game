@@ -47,6 +47,7 @@ describe('CharacterFormComponent', () => {
             'updateAvatars',
             'handleGameLocked',
             'setUpAvatars',
+            'setGameAccess',
         ]);
         socketSpy = jasmine.createSpyObj('CharacterFormSocketService', ['initialize', 'onAllEvents', 'emitAvatars', 'onDropInAccepted', 'onError']);
         coordinatorSpy = jasmine.createSpyObj('GameCoordinatorService', ['enterGameInProgress']);
