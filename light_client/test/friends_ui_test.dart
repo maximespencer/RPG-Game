@@ -73,6 +73,28 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('cancels a sent request from the Requests section', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      FriendsSnapshot(
+        friends: const [],
+        incomingRequests: const [],
+        outgoingRequests: [aliceRequest],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('friends-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Demandes'));
+    await tester.pump();
+    expect(find.text('Alice'), findsOneWidget);
+    await tester.tap(find.text('Annuler la demande'));
+    await tester.pump();
+    expect(api.lastCancelledRequest, aliceRequest.id);
+    expect(find.text('Alice'), findsNothing);
+  });
+
   testWidgets(
     'home uses a top-left icon with only the numbered request badge',
     (tester) async {

@@ -46,10 +46,7 @@ export class FriendshipsController {
     @ApiOkResponse({ type: FriendProfileSummaryDto })
     @ApiNotFoundResponse({ description: 'Demande introuvable ou déjà traitée' })
     @Patch('requests/:requestId/accept')
-    acceptRequest(
-        @UserId() userId: string,
-        @Param('requestId', new ParseUUIDPipe()) requestId: string,
-    ): Promise<FriendProfileSummary> {
+    acceptRequest(@UserId() userId: string, @Param('requestId', new ParseUUIDPipe()) requestId: string): Promise<FriendProfileSummary> {
         return this.friendshipsService.acceptRequest(userId, requestId);
     }
 
@@ -59,6 +56,14 @@ export class FriendshipsController {
     @Patch('requests/:requestId/reject')
     rejectRequest(@UserId() userId: string, @Param('requestId', new ParseUUIDPipe()) requestId: string): Promise<void> {
         return this.friendshipsService.rejectRequest(userId, requestId);
+    }
+
+    @ApiNoContentResponse()
+    @ApiNotFoundResponse({ description: 'Demande introuvable ou déjà traitée' })
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @Delete('requests/:requestId')
+    cancelRequest(@UserId() userId: string, @Param('requestId', new ParseUUIDPipe()) requestId: string): Promise<void> {
+        return this.friendshipsService.cancelRequest(userId, requestId);
     }
 
     @ApiNoContentResponse()

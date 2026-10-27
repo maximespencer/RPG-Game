@@ -62,6 +62,8 @@
         "noResults": "No matching players found.",
         "online": "Online",
         "offline": "Offline",
+        "cancelRequest": "Cancel request",
+        "cancelAria": "Cancel the friend request sent to {{username}}",
         "pending": "Pending",
         "accept": "Accept",
         "reject": "Reject",
@@ -85,6 +87,7 @@
         "notices": {
             "requestReceived": "You received a new friend request.",
             "requestAccepted": "A friend request was accepted.",
+            "requestCancelled": "A friend request was cancelled.",
             "requestRejected": "A friend request was rejected.",
             "requestRejectedBy": "{{username}} rejected your friend request.",
             "friendRemoved": "A friendship was removed."

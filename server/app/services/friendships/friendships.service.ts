@@ -78,6 +78,15 @@ export class FriendshipsService {
         this.presence.emitToUser(result.requesterId, FRIENDS_CHANGED_EVENT, payload);
     }
 
+    async cancelRequest(userId: string, requestId: string): Promise<void> {
+        const result = await this.repository.cancelRequest(userId, requestId);
+        if (result.kind === 'notFound') throw new NotFoundException('Cette demande d’amitié est introuvable ou a déjà été traitée');
+
+        const payload = { kind: 'requestCancelled', requestId } satisfies FriendsChangedPayload;
+        this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, payload);
+        this.presence.emitToUser(result.addresseeId, FRIENDS_CHANGED_EVENT, payload);
+    }
+
     async removeFriend(userId: string, friendId: string): Promise<void> {
         if (userId === friendId) throw new BadRequestException('Un compte ne peut pas être son propre ami');
 
@@ -99,12 +108,16 @@ export class FriendshipsService {
         }
     }
 
-    private notifyBoth(userIdA: string, userIdB: string, kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected'>): void {
+    private notifyBoth(
+        userIdA: string,
+        userIdB: string,
+        kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'>,
+    ): void {
         this.notify(userIdA, kind);
         this.notify(userIdB, kind);
     }
 
-    private notify(userId: string, kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected'>): void {
+    private notify(userId: string, kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'>): void {
         const payload: FriendsChangedPayload = { kind };
         this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, payload);
     }

@@ -51,6 +51,13 @@ describe('FriendshipsApiService', () => {
         reject.flush(null);
     });
 
+    it('cancels an outgoing request by relationship id', () => {
+        service.cancelRequest('request-id').subscribe();
+        const request = http.expectOne(`${apiUrl}/requests/request-id`);
+        expect(request.request.method).toBe('DELETE');
+        request.flush(null);
+    });
+
     it('removes a friendship by the other account UUID', () => {
         service.removeFriend('friend-id').subscribe();
         const request = http.expectOne(`${apiUrl}/friend-id`);

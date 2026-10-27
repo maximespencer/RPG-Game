@@ -232,6 +232,7 @@ class _FriendsPageState extends State<FriendsPage> {
       username == null
           ? l10n.friendsNoticeRequestRejected
           : l10n.friendsNoticeRequestRejectedBy(username),
+    FriendsChangeKind.requestCancelled => l10n.friendsNoticeRequestCancelled,
     FriendsChangeKind.friendRemoved => l10n.friendsNoticeFriendRemoved,
   };
 
@@ -498,11 +499,17 @@ class _RequestsList extends StatelessWidget {
             (request) => _ProfileCard(
               profile: request.profile,
               showPresence: false,
-              trailing: Text(
-                l10n.friendsPending,
-                style: const TextStyle(
-                  color: AppTheme.lightBlue,
-                  fontWeight: FontWeight.bold,
+              trailing: Semantics(
+                button: true,
+                label: l10n.friendsCancelSemantic(request.profile.username),
+                child: ExcludeSemantics(
+                  child: OutlinedButton(
+                    onPressed: store.isMutationPending('cancel', request.id)
+                        ? null
+                        : () => store.cancelRequest(request.id),
+                    style: _secondaryActionStyle(context),
+                    child: Text(l10n.friendsCancelRequest),
+                  ),
                 ),
               ),
             ),

@@ -1,3 +1,4 @@
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -45,6 +46,7 @@ describe('FriendshipStoreService', () => {
             'sendRequest',
             'acceptRequest',
             'rejectRequest',
+            'cancelRequest',
             'removeFriend',
         ]);
         api.getSnapshot.and.returnValue(of(emptySnapshot));
@@ -54,6 +56,7 @@ describe('FriendshipStoreService', () => {
         );
         api.acceptRequest.and.returnValue(of({ id: 'target-id', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: true }));
         api.rejectRequest.and.returnValue(of(undefined));
+        api.cancelRequest.and.returnValue(of(undefined));
         api.removeFriend.and.returnValue(of(undefined));
         supabase = jasmine.createSpyObj('SupabaseService', ['watchProfileChanges']);
         supabase.watchProfileChanges.and.callFake((onChange, onSubscribed) => {
@@ -74,6 +77,49 @@ describe('FriendshipStoreService', () => {
         });
         store = TestBed.inject(FriendshipStoreService);
     });
+
+    it('prevents duplicate cancellations and refreshes the snapshot after success', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        const response = new Subject<void>();
+        api.cancelRequest.and.returnValue(response);
+        api.getSnapshot.calls.reset();
+
+        void store.cancelRequest('request-1');
+        void store.cancelRequest('request-1');
+        expect(api.cancelRequest).toHaveBeenCalledTimes(1);
+        expect(store.isMutationPending('cancel', 'request-1')).toBeTrue();
+        response.next();
+        response.complete();
+        tick();
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.isMutationPending('cancel', 'request-1')).toBeFalse();
+    }));
+
+    it('reconciles a cancellation that raced with acceptance and shows the error', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+        api.cancelRequest.and.returnValue(throwError(() => new HttpErrorResponse({ status: HttpStatusCode.NotFound })));
+        void store.cancelRequest('request-1');
+        tick();
+        expect(store.mutationErrorKey()).toBe('friends.errors.actionFailed');
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.isMutationPending('cancel', 'request-1')).toBeFalse();
+    }));
+
+    it('refreshes incoming requests and the badge after cancellation on another account', fakeAsync(() => {
+        api.getSnapshot.and.returnValue(of({ ...emptySnapshot, incomingRequests: [{ id: 'request-1', profile: {} as never, createdAt: '' }] }));
+        currentUser$.next(user);
+        tick();
+        expect(store.pendingIncomingCount()).toBe(1);
+        api.getSnapshot.and.returnValue(of(emptySnapshot));
+        friendshipChanges$.next({ kind: 'requestCancelled', requestId: 'request-1' });
+        tick();
+        expect(store.pendingIncomingCount()).toBe(0);
+        expect(store.changeNoticeKey()).toBe('friends.notices.requestCancelled');
+        expect(store.toastNotifications()).toEqual([]);
+    }));
 
     it('loads once when a confirmed authenticated lifecycle starts and exposes the pending count', fakeAsync(() => {
         const snapshot = {

@@ -40,6 +40,7 @@ describe('FriendsPageComponent', () => {
         sendRequest: jasmine.Spy;
         acceptRequest: jasmine.Spy;
         rejectRequest: jasmine.Spy;
+        cancelRequest: jasmine.Spy;
         removeFriend: jasmine.Spy;
     };
 
@@ -65,6 +66,7 @@ describe('FriendsPageComponent', () => {
             sendRequest: jasmine.createSpy('sendRequest'),
             acceptRequest: jasmine.createSpy('acceptRequest'),
             rejectRequest: jasmine.createSpy('rejectRequest'),
+            cancelRequest: jasmine.createSpy('cancelRequest'),
             removeFriend: jasmine.createSpy('removeFriend').and.resolveTo(),
         };
 
@@ -94,6 +96,18 @@ describe('FriendsPageComponent', () => {
         component.selectSection('requests');
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.count-badge').textContent.trim()).toBe('1');
+    });
+
+    it('cancels outgoing requests and disables the action while pending', () => {
+        store.snapshot.set({ ...snapshot, outgoingRequests: [{ id: 'outgoing-1', profile: friend, createdAt: '' }] });
+        component.selectSection('requests');
+        fixture.detectChanges();
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('section[aria-labelledby="outgoing-title"] button');
+        button.click();
+        expect(store.cancelRequest).toHaveBeenCalledWith('outgoing-1');
+        store.isMutationPending.and.callFake((kind: string) => kind === 'cancel');
+        fixture.detectChanges();
+        expect(button.disabled).toBeTrue();
     });
 
     it('activates authoritative search only while the search section is open', () => {

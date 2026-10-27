@@ -128,6 +128,12 @@
   "friendsNoResults": "Aucun joueur correspondant.",
   "friendsOnline": "En ligne",
   "friendsOffline": "Hors ligne",
+  "friendsCancelRequest": "Annuler la demande",
+  "friendsCancelSemantic": "Annuler la demande d’amitié envoyée à {username}",
+  "@friendsCancelSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsNoticeRequestCancelled": "Une demande d’amitié a été annulée.",
   "friendsPending": "En attente",
   "friendsAccept": "Accepter",
   "friendsReject": "Refuser",
