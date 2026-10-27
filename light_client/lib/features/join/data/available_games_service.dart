@@ -16,7 +16,8 @@ class AvailableGamesService {
   Future<void> connect() async {
     _appSocket
       ..on(SocketEvents.unlockedGamesList, _handleGames)
-      ..on(SocketEvents.unlockedGamesUpdated, _handleGames);
+      ..on(SocketEvents.gamesChanged, _handleInvalidation)
+      ..on(SocketEvents.friendsChanged, _handleInvalidation);
     try {
       await _appSocket.connect();
       if (_controller.isClosed) return;
@@ -25,6 +26,9 @@ class AvailableGamesService {
       if (!_controller.isClosed) _controller.addError(error, stackTrace);
     }
   }
+
+  void _handleInvalidation(dynamic _) =>
+      _appSocket.emit(SocketEvents.getUnlockedGames);
 
   void _handleGames(dynamic data) {
     try {
@@ -41,7 +45,8 @@ class AvailableGamesService {
   Future<void> dispose() async {
     _appSocket
       ..off(SocketEvents.unlockedGamesList, _handleGames)
-      ..off(SocketEvents.unlockedGamesUpdated, _handleGames);
+      ..off(SocketEvents.gamesChanged, _handleInvalidation)
+      ..off(SocketEvents.friendsChanged, _handleInvalidation);
     await _controller.close();
   }
 }

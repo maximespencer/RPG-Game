@@ -9,6 +9,7 @@ void main() {
       'boardSize': '10',
       'maxPlayers': 2,
       'gameMode': 'Classique',
+      'access': 'friendsOnly',
       'players': [
         {
           'character': {
@@ -29,5 +30,6 @@ void main() {
     expect(game.maxPlayers, 2);
     expect(game.avatarImages, ['assets/avatars/avatar4.webp']);
     expect(game.mode, 'Classique');
+    expect(game.isFriendsOnly, isTrue);
   });
 }

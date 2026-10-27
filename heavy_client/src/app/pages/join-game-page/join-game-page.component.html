@@ -17,6 +17,9 @@
                     } @else if (game.isDropInDropOut) {
                     <span class="badge">{{ 'join.dropInDropOut' | translate }}</span>
                     }
+                    @if (game.access === 'friendsOnly') {
+                    <span class="badge">{{ 'join.friendsOnly' | translate }}</span>
+                    }
                 </div>
             </div>
 

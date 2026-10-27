@@ -2,7 +2,7 @@
 
 <div class="game-list">
     @for (game of gameList; track game._id) {
-    <div class="map" (click)="goToForm(game._id, game.size)">
+    <div class="map" (click)="askForAccess(game._id, game.size)">
         <div class="header">
             <span class="size">{{ game.size }}x{{ game.size }}</span>
             <app-map-state-badge [state]="game.state"></app-map-state-badge>
@@ -27,3 +27,16 @@
     </div>
     }
 </div>
+
+@if (pendingMap) {
+<app-destructive-dialog
+    [message]="'creation.accessLabel'"
+    [cancelLabel]="'creation.public'"
+    [confirmLabel]="'creation.friendsOnly'"
+    [backLabel]="'common.back'"
+    [dismissible]="false"
+    (cancelClicked)="goToForm(gameAccess.Public)"
+    (okClicked)="goToForm(gameAccess.FriendsOnly)"
+    (backClicked)="cancelAccessSelection()"
+></app-destructive-dialog>
+}

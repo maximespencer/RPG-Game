@@ -17,6 +17,7 @@ export enum WaitingRoomEvents {
     Error = 'error',
     GetPlayers = 'getPlayers',
     GetUnlockedGames = 'getUnlockedGames',
+    GamesChanged = 'gamesChanged',
     ReconnectPlayer = 'reconnectPlayer',
     UnlockedGamesUpdated = 'UnlockedGamesUpdated',
     AvailableAvatarsList = 'AvailableAvatarsList',

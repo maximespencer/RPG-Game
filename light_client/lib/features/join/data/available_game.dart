@@ -10,6 +10,7 @@ class AvailableGame {
     required this.mode,
     this.hasStarted = false,
     this.isDropInDropOut = false,
+    this.isFriendsOnly = false,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
@@ -47,6 +48,7 @@ class AvailableGame {
       mode: json['gameMode'] as String? ?? '',
       hasStarted: hasStarted,
       isDropInDropOut: json['isDropInDropOut'] == true,
+      isFriendsOnly: json['access'] == 'friendsOnly',
     );
   }
 
@@ -60,6 +62,7 @@ class AvailableGame {
   final String mode;
   final bool hasStarted;
   final bool isDropInDropOut;
+  final bool isFriendsOnly;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;

@@ -1,5 +1,6 @@
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { BoardSize } from '../enums/board-size.enum';
+import { GameAccess } from '../enums/game-access.enum';
 import { GameType } from '../enums/game-type.enum';
 import { Avatar } from './avatar.interface';
 import { GameBoard } from './game-board.interface';
@@ -8,6 +9,8 @@ import { SanctuaryData } from './sanctuary-data.interface';
 import { Vec2 } from './vec2';
 export interface Game {
     roomId: string,
+    organizerUserId?: string,
+    access?: GameAccess,
     players: Player[],
     currPlayer?: Player,
     mapId: string,

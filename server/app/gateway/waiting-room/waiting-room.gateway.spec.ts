@@ -1,6 +1,7 @@
 /* eslint-disable max-lines */
 import { AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
@@ -55,6 +56,11 @@ describe('WaitingRoomGateway', () => {
     sendUnlockedGames: jest.fn(),
   };
 
+  const mockGameAccessService = {
+    canAccess: jest.fn().mockResolvedValue(true),
+    getVisibleJoinableGames: jest.fn(),
+  };
+
   const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp' };
   const mockAuthService = {
     getAccountIdentity: jest.fn(),
@@ -82,6 +88,7 @@ describe('WaitingRoomGateway', () => {
         { provide: VirtualPlayerService, useValue: mockVirtualPlayerService },
         { provide: UserStatisticsService, useValue: mockUserStatisticsService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: GameAccessService, useValue: mockGameAccessService },
       ],
     }).compile();
 
@@ -95,6 +102,7 @@ describe('WaitingRoomGateway', () => {
     mockCharacterFormService.findPlayableMap.mockResolvedValue(storedMap);
     mockAuthService.getAccountIdentity.mockResolvedValue(identity);
     mockRoomsService.findWaitingGameBySocketId.mockReturnValue(undefined);
+    mockGameAccessService.canAccess.mockResolvedValue(true);
   });
 
   afterEach(() => jest.clearAllMocks());
@@ -130,6 +138,20 @@ describe('WaitingRoomGateway', () => {
 
     expect(mockSocketManager.joinRoom).toHaveBeenCalledWith(mockClient, 'room1');
     expect(gateway['emitError']).not.toHaveBeenCalled();
+  });
+
+  it('should not join a friends-only room when access is denied', async () => {
+    mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1' });
+    mockGameAccessService.canAccess.mockResolvedValue(false);
+
+    await gateway.handlePreJoinRoom(mockClient, 'room1');
+
+    expect(gateway['emitError']).toHaveBeenCalledWith(
+      mockClient,
+      SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED,
+      Messages.FriendsOnlyAccessDenied,
+    );
+    expect(mockSocketManager.joinRoom).not.toHaveBeenCalled();
   });
 
   describe('leaving other character-form channels', () => {
@@ -233,6 +255,20 @@ describe('WaitingRoomGateway', () => {
     );
   });
 
+  it('should recheck friends-only access immediately before joining', async () => {
+    mockRoomsService.findGameByRoomId.mockReturnValue({ roomId: 'room1', isLocked: false });
+    mockGameAccessService.canAccess.mockResolvedValue(false);
+
+    await gateway.handleJoinGame(mockClient, { roomId: 'room1', player: {} as Player });
+
+    expect(gateway['emitError']).toHaveBeenCalledWith(
+      mockClient,
+      SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED,
+      Messages.FriendsOnlyAccessDenied,
+    );
+    expect(mockCharacterFormService.joinGame).not.toHaveBeenCalled();
+  });
+
   it('should emit error if joinGame returns error', async () => {
     const game = { isLocked: false };
     const error = { code: 401, message: 'Invalid' };
@@ -260,6 +296,7 @@ describe('WaitingRoomGateway', () => {
     expect(mockUserStatisticsService.registerParticipant).toHaveBeenCalledWith('room1', 'user1', 'player-1', 'socket123');
     expect(gateway['lockGame']).toHaveBeenCalledWith(updatedGame);
     expect(mockSocketManager.joinRoom).toHaveBeenCalledWith(mockClient, 'room1');
+    expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(mockClient, WaitingRoomEvents.JoinedGame, updatedGame);
     expect(gateway['emitPlayersAndAvatars']).toHaveBeenCalledWith(updatedGame);
     expect(gateway['broadcastUnlockedGames']).toHaveBeenCalled();
   });
@@ -347,11 +384,11 @@ describe('WaitingRoomGateway', () => {
     });
   });
 
-  it('should emit error if game not found', () => {
+  it('should emit error if game not found', async () => {
     mockRoomsService.findGameByRoomId.mockReturnValue(null);
     gateway['emitError'] = jest.fn();
 
-    gateway.handleGetPlayers(mockClient, 'r1');
+    await gateway.handleGetPlayers(mockClient, 'r1');
 
     expect(gateway['emitError']).toHaveBeenCalledWith(
       mockClient,
@@ -360,11 +397,11 @@ describe('WaitingRoomGateway', () => {
     );
   });
 
-  it('should emit players if game exists', () => {
+  it('should emit players if game exists', async () => {
     const game = { players: [{ id: 'p1' }] };
     mockRoomsService.findGameByRoomId.mockReturnValue(game);
 
-    gateway.handleGetPlayers(mockClient, 'r1');
+    await gateway.handleGetPlayers(mockClient, 'r1');
 
     expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(
       mockClient,
@@ -373,24 +410,25 @@ describe('WaitingRoomGateway', () => {
     );
   });
 
-  it('should emit unlocked games', () => {
+  it('should emit unlocked games', async () => {
     const games = [{ id: 'g1' }];
-    mockRoomsService.sendUnlockedGames.mockReturnValue(games);
+    mockGameAccessService.getVisibleJoinableGames.mockResolvedValue(games);
 
-    gateway.handleGetUnlockedGames(mockClient);
+    await gateway.handleGetUnlockedGames(mockClient);
 
     expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(
       mockClient,
       WaitingRoomEvents.UnlockedGamesList,
       games,
     );
+    expect(mockGameAccessService.getVisibleJoinableGames).toHaveBeenCalledWith('user1');
   });
 
-  it('should emit error if game not found', () => {
+  it('should emit error if game not found', async () => {
     mockRoomsService.findGameByRoomId.mockReturnValue(null);
     gateway['emitError'] = jest.fn();
 
-    gateway.handleGetAvailableAvatars(mockClient, 'r1');
+    await gateway.handleGetAvailableAvatars(mockClient, 'r1');
 
     expect(gateway['emitError']).toHaveBeenCalledWith(
       mockClient,
@@ -399,11 +437,11 @@ describe('WaitingRoomGateway', () => {
     );
   });
 
-  it('should emit avatars if game exists', () => {
+  it('should emit avatars if game exists', async () => {
     const game = { availableAvatars: ['A1', 'A2'] };
     mockRoomsService.findGameByRoomId.mockReturnValue(game);
 
-    gateway.handleGetAvailableAvatars(mockClient, 'r1');
+    await gateway.handleGetAvailableAvatars(mockClient, 'r1');
 
     expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(
       mockClient,
@@ -436,15 +474,9 @@ describe('WaitingRoomGateway', () => {
     Object.defineProperty(gateway, 'roomsService', { value: mockRoomsService });
     Object.defineProperty(gateway, 'socketManager', { value: mockSocketManager });
 
-    const unlocked = [{ id: 'g1' }];
-    mockRoomsService.sendUnlockedGames.mockReturnValue(unlocked);
-
     gateway['broadcastUnlockedGames']();
 
-    expect(mockSocketManager.broadcast).toHaveBeenCalledWith(
-      WaitingRoomEvents.UnlockedGamesUpdated,
-      unlocked,
-    );
+    expect(mockSocketManager.broadcast).toHaveBeenCalledWith(WaitingRoomEvents.GamesChanged, undefined);
   });
 
   it('should emit both players and avatars to the room', () => {
@@ -662,7 +694,7 @@ describe('WaitingRoomGateway', () => {
       await gateway.handleCreateGame(mockClient, { selectedMap: forged, player: {} as Player });
 
       expect(mockCharacterFormService.findPlayableMap).toHaveBeenCalledWith('map1', 'user1');
-      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {}, identity);
+      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {}, identity, 'public');
     });
 
     it('should refuse a map that is not playable', async () => {
@@ -682,7 +714,7 @@ describe('WaitingRoomGateway', () => {
       await gateway.handleCreateGame(mockClient, { selectedMap: storedMap, player: {} as Player });
 
       expect(mockAuthService.getAccountIdentity).toHaveBeenCalledWith('user1');
-      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {}, identity);
+      expect(mockCharacterFormService.createGame).toHaveBeenCalledWith(mockClient, storedMap, {}, identity, 'public');
     });
 
     it('should join with the account read from the socket session', async () => {
@@ -816,9 +848,9 @@ describe('WaitingRoomGateway', () => {
       expect(gateway['emitError']).toHaveBeenCalledWith(organizerClient, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
     });
 
-    it('should send the current option with the players list', () => {
+    it('should send the current option with the players list', async () => {
       game.isDropInDropOut = true;
-      gateway.handleGetPlayers(mockClient, 'room1');
+      await gateway.handleGetPlayers(mockClient, 'room1');
       expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(mockClient, WaitingRoomEvents.DropInDropOutUpdated, true);
     });
   });

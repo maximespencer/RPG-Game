@@ -14,6 +14,7 @@ import { CharacterFormService } from '@app/services/character-form/character-for
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { Messages } from '@common/enums/waiting-room-message.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
@@ -35,6 +36,7 @@ const ORGANIZER_LEFT_BUTTONS = [QUIT_BUTTON];
 export class CharacterFormComponent implements OnInit {
     private mapId: string | null = null;
     private roomId: string | null = null;
+    private access = GameAccess.Public;
     private readonly destroyRef = inject(DestroyRef);
     private readonly gameCoordinator = inject(GameCoordinatorService);
 
@@ -187,6 +189,9 @@ export class CharacterFormComponent implements OnInit {
         this.roomId = this.route.snapshot.paramMap.get(SessionStorageKeys.RoomId);
         this.isJoinMode = !!this.roomId;
         this.isDropIn = this.isJoinMode && this.route.snapshot.queryParamMap.get('inProgress') === 'true';
+        const requestedAccess = this.route.snapshot.queryParamMap.get('access');
+        this.access = requestedAccess === GameAccess.FriendsOnly ? GameAccess.FriendsOnly : GameAccess.Public;
+        this.characterFormService.setGameAccess(this.access);
     }
 
     private initializeSockets(): void {
