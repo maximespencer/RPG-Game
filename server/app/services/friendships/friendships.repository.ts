@@ -57,6 +57,7 @@ export type CreateFriendRequestResult =
 
 export type AcceptFriendRequestResult = { kind: 'accepted'; friend: FriendProfileSummary } | { kind: 'notFound' };
 export type RejectFriendRequestResult = { kind: 'rejected'; requesterId: string } | { kind: 'notFound' };
+export type CancelFriendRequestResult = { kind: 'cancelled'; addresseeId: string } | { kind: 'notFound' };
 export type RemoveFriendResult = { kind: 'removed' } | { kind: 'notFound' };
 
 @Injectable()
@@ -203,6 +204,20 @@ export class FriendshipsRepository {
 
         this.throwOnError(error, 'Impossible de refuser la demande d’amitié');
         return data ? { kind: 'rejected', requesterId: data.requester_id } : { kind: 'notFound' };
+    }
+
+    async cancelRequest(requesterId: string, requestId: string): Promise<CancelFriendRequestResult> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('friendships')
+            .delete()
+            .eq('id', requestId)
+            .eq('requester_id', requesterId)
+            .eq('status', 'pending')
+            .select('addressee_id')
+            .maybeSingle();
+
+        this.throwOnError(error, 'Impossible d’annuler la demande d’amitié');
+        return data ? { kind: 'cancelled', addresseeId: data.addressee_id } : { kind: 'notFound' };
     }
 
     async removeFriend(userId: string, friendId: string): Promise<RemoveFriendResult> {

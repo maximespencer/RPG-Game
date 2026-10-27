@@ -25,6 +25,7 @@ describe('FriendshipsService', () => {
         createRequest: jest.fn(),
         acceptRequest: jest.fn(),
         rejectRequest: jest.fn(),
+        cancelRequest: jest.fn(),
         removeFriend: jest.fn(),
         areFriends: jest.fn(),
         getFriendIds: jest.fn(),
@@ -119,6 +120,30 @@ describe('FriendshipsService', () => {
             [USER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestRejected', requestId: REQUEST_ID }],
             [OTHER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestRejected', requestId: REQUEST_ID }],
         ]);
+    });
+
+    it('cancels a request and invalidates both accounts after persistence succeeds', async () => {
+        repository.cancelRequest.mockResolvedValue({ kind: 'cancelled', addresseeId: OTHER_ID });
+
+        await expect(service.cancelRequest(USER_ID, REQUEST_ID)).resolves.toBeUndefined();
+        expect(repository.cancelRequest).toHaveBeenCalledTimes(1);
+        expect(repository.cancelRequest).toHaveBeenCalledWith(USER_ID, REQUEST_ID);
+        expect(presence.emitToUser.mock.calls).toEqual([
+            [USER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestCancelled', requestId: REQUEST_ID }],
+            [OTHER_ID, FRIENDS_CHANGED_EVENT, { kind: 'requestCancelled', requestId: REQUEST_ID }],
+        ]);
+    });
+
+    it('does not notify when cancellation is stale or unauthorized', async () => {
+        repository.cancelRequest.mockResolvedValue({ kind: 'notFound' });
+        await expect(service.cancelRequest(USER_ID, REQUEST_ID)).rejects.toThrow(NotFoundException);
+        expect(presence.emitToUser).not.toHaveBeenCalled();
+    });
+
+    it('does not notify when cancellation persistence fails', async () => {
+        repository.cancelRequest.mockRejectedValue(new InternalServerErrorException());
+        await expect(service.cancelRequest(USER_ID, REQUEST_ID)).rejects.toThrow(InternalServerErrorException);
+        expect(presence.emitToUser).not.toHaveBeenCalled();
     });
 
     it('removes a friend and invalidates both affected accounts', async () => {

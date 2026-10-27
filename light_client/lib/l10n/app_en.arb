@@ -122,6 +122,12 @@
   "friendsNoResults": "No matching players found.",
   "friendsOnline": "Online",
   "friendsOffline": "Offline",
+  "friendsCancelRequest": "Cancel request",
+  "friendsCancelSemantic": "Cancel the friend request sent to {username}",
+  "@friendsCancelSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsNoticeRequestCancelled": "A friend request was cancelled.",
   "friendsPending": "Pending",
   "friendsAccept": "Accept",
   "friendsReject": "Reject",

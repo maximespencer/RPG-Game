@@ -4,6 +4,7 @@ enum FriendsChangeKind {
   requestReceived,
   requestAccepted,
   requestRejected,
+  requestCancelled,
   friendRemoved,
 }
 

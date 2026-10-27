@@ -30,6 +30,10 @@ export class FriendshipsApiService {
         return this.http.patch<void>(`${this.apiUrl}/requests/${requestId}/reject`, {});
     }
 
+    cancelRequest(requestId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/requests/${requestId}`);
+    }
+
     removeFriend(friendId: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${friendId}`);
     }

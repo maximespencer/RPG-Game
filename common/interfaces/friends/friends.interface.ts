@@ -29,7 +29,8 @@ export interface FriendSearchResult extends FriendProfileSummary {
     requestId?: string;
 }
 
-export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'friendRemoved' | 'presenceChanged';
+export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'requestCancelled' | 'friendRemoved' | 'presenceChanged';
 
 export type FriendsChangedPayload =
-    { kind: 'requestReceived' | 'requestRejected'; requestId: string } | { kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected'> };
+    | { kind: 'requestReceived' | 'requestRejected' | 'requestCancelled'; requestId: string }
+    | { kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'> };

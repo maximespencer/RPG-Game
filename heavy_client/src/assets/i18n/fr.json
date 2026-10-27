@@ -62,6 +62,8 @@
         "noResults": "Aucun joueur correspondant.",
         "online": "En ligne",
         "offline": "Hors ligne",
+        "cancelRequest": "Annuler la demande",
+        "cancelAria": "Annuler la demande d’amitié envoyée à {{username}}",
         "pending": "En attente",
         "accept": "Accepter",
         "reject": "Refuser",
@@ -85,6 +87,7 @@
         "notices": {
             "requestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
             "requestAccepted": "Une demande d’amitié a été acceptée.",
+            "requestCancelled": "Une demande d’amitié a été annulée.",
             "requestRejected": "Une demande d’amitié a été refusée.",
             "requestRejectedBy": "{{username}} a refusé votre demande d’amitié.",
             "friendRemoved": "Une amitié a été retirée."

@@ -101,6 +101,9 @@ class FriendsState extends ChangeNotifier {
   Future<void> rejectRequest(String requestId) =>
       _runMutation('reject', requestId, () => _api.rejectRequest(requestId));
 
+  Future<void> cancelRequest(String requestId) =>
+      _runMutation('cancel', requestId, () => _api.cancelRequest(requestId));
+
   Future<void> removeFriend(String friendId) =>
       _runMutation('remove', friendId, () => _api.removeFriend(friendId));
 
@@ -249,13 +252,15 @@ class FriendsState extends ChangeNotifier {
       'requestReceived' => FriendsChangeKind.requestReceived,
       'requestAccepted' => FriendsChangeKind.requestAccepted,
       'requestRejected' => FriendsChangeKind.requestRejected,
+      'requestCancelled' => FriendsChangeKind.requestCancelled,
       'friendRemoved' => FriendsChangeKind.friendRemoved,
       _ => null,
     };
     if (kind == null) return null;
     final requestId = map['requestId'];
     if ((kind == FriendsChangeKind.requestReceived ||
-            kind == FriendsChangeKind.requestRejected) &&
+            kind == FriendsChangeKind.requestRejected ||
+            kind == FriendsChangeKind.requestCancelled) &&
         requestId is! String) {
       return null;
     }
@@ -305,8 +310,10 @@ class FriendsState extends ChangeNotifier {
       if (searchActive) await _rerunCurrentSearch();
     } on FriendsApiException catch (error) {
       mutationError = error.code;
-      if (error.code == FriendsErrorCode.requestAlreadyReceived) {
+      if (error.code == FriendsErrorCode.requestAlreadyReceived ||
+          error.code == FriendsErrorCode.notFound) {
         await refreshSnapshot();
+        if (searchActive) await _rerunCurrentSearch();
       }
     } catch (_) {
       mutationError = FriendsErrorCode.server;
