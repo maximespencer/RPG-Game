@@ -24,6 +24,7 @@ abstract final class SocketEvents {
   static const mapsUpdated = 'mapsUpdated';
   static const error = 'error';
   static const getUnlockedGames = 'getUnlockedGames';
+  static const gamesChanged = 'gamesChanged';
   static const unlockedGamesList = 'UnlockedGamesList';
   static const unlockedGamesUpdated = 'UnlockedGamesUpdated';
   static const getAvailableAvatars = 'getAvailableAvatars';

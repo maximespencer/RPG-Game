@@ -5,6 +5,8 @@ import { SocketClientService } from '@app/services/client-socket/socket-client.s
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
+import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
@@ -38,9 +40,9 @@ export class CharacterFormSocketService {
     if (roomId) this.emitJoinRoom(roomId);
   }
 
-  createGame(mapId: string | null, player: Player): Observable<Game> {
+  createGame(mapId: string | null, player: Player, access: GameAccess = GameAccess.Public): Observable<Game> {
     return this.findMap(mapId).pipe(
-      switchMap((fetchedMap) => this.emitCreateGame(fetchedMap, player)),
+      switchMap((fetchedMap) => this.emitCreateGame(fetchedMap, player, access)),
       tap((game) => this.saveOrganizerId(game)),
       catchError((err) => throwError(() => new Error('Erreur lors de la création du jeu : ' + err)))
     );
@@ -49,6 +51,25 @@ export class CharacterFormSocketService {
   emitJoinGame(roomId: string | null, player: Player): void {
     if (!roomId) return;
     this.socketClientService.send(WaitingRoomEvents.JoinGame, { roomId, player });
+  }
+
+  joinGame(roomId: string | null, player: Player): Observable<Game> {
+    return new Observable<Game>((observer) => {
+      if (!roomId) {
+        observer.error(new Error('alert.unknownError'));
+        return;
+      }
+      const success = this.socketClientService.onObservable<Game>(WaitingRoomEvents.JoinedGame).pipe(take(1)).subscribe(observer);
+      const failure = this.onError().pipe(take(1)).subscribe((error) => {
+        const message = error.code === SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED ? 'join.friendsOnlyDenied' : error.message;
+        observer.error(new Error(message));
+      });
+      this.emitJoinGame(roomId, player);
+      return () => {
+        success.unsubscribe();
+        failure.unsubscribe();
+      };
+    });
   }
 
   emitDropIn(roomId: string | null, player: Player): void {
@@ -104,8 +125,8 @@ export class CharacterFormSocketService {
     this.socketClientService.send(WaitingRoomEvents.JoinRoom, roomId);
   }
 
-  private emitCreateGame(selectedMap: Map, player: Player): Observable<Game> {
-    this.socketClientService.send(WaitingRoomEvents.CreateGame, { selectedMap, player });
+  private emitCreateGame(selectedMap: Map, player: Player, access: GameAccess): Observable<Game> {
+    this.socketClientService.send(WaitingRoomEvents.CreateGame, { selectedMap, player, access });
     return this.socketClientService
       .onObservable<Game>(WaitingRoomEvents.NewGameCreated)
       .pipe(take(1));

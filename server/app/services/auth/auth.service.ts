@@ -11,6 +11,13 @@ export interface SessionContext {
     authSessionId: string | null;
 }
 
+// The verdicts of public.session_status().
+export enum SessionStatus {
+    Current = 'current',
+    Superseded = 'superseded',
+    Expired = 'expired',
+}
+
 export interface AccountIdentity {
     username: string;
     avatar: string;
@@ -122,19 +129,21 @@ export class AuthService {
         return { userId, authSessionId: AuthService.readAuthSessionId(accessToken) };
     }
 
-    async isCurrentSession(userId: string, authSessionId: string | null): Promise<boolean> {
-        const { data, error } = await this.supabaseAdmin.client.rpc('is_current_session', {
+    // Whether this login still holds its account and, when it does not, whether another device
+    // took it or the lease merely lapsed: only the first is worth telling the user about as such.
+    async sessionStatus(userId: string, authSessionId: string | null): Promise<SessionStatus> {
+        const { data, error } = await this.supabaseAdmin.client.rpc('session_status', {
             /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
             p_user_id: userId,
             p_auth_session_id: authSessionId,
             /* eslint-enable @typescript-eslint/naming-convention */
         });
 
-        if (error) {
+        if (error || !Object.values(SessionStatus).includes(data)) {
             throw new InternalServerErrorException('Impossible de vérifier la session');
         }
 
-        return data === true;
+        return data as SessionStatus;
     }
 
     // Renews the lease of every socket the gateway currently holds, in one round trip, and

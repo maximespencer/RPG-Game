@@ -5,6 +5,7 @@ import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-dro
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameAiService } from '@app/services/game-ai/game-ai.service';
 import { GameService } from '@app/services/game/game.service';
+import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { TimerService } from '@app/services/timer/timer.service';
@@ -52,6 +53,7 @@ describe('GameGateway', () => {
     let mockUserStatisticsService: jest.Mocked<Partial<UserStatisticsService>>;
     const mockWalletService = { ownsAvatar: jest.fn() };
     const mockAuthService = { getAccountIdentity: jest.fn() };
+    let mockGameAccessService: jest.Mocked<Partial<GameAccessService>>;
     const organizerClient = { id: 'organizer-socket', data: { userId: 'user-1' } } as unknown as Socket;
 
     beforeEach(async () => {
@@ -125,6 +127,10 @@ describe('GameGateway', () => {
             joinStartedGame: jest.fn(),
         };
 
+        mockGameAccessService = {
+            canAccess: jest.fn().mockResolvedValue(true),
+        };
+
         mockServer = {
             to: jest.fn().mockReturnThis(),
             except: jest.fn().mockReturnThis(),
@@ -147,6 +153,7 @@ describe('GameGateway', () => {
                 { provide: UserStatisticsService, useValue: mockUserStatisticsService },
                 { provide: WalletService, useValue: mockWalletService },
                 { provide: AuthService, useValue: mockAuthService },
+                { provide: GameAccessService, useValue: mockGameAccessService },
             ],
         }).compile();
 
@@ -211,7 +218,7 @@ describe('GameGateway', () => {
             expect(game.isLocked).toBe(true);
             expect(mockGameService.initGame).toHaveBeenCalledWith(game.players, game.board);
             expect(mockServer.to).toHaveBeenCalledWith('room1');
-            expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesUpdated, ['a', 'b']);
+            expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.GamesChanged);
             expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.NewGameStart, game);
             expect(mockUserStatisticsService.startGame).toHaveBeenCalledWith(game);
             expect(startSpy).toHaveBeenCalledWith('room1');
@@ -1020,7 +1027,7 @@ describe('GameGateway', () => {
             await gateway.handleStartGame('room1', organizerClient);
 
             expect(mockServer.to).toHaveBeenCalledWith('room1');
-            expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesUpdated, ['A']);
+            expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.GamesChanged);
             expect(mockServer.to('room1').emit).toHaveBeenCalledWith(WaitingRoomEvents.GameInaccessible, {
                 message: Messages.GameStarted,
                 roomId: 'room1',
@@ -1323,7 +1330,7 @@ describe('GameGateway', () => {
             await gateway.handleStartGame('room1', organizerClient);
 
             expect(mockServer.to).toHaveBeenCalledWith('room1');
-            expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesUpdated, ['A']);
+            expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.GamesChanged);
             expect(mockServer.to('room1').emit).toHaveBeenCalledWith(WaitingRoomEvents.GameInaccessible, {
                 message: Messages.GameStarted,
                 roomId: 'room1',
@@ -1372,7 +1379,7 @@ describe('GameGateway', () => {
                 expect(mockDropInDropOut.dropOut).toHaveBeenCalledWith(game, game.players[1], 'user2');
                 expect(mockSocketManager.leaveRoom).toHaveBeenCalledWith(client, 'room1');
                 expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.GameAccessible);
-                expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesUpdated, []);
+                expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.GamesChanged);
             });
 
             it('should keep the current turn going when someone else leaves', () => {
@@ -1494,6 +1501,19 @@ describe('GameGateway', () => {
                 await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
 
                 expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, expect.objectContaining({ message: Messages.AlreadyInGame }));
+            });
+
+            it('should refuse a drop-in when friendship access was removed', async () => {
+                const client = makeClient('s4', 'user4');
+                (mockGameAccessService.canAccess as jest.Mock).mockResolvedValue(false);
+
+                await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+
+                expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, {
+                    code: SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED,
+                    message: Messages.FriendsOnlyAccessDenied,
+                });
+                expect(mockDropInDropOut.dropIn).not.toHaveBeenCalled();
             });
 
             it('should answer a full game with GameInaccessible', async () => {

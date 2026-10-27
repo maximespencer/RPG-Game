@@ -7,6 +7,7 @@ export enum ChatEvents {
     GeneralChannelJoinRejected = 'generalChannelJoinRejected',
     WatchSession = 'watchSession',
     SessionRevoked = 'sessionRevoked',
+    SessionExpired = 'sessionExpired',
     SenderDeleted = 'chatSenderDeleted',
     // Client to server: the account just equipped another username effect.
     NameColorChanged = 'chatNameColorChanged',

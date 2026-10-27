@@ -84,6 +84,7 @@ export class ChatSessionService implements OnDestroy {
     this.storage.setAccount(user?.id ?? null);
     this.userId = user?.id ?? null;
     const state = emptyChatState();
+    state.userId = this.userId;
     state.username = user?.username ?? null;
     if (user) {
       this.storage.loadMessages(GENERAL_CHANNEL_ID);

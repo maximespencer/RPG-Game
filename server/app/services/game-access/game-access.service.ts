@@ -1,0 +1,27 @@
+import { FriendshipsService } from '@app/services/friendships/friendships.service';
+import { RoomsService } from '@app/services/rooms/rooms.service';
+import { GameAccess } from '@common/enums/game-access.enum';
+import { Game } from '@common/interfaces/game.interface';
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class GameAccessService {
+    constructor(
+        private readonly roomsService: RoomsService,
+        private readonly friendshipsService: FriendshipsService,
+    ) {}
+
+    async canAccess(game: Game, userId: string): Promise<boolean> {
+        if (!game || !userId) return false;
+        if (game.access !== GameAccess.FriendsOnly) return true;
+        if (!game.organizerUserId) return false;
+        if (game.organizerUserId === userId) return true;
+        return this.friendshipsService.areFriends(game.organizerUserId, userId);
+    }
+
+    async getVisibleJoinableGames(userId: string): Promise<Game[]> {
+        const candidates = this.roomsService.sendUnlockedGames();
+        const visibility = await Promise.all(candidates.map((game) => this.canAccess(game, userId)));
+        return candidates.filter((_, index) => visibility[index]);
+    }
+}

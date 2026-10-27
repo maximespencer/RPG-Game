@@ -176,6 +176,9 @@
   "writeMessageHint": "Write a message...",
 
   "creationTitle": "CREATE A GAME",
+  "gameAccessLabel": "Choose a game visibiliy",
+  "gameAccessPublic": "Public",
+  "gameAccessFriendsOnly": "Friends only",
   "noMapsAvailable": "No maps available.",
   "mapsFetchError": "Couldn’t retrieve maps from the server.",
   "mapsUpdatesError": "Couldn’t receive map updates.",
@@ -227,6 +230,7 @@
   "chooseAvatarError": "Please choose your avatar",
   "chooseAttributesError": "Please choose the attributes",
   "gameLockedMessage": "The game is locked.",
+  "gameFriendsOnlyDenied": "This game is only available to friends of its organizer.",
   "mapDeletedMessage": "The map you had chosen was deleted.",
   "quitButton": "Quit",
   "chooseBonusLabel": "Choose your attribute bonus (+2):",

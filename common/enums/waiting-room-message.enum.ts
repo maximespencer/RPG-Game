@@ -17,6 +17,7 @@ export enum Messages {
     AbandonGame = 'Tous les autres joueurs ont abandonné. Partie terminée sans gagnant.',
     NoBotAvatarOrNameAvailable = 'Aucun avatar ou nom disponible pour le bot.',
     NotAuthenticated = 'Vous devez être connecté pour accéder aux parties.',
+    FriendsOnlyAccessDenied = 'Cette partie est réservée aux amis de son organisateur.',
     AlreadyInWaitingRoom = 'Vous êtes déjà dans une salle d’attente.',
     MapUnavailable = 'Cette carte n’est plus disponible.',
     DuplicatePlayer = 'Ce joueur est déjà dans la partie.',

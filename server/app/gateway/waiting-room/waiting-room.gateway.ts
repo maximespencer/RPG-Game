@@ -1,5 +1,6 @@
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
@@ -7,6 +8,7 @@ import { WaitingRoomService } from '@app/services/waiting-room/waiting-room.serv
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { WalletService } from '@app/services/wallet/wallet.service';
 import { ProfileType } from '@common/enums/profile-type.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
@@ -26,6 +28,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
   @Inject(AuthService) private readonly authService: AuthService;
   @Inject(WalletService) private readonly walletService: WalletService;
+  @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
 
   constructor(
     private socketManager: SocketManagerService,
@@ -40,8 +43,11 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   }
 
   @SubscribeMessage(WaitingRoomEvents.CreateGame)
-  async handleCreateGame(client: Socket, data: { selectedMap: Map, player: Player }) {
+  async handleCreateGame(client: Socket, data: { selectedMap: Map, player: Player, access?: GameAccess }) {
     if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
+    const access = data?.access ?? GameAccess.Public;
+    if (!Object.values(GameAccess).includes(access)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.InvalidData);
 
     const map = await this.characterFormService.findPlayableMap(data?.selectedMap?._id, client.data.userId);
     if (!map) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.MapUnavailable);
@@ -54,7 +60,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     // Checked after the await so two quick CreateGame from one socket cannot both get through.
     if (this.isInWaitingRoom(client)) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInWaitingRoom);
 
-    const { game, error } = this.characterFormService.createGame(client, map, data.player, identity);
+    const { game, error } = this.characterFormService.createGame(client, map, data.player, identity, access);
 
     if (error) return this.emitError(client, error.code, error.message);
 
@@ -79,6 +85,9 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+    if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
+      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+    }
 
     this.enterGameChannel(client, game.roomId);
   }
@@ -103,6 +112,10 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
       return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.DuplicatePlayer);
     }
 
+    if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
+      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+    }
+
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
     const { updatedGame, error } = this.characterFormService.joinGame(client, data.roomId, data.player, game, identity);
@@ -113,6 +126,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     this.lockGame(updatedGame);
     this.enterGameChannel(client, updatedGame.roomId);
+    this.socketManager.emitToSocket(client, WaitingRoomEvents.JoinedGame, updatedGame);
     this.emitPlayersAndAvatars(updatedGame);
     this.broadcastUnlockedGames();
   }
@@ -194,23 +208,32 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   }
 
   @SubscribeMessage(WaitingRoomEvents.GetPlayers)
-  handleGetPlayers(client: Socket, roomId: string) {
+  async handleGetPlayers(client: Socket, roomId: string) {
+    if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+    if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
+      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+    }
     this.socketManager.emitToSocket(client, WaitingRoomEvents.PlayersUpdated, game.players);
     this.socketManager.emitToSocket(client, WaitingRoomEvents.DropInDropOutUpdated, !!game.isDropInDropOut);
   }
 
   @SubscribeMessage(WaitingRoomEvents.GetUnlockedGames)
-  handleGetUnlockedGames(client: Socket) {
-    const games = this.roomsService.sendUnlockedGames();
+  async handleGetUnlockedGames(client: Socket) {
+    if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+    const games = await this.gameAccessService.getVisibleJoinableGames(client.data.userId);
     this.socketManager.emitToSocket(client, WaitingRoomEvents.UnlockedGamesList, games);
   }
 
   @SubscribeMessage(WaitingRoomEvents.GetAvailableAvatars)
-  handleGetAvailableAvatars(client: Socket, roomId: string) {
+  async handleGetAvailableAvatars(client: Socket, roomId: string) {
+    if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+    if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
+      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+    }
     this.socketManager.emitToSocket(client, WaitingRoomEvents.AvailableAvatarsList, game.availableAvatars);
   }
 
@@ -281,8 +304,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   }
 
   private broadcastUnlockedGames(): void {
-    const unlocked = this.roomsService.sendUnlockedGames();
-    this.socketManager.broadcast(WaitingRoomEvents.UnlockedGamesUpdated, unlocked);
+    this.socketManager.broadcast(WaitingRoomEvents.GamesChanged, undefined);
   }
 
   private emitPlayersAndAvatars(game: Game): void {

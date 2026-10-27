@@ -61,6 +61,22 @@ describe('DestructiveDialogComponent', () => {
         expect(component.cancelClicked.emit).toHaveBeenCalled();
     });
 
+    it('should support a required two-choice dialog', () => {
+        spyOn(component.cancelClicked, 'emit');
+        component.cancelLabel = 'creation.public';
+        component.confirmLabel = 'creation.friendsOnly';
+        component.dismissible = false;
+        fixture.detectChanges();
+
+        const buttons = fixture.debugElement.queryAll(By.css('button'));
+        const backdrop = fixture.debugElement.query(By.css('.dialog-backdrop'));
+        backdrop.triggerEventHandler('click', new MouseEvent('click'));
+
+        expect(buttons[0].nativeElement.textContent).toContain('creation.public');
+        expect(buttons[1].nativeElement.textContent).toContain('creation.friendsOnly');
+        expect(component.cancelClicked.emit).not.toHaveBeenCalled();
+    });
+
     it('should not emit cancelClicked when clicking inside the dialog box', () => {
         spyOn(component.cancelClicked, 'emit');
         fixture.detectChanges();

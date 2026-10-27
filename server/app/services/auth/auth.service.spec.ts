@@ -4,7 +4,7 @@ import { InternalServerErrorException, UnauthorizedException } from '@nestjs/com
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AuthService } from './auth.service';
+import { AuthService, SessionStatus } from './auth.service';
 
 const getUser = jest.fn();
 const deleteUser = jest.fn();
@@ -42,8 +42,7 @@ jest.mock('@supabase/supabase-js', () => ({
 }));
 
 // A JWT is three dot-separated base64url segments; only the middle one is read here.
-const tokenWithClaims = (claims: Record<string, unknown>): string =>
-    `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`;
+const tokenWithClaims = (claims: Record<string, unknown>): string => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`;
 
 describe('AuthService', () => {
     let service: AuthService;
@@ -232,12 +231,12 @@ describe('AuthService', () => {
         });
     });
 
-    describe('isCurrentSession', () => {
-        it('should report whether this login still holds its account', async () => {
-            rpc.mockResolvedValue({ data: true, error: null });
+    describe('sessionStatus', () => {
+        it('should report how this login stands with its account', async () => {
+            rpc.mockResolvedValue({ data: 'current', error: null });
 
-            await expect(service.isCurrentSession('user-1', 'auth-session-1')).resolves.toBe(true);
-            expect(rpc).toHaveBeenCalledWith('is_current_session', {
+            await expect(service.sessionStatus('user-1', 'auth-session-1')).resolves.toBe(SessionStatus.Current);
+            expect(rpc).toHaveBeenCalledWith('session_status', {
                 /* eslint-disable @typescript-eslint/naming-convention -- Postgres RPC parameter names */
                 p_user_id: 'user-1',
                 p_auth_session_id: 'auth-session-1',
@@ -245,18 +244,25 @@ describe('AuthService', () => {
             });
         });
 
-        it('should report false for a login that lost the account', async () => {
-            rpc.mockResolvedValue({ data: false, error: null });
+        it('should tell a takeover from a lapsed lease', async () => {
+            rpc.mockResolvedValueOnce({ data: 'superseded', error: null }).mockResolvedValueOnce({ data: 'expired', error: null });
 
-            await expect(service.isCurrentSession('user-1', 'stale')).resolves.toBe(false);
+            await expect(service.sessionStatus('user-1', 'stale')).resolves.toBe(SessionStatus.Superseded);
+            await expect(service.sessionStatus('user-1', 'stale')).resolves.toBe(SessionStatus.Expired);
         });
 
-        // Throwing, not returning false: the caller has to tell "lost the account" from "could
-        // not find out", because only the first justifies signing a user out.
-        it('should throw rather than report false when the database cannot be reached', async () => {
+        // Throwing, not guessing: the caller has to tell "lost the account" from "could not find
+        // out", because only the first justifies signing a user out.
+        it('should throw when the database cannot be reached', async () => {
             rpc.mockResolvedValue({ data: null, error: { message: 'unreachable' } });
 
-            await expect(service.isCurrentSession('user-1', 'auth-session-1')).rejects.toThrow(InternalServerErrorException);
+            await expect(service.sessionStatus('user-1', 'auth-session-1')).rejects.toThrow(InternalServerErrorException);
+        });
+
+        it('should throw on a verdict it does not know', async () => {
+            rpc.mockResolvedValue({ data: 'unknown', error: null });
+
+            await expect(service.sessionStatus('user-1', 'auth-session-1')).rejects.toThrow(InternalServerErrorException);
         });
     });
 
@@ -356,7 +362,13 @@ describe('AuthService', () => {
 
     describe('getUsernamesByIds', () => {
         it('returns an id → username record from one profiles query', async () => {
-            selectIn.mockResolvedValue({ data: [{ id: 'u1', username: 'alice' }, { id: 'u2', username: 'bob' }], error: null });
+            selectIn.mockResolvedValue({
+                data: [
+                    { id: 'u1', username: 'alice' },
+                    { id: 'u2', username: 'bob' },
+                ],
+                error: null,
+            });
 
             await expect(service.getUsernamesByIds(['u1', 'u2'])).resolves.toEqual({ u1: 'alice', u2: 'bob' });
             expect(from).toHaveBeenCalledWith('profiles');

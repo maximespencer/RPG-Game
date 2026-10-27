@@ -24,6 +24,19 @@ describe('ChatBoxComponent (presentation only)', () => {
         expect(fixture.nativeElement.querySelector('.message').textContent).toContain('Bonjour');
     });
 
+    it('marks messages as mine by sender id, not by name, so a rename keeps them attributed correctly', () => {
+        fixture.componentRef.setInput('userId', 'me-id');
+        fixture.componentRef.setInput('playerName', 'NewName');
+        fixture.componentRef.setInput('messages', [
+            { sender: 'OldName', content: 'before rename', time: 't', senderId: 'me-id' },
+            { sender: 'NewName', content: 'other account took my old name', time: 't', senderId: 'other-id' },
+        ]);
+        fixture.detectChanges();
+        const [mine, theirs] = fixture.nativeElement.querySelectorAll('.message');
+        expect(mine.classList).toContain('user');
+        expect(theirs.classList).not.toContain('user');
+    });
+
     it("shows each sender's avatar next to its name, and a placeholder when there is none (3.4.1.3)", () => {
         fixture.componentRef.setInput('messages', [
             { sender: 'Alice', content: 'a', time: 't', senderAvatar: 'assets/profile-avatars/profile1.webp' },

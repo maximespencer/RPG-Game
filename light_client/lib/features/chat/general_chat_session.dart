@@ -59,7 +59,14 @@ class GeneralChatSession extends ChangeNotifier {
 
   void _syncAccount() {
     final user = _auth.user;
-    if (_userId == user?.id) return;
+    if (_userId == user?.id) {
+      // Same account renamed: keep the session, send under the new name.
+      if (user != null && username != user.username) {
+        username = user.username;
+        notifyListeners();
+      }
+      return;
+    }
     _stop();
     if (user != null) {
       _userId = user.id;

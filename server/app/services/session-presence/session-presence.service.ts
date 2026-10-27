@@ -1,4 +1,4 @@
-import { AuthService, SessionContext } from '@app/services/auth/auth.service';
+import { AuthService, SessionContext, SessionStatus } from '@app/services/auth/auth.service';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -18,12 +18,16 @@ const enum IdentifyResult {
     Ok = 'ok',
     Rejected = 'rejected',
     Revoked = 'revoked',
+    Expired = 'expired',
 }
 
 @Injectable()
 export class SessionPresenceService implements OnModuleDestroy {
     private readonly presenceByUser = new Map<string, UserPresence>();
     private readonly pendingReleases = new Map<string, ReturnType<typeof setTimeout>>();
+    // Logins whose last socket is gone but whose release has not run yet. Their lease keeps being
+    // renewed meanwhile, so a reconnection inside the grace period never finds it lapsed.
+    private readonly gracefulSessions = new Map<string, string | null>();
     private readonly logger = new Logger(SessionPresenceService.name);
     private heartbeat: ReturnType<typeof setInterval> | null = null;
 
@@ -49,6 +53,7 @@ export class SessionPresenceService implements OnModuleDestroy {
     async identify(client: Socket, accessToken: string): Promise<boolean> {
         const result = await this.identifySession(client, accessToken);
         if (result === IdentifyResult.Revoked) client.emit(ChatEvents.SessionRevoked);
+        if (result === IdentifyResult.Expired) client.emit(ChatEvents.SessionExpired);
 
         return result === IdentifyResult.Ok;
     }
@@ -68,6 +73,7 @@ export class SessionPresenceService implements OnModuleDestroy {
             clearTimeout(timer);
         }
         this.pendingReleases.clear();
+        this.gracefulSessions.clear();
         this.presenceByUser.clear();
     }
 
@@ -83,9 +89,9 @@ export class SessionPresenceService implements OnModuleDestroy {
         if (knownUserId && knownUserId !== session.userId) return IdentifyResult.Rejected;
 
         try {
-            if (!(await this.authService.isCurrentSession(session.userId, session.authSessionId))) {
-                return IdentifyResult.Revoked;
-            }
+            const status = await this.authService.sessionStatus(session.userId, session.authSessionId);
+            if (status === SessionStatus.Superseded) return IdentifyResult.Revoked;
+            if (status === SessionStatus.Expired) return IdentifyResult.Expired;
         } catch (error) {
             this.logger.warn(`Session check failed for ${session.userId}: ${error}`);
             return IdentifyResult.Rejected;
@@ -104,11 +110,12 @@ export class SessionPresenceService implements OnModuleDestroy {
             clearTimeout(pending);
             this.pendingReleases.delete(session.userId);
         }
+        this.gracefulSessions.delete(session.userId);
 
         const presence = this.presenceByUser.get(session.userId);
 
         if (presence && presence.authSessionId !== session.authSessionId) {
-            this.revokeSockets(session.userId, presence);
+            this.revokeSockets(session.userId, presence, ChatEvents.SessionRevoked);
         }
 
         const current = this.presenceByUser.get(session.userId) ?? { authSessionId: session.authSessionId, sockets: new Map<string, Socket>() };
@@ -140,13 +147,15 @@ export class SessionPresenceService implements OnModuleDestroy {
         if (presence.sockets.size > 0) return;
 
         this.presenceByUser.delete(userId);
-        if (this.presenceByUser.size === 0) this.stopHeartbeat();
 
         const { authSessionId } = presence;
+        this.gracefulSessions.set(userId, authSessionId);
         this.pendingReleases.set(
             userId,
             setTimeout(() => {
                 this.pendingReleases.delete(userId);
+                this.gracefulSessions.delete(userId);
+                this.stopHeartbeatIfIdle();
                 this.authService
                     .releaseSessionForUser(userId, authSessionId)
                     .then(() => this.eventEmitter.emit(SESSION_PRESENCE_CHANGED_EVENT, userId))
@@ -164,6 +173,10 @@ export class SessionPresenceService implements OnModuleDestroy {
         this.heartbeat.unref?.();
     }
 
+    private stopHeartbeatIfIdle(): void {
+        if (this.presenceByUser.size === 0 && this.gracefulSessions.size === 0) this.stopHeartbeat();
+    }
+
     private stopHeartbeat(): void {
         if (!this.heartbeat) return;
 
@@ -172,7 +185,10 @@ export class SessionPresenceService implements OnModuleDestroy {
     }
 
     private async renewSessions(): Promise<void> {
-        const sessions = [...this.presenceByUser].map(([userId, { authSessionId }]) => ({ userId, authSessionId }));
+        const sessions: SessionContext[] = [
+            ...[...this.presenceByUser].map(([userId, { authSessionId }]) => ({ userId, authSessionId })),
+            ...[...this.gracefulSessions].map(([userId, authSessionId]) => ({ userId, authSessionId })),
+        ];
         if (sessions.length === 0) return;
 
         let refused: string[];
@@ -183,15 +199,34 @@ export class SessionPresenceService implements OnModuleDestroy {
             return;
         }
 
-        for (const userId of refused) {
-            const presence = this.presenceByUser.get(userId);
-            if (presence) this.revokeSockets(userId, presence);
-        }
+        // A lapsed lease in the grace period has no socket left to tell; its release still runs.
+        for (const userId of refused) this.gracefulSessions.delete(userId);
+        this.stopHeartbeatIfIdle();
+
+        await Promise.all(
+            sessions
+                .filter(({ userId }) => refused.includes(userId) && this.presenceByUser.has(userId))
+                .map(async (session) => this.revokeRefused(session)),
+        );
     }
 
-    private revokeSockets(userId: string, presence: UserPresence): void {
+    private async revokeRefused({ userId, authSessionId }: SessionContext): Promise<void> {
+        let event = ChatEvents.SessionExpired;
+        try {
+            if ((await this.authService.sessionStatus(userId, authSessionId)) === SessionStatus.Superseded) event = ChatEvents.SessionRevoked;
+        } catch (error) {
+            // The lease is gone either way; without proof of a takeover, do not claim one.
+            this.logger.warn(`Session status check failed for ${userId}: ${error}`);
+        }
+
+        // The account may have been re-identified by another login while the status was asked.
+        const presence = this.presenceByUser.get(userId);
+        if (presence?.authSessionId === authSessionId) this.revokeSockets(userId, presence, event);
+    }
+
+    private revokeSockets(userId: string, presence: UserPresence, event: ChatEvents): void {
         this.presenceByUser.delete(userId);
-        if (this.presenceByUser.size === 0) this.stopHeartbeat();
+        this.stopHeartbeatIfIdle();
 
         const pending = this.pendingReleases.get(userId);
         if (pending) {
@@ -200,7 +235,7 @@ export class SessionPresenceService implements OnModuleDestroy {
         }
 
         for (const socket of presence.sockets.values()) {
-            socket.emit(ChatEvents.SessionRevoked);
+            socket.emit(event);
             socket.disconnect(true);
         }
     }

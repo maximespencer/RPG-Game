@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/game_access.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
@@ -23,6 +24,7 @@ class CharacterFormPage extends StatefulWidget {
     this.gameMode,
     this.inProgress = false,
     this.gameService,
+    this.access = GameAccess.publicGame,
     super.key,
   }) : assert(mapId != null || roomId != null),
        assert(!inProgress || roomId != null);
@@ -36,6 +38,7 @@ class CharacterFormPage extends StatefulWidget {
   /// game instead of the waiting room.
   final bool inProgress;
   final CharacterGameService? gameService;
+  final GameAccess access;
 
   @override
   State<CharacterFormPage> createState() => _CharacterFormPageState();
@@ -49,6 +52,7 @@ String localizedGameRequestError(
   GameRequestErrorCode.timeout => l10n.serverNotResponding,
   GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
   GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
+  GameRequestErrorCode.accessDenied => l10n.gameFriendsOnlyDenied,
   GameRequestErrorCode.server => l10n.serverErrorMessage,
 };
 
@@ -208,6 +212,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         roomId: widget.roomId,
         maxPlayers: widget.maxPlayers,
         gameMode: widget.gameMode,
+        access: widget.access,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
