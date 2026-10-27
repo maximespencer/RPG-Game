@@ -124,7 +124,8 @@
         "balanceLabel": "Coins",
         "balanceAria": "Balance: {{balance}} coins",
         "victoryReward": "Victory! You earn {{amount}} coins.",
-        "consolationReward": "Consolation prize: you earn {{amount}} coins."
+        "consolationReward": "Consolation prize: you earn {{amount}} coins.",
+        "entryFeeShare": "Including {{amount}} coins from the entry fees."
     },
     "alert": {
         "noMapsAvailable": "No maps available.",
@@ -161,7 +162,11 @@
         "inProgress": "In progress",
         "dropInDropOut": "Drop-in / Drop-out",
         "friendsOnly": "Friends only",
-        "friendsOnlyDenied": "This game is only available to friends of its organizer."
+        "friendsOnlyDenied": "This game is only available to friends of its organizer.",
+        "entryFeeBadge": "Entry: {{price}} coins",
+        "confirmEntryFee": "This game costs {{price}} coins to enter. It is charged before the waiting room and refunded if you leave it before the game starts.",
+        "payAndJoin": "Pay and join",
+        "insufficientFunds": "Your balance is too low to pay this game's entry fee."
     },
     "gameMode": {
         "classic": "Classic",
@@ -207,7 +212,11 @@
         "attackLabel": "Attack ({{attack}} + {{die}})",
         "attackDescription": "Attack strength, affects damage dealt to enemies.",
         "defenseLabel": "Defense ({{defense}} + {{die}})",
-        "defenseDescription": "Ability to reduce damage and block attacks."
+        "defenseDescription": "Ability to reduce damage and block attacks.",
+        "entryFee": "Entry fee",
+        "entryFeeHint": "Every player, you included, pays this fee to enter (0 = free, at most {{balance}} coins).",
+        "entryFeeInvalid": "The entry fee must be a whole number, 0 or more",
+        "entryFeeTooHigh": "The entry fee cannot be more than your balance"
     },
     "admin": {
         "title": "SELECT A MAP",

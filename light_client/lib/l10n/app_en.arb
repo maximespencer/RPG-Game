@@ -381,5 +381,13 @@
   "walletBalanceLabel": "Coins",
   "walletBalanceSemantics": "Balance: {balance} coins",
   "walletVictoryReward": "Victory! You earn {amount} coins.",
-  "walletConsolationReward": "Consolation prize: you earn {amount} coins."
+  "walletConsolationReward": "Consolation prize: you earn {amount} coins.",
+  "walletEntryFeeShare": "Including {amount} coins from the entry fees.",
+  "entryFeeLabel": "Entry fee",
+  "entryFeeHint": "Every player, you included, pays this fee to enter (0 = free, at most {balance} coins).",
+  "entryFeeInvalid": "The entry fee must be a whole number, 0 or more",
+  "entryFeeTooHigh": "The entry fee cannot be more than your balance",
+  "entryFeeBadge": "Entry: {price} coins",
+  "entryFeeConfirm": "This game costs {price} coins to enter. It is charged before the waiting room and refunded if you leave it before the game starts.",
+  "entryFeeInsufficientFunds": "Your balance is too low to pay this game's entry fee."
 }

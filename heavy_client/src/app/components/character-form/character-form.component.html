@@ -41,6 +41,14 @@
 
         <app-attribute [(bonusPlus2)]="character.bonusPlus2" [(diceBonus)]="character.diceBonus"></app-attribute>
 
+        @if (isCreating) {
+        <div class="entry-fee">
+            <label for="entry-fee"><mat-icon aria-hidden="true">toll</mat-icon> {{ 'character.entryFee' | translate }}</label>
+            <input id="entry-fee" type="number" min="0" step="1" [max]="maxEntryFee" [(ngModel)]="entryFee" />
+            <span class="entry-fee-hint">{{ 'character.entryFeeHint' | translate: { balance: maxEntryFee } }}</span>
+        </div>
+        }
+
         <div class="form-button">
             @if (missingField) {
             <p class="submit-error">{{ missingField | translate }}</p>

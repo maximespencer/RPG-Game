@@ -8,6 +8,8 @@ export interface GameReward {
     roomId: string;
     amount: number;
     isWinner: boolean;
+    // The part of [amount] taken from the entry fees of the game (0 or missing without an entry price).
+    entryFeeShare?: number;
 }
 
 export interface WalletUpdatedPayload {

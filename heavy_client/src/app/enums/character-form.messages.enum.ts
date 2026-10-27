@@ -7,4 +7,6 @@ export enum CharacterFormMessages {
     MissingGameId = 'character.missingGameId',
     SavingSucess = 'character.savingSuccess',
     CreationInProgress = 'character.creationInProgress',
+    EntryFeeInvalid = 'character.entryFeeInvalid',
+    EntryFeeTooHigh = 'character.entryFeeTooHigh',
 }
