@@ -1,0 +1,58 @@
+# Historique de clavardage
+
+Le serveur est l'unique source officielle des messages. Il valide l'accès au canal, résout
+l'identité du compte, assigne l'identifiant et l'heure, enregistre le message dans PostgreSQL,
+puis le diffuse. Les caches des clients ne sont jamais utilisés pour autoriser ou reconstruire
+l'historique d'un autre appareil.
+
+## Événements Socket.IO
+
+### `sendMessage`
+
+Requête `{ roomId, message: { content, ... } }`. Le socket doit appartenir au canal et, pour une
+partie active, correspondre à un joueur. Le contenu vide ou de plus de 200 caractères est refusé.
+Les champs d'identité transmis par le client ne sont pas considérés comme fiables. Seul
+`sender_id` est conservé avec le message; le pseudonyme et l'avatar courants sont lus depuis
+`profiles` lors de chaque consultation.
+
+### `receiveMessage`
+
+Diffusion `{ roomId, message }` après la sauvegarde. `message` contient notamment `id`, `senderId`,
+`sender`, `senderAvatar`, `content`, `createdAt` et `time`. `id` permet aux clients de dédupliquer
+un message présent à la fois dans une page d'historique et dans le flux direct.
+
+### `getChatHistory`
+
+Requête `{ roomId, beforeId? }`. Sans curseur, le serveur retourne la page la plus récente. Avec
+`beforeId`, il retourne la page antérieure. La taille serveur est de 100 messages. L'autorisation
+est vérifiée à chaque page.
+
+### `chatHistoryPage`
+
+Réponse `{ roomId, messages, isFirstPage, hasMore, nextBeforeId? }`. Les messages de la page sont
+en ordre chronologique. Lorsque `hasMore` vaut `true`, le client demande automatiquement la page
+`nextBeforeId`.
+
+### `chatHistoryRejected`
+
+Réponse `{ roomId }` lorsque le socket n'a pas accès au canal ou que la lecture persistante échoue.
+
+### `leaveGameChatChannel`
+
+Requête `roomId` envoyée en quittant la vue de résultats. Une partie encore active conserve son
+canal. Lorsque la partie est terminée, le dernier participant qui quitte provoque la suppression du
+canal `game`; la suppression en cascade efface son historique.
+
+### `chatSenderDeleted`
+
+Notification `{ userId }`. Les messages persistés ont déjà été anonymisés avec le pseudonyme
+`[supprimé]`, sans avatar ni identifiant de compte. La notification met à jour les vues ouvertes.
+La clé étrangère utilise `ON DELETE SET NULL`, ce qui conserve le contenu sans conserver le lien
+vers le profil supprimé.
+
+## Base de données
+
+La migration `0011_chat_history.sql` crée `chat_channels`, `chat_channel_members` et
+`chat_messages`, ainsi que l'index `(channel_id, id desc)`. Les politiques RLS sont activées et
+les clients `anon` et `authenticated` n'ont aucun accès direct; seul le serveur utilise la clé de
+service. Le canal système `general` est créé par la migration.

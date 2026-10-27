@@ -10,11 +10,14 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { DELETED_SENDER_NAME, GENERAL_CHANNEL_ID } from '@common/constants/consts';
 import { ProfileAvatarEnum } from '@common/enums/profile-avatar.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { ChatSessionService } from './chat-session.service';
 
 describe('ChatSessionService', () => {
+    const newestMessageId = 3;
+    const historyRetryDelayMs = 250;
     const user: UserProfile = {
         id: 'alice',
         username: 'Alice',
@@ -29,6 +32,8 @@ describe('ChatSessionService', () => {
     let lost$: Subject<void>;
     let deleted$: Subject<string>;
     let messages: Map<string, Subject<ChatMessage>>;
+    let history$: Subject<ChatHistoryPage>;
+    let historyRejected$: Subject<string>;
     let socket: jasmine.SpyObj<ChatboxSocketService>;
     let service: ChatSessionService;
 
@@ -48,10 +53,17 @@ describe('ChatSessionService', () => {
         lost$ = new Subject();
         deleted$ = new Subject();
         messages = new Map();
-        socket = jasmine.createSpyObj('ChatboxSocketService', ['onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted']);
+        history$ = new Subject();
+        historyRejected$ = new Subject();
+        socket = jasmine.createSpyObj('ChatboxSocketService', [
+            'onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted', 'onHistoryPage', 'requestHistory',
+            'leaveGameChannel', 'onHistoryRejected',
+        ]);
         socket.onMessage.and.callFake((id) => channelMessages(id).asObservable());
         socket.onPartyAccessLost.and.returnValue(lost$);
         socket.onSenderDeleted.and.returnValue(deleted$);
+        socket.onHistoryPage.and.returnValue(history$);
+        socket.onHistoryRejected.and.returnValue(historyRejected$);
         TestBed.configureTestingModule({
             providers: [
                 { provide: AuthStateService, useValue: { currentUser$: auth$ } },
@@ -110,6 +122,7 @@ describe('ChatSessionService', () => {
         service.dispatch(edit('party', 'Effacer'));
         channelMessages('ROOM1').next({ sender: 'Bob', content: 'Salut', time: '12:00:00' });
         room$.next(null);
+        expect(socket.leaveGameChannel).toHaveBeenCalledWith('ROOM1');
         expect(service.state$.value.party.draft).toBe('');
         expect(service.state$.value.party.messages).toEqual([]);
         expect(service.state$.value.activeChannel).toBe('general');
@@ -127,6 +140,22 @@ describe('ChatSessionService', () => {
         lost$.next();
         expect(service.state$.value.partyRoomId).toBeNull();
         expect(channelMessages('ROOM1').observed).toBeFalse();
+    });
+
+    it('retries party history when the initial request arrived before the room join', () => {
+        jasmine.clock().install();
+        try {
+            auth$.next(user);
+            room$.next('ROOM1');
+            socket.requestHistory.calls.reset();
+
+            historyRejected$.next('ROOM1');
+            jasmine.clock().tick(historyRetryDelayMs);
+
+            expect(socket.requestHistory).toHaveBeenCalledOnceWith('ROOM1');
+        } finally {
+            jasmine.clock().uninstall();
+        }
     });
 
     it('sends through the existing owner and appends only the server echo', () => {
@@ -197,5 +226,29 @@ describe('ChatSessionService', () => {
         room$.next('ROOM1');
         auth$.next(user);
         expect(service.state$.value.partyRoomId).toBe('ROOM1');
+    });
+
+    it('loads every history page and deduplicates a live message included in history', () => {
+        auth$.next(user);
+        joined$.next(true);
+        channelMessages(GENERAL_CHANNEL_ID).next({ id: newestMessageId, sender: 'Bob', content: 'live', time: 't' });
+
+        history$.next({
+            roomId: GENERAL_CHANNEL_ID,
+            messages: [{ id: 2, sender: 'Alice', content: 'older', time: 't' }, { id: newestMessageId, sender: 'Bob', content: 'live', time: 't' }],
+            isFirstPage: true,
+            hasMore: true,
+            nextBeforeId: 2,
+        });
+        history$.next({
+            roomId: GENERAL_CHANNEL_ID,
+            messages: [{ id: 1, sender: 'Carl', content: 'oldest', time: 't' }],
+            isFirstPage: false,
+            hasMore: false,
+        });
+
+        expect(socket.requestHistory).toHaveBeenCalledWith(GENERAL_CHANNEL_ID);
+        expect(socket.requestHistory).toHaveBeenCalledWith(GENERAL_CHANNEL_ID, 2);
+        expect(service.state$.value.general.messages.map((message) => message.id)).toEqual([1, 2, newestMessageId]);
     });
 });

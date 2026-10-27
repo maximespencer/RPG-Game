@@ -85,6 +85,7 @@ class GeneralChatSession extends ChangeNotifier {
           _joinTimeout = null;
           joined = true;
           error = null;
+          chat?.loadHistory();
           notifyListeners();
         });
         listen(

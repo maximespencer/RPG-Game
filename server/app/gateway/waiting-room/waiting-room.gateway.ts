@@ -1,5 +1,6 @@
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { VirtualPlayerService } from '@app/services/virtual-player/virtual-player.service';
@@ -24,6 +25,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
   @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
   @Inject(AuthService) private readonly authService: AuthService;
+  @Inject(ChatHistoryRepository) private readonly chatHistory: ChatHistoryRepository;
 
   constructor(
     private socketManager: SocketManagerService,
@@ -211,6 +213,9 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
   private organizerQuit(client: Socket, data: { roomId: string }) {
     const socketId = client.id;
     this.waitingRoomService.organizerQuit(data.roomId, socketId);
+    // Cancelling a waiting room has no statistics page: its persistent chat has reached the end
+    // of its lifecycle and can be removed immediately.
+    void this.chatHistory.deleteGameChannel(data.roomId).catch(() => undefined);
     this.userStatisticsService.cancelGame(data.roomId);
     // Only the others are told: the organizer is the one leaving, and hearing it flashed an error on its screen.
     this.socketManager.emitToRoomExcept(data.roomId, [socketId], WaitingRoomEvents.OrganizerLeft, Messages.OrganizerLeft);

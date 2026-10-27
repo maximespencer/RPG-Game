@@ -15,13 +15,20 @@ class ChatService {
   final bool Function()? canSend;
   bool _disposed = false;
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _messageHistory = <ChatMessage>[];
   final _deletedSenders = StreamController<String>.broadcast();
   String? _roomId;
   late final void Function(dynamic) _messageHandler;
   late final void Function(dynamic) _deletedHandler;
+  late final void Function(dynamic) _historyHandler;
+  late final void Function(dynamic) _historyRejectedHandler;
   bool _listening = false;
+  Timer? _historyRetryTimer;
+  int _historyRetryCount = 0;
+  static const _maxHistoryRetries = 4;
 
   Stream<ChatMessage> get messages => _messages.stream;
+  List<ChatMessage> get currentMessages => List.unmodifiable(_messageHistory);
 
   /// Ids of accounts deleted since: their messages read "[supprimé]".
   Stream<String> get deletedSenders => _deletedSenders.stream;
@@ -37,16 +44,55 @@ class ChatService {
       final message = broadcast['message'];
       if (message is! Map) return;
       final received = ChatMessage.fromJson(message.cast<String, dynamic>());
-      _messages.add(received.withTime(_now()));
+      _publish(received.withTime(_displayTime(received)));
     };
     _deletedHandler = (dynamic data) {
       if (_disposed || data is! Map) return;
       final userId = data['userId'];
-      if (userId is String) _deletedSenders.add(userId);
+      if (userId is String) {
+        for (var i = 0; i < _messageHistory.length; i++) {
+          if (_messageHistory[i].senderId == userId) {
+            _messageHistory[i] = _messageHistory[i].anonymized();
+          }
+        }
+        _deletedSenders.add(userId);
+      }
     };
     _socket.on(SocketEvents.receiveMessage, _messageHandler);
     _socket.on(SocketEvents.senderDeleted, _deletedHandler);
+    _historyHandler = (dynamic data) {
+      if (_disposed || data is! Map || data['roomId'] != _roomId) return;
+      _historyRetryCount = 0;
+      _historyRetryTimer?.cancel();
+      final rawMessages = data['messages'];
+      if (rawMessages is! List) return;
+      for (final raw in rawMessages) {
+        if (raw is! Map) continue;
+        final message = ChatMessage.fromJson(raw.cast<String, dynamic>());
+        _publish(message.withTime(_displayTime(message)));
+      }
+      final next = data['nextBeforeId'];
+      if (data['hasMore'] == true && next is num) loadHistory(next.toInt());
+    };
+    _socket.on(SocketEvents.chatHistoryPage, _historyHandler);
+    _historyRejectedHandler = (dynamic data) {
+      if (_disposed || data is! Map || data['roomId'] != _roomId) return;
+      if (_historyRetryCount >= _maxHistoryRetries) return;
+      _historyRetryCount++;
+      _historyRetryTimer?.cancel();
+      _historyRetryTimer = Timer(const Duration(milliseconds: 250), loadHistory);
+    };
+    _socket.on(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
     _listening = true;
+    if (_socket.connected) loadHistory();
+  }
+
+  void loadHistory([int? beforeId]) {
+    if (_disposed || !_socket.connected || _roomId == null) return;
+    _socket.emit(SocketEvents.getChatHistory, {
+      'roomId': _roomId,
+      'beforeId': ?beforeId,
+    });
   }
 
   bool send(
@@ -82,11 +128,36 @@ class ChatService {
     return '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
   }
 
+  String _displayTime(ChatMessage message) {
+    final date = message.createdAt?.toLocal();
+    if (date == null) return _now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(date.hour)}:${two(date.minute)}:${two(date.second)}';
+  }
+
+  void _publish(ChatMessage message) {
+    if (message.id != null) {
+      final index = _messageHistory.indexWhere((current) => current.id == message.id);
+      if (index >= 0) {
+        _messageHistory[index] = message;
+      } else {
+        _messageHistory.add(message);
+      }
+      _messageHistory.sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
+    } else {
+      _messageHistory.add(message);
+    }
+    _messages.add(message);
+  }
+
   void dispose() {
     _disposed = true;
+    _historyRetryTimer?.cancel();
     if (_listening) {
       _socket.off(SocketEvents.receiveMessage, _messageHandler);
       _socket.off(SocketEvents.senderDeleted, _deletedHandler);
+      _socket.off(SocketEvents.chatHistoryPage, _historyHandler);
+      _socket.off(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
     }
     _messages.close();
     _deletedSenders.close();

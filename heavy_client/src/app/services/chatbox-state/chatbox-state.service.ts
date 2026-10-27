@@ -40,8 +40,14 @@ export class ChatboxStateService {
 
     addMessage(roomId: string, message: ChatMessage): void {
         const messages = this.getMessages(roomId);
-        messages.push(message);
+        const duplicate = message.id !== undefined && messages.some((current) => current.id === message.id);
+        if (!duplicate) messages.push(message);
         this.messagesMap.set(roomId, messages);
+        sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(messages));
+    }
+
+    setMessages(roomId: string, messages: ChatMessage[]): void {
+        this.messagesMap.set(roomId, [...messages]);
         sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(messages));
     }
 

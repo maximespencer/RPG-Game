@@ -60,9 +60,12 @@ class ChatPanelState extends State<ChatPanel> {
     _service = widget.service ?? ChatService();
     _subscription = _service.messages.listen((message) {
       if (!mounted) return;
-      setState(() => _messages.add(message));
+      setState(() => _mergeMessage(message));
       _scrollToBottom();
     });
+    for (final message in _service.currentMessages) {
+      _mergeMessage(message);
+    }
     _deletedSubscription = _service.deletedSenders.listen((userId) {
       if (!mounted) return;
       setState(() {
@@ -75,6 +78,20 @@ class ChatPanelState extends State<ChatPanel> {
     });
     if (widget.service == null) _service.start(widget.roomId);
     widget.onMount?.call(this);
+  }
+
+  void _mergeMessage(ChatMessage message) {
+    if (message.id != null) {
+      final index = _messages.indexWhere((current) => current.id == message.id);
+      if (index >= 0) {
+        _messages[index] = message;
+      } else {
+        _messages.add(message);
+      }
+      _messages.sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
+    } else {
+      _messages.add(message);
+    }
   }
 
   @override

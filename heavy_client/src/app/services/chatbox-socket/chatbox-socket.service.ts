@@ -7,6 +7,7 @@ import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
+import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { JournalLog } from '@common/interfaces/journal-log.interface';
@@ -34,8 +35,28 @@ export class ChatboxSocketService {
     onMessage(roomId: string): Observable<ChatMessage> {
         return this.socketClientService.onObservable<ChatBroadcast>(ChatEvents.ReceiveMessage).pipe(
             filter((broadcast) => broadcast.roomId === roomId),
-            map((broadcast) => ({ ...broadcast.message, time: ChatboxSocketService.localTime() }))
+            map((broadcast) => ChatboxSocketService.withLocalTime(broadcast.message))
         );
+    }
+
+    requestHistory(roomId: string, beforeId?: number): void {
+        this.socketClientService.send(ChatEvents.GetHistory, { roomId, ...(beforeId === undefined ? {} : { beforeId }) });
+    }
+
+    leaveGameChannel(roomId: string): void {
+        this.socketClientService.send(ChatEvents.LeaveGameChannel, roomId);
+    }
+
+    onHistoryPage(): Observable<ChatHistoryPage> {
+        return this.socketClientService.onObservable<ChatHistoryPage>(ChatEvents.HistoryPage).pipe(
+            map((page) => ({ ...page, messages: page.messages.map((message) => ChatboxSocketService.withLocalTime(message)) })),
+        );
+    }
+
+    onHistoryRejected(): Observable<string> {
+        return this.socketClientService
+            .onObservable<{ roomId?: string }>(ChatEvents.HistoryRejected)
+            .pipe(map(({ roomId }) => roomId ?? ''));
     }
 
     onSenderDeleted(): Observable<string> {
@@ -130,5 +151,15 @@ export class ChatboxSocketService {
 
     private static localTime(): string {
         return new Date().toLocaleTimeString('en-GB', { hour12: false });
+    }
+
+    private static withLocalTime(message: ChatMessage): ChatMessage {
+        const created = message.createdAt ? new Date(message.createdAt) : null;
+        return {
+            ...message,
+            time: created && !Number.isNaN(created.getTime())
+                ? created.toLocaleTimeString('en-GB', { hour12: false })
+                : ChatboxSocketService.localTime(),
+        };
     }
 }

@@ -100,6 +100,10 @@ abstract final class SocketEvents {
   // Chat
   static const sendMessage = 'sendMessage';
   static const receiveMessage = 'receiveMessage';
+  static const getChatHistory = 'getChatHistory';
+  static const chatHistoryPage = 'chatHistoryPage';
+  static const chatHistoryRejected = 'chatHistoryRejected';
+  static const leaveGameChatChannel = 'leaveGameChatChannel';
   // {userId}: rename that account's messages to "[supprimé]" (3.3.1.13).
   static const senderDeleted = 'chatSenderDeleted';
   static const joinGeneralChannel = 'joinGeneralChannel';

@@ -1,46 +1,89 @@
 import { AuthEvents } from '@app/constants/auth-events';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
+import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
+import { ChatHistoryRequest } from '@common/interfaces/chat-history.interface';
 import { OnEvent } from '@nestjs/event-emitter';
-import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import { ConnectedSocket, MessageBody, OnGatewayConnection, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 
 // Message relay only. Who a socket belongs to, and keeping that login's lease alive, is
 // SessionPresenceService's job; joining the general channel just requires it to vouch for the socket.
 @WebSocketGateway({ cors: { origin: '*' } })
-export class ChatboxGateway {
+export class ChatboxGateway implements OnGatewayConnection {
     @WebSocketServer()
     server: Server;
 
     constructor(
         private readonly presence: SessionPresenceService,
         private readonly roomsService: RoomsService,
+        private readonly history: ChatHistoryRepository,
     ) {}
 
+    handleConnection(client: Socket): void {
+        client.once('disconnecting', () => {
+            // Socket.IO clears client.rooms before "disconnect". Capture the channel ids first,
+            // then check the adapter after this socket has actually left them.
+            const roomIds = [...client.rooms].filter((roomId) => roomId !== client.id && roomId !== GENERAL_CHANNEL_ID);
+            // Let the other gateway disconnect handlers update RoomsService first; otherwise their
+            // execution order could make this gateway mistake a just-terminated game for an active one.
+            client.once('disconnect', () => queueMicrotask(() => void this.deleteEmptyFinishedChannels(roomIds)));
+        });
+    }
+
     @SubscribeMessage(ChatEvents.SendMessage)
-    handleMessage(@ConnectedSocket() client: Socket, @MessageBody() data: ChatBroadcast) {
+    async handleMessage(@ConnectedSocket() client: Socket, @MessageBody() data: ChatBroadcast) {
         if (!this.canPostIn(client, data?.roomId) || !ChatboxGateway.isValidContent(data.message?.content)) {
             return;
         }
 
         const { sender, content, time, senderAvatar } = data.message;
-        const message = {
+        const message = await this.history.save(data.roomId, client.data.userId, {
             sender,
             content,
             time,
-            senderId: client.data?.userId,
+            senderId: client.data.userId,
             senderAvatar: typeof senderAvatar === 'string' ? senderAvatar : null,
-        };
+        });
         this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
     }
 
-    // Messages only live in each client's history, so every connected client is told to rename the
-    // deleted account's messages to "[supprimé]" (3.3.1.13).
+    @SubscribeMessage(ChatEvents.GetHistory)
+    async handleGetHistory(@ConnectedSocket() client: Socket, @MessageBody() data: ChatHistoryRequest) {
+        if (!this.canPostIn(client, data?.roomId)) {
+            client.emit(ChatEvents.HistoryRejected, { roomId: data?.roomId });
+            return;
+        }
+        try {
+            client.emit(ChatEvents.HistoryPage, await this.history.getPage(data.roomId, data.beforeId));
+        } catch {
+            client.emit(ChatEvents.HistoryRejected, { roomId: data.roomId });
+        }
+    }
+
+    @SubscribeMessage(ChatEvents.LeaveGameChannel)
+    async handleLeaveGameChannel(@ConnectedSocket() client: Socket, @MessageBody() roomId: string) {
+        if (!roomId || roomId === GENERAL_CHANNEL_ID) return;
+        // GameGateway may already have removed this socket (or every socket after an abandon).
+        // Cleanup must still run; it remains guarded by the game existence and adapter occupancy.
+        if (client.rooms.has(roomId)) await client.leave(roomId);
+
+        // An active/waiting game still owns its channel. Once the game is over, the last socket to
+        // leave the results page removes the channel and its messages through the database cascade.
+        await this.deleteEmptyFinishedChannels([roomId]);
+    }
+
+    // Persisted rows are anonymized first; connected clients receive the same change immediately.
     @OnEvent(AuthEvents.AccountDeleted)
-    handleAccountDeleted(userId: string) {
+    async handleAccountDeleted(userId: string) {
+        try {
+            await this.history.anonymizeSender(userId);
+        } catch {
+            // Account deletion must remain successful even if this best-effort cleanup is retried later.
+        }
         this.server.emit(ChatEvents.SenderDeleted, { userId });
     }
 
@@ -64,6 +107,18 @@ export class ChatboxGateway {
         const game = this.roomsService.findGameByRoomId(roomId);
         if (!game) return true;
         return game.players.some((player) => player.socketId === client.id);
+    }
+
+    private async deleteEmptyFinishedChannels(roomIds: string[]): Promise<void> {
+        await Promise.all(roomIds.map(async (roomId) => {
+            if (this.roomsService.findGameByRoomId(roomId)) return;
+            if ((this.server.sockets.adapter.rooms.get(roomId)?.size ?? 0) > 0) return;
+            try {
+                await this.history.deleteGameChannel(roomId);
+            } catch {
+                // A database cleanup failure must not create an unhandled rejection on disconnect.
+            }
+        }));
     }
 
     private static isValidContent(content: string | undefined): boolean {

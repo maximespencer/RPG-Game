@@ -79,6 +79,9 @@ class _StatsPageState extends State<StatsPage> {
   @override
   void dispose() {
     _socket.off(SocketEvents.sendStats, _handler);
+    if (_socket.connected) {
+      _socket.emit(SocketEvents.leaveGameChatChannel, widget.roomId);
+    }
     final activeRoom = ActiveRoom.instance.current.value;
     if (activeRoom?.roomId == widget.roomId) {
       ActiveRoom.instance.current.value = null;

@@ -1,6 +1,10 @@
 export enum ChatEvents {
     SendMessage = 'sendMessage',
     ReceiveMessage = 'receiveMessage',
+    GetHistory = 'getChatHistory',
+    HistoryPage = 'chatHistoryPage',
+    HistoryRejected = 'chatHistoryRejected',
+    LeaveGameChannel = 'leaveGameChatChannel',
     SendLog = 'sendLog',
     JoinGeneralChannel = 'joinGeneralChannel',
     GeneralChannelJoined = 'generalChannelJoined',
