@@ -7,7 +7,9 @@ import '../creation/creation_page.dart';
 import '../friends/friends_page.dart';
 import '../friends/friends_scope.dart';
 import '../join/join_game_page.dart';
-import '../tutorial/tutorial_page.dart';
+import '../tutorial/tutorial_controller.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/account_badge.dart';
@@ -30,9 +32,7 @@ class _HomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (AuthScope.of(context).user?.hasStartedTutorial == false) {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const TutorialPage()));
+        TutorialScope.read(context)?.start();
       }
     });
   }
@@ -79,28 +79,37 @@ class _AccountActions extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          _FriendsButton(
-            count: friends.pendingIncomingCount,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
+          TutorialTarget(
+            spot: TutorialSpot.homeFriends,
+            child: _FriendsButton(
+              count: friends.pendingIncomingCount,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
+              ),
             ),
           ),
           const SizedBox(width: 16),
-          _BoutiqueButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
+          TutorialTarget(
+            spot: TutorialSpot.homeBoutique,
+            child: _BoutiqueButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
+              ),
             ),
           ),
           const SizedBox(width: 16),
           const Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: AccountBadge(
-                keyPrefix: 'home',
-                accountButtonKey: ValueKey('account-profile-link'),
-                avatarKey: ValueKey('account-avatar'),
-                settingsButtonKey: ValueKey('settings-button'),
-                logoutButtonKey: ValueKey('logout-button'),
+              child: TutorialTarget(
+                spot: TutorialSpot.homeAccount,
+                child: AccountBadge(
+                  keyPrefix: 'home',
+                  accountButtonKey: ValueKey('account-profile-link'),
+                  avatarKey: ValueKey('account-avatar'),
+                  settingsButtonKey: ValueKey('settings-button'),
+                  logoutButtonKey: ValueKey('logout-button'),
+                ),
               ),
             ),
           ),
@@ -266,28 +275,33 @@ class _MainActions extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      child: Flex(
-        direction: isMobile ? Axis.vertical : Axis.horizontal,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: _MainButton(
-              key: const ValueKey('join-game-button'),
-              label: l10n.joinGameButton,
-              onPressed: () => _openPage(context, const JoinGamePage()),
+      child: TutorialTarget(
+        spot: TutorialSpot.homeGameButtons,
+        child: Flex(
+          direction: isMobile ? Axis.vertical : Axis.horizontal,
+          // Hugs the buttons, so the tutorial lights them and not the row.
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: _MainButton(
+                key: const ValueKey('join-game-button'),
+                label: l10n.joinGameButton,
+                onPressed: () => _openPage(context, const JoinGamePage()),
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: _MainButton(
-              key: const ValueKey('create-game-button'),
-              label: l10n.createGameButton,
-              onPressed: () => _openPage(context, const CreationPage()),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: _MainButton(
+                key: const ValueKey('create-game-button'),
+                label: l10n.createGameButton,
+                onPressed: () => _openPage(context, const CreationPage()),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

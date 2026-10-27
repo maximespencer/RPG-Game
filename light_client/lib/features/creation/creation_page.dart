@@ -12,6 +12,8 @@ import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
 import '../character/character_form_page.dart';
 import 'map_state_badge.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 
 class CreationPage extends StatefulWidget {
   const CreationPage({super.key, this.mapsService, this.appSocket});
@@ -210,11 +212,14 @@ class _MapCard extends StatelessWidget {
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                          Text(
-                            gameModeLabel(context, map.mode),
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontWeight: FontWeight.w600,
+                          TutorialTarget(
+                            spot: TutorialSpot.creationMapMode,
+                            child: Text(
+                              gameModeLabel(context, map.mode),
+                              style: const TextStyle(
+                                color: AppTheme.textMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                           Text(
@@ -274,7 +279,10 @@ class _CardHeader extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: MapStateBadge(state: state),
+              child: TutorialTarget(
+                spot: TutorialSpot.creationMapBadge,
+                child: MapStateBadge(state: state),
+              ),
             ),
           ),
         ],

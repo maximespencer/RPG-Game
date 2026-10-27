@@ -16,8 +16,9 @@ import '../auth/auth_visuals.dart';
 import '../auth/avatar_selection.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
-import '../tutorial/tutorial_page.dart';
+import '../tutorial/tutorial_controller.dart';
 import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'delete_account_dialog.dart';
 import 'user_statistics_service.dart';
 
@@ -413,12 +414,15 @@ class _TabStrip extends StatelessWidget {
                 for (var index = 0; index < tabs.length; index++) ...[
                   SizedBox(
                     width: tabWidth,
-                    child: _TabButton(
-                      key: ValueKey('account-tab-${tabs[index].$1.name}'),
-                      label: tabs[index].$2,
-                      selected: tabs[index].$1 == active,
-                      palette: palette,
-                      onTap: () => onSelected(tabs[index].$1),
+                    child: _tutorialTarget(
+                      tabs[index].$1,
+                      _TabButton(
+                        key: ValueKey('account-tab-${tabs[index].$1.name}'),
+                        label: tabs[index].$2,
+                        selected: tabs[index].$1 == active,
+                        palette: palette,
+                        onTap: () => onSelected(tabs[index].$1),
+                      ),
                     ),
                   ),
                   if (index < tabs.length - 1) const SizedBox(width: gap),
@@ -431,6 +435,19 @@ class _TabStrip extends StatelessWidget {
     );
   }
 }
+
+// The tabs the tutorial's account steps point at.
+Widget _tutorialTarget(AccountTab tab, Widget child) => switch (tab) {
+  AccountTab.statistics => TutorialTarget(
+    spot: TutorialSpot.accountStatisticsTab,
+    child: child,
+  ),
+  AccountTab.preferences => TutorialTarget(
+    spot: TutorialSpot.accountPreferencesTab,
+    child: child,
+  ),
+  _ => child,
+};
 
 class _TabButton extends StatelessWidget {
   const _TabButton({
@@ -593,61 +610,67 @@ class _ProfileTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _AccountSection(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _SectionLabel(l10n.usernameLabel),
-              TextField(
-                key: const ValueKey('account-username-field'),
-                controller: usernameController,
-                style: inputStyle,
-                maxLength: 15,
-                inputFormatters: RegistrationRules.noWhitespaceInput,
-                onChanged: onUsernameChanged,
-                onSubmitted: (_) => onSaveUsername(),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: _fieldFill,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: _fieldBorder, width: 2),
+        TutorialTarget(
+          spot: TutorialSpot.accountUsername,
+          child: _AccountSection(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SectionLabel(l10n.usernameLabel),
+                TextField(
+                  key: const ValueKey('account-username-field'),
+                  controller: usernameController,
+                  style: inputStyle,
+                  maxLength: 15,
+                  inputFormatters: RegistrationRules.noWhitespaceInput,
+                  onChanged: onUsernameChanged,
+                  onSubmitted: (_) => onSaveUsername(),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: _fieldFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: _fieldBorder,
+                        width: 2,
+                      ),
+                    ),
+                    counterText: '',
                   ),
-                  counterText: '',
                 ),
-              ),
-              // Mirrors heavy's <p class="field-error">: a plain message
-              // under the field (e.g. "this username is already taken"),
-              // not a popup or an icon you have to tap to read. Resolved
-              // fresh from l10n right here (not a string stored earlier at
-              // check time), so switching the app's language updates an
-              // already-shown message immediately, like heavy's own
-              // `usernameError | translate`.
-              if (usernameIssue != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    switch (usernameIssue!) {
-                      _UsernameIssue.invalidFormat =>
-                        l10n.invalidUsernameFeedback,
-                      _UsernameIssue.taken => l10n.usernameTakenFeedback,
-                      _UsernameIssue.checkFailed =>
-                        l10n.checkUnavailableFeedback,
-                    },
-                    key: const ValueKey('account-username-availability'),
-                    style: const TextStyle(
-                      color: AuthVisuals.pink,
-                      fontSize: 13,
+                // Mirrors heavy's <p class="field-error">: a plain message
+                // under the field (e.g. "this username is already taken"),
+                // not a popup or an icon you have to tap to read. Resolved
+                // fresh from l10n right here (not a string stored earlier at
+                // check time), so switching the app's language updates an
+                // already-shown message immediately, like heavy's own
+                // `usernameError | translate`.
+                if (usernameIssue != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      switch (usernameIssue!) {
+                        _UsernameIssue.invalidFormat =>
+                          l10n.invalidUsernameFeedback,
+                        _UsernameIssue.taken => l10n.usernameTakenFeedback,
+                        _UsernameIssue.checkFailed =>
+                          l10n.checkUnavailableFeedback,
+                      },
+                      key: const ValueKey('account-username-availability'),
+                      style: const TextStyle(
+                        color: AuthVisuals.pink,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
+                const SizedBox(height: 12),
+                _SaveButton(
+                  buttonKey: const ValueKey('account-save-username'),
+                  onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
+                  label: l10n.saveButton,
                 ),
-              const SizedBox(height: 12),
-              _SaveButton(
-                buttonKey: const ValueKey('account-save-username'),
-                onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
-                label: l10n.saveButton,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 20),
@@ -701,23 +724,26 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        _AccountSection(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _SectionLabel(l10n.avatarLabel),
-              AuthAvatarPicker(
-                value: pendingAvatar ?? _currentAvatarSelection(auth.user),
-                enabled: true,
-                onChanged: onAvatarChanged,
-              ),
-              const SizedBox(height: 12),
-              _SaveButton(
-                buttonKey: const ValueKey('account-save-avatar'),
-                onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
-                label: l10n.saveButton,
-              ),
-            ],
+        TutorialTarget(
+          spot: TutorialSpot.accountAvatar,
+          child: _AccountSection(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SectionLabel(l10n.avatarLabel),
+                AuthAvatarPicker(
+                  value: pendingAvatar ?? _currentAvatarSelection(auth.user),
+                  enabled: true,
+                  onChanged: onAvatarChanged,
+                ),
+                const SizedBox(height: 12),
+                _SaveButton(
+                  buttonKey: const ValueKey('account-save-avatar'),
+                  onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
+                  label: l10n.saveButton,
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -1150,13 +1176,13 @@ class _TutorialSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final user = AuthScope.of(context).user;
-    // An unknown id (a step since removed) resumes at the first card.
+    // An unknown id (a step since removed) resumes at the first step.
     final resumeAt =
         TutorialStep.fromId(user?.tutorialStep) ?? TutorialStep.welcome;
 
-    void open(TutorialStep step) => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => TutorialPage(initialStep: step)),
-    );
+    // The tutorial takes over from here: it leaves this page for the step's
+    // own screen.
+    void open(TutorialStep step) => TutorialScope.read(context)?.start(step);
 
     return _AccountSection(
       child: Column(
@@ -1175,11 +1201,14 @@ class _TutorialSection extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          _RetroButton(
-            buttonKey: const ValueKey('tutorial-restart'),
-            label: l10n.tutorialRestart,
-            color: AppTheme.purple,
-            onPressed: () => open(TutorialStep.welcome),
+          TutorialTarget(
+            spot: TutorialSpot.tutorialRestart,
+            child: _RetroButton(
+              buttonKey: const ValueKey('tutorial-restart'),
+              label: l10n.tutorialRestart,
+              color: AppTheme.purple,
+              onPressed: () => open(TutorialStep.welcome),
+            ),
           ),
         ],
       ),

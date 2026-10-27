@@ -523,17 +523,17 @@ void main() {
       tester,
     ) async {
       await openPreferencesAs(tester, tutorialStep: 'shop');
-      expect(find.text('Reprendre (étape 6 / 15)'), findsOneWidget);
+      expect(find.text('Reprendre (étape 6 / 8)'), findsOneWidget);
 
       await tap(tester, 'tutorial-resume');
       await tester.pumpAndSettle();
 
-      expect(find.text('Étape 6 / 15'), findsOneWidget);
+      expect(find.text('Étape 6 / 8'), findsOneWidget);
     });
 
     // A null tutorial_step can't outlive the first login: opening the
     // tutorial saves 'welcome' right away. fromId(null) is unit-tested in
-    // tutorial_page_test.dart.
+    // tutorial_overlay_test.dart.
     testWidgets('a first login closed on card 1 resumes at step 1', (
       tester,
     ) async {
@@ -553,7 +553,7 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, 'account-tab-preferences');
 
-      expect(find.text('Reprendre (étape 1 / 15)'), findsOneWidget);
+      expect(find.text('Reprendre (étape 1 / 8)'), findsOneWidget);
     });
 
     testWidgets('a saved step that no longer exists resumes at step 1', (
@@ -561,7 +561,7 @@ void main() {
     ) async {
       await openPreferencesAs(tester, tutorialStep: 'sanctuary');
 
-      expect(find.text('Reprendre (étape 1 / 15)'), findsOneWidget);
+      expect(find.text('Reprendre (étape 1 / 8)'), findsOneWidget);
     });
 
     testWidgets('a finished tutorial only offers restart', (tester) async {
@@ -575,7 +575,7 @@ void main() {
       await tap(tester, 'tutorial-restart');
       await tester.pumpAndSettle();
 
-      expect(find.text('Étape 1 / 15'), findsOneWidget);
+      expect(find.text('Étape 1 / 8'), findsOneWidget);
       expect(service.lastTutorialCompleted, isFalse);
     });
   });

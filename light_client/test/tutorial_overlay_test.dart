@@ -1,0 +1,314 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_application_1/app/app.dart';
+import 'package:flutter_application_1/features/account/account_page.dart';
+import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
+import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/features/auth/user_profile.dart';
+import 'package:flutter_application_1/features/home/home_page.dart';
+import 'package:flutter_application_1/features/tutorial/tutorial_step.dart';
+import 'package:flutter_application_1/features/tutorial/tutorial_target.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'helpers/fake_auth_service.dart';
+
+void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  late FakeAuthService service;
+  late AuthState auth;
+
+  setUp(() {
+    service = FakeAuthService();
+    auth = AuthState(service: service);
+    final previousPlatform = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(
+      () => SharedPreferencesAsyncPlatform.instance = previousPlatform,
+    );
+    addTearDown(service.events.close);
+    addTearDown(auth.dispose);
+  });
+
+  Finder key(String value) => find.byKey(ValueKey(value));
+  final counter = key('tutorial-step-counter');
+  String counterText(WidgetTester tester) =>
+      tester.widget<Text>(counter).data!;
+
+  // The real account page (no network on its profile and preferences tabs);
+  // a stand-in for the screens that load from the server, with a target so
+  // the spotlight has something to find.
+  Widget? pages(TutorialScreen screen) => switch (screen) {
+    TutorialScreen.home => null,
+    TutorialScreen.account => const AccountPage(),
+    TutorialScreen.preferences => const AccountPage(
+      initialTab: AccountTab.preferences,
+    ),
+    _ => Scaffold(
+      body: Center(
+        child: TutorialTarget(
+          spot: TutorialSpot.creationMapMode,
+          child: Text('screen-${screen.name}'),
+        ),
+      ),
+    ),
+  };
+
+  // A first login: the tutorial opens on its own, over home.
+  Future<void> openTutorial(WidgetTester tester) async {
+    service.onLogin = () async => UserProfile(
+      id: testProfile.id,
+      username: testProfile.username,
+      avatar: testProfile.avatar,
+      isOnline: true,
+    );
+    await auth.login(identifier: 'testName', password: 'password');
+    await tester.pumpWidget(InvasionApp(authState: auth, tutorialPages: pages));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> next(WidgetTester tester, [int times = 1]) async {
+    for (var i = 0; i < times; i++) {
+      await tester.tap(key('tutorial-next'));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  test('the tour covers the menus, not how to play', () {
+    expect(TutorialStep.values.map((step) => step.id), [
+      'welcome',
+      'home',
+      'account',
+      'friends',
+      'chat',
+      'shop',
+      'create-map',
+      'done',
+    ]);
+    // Progress saved on a step since removed resumes at the start.
+    expect(TutorialStep.fromId('play-move'), isNull);
+    expect(TutorialStep.fromId('create-map'), TutorialStep.createMap);
+    expect(TutorialStep.fromId(null), isNull);
+  });
+
+  // Whatever a line names, the screen lights up; only the welcome has
+  // nothing to point at.
+  test('every step but the welcome points at what it talks about', () {
+    expect(TutorialStep.welcome.spots, isEmpty);
+    for (final step in TutorialStep.values.skip(1)) {
+      expect(step.spots, isNotEmpty, reason: step.id);
+    }
+  });
+
+  testWidgets('opens on the real home screen and saves the first step', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+
+    expect(counter, findsOneWidget);
+    expect(counterText(tester), endsWith('1 / 8'));
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(service.lastTutorialStep, 'welcome');
+  });
+
+  testWidgets('lights up the real buttons the line names', (tester) async {
+    await openTutorial(tester);
+    expect(key('tutorial-spot'), findsNothing);
+
+    await next(tester);
+
+    // The game buttons, friends, the Boutique and the account.
+    expect(key('tutorial-spot'), findsNWidgets(4));
+    final friends = tester.getRect(key('friends-button'));
+    final spots = [
+      for (var i = 0; i < 4; i++) tester.getRect(key('tutorial-spot').at(i)),
+    ];
+    expect(spots.any((spot) => spot.contains(friends.center)), isTrue);
+  });
+
+  testWidgets('taps on the app wait until the tutorial is closed', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    await next(tester);
+
+    await tester.tap(key('friends-button'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(counterText(tester), endsWith('2 / 8'));
+    expect(find.text('screen-friends'), findsNothing);
+  });
+
+  testWidgets('next opens the step\'s own screen and saves it', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+
+    await next(tester, 2);
+
+    expect(find.byType(AccountPage), findsOneWidget);
+    expect(key('account-username-field'), findsOneWidget);
+    expect(service.lastTutorialStep, 'account');
+    expect(key('tutorial-spot'), findsWidgets);
+
+    await next(tester);
+    expect(find.byType(AccountPage), findsNothing);
+    expect(find.text('screen-friends'), findsOneWidget);
+    expect(service.lastTutorialStep, 'friends');
+  });
+
+  testWidgets('the chat step slides the chat open, and closes it after', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    final closed = tester.getRect(key('chat-toggle'));
+
+    await next(tester, 4);
+    expect(service.lastTutorialStep, 'chat');
+    expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
+
+    await next(tester);
+    expect(tester.getRect(key('chat-toggle')).left, closed.left);
+  });
+
+  testWidgets('back returns to the previous step and its screen', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    expect(key('tutorial-back'), findsNothing);
+    await next(tester, 2);
+
+    await tester.tap(key('tutorial-back'));
+    await tester.pumpAndSettle();
+
+    expect(counterText(tester), endsWith('2 / 8'));
+    expect(find.byType(AccountPage), findsNothing);
+    expect(service.lastTutorialStep, 'home');
+  });
+
+  testWidgets('the system back button walks the tutorial back', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    await next(tester, 3);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(counterText(tester), endsWith('3 / 8'));
+    expect(find.byType(AccountPage), findsOneWidget);
+  });
+
+  testWidgets('close lands on home from any step and keeps the step', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    await next(tester, 2);
+
+    await tester.tap(key('tutorial-close'));
+    await tester.pumpAndSettle();
+
+    expect(counter, findsNothing);
+    expect(find.byType(AccountPage), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(auth.user?.tutorialStep, 'account');
+    expect(auth.user?.tutorialCompleted, isFalse);
+
+    // The app answers taps again.
+    await tester.tap(key('account-profile-link'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountPage), findsOneWidget);
+  });
+
+  testWidgets('the last step shows Restart, then finishes on home', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    await next(tester, TutorialStep.values.length - 1);
+    expect(counterText(tester), endsWith('8 / 8'));
+    expect(key('tutorial-restart'), findsOneWidget);
+
+    await next(tester);
+
+    expect(service.lastTutorialStep, 'done');
+    expect(service.lastTutorialCompleted, isTrue);
+    expect(auth.user?.tutorialCompleted, isTrue);
+    expect(counter, findsNothing);
+    expect(find.byType(AccountPage), findsNothing);
+  });
+
+  testWidgets('restart from the preferences starts over on home', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    await next(tester, TutorialStep.values.length - 1);
+    await next(tester);
+    await tester.tap(key('settings-button'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('tutorial-restart'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(key('tutorial-restart'));
+    await tester.pumpAndSettle();
+
+    expect(counterText(tester), endsWith('1 / 8'));
+    expect(find.byType(AccountPage), findsNothing);
+    expect(service.lastTutorialCompleted, isFalse);
+  });
+
+  testWidgets('a failed save keeps the player on their step, silently', (
+    tester,
+  ) async {
+    service.onUpdateTutorialProgress = (_, _) async =>
+        throw const AuthServiceException(AuthErrorCode.networkError);
+    await openTutorial(tester);
+
+    await next(tester);
+
+    expect(counterText(tester), endsWith('2 / 8'));
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  // The line keeps its full layout while typing: what is not said yet is
+  // drawn transparent, in the span after the first one.
+  String shownLine(WidgetTester tester) =>
+      (tester.widget<Text>(key('tutorial-line')).textSpan! as TextSpan)
+          .children!
+          .first
+          .toPlainText();
+
+  testWidgets('the guide types the line out, and a tap shows it all', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    await tester.tap(key('tutorial-next'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final said = shownLine(tester);
+    await tester.tap(key('tutorial-dialog'));
+    await tester.pump();
+
+    expect(said, isNotEmpty);
+    expect(shownLine(tester).length, greaterThan(said.length));
+    await tester.pumpAndSettle();
+  });
+
+  for (final size in const [Size(360, 640), Size(640, 360), Size(1280, 800)]) {
+    testWidgets('every step fits a ${size.width}x${size.height} screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openTutorial(tester);
+
+      for (var i = 1; i < TutorialStep.values.length; i++) {
+        await next(tester);
+        expect(tester.takeException(), isNull, reason: 'step ${i + 1}');
+      }
+    });
+  }
+}

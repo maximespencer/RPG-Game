@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/home/home_page.dart';
-import 'package:flutter_application_1/features/tutorial/tutorial_page.dart';
+import 'package:flutter_application_1/features/tutorial/tutorial_step.dart';
 import 'package:flutter_application_1/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,6 +21,7 @@ void main() {
   });
 
   Finder key(String value) => find.byKey(ValueKey(value));
+  Finder tutorial() => key('tutorial-step-counter');
 
   Future<void> loginAs(
     WidgetTester tester, {
@@ -36,14 +37,23 @@ void main() {
       tutorialCompleted: tutorialCompleted,
     );
     await auth.login(identifier: 'testName', password: 'password');
-    await tester.pumpWidget(InvasionApp(authState: auth));
+    // Stand-ins: the real pages behind the tour reach the network.
+    await tester.pumpWidget(
+      InvasionApp(
+        authState: auth,
+        tutorialPages: (screen) => screen == TutorialScreen.home
+            ? null
+            : Scaffold(body: Text('screen-${screen.name}')),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
   testWidgets('a first login opens the tutorial over home', (tester) async {
     await loginAs(tester);
 
-    expect(find.byType(TutorialPage), findsOneWidget);
+    expect(tutorial(), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
     expect(service.lastTutorialStep, 'welcome');
   });
 
@@ -53,7 +63,7 @@ void main() {
     await tester.tap(key('tutorial-close'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(TutorialPage), findsNothing);
+    expect(tutorial(), findsNothing);
     expect(find.byType(HomePage), findsOneWidget);
   });
 
@@ -62,14 +72,14 @@ void main() {
   ) async {
     await loginAs(tester, tutorialStep: 'shop');
 
-    expect(find.byType(TutorialPage), findsNothing);
+    expect(tutorial(), findsNothing);
     expect(find.byType(HomePage), findsOneWidget);
   });
 
   testWidgets('an account that finished it goes straight home', (tester) async {
     await loginAs(tester, tutorialStep: 'done', tutorialCompleted: true);
 
-    expect(find.byType(TutorialPage), findsNothing);
+    expect(tutorial(), findsNothing);
   });
 
   testWidgets('a revoked session drops the tutorial and keeps the saved step', (
@@ -81,12 +91,13 @@ void main() {
     await tester.tap(key('tutorial-next'));
     await tester.pumpAndSettle();
     expect(service.lastTutorialStep, 'account');
+    expect(find.text('screen-account'), findsOneWidget);
     final saves = service.updateTutorialProgressCalls;
 
     service.events.add(null);
     await tester.pumpAndSettle();
 
-    expect(find.byType(TutorialPage), findsNothing);
+    expect(tutorial(), findsNothing);
     expect(find.byType(HomePage), findsNothing);
     expect(service.lastTutorialStep, 'account');
     expect(service.updateTutorialProgressCalls, saves);

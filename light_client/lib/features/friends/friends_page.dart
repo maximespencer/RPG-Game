@@ -4,6 +4,8 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'friend_avatar.dart';
 import 'friends_api.dart';
 import 'friends_models.dart';
@@ -202,9 +204,9 @@ class _FriendsPageState extends State<FriendsPage> {
       children: [
         ?refreshWarning,
         switch (_section) {
-          FriendsSection.friends => _FriendsList(
-            friends: snapshot.friends,
-            store: store,
+          FriendsSection.friends => TutorialTarget(
+            spot: TutorialSpot.friendsList,
+            child: _FriendsList(friends: snapshot.friends, store: store),
           ),
           FriendsSection.requests => _RequestsList(
             incoming: snapshot.incomingRequests,
@@ -273,6 +275,7 @@ class _SectionTabs extends StatelessWidget {
             const SizedBox(width: 10),
             _TabButton(
               label: l10n.friendsTabRequests,
+              spot: TutorialSpot.friendsRequestsTab,
               selected: selected == FriendsSection.requests,
               badge: pendingCount,
               onPressed: () => onSelected(FriendsSection.requests),
@@ -280,6 +283,7 @@ class _SectionTabs extends StatelessWidget {
             const SizedBox(width: 10),
             _TabButton(
               label: l10n.friendsTabSearch,
+              spot: TutorialSpot.friendsSearchTab,
               selected: selected == FriendsSection.search,
               onPressed: () => onSelected(FriendsSection.search),
             ),
@@ -296,6 +300,7 @@ class _TabButton extends StatelessWidget {
     required this.selected,
     required this.onPressed,
     this.badge = 0,
+    this.spot,
   });
 
   final String label;
@@ -303,36 +308,42 @@ class _TabButton extends StatelessWidget {
   final VoidCallback onPressed;
   final int badge;
 
+  /// What the tutorial calls this tab, when it points at it.
+  final TutorialSpot? spot;
+
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: SizedBox(
-        height: 48,
-        child: OutlinedButton(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: selected
-                ? AppTheme.white
-                : AppPalette.of(context).onBackground,
-            backgroundColor: selected ? AppTheme.purple : Colors.transparent,
-            side: const BorderSide(color: AppTheme.midBlue, width: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-              if (badge > 0) ...[
-                const SizedBox(width: 8),
-                _CountBadge(count: badge),
-              ],
-            ],
+    final button = SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: selected
+              ? AppTheme.white
+              : AppPalette.of(context).onBackground,
+          backgroundColor: selected ? AppTheme.purple : Colors.transparent,
+          side: const BorderSide(color: AppTheme.midBlue, width: 2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
           ),
         ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+            if (badge > 0) ...[
+              const SizedBox(width: 8),
+              _CountBadge(count: badge),
+            ],
+          ],
+        ),
       ),
+    );
+    return Expanded(
+      child: spot == null
+          ? button
+          : TutorialTarget(spot: spot!, child: button),
     );
   }
 }

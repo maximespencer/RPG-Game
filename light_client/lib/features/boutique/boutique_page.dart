@@ -5,6 +5,8 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'boutique_item.dart';
 import 'boutique_state.dart';
 
@@ -62,10 +64,13 @@ class _BoutiquePageState extends State<BoutiquePage> {
                   children: [
                     _Notice(text: l10n.boutiqueComingSoonNotice),
                     const SizedBox(height: 16),
-                    _SectionTabs(
-                      active: _activeSection,
-                      onSelected: (section) =>
-                          setState(() => _activeSection = section),
+                    TutorialTarget(
+                      spot: TutorialSpot.boutiqueTabs,
+                      child: _SectionTabs(
+                        active: _activeSection,
+                        onSelected: (section) =>
+                            setState(() => _activeSection = section),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _ItemGrid(
@@ -329,24 +334,27 @@ class _ItemCard extends StatelessWidget {
               ),
             )
           else
-            ElevatedButton(
-              key: ValueKey('boutique-price-${item.id}'),
-              onPressed: () => onBuy(item),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.purple,
-                foregroundColor: AppTheme.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: AppTheme.purple, width: 2),
+            TutorialTarget(
+              spot: TutorialSpot.boutiquePrice,
+              child: ElevatedButton(
+                key: ValueKey('boutique-price-${item.id}'),
+                onPressed: () => onBuy(item),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.purple,
+                  foregroundColor: AppTheme.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: const BorderSide(color: AppTheme.purple, width: 2),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  textStyle: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                child: Text(l10n.boutiquePriceLabel(item.price)),
               ),
-              child: Text(l10n.boutiquePriceLabel(item.price)),
             ),
         ],
       ),

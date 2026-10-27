@@ -7,6 +7,9 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../auth/auth_scope.dart';
+import '../tutorial/tutorial_controller.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
 import 'general_chat_session.dart';
@@ -109,6 +112,11 @@ class _ChatShellState extends State<ChatShell> {
     );
     const closedFraction = _panelWidth / _totalDrawerWidth;
     final palette = AppPalette.of(context);
+    // Held open while the tutorial shows it; the player's own choice is
+    // back as soon as it moves on.
+    final expanded =
+        _isExpanded ||
+        (TutorialScope.maybeOf(context)?.step?.opensChat ?? false);
 
     return Material(
       type: MaterialType.transparency,
@@ -123,12 +131,15 @@ class _ChatShellState extends State<ChatShell> {
           child: AnimatedSlide(
             duration: const Duration(milliseconds: 320),
             curve: const Cubic(0.22, 1, 0.36, 1),
-            offset: _isExpanded ? Offset.zero : const Offset(closedFraction, 0),
+            offset: expanded ? Offset.zero : const Offset(closedFraction, 0),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _toggleTab(),
+                TutorialTarget(
+                  spot: TutorialSpot.chatToggle,
+                  child: _toggleTab(expanded),
+                ),
                 _panel(palette, panelHeight, room, activeChannel),
               ],
             ),
@@ -138,7 +149,7 @@ class _ChatShellState extends State<ChatShell> {
     );
   }
 
-  Widget _toggleTab() => GestureDetector(
+  Widget _toggleTab(bool expanded) => GestureDetector(
     key: const ValueKey('chat-toggle'),
     onTap: () => setState(() => _isExpanded = !_isExpanded),
     child: Container(
@@ -146,14 +157,14 @@ class _ChatShellState extends State<ChatShell> {
       height: _tabSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: _isExpanded ? AppTheme.darkBlue : AppTheme.purple,
+        color: expanded ? AppTheme.darkBlue : AppTheme.purple,
         border: Border.all(color: Colors.black, width: 3),
         boxShadow: const [
           BoxShadow(color: Colors.black, offset: Offset(-3, 3)),
         ],
       ),
       child: Icon(
-        _isExpanded ? Icons.chevron_right : Icons.forum,
+        expanded ? Icons.chevron_right : Icons.forum,
         color: Colors.white,
       ),
     ),
@@ -200,29 +211,32 @@ class _ChatShellState extends State<ChatShell> {
   ) {
     final l10n = AppLocalizations.of(context);
     if (room == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.12),
-          border: Border(
-            bottom: BorderSide(
-              color: palette.glassBorder.withValues(alpha: 0.3),
-            ),
-          ),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.public, color: AppTheme.accentCool, size: 18),
-            const SizedBox(width: 6),
-            Text(
-              l10n.generalChannel,
-              style: GoogleFonts.spaceMono(
-                color: palette.onBackground,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+      return TutorialTarget(
+        spot: TutorialSpot.chatGeneral,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.12),
+            border: Border(
+              bottom: BorderSide(
+                color: palette.glassBorder.withValues(alpha: 0.3),
               ),
             ),
-          ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.public, color: AppTheme.accentCool, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                l10n.generalChannel,
+                style: GoogleFonts.spaceMono(
+                  color: palette.onBackground,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
