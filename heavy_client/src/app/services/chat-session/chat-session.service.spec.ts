@@ -1,7 +1,7 @@
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { TestBed } from '@angular/core/testing';
-import { ChatAction, ChatChannel } from '@app/interfaces/chat/chat-state';
+import { ChatAction, ChatChannel, channelState } from '@app/interfaces/chat/chat-state';
 import { ActiveGameRoomService } from '@app/services/active-game-room/active-game-room.service';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { ChatboxSocketService } from '@app/services/chatbox-socket/chatbox-socket.service';
@@ -13,6 +13,7 @@ import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
+import { UserChatChannel, UserChatChannelsResult } from '@common/interfaces/user-chat-channel.interface';
 import { ChatSessionService } from './chat-session.service';
 
 describe('ChatSessionService', () => {
@@ -34,6 +35,10 @@ describe('ChatSessionService', () => {
     let messages: Map<string, Subject<ChatMessage>>;
     let history$: Subject<ChatHistoryPage>;
     let historyRejected$: Subject<string>;
+    let userChannels$: Subject<UserChatChannelsResult>;
+    let userChannelChanged$: Subject<UserChatChannel | { channelId: string }>;
+    let userChannelDeleted$: Subject<string>;
+    let identityUpdated$: Subject<{ userId: string; username: string; avatar: string | null }>;
     let socket: jasmine.SpyObj<ChatboxSocketService>;
     let service: ChatSessionService;
 
@@ -42,7 +47,7 @@ describe('ChatSessionService', () => {
         return messages.get(roomId) as Subject<ChatMessage>;
     }
     function edit(channel: ChatChannel, text: string, type: 'draft' | 'send' = 'draft'): ChatAction {
-        return { type, channel, text, version: service.state$.value[channel].version };
+        return { type, channel, text, version: channelState(service.state$.value, channel)?.version ?? '' };
     }
 
     beforeEach(() => {
@@ -55,15 +60,25 @@ describe('ChatSessionService', () => {
         messages = new Map();
         history$ = new Subject();
         historyRejected$ = new Subject();
+        userChannels$ = new Subject();
+        userChannelChanged$ = new Subject();
+        userChannelDeleted$ = new Subject();
+        identityUpdated$ = new Subject();
         socket = jasmine.createSpyObj('ChatboxSocketService', [
             'onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted', 'onHistoryPage', 'requestHistory',
-            'leaveGameChannel', 'onHistoryRejected',
+            'leaveGameChannel', 'onHistoryRejected', 'listUserChannels', 'createUserChannel', 'joinUserChannel',
+            'leaveUserChannel', 'deleteUserChannel', 'onUserChannels', 'onUserChannelChanged', 'onUserChannelDeleted',
+            'notifyProfileIdentityChanged', 'onIdentityUpdated',
         ]);
         socket.onMessage.and.callFake((id) => channelMessages(id).asObservable());
         socket.onPartyAccessLost.and.returnValue(lost$);
         socket.onSenderDeleted.and.returnValue(deleted$);
         socket.onHistoryPage.and.returnValue(history$);
         socket.onHistoryRejected.and.returnValue(historyRejected$);
+        socket.onUserChannels.and.returnValue(userChannels$);
+        socket.onUserChannelChanged.and.returnValue(userChannelChanged$);
+        socket.onUserChannelDeleted.and.returnValue(userChannelDeleted$);
+        socket.onIdentityUpdated.and.returnValue(identityUpdated$);
         TestBed.configureTestingModule({
             providers: [
                 { provide: AuthStateService, useValue: { currentUser$: auth$ } },
@@ -156,6 +171,56 @@ describe('ChatSessionService', () => {
         } finally {
             jasmine.clock().uninstall();
         }
+    });
+
+    it('keeps user-created channels independent and loads history when selected', () => {
+        auth$.next(user);
+        const channel: UserChatChannel = {
+            id: 'user-channel:1', name: 'Amis', createdBy: user.id, createdAt: '2026-01-01', isMember: true, isOwner: true,
+        };
+        userChannels$.next({ channels: [channel], filter: '' });
+        const version = service.state$.value.user[channel.id].version;
+
+        service.dispatch({ type: 'select', channel: channel.id, version });
+        channelMessages(channel.id).next({ sender: 'Bob', content: 'Salut', time: '12:00:00' });
+
+        expect(socket.requestHistory).toHaveBeenCalledWith(channel.id);
+        expect(service.state$.value.user[channel.id].messages[0].content).toBe('Salut');
+        expect(service.state$.value.activeChannel).toBe(channel.id);
+    });
+
+    it('updates a sender identity in every loaded history', () => {
+        auth$.next(user);
+        joined$.next(true);
+        channelMessages(GENERAL_CHANNEL_ID).next({
+            id: 1, senderId: 'bob', sender: 'Ancien', senderAvatar: 'old.png', content: 'Salut', time: '12:00:00',
+        });
+
+        identityUpdated$.next({ userId: 'bob', username: 'Nouveau', avatar: 'new.png' });
+
+        expect(service.state$.value.general.messages[0]).toEqual(jasmine.objectContaining({
+            sender: 'Nouveau', senderAvatar: 'new.png',
+        }));
+        expect(JSON.parse(sessionStorage.getItem(`chat-${GENERAL_CHANNEL_ID}`) as string)[0].sender).toBe('Nouveau');
+    });
+
+    it('ignores a stale user-channel list received after a newer filter result', () => {
+        auth$.next(user);
+        service.listUserChannels('ancien');
+        const firstId = socket.listUserChannels.calls.mostRecent().args[1] as number;
+        service.listUserChannels('nouveau');
+        const secondId = socket.listUserChannels.calls.mostRecent().args[1] as number;
+        const newer: UserChatChannel = {
+            id: 'user-channel:new', name: 'Nouveau', createdBy: user.id, createdAt: '2026-01-01', isMember: false, isOwner: false,
+        };
+        const stale: UserChatChannel = {
+            id: 'user-channel:old', name: 'Ancien', createdBy: user.id, createdAt: '2026-01-01', isMember: false, isOwner: false,
+        };
+
+        userChannels$.next({ channels: [newer], filter: 'nouveau', requestId: secondId });
+        userChannels$.next({ channels: [stale], filter: 'ancien', requestId: firstId });
+
+        expect(service.state$.value.userChannels).toEqual([newer]);
     });
 
     it('sends through the existing owner and appends only the server echo', () => {

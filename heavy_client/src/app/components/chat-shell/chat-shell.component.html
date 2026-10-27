@@ -16,6 +16,7 @@
                 [state]="state"
                 [canDetach]="window.canDetach"
                 (action)="chat.dispatch($event)"
+                (manage)="manageChannel($event)"
                 (changeMode)="window.detach()"
             ></app-chat-panel>
             @if (window.error$ | async; as error) {

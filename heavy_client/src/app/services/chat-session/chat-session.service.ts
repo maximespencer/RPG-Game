@@ -1,7 +1,7 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import {
-  ChatAction, ChatState, applyChatEdit, canApplyChatAction, emptyChannel, emptyChatState, isBlankChatText,
+  ChatAction, ChatState, applyChatEdit, canApplyChatAction, channelState, emptyChannel, emptyChatState, isBlankChatText,
 } from '@app/interfaces/chat/chat-state';
 import { ActiveGameRoomService } from '@app/services/active-game-room/active-game-room.service';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
@@ -13,6 +13,7 @@ import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts
 import { UserProfile } from '@common/interfaces/user-profile.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
+import { ChatIdentity } from '@common/interfaces/chat-identity.interface';
 import { BehaviorSubject, Subscription, timer } from 'rxjs';
 
 const HISTORY_RETRY_DELAY_MS = 250;
@@ -26,6 +27,9 @@ export class ChatSessionService implements OnDestroy {
   private readonly historyRetries = new Map<string, number>();
   private accountSubscriptions = new Subscription();
   private partySubscription?: Subscription;
+  private readonly userChannelSubscriptions = new Map<string, Subscription>();
+  private nextUserChannelRequestId = 0;
+  private latestUserChannelRequestId = 0;
   private userId: string | null = null;
   private avatar: string | null = null;
   private readonly supabase = inject(SupabaseService);
@@ -41,7 +45,10 @@ export class ChatSessionService implements OnDestroy {
     this.subscriptions.add(auth.currentUser$.subscribe((user) => this.setUser(user)));
     this.subscriptions.add(generalSession.isJoined$.subscribe((generalJoined) => {
       this.update({ generalJoined });
-      if (generalJoined && this.userId) this.socket.requestHistory(GENERAL_CHANNEL_ID);
+      if (generalJoined && this.userId) {
+        this.socket.requestHistory(GENERAL_CHANNEL_ID);
+        this.requestUserChannels();
+      }
     }));
     this.subscriptions.add(activeRoom.roomId$.subscribe((roomId) => {
       this.contextRoomId = roomId;
@@ -53,21 +60,30 @@ export class ChatSessionService implements OnDestroy {
     const state = this.state$.value;
     if (!canApplyChatAction(state, action)) return;
     if (action.type === 'send') {
-      if (action.channel === 'general' && !state.generalJoined) return;
-      if (isBlankChatText(action.text) || action.text.length > MAX_MESSAGE_LENGTH) return;
-      const roomId = action.channel === 'general' ? GENERAL_CHANNEL_ID : state.partyRoomId;
-      if (!roomId) return;
-      this.socket.sendMessage(roomId, {
-        sender: action.channel === 'general' ? state.username as string : state.playerName,
-        content: action.text.trim(),
-        time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
-        senderAvatar: this.avatar,
-      });
-      // The server echo is the sole source of messages; never append an optimistic duplicate.
-      this.update({ [action.channel]: { ...state[action.channel], draft: '' } });
+      this.send(action, state);
       return;
     }
     if (action.type === 'draft' && action.text.length > MAX_MESSAGE_LENGTH) return;
+    this.state$.next(applyChatEdit(state, action));
+    if (action.type === 'select' && action.channel !== 'general' && action.channel !== 'party') this.socket.requestHistory(action.channel);
+  }
+
+  listUserChannels(filter = ''): void { this.requestUserChannels(filter); }
+  createUserChannel(name: string): void { this.socket.createUserChannel(name); }
+  joinUserChannel(channelId: string): void { this.socket.joinUserChannel(channelId); }
+  leaveUserChannel(channelId: string): void { this.socket.leaveUserChannel(channelId); }
+  deleteUserChannel(channelId: string): void { this.socket.deleteUserChannel(channelId); }
+  notifyProfileIdentityChanged(): void { this.socket.notifyProfileIdentityChanged(); }
+
+  private send(action: { type: 'draft' | 'send'; channel: string; version: string; text: string }, state: ChatState): void {
+    if (action.channel === 'general' && !state.generalJoined) return;
+    if (isBlankChatText(action.text) || action.text.length > MAX_MESSAGE_LENGTH) return;
+    const roomId = action.channel === 'general' ? GENERAL_CHANNEL_ID : action.channel === 'party' ? state.partyRoomId : action.channel;
+    if (!roomId) return;
+    this.socket.sendMessage(roomId, {
+      sender: action.channel === 'party' ? state.playerName : state.username as string,
+      content: action.text.trim(), time: new Date().toLocaleTimeString('en-GB', { hour12: false }), senderAvatar: this.avatar,
+    });
     this.state$.next(applyChatEdit(state, action));
   }
 
@@ -75,6 +91,7 @@ export class ChatSessionService implements OnDestroy {
     this.subscriptions.unsubscribe();
     this.accountSubscriptions.unsubscribe();
     this.partySubscription?.unsubscribe();
+    this.userChannelSubscriptions.forEach((subscription) => subscription.unsubscribe());
   }
 
   private setUser(user: UserProfile | null): void {
@@ -90,6 +107,8 @@ export class ChatSessionService implements OnDestroy {
     this.partySubscription?.unsubscribe();
     this.storage.setAccount(user?.id ?? null);
     this.historyRetries.clear();
+    this.nextUserChannelRequestId = 0;
+    this.latestUserChannelRequestId = 0;
     this.userId = user?.id ?? null;
     const state = emptyChatState();
     state.username = user?.username ?? null;
@@ -104,8 +123,15 @@ export class ChatSessionService implements OnDestroy {
       this.update({ general: { ...this.state$.value.general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] } });
     }));
     this.accountSubscriptions.add(this.socket.onSenderDeleted().subscribe((deletedId) => this.anonymizeSender(deletedId)));
+    this.accountSubscriptions.add(this.socket.onIdentityUpdated().subscribe((identity) => this.updateIdentity(identity)));
     this.accountSubscriptions.add(this.socket.onHistoryPage().subscribe((page) => this.applyHistoryPage(page)));
     this.accountSubscriptions.add(this.socket.onHistoryRejected().subscribe((roomId) => this.retryHistory(roomId)));
+    this.accountSubscriptions.add(this.socket.onUserChannels().subscribe(({ channels, filter, requestId }) => {
+      if (requestId !== undefined && requestId !== this.latestUserChannelRequestId) return;
+      this.setUserChannels(channels, filter);
+    }));
+    this.accountSubscriptions.add(this.socket.onUserChannelChanged().subscribe(() => this.requestUserChannels()));
+    this.accountSubscriptions.add(this.socket.onUserChannelDeleted().subscribe((channelId) => this.removeUserChannel(channelId)));
     this.accountSubscriptions.add(this.socket.onPartyAccessLost().subscribe(() => {
       this.contextRoomId = null;
       this.setRoom(null);
@@ -159,28 +185,44 @@ export class ChatSessionService implements OnDestroy {
     });
   }
 
+  private updateIdentity(identity: ChatIdentity): void {
+    this.storage.updateSenderIdentity(identity.userId, identity.username, identity.avatar);
+    const state = this.state$.value;
+    const user = Object.fromEntries(Object.entries(state.user).map(([id, channel]) => [
+      id, { ...channel, messages: [...this.storage.getMessages(id)] },
+    ]));
+    this.update({
+      general: { ...state.general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] },
+      party: { ...state.party, messages: state.partyRoomId ? [...this.storage.getMessages(state.partyRoomId)] : state.party.messages },
+      user,
+      ...(identity.userId === this.userId ? { username: identity.username } : {}),
+    });
+  }
+
   private update(changes: Partial<ChatState>): void {
     this.state$.next({ ...this.state$.value, ...changes });
   }
 
   private applyHistoryPage(page: ChatHistoryPage): void {
-    const channel = page.roomId === GENERAL_CHANNEL_ID ? 'general' : page.roomId === this.state$.value.partyRoomId ? 'party' : null;
+    const channel = page.roomId === GENERAL_CHANNEL_ID ? 'general' : page.roomId === this.state$.value.partyRoomId ? 'party'
+      : this.state$.value.user[page.roomId] ? page.roomId : null;
     if (!channel) return;
     this.historyRetries.delete(page.roomId);
     // Keep live server messages received while the first database request was in flight.
-    const existing = page.isFirstPage
-      ? this.state$.value[channel].messages.filter((message) => message.id !== undefined)
-      : this.state$.value[channel].messages;
+    const current = channelState(this.state$.value, channel);
+    if (!current) return;
+    const existing = page.isFirstPage ? current.messages.filter((message) => message.id !== undefined) : current.messages;
     const messages = this.mergeMessages(existing, page.messages);
     this.storage.setMessages(page.roomId, messages);
-    this.update({ [channel]: { ...this.state$.value[channel], messages } });
+    if (channel === 'general' || channel === 'party') this.update({ [channel]: { ...current, messages } });
+    else this.update({ user: { ...this.state$.value.user, [channel]: { ...current, messages } } });
     if (page.hasMore && page.nextBeforeId !== undefined) this.socket.requestHistory(page.roomId, page.nextBeforeId);
   }
 
   private retryHistory(roomId: string): void {
     const isCurrent = roomId === GENERAL_CHANNEL_ID
       ? this.state$.value.generalJoined
-      : roomId === this.state$.value.partyRoomId;
+      : roomId === this.state$.value.partyRoomId || !!this.state$.value.user[roomId];
     if (!roomId || !isCurrent) return;
     const attempts = this.historyRetries.get(roomId) ?? 0;
     if (attempts >= MAX_HISTORY_RETRIES) return;
@@ -188,9 +230,53 @@ export class ChatSessionService implements OnDestroy {
     this.accountSubscriptions.add(timer(HISTORY_RETRY_DELAY_MS).subscribe(() => {
       const stillCurrent = roomId === GENERAL_CHANNEL_ID
         ? this.state$.value.generalJoined
-        : roomId === this.state$.value.partyRoomId;
+        : roomId === this.state$.value.partyRoomId || !!this.state$.value.user[roomId];
       if (stillCurrent) this.socket.requestHistory(roomId);
     }));
+  }
+
+  private setUserChannels(channels: ChatState['userChannels'], filter = ''): void {
+    if (filter) {
+      const retained = this.state$.value.userChannels
+        .filter((channel) => channel.isMember && !channels.some((found) => found.id === channel.id));
+      channels = [...retained, ...channels];
+    }
+    const memberChannels = channels.filter((channel) => channel.isMember);
+    const nextUser: ChatState['user'] = {};
+    for (const channel of memberChannels) {
+      const existing = this.state$.value.user[channel.id] ?? emptyChannel();
+      this.storage.loadMessages(channel.id);
+      nextUser[channel.id] = { ...existing, messages: [...this.storage.getMessages(channel.id)] };
+      if (!this.userChannelSubscriptions.has(channel.id)) {
+        const subscription = this.socket.onMessage(channel.id).subscribe((message) => {
+          this.storage.addMessage(channel.id, message);
+          const current = this.state$.value.user[channel.id];
+          if (current) this.update({
+            user: { ...this.state$.value.user, [channel.id]: { ...current, messages: [...this.storage.getMessages(channel.id)] } },
+          });
+        });
+        this.userChannelSubscriptions.set(channel.id, subscription);
+      }
+    }
+    for (const [id, subscription] of this.userChannelSubscriptions) {
+      if (nextUser[id]) continue;
+      subscription.unsubscribe();
+      this.userChannelSubscriptions.delete(id);
+    }
+    const activeChannel = this.state$.value.activeChannel;
+    this.update({ userChannels: channels, user: nextUser, activeChannel: nextUser[activeChannel] ? activeChannel : 'general' });
+  }
+
+  private removeUserChannel(channelId: string): void {
+    this.userChannelSubscriptions.get(channelId)?.unsubscribe();
+    this.userChannelSubscriptions.delete(channelId);
+    this.requestUserChannels();
+  }
+
+  private requestUserChannels(filter = ''): void {
+    const requestId = ++this.nextUserChannelRequestId;
+    this.latestUserChannelRequestId = requestId;
+    this.socket.listUserChannels(filter, requestId);
   }
 
   private mergeMessages(existing: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {

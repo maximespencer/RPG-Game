@@ -20,7 +20,12 @@ describe('ChatboxGateway', () => {
     let gateway: ChatboxGateway;
     let presence: { identify: jest.Mock };
     let roomsService: { findGameByRoomId: jest.Mock };
-    let history: { save: jest.Mock; getPage: jest.Mock; anonymizeSender: jest.Mock; deleteGameChannel: jest.Mock };
+    let history: {
+        save: jest.Mock; getPage: jest.Mock; anonymizeSender: jest.Mock; deleteGameChannel: jest.Mock;
+        memberUserChannelIds: jest.Mock; listUserChannels: jest.Mock; createUserChannel: jest.Mock;
+        joinUserChannel: jest.Mock; leaveUserChannel: jest.Mock; deleteUserChannel: jest.Mock;
+        getChatIdentity: jest.Mock;
+    };
     let mockClient: Partial<Socket>;
     let mockServer: Partial<Server>;
     let mockServerTo: { emit: jest.Mock };
@@ -28,7 +33,11 @@ describe('ChatboxGateway', () => {
 
     beforeEach(async () => {
         mockServerTo = { emit: jest.fn() };
-        mockServer = { to: jest.fn().mockReturnValue(mockServerTo) };
+        mockServer = {
+            to: jest.fn().mockReturnValue(mockServerTo),
+            emit: jest.fn(),
+            in: jest.fn().mockReturnValue({ socketsLeave: jest.fn() }),
+        };
         socketLifecycleCallbacks = new Map();
         mockClient = {
             id: 'socket123',
@@ -49,6 +58,13 @@ describe('ChatboxGateway', () => {
             getPage: jest.fn(),
             anonymizeSender: jest.fn().mockResolvedValue(undefined),
             deleteGameChannel: jest.fn().mockResolvedValue(undefined),
+            memberUserChannelIds: jest.fn().mockResolvedValue([]),
+            listUserChannels: jest.fn().mockResolvedValue([]),
+            createUserChannel: jest.fn(),
+            joinUserChannel: jest.fn(),
+            leaveUserChannel: jest.fn(),
+            deleteUserChannel: jest.fn(),
+            getChatIdentity: jest.fn(),
         };
 
         const module: TestingModule = await Test.createTestingModule({
@@ -351,5 +367,53 @@ describe('ChatboxGateway', () => {
 
             expect(history.deleteGameChannel).not.toHaveBeenCalled();
         });
+    });
+
+    describe('user-created channels', () => {
+        beforeEach(() => {
+            mockClient.data = { userId: 'user-1' };
+        });
+
+        it('creates the channel, joins its socket room and publishes the change', async () => {
+            const channel = { id: 'user-channel:1', name: 'Amis', createdBy: 'user-1', createdAt: 'now', isMember: true, isOwner: true };
+            history.createUserChannel.mockResolvedValue(channel);
+
+            await gateway.handleCreateUserChannel(mockClient as Socket, { name: ' Amis ' });
+
+            expect(history.createUserChannel).toHaveBeenCalledWith('user-1', ' Amis ');
+            expect(mockClient.join).toHaveBeenCalledWith(channel.id);
+            expect(mockServer.emit).toHaveBeenCalledWith(ChatEvents.UserChannelChanged, channel);
+        });
+
+        it('lists channels using the requested name filter', async () => {
+            history.listUserChannels.mockResolvedValue([]);
+
+            await gateway.handleListUserChannels(mockClient as Socket, { filter: 'amis' });
+
+            expect(history.listUserChannels).toHaveBeenCalledWith('user-1', 'amis');
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.UserChannels, { channels: [], filter: 'amis' });
+        });
+
+        it('refuses deletion when the requester is not the owner', async () => {
+            history.deleteUserChannel.mockResolvedValue(false);
+
+            await gateway.handleDeleteUserChannel(mockClient as Socket, 'user-channel:2');
+
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.UserChannelRejected, {
+                action: 'delete', error: 'notOwner', channelId: 'user-channel:2',
+            });
+        });
+    });
+
+    it('broadcasts only the authenticated profile identity after a settings change', async () => {
+        mockClient.data = { userId: 'user-1' };
+        const identity = { userId: 'user-1', username: 'Nouveau', avatar: 'new.png' };
+        history.getChatIdentity.mockResolvedValue(identity);
+
+        await gateway.handleProfileIdentityChanged(mockClient as Socket);
+
+        expect(history.getChatIdentity).toHaveBeenCalledWith('user-1');
+        expect(mockServer.to).toHaveBeenCalledWith(GENERAL_CHANNEL_ID);
+        expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.IdentityUpdated, identity);
     });
 });

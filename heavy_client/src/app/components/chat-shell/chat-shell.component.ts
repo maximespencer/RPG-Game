@@ -31,4 +31,12 @@ export class ChatShellComponent implements OnDestroy {
     ngOnDestroy(): void {
         this.modeSubscription.unsubscribe();
     }
+
+    protected manageChannel(command: { action: 'list' | 'create' | 'join' | 'leave' | 'delete'; value: string }): void {
+        if (command.action === 'list') this.chat.listUserChannels(command.value);
+        else if (command.action === 'create') this.chat.createUserChannel(command.value);
+        else if (command.action === 'join') this.chat.joinUserChannel(command.value);
+        else if (command.action === 'leave') this.chat.leaveUserChannel(command.value);
+        else this.chat.deleteUserChannel(command.value);
+    }
 }

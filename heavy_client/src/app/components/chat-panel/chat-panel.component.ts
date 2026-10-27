@@ -1,12 +1,13 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { FormsModule } from '@angular/forms';
 import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
 import { ChatAction, ChatChannel, ChatState } from '@app/interfaces/chat/chat-state';
 
 @Component({
     selector: 'app-chat-panel',
-    imports: [TranslatePipe, MatIconModule, ChatBoxComponent],
+    imports: [TranslatePipe, MatIconModule, FormsModule, ChatBoxComponent],
     templateUrl: './chat-panel.component.html',
     styleUrl: './chat-panel.component.scss',
 })
@@ -16,12 +17,42 @@ export class ChatPanelComponent {
     @Input() detached = false;
     @Output() action = new EventEmitter<ChatAction>();
     @Output() changeMode = new EventEmitter<void>();
+    @Output() manage = new EventEmitter<{ action: 'list' | 'create' | 'join' | 'leave' | 'delete'; value: string }>();
+    protected channelFilter = '';
+    protected newChannelName = '';
 
     protected select(channel: ChatChannel): void {
-        this.action.emit({ type: 'select', channel, version: this.state[channel].version });
+        const current = this.channelState(channel);
+        if (current) this.action.emit({ type: 'select', channel, version: current.version });
     }
 
     protected edit(type: 'draft' | 'send', channel: ChatChannel, text: string): void {
-        this.action.emit({ type, channel, version: this.state[channel].version, text });
+        const current = this.channelState(channel);
+        if (current) this.action.emit({ type, channel, version: current.version, text });
+    }
+
+    protected createChannel(): void {
+        const name = this.newChannelName.trim();
+        if (!name) return;
+        this.manage.emit({ action: 'create', value: name });
+        this.newChannelName = '';
+    }
+
+    protected channelState(channel: ChatChannel) {
+        return channel === 'general' || channel === 'party' ? this.state[channel] : this.state.user[channel];
+    }
+
+    protected get activeChannelName(): string {
+        if (this.state.activeChannel === 'general') return 'Général';
+        if (this.state.activeChannel === 'party') return 'Partie';
+        return this.state.userChannels.find((channel) => channel.id === this.state.activeChannel)?.name ?? 'Canal';
+    }
+
+    protected get hasMemberChannels(): boolean {
+        return this.state.userChannels.some((channel) => channel.isMember);
+    }
+
+    protected get hasAvailableChannels(): boolean {
+        return this.state.userChannels.some((channel) => !channel.isMember);
     }
 }

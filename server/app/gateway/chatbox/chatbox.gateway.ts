@@ -6,6 +6,7 @@ import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
 import { ChatHistoryRequest } from '@common/interfaces/chat-history.interface';
+import { UserChatChannelRejected } from '@common/interfaces/user-chat-channel.interface';
 import { OnEvent } from '@nestjs/event-emitter';
 import { ConnectedSocket, MessageBody, OnGatewayConnection, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
@@ -87,6 +88,17 @@ export class ChatboxGateway implements OnGatewayConnection {
         this.server.emit(ChatEvents.SenderDeleted, { userId });
     }
 
+    @SubscribeMessage(ChatEvents.ProfileIdentityChanged)
+    async handleProfileIdentityChanged(@ConnectedSocket() client: Socket) {
+        if (!client.data?.userId) return;
+        try {
+            const identity = await this.history.getChatIdentity(client.data.userId);
+            this.server.to(GENERAL_CHANNEL_ID).emit(ChatEvents.IdentityUpdated, identity);
+        } catch {
+            // The settings save already succeeded; a transient refresh failure must not disconnect chat.
+        }
+    }
+
     @SubscribeMessage(ChatEvents.JoinGeneralChannel)
     async handleJoinGeneral(@ConnectedSocket() client: Socket, @MessageBody() data: { accessToken: string }) {
         if (!(await this.presence.identify(client, data?.accessToken))) {
@@ -95,7 +107,82 @@ export class ChatboxGateway implements OnGatewayConnection {
         }
 
         client.join(GENERAL_CHANNEL_ID);
+        const channelIds = await this.history.memberUserChannelIds(client.data.userId);
+        client.data.userChatChannels = new Set(channelIds);
+        await Promise.all(channelIds.map((channelId) => client.join(channelId)));
         client.emit(ChatEvents.GeneralChannelJoined);
+    }
+
+    @SubscribeMessage(ChatEvents.ListUserChannels)
+    async handleListUserChannels(@ConnectedSocket() client: Socket, @MessageBody() data?: { filter?: string; requestId?: number }) {
+        if (!client.data?.userId) return this.rejectUserChannel(client, 'list', 'databaseError');
+        try {
+            client.emit(ChatEvents.UserChannels, {
+                channels: await this.history.listUserChannels(client.data.userId, data?.filter),
+                filter: data?.filter?.trim() ?? '',
+                ...(Number.isInteger(data?.requestId) ? { requestId: data?.requestId } : {}),
+            });
+        } catch {
+            this.rejectUserChannel(client, 'list', 'databaseError');
+        }
+    }
+
+    @SubscribeMessage(ChatEvents.CreateUserChannel)
+    async handleCreateUserChannel(@ConnectedSocket() client: Socket, @MessageBody() data: { name?: string }) {
+        if (!client.data?.userId) return this.rejectUserChannel(client, 'create', 'databaseError');
+        try {
+            const channel = await this.history.createUserChannel(client.data.userId, data?.name ?? '');
+            this.userChannels(client).add(channel.id);
+            await client.join(channel.id);
+            this.server.emit(ChatEvents.UserChannelChanged, channel);
+        } catch (error) {
+            this.rejectUserChannel(client, 'create', error instanceof Error && error.message === 'invalidName' ? 'invalidName' : 'databaseError');
+        }
+    }
+
+    @SubscribeMessage(ChatEvents.JoinUserChannel)
+    async handleJoinUserChannel(@ConnectedSocket() client: Socket, @MessageBody() channelId: string) {
+        if (!client.data?.userId) return this.rejectUserChannel(client, 'join', 'databaseError', channelId);
+        try {
+            if (!(await this.history.joinUserChannel(client.data.userId, channelId))) {
+                return this.rejectUserChannel(client, 'join', 'channelNotFound', channelId);
+            }
+            this.userChannels(client).add(channelId);
+            await client.join(channelId);
+            client.emit(ChatEvents.UserChannelChanged, { channelId, isMember: true });
+        } catch {
+            this.rejectUserChannel(client, 'join', 'databaseError', channelId);
+        }
+    }
+
+    @SubscribeMessage(ChatEvents.LeaveUserChannel)
+    async handleLeaveUserChannel(@ConnectedSocket() client: Socket, @MessageBody() channelId: string) {
+        if (!client.data?.userId) return this.rejectUserChannel(client, 'leave', 'databaseError', channelId);
+        try {
+            if (!(await this.history.leaveUserChannel(client.data.userId, channelId))) {
+                return this.rejectUserChannel(client, 'leave', 'notMember', channelId);
+            }
+            this.userChannels(client).delete(channelId);
+            await client.leave(channelId);
+            client.emit(ChatEvents.UserChannelChanged, { channelId, isMember: false });
+        } catch {
+            this.rejectUserChannel(client, 'leave', 'databaseError', channelId);
+        }
+    }
+
+    @SubscribeMessage(ChatEvents.DeleteUserChannel)
+    async handleDeleteUserChannel(@ConnectedSocket() client: Socket, @MessageBody() channelId: string) {
+        if (!client.data?.userId) return this.rejectUserChannel(client, 'delete', 'databaseError', channelId);
+        try {
+            if (!(await this.history.deleteUserChannel(client.data.userId, channelId))) {
+                return this.rejectUserChannel(client, 'delete', 'notOwner', channelId);
+            }
+            this.server.to(channelId).emit(ChatEvents.UserChannelDeleted, { channelId });
+            this.server.in(channelId).socketsLeave(channelId);
+            this.server.emit(ChatEvents.UserChannelChanged, { channelId, deleted: true });
+        } catch {
+            this.rejectUserChannel(client, 'delete', 'databaseError', channelId);
+        }
     }
 
     // A game's channel is also joined by sockets that only opened its character form: being in the
@@ -104,9 +191,24 @@ export class ChatboxGateway implements OnGatewayConnection {
     private canPostIn(client: Socket, roomId: string | undefined): boolean {
         if (!roomId || !client.rooms.has(roomId)) return false;
         if (roomId === GENERAL_CHANNEL_ID) return true;
+        if (roomId.startsWith('user-channel:')) return this.userChannels(client).has(roomId);
         const game = this.roomsService.findGameByRoomId(roomId);
         if (!game) return true;
         return game.players.some((player) => player.socketId === client.id);
+    }
+
+    private userChannels(client: Socket): Set<string> {
+        if (!(client.data.userChatChannels instanceof Set)) client.data.userChatChannels = new Set<string>();
+        return client.data.userChatChannels as Set<string>;
+    }
+
+    private rejectUserChannel(
+        client: Socket,
+        action: UserChatChannelRejected['action'],
+        error: UserChatChannelRejected['error'],
+        channelId?: string,
+    ): void {
+        client.emit(ChatEvents.UserChannelRejected, { action, error, ...(channelId ? { channelId } : {}) });
     }
 
     private async deleteEmptyFinishedChannels(roomIds: string[]): Promise<void> {

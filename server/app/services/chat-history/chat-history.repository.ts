@@ -2,9 +2,14 @@ import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admi
 import { DELETED_SENDER_NAME, GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { UserChatChannel } from '@common/interfaces/user-chat-channel.interface';
+import { ChatIdentity } from '@common/interfaces/chat-identity.interface';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 
 const HISTORY_PAGE_SIZE = 100;
+const USER_CHANNEL_LIST_LIMIT = 100;
+const USER_CHANNEL_NAME_MAX_LENGTH = 50;
 
 /* eslint-disable @typescript-eslint/naming-convention -- database rows are snake_case */
 interface ChatMessageRow {
@@ -19,6 +24,13 @@ interface ChatSenderProfile {
     username: string;
     avatar: string;
     custom_avatar_path: string | null;
+}
+
+interface UserChannelRow {
+    id: string;
+    name: string;
+    created_by: string;
+    created_at: string;
 }
 /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -79,6 +91,11 @@ export class ChatHistoryRepository {
         if (error) throw new InternalServerErrorException('Impossible d\u2019anonymiser les messages');
     }
 
+    async getChatIdentity(userId: string): Promise<ChatIdentity> {
+        const profile = await this.getIdentity(userId);
+        return { userId, username: profile.username, avatar: this.avatarUrl(profile) };
+    }
+
     async deleteGameChannel(roomId: string): Promise<void> {
         if (!roomId || roomId === GENERAL_CHANNEL_ID) return;
         const { error } = await this.supabaseAdmin.client
@@ -89,12 +106,119 @@ export class ChatHistoryRepository {
         if (error) throw new InternalServerErrorException('Impossible de supprimer le canal de partie');
     }
 
+    async listUserChannels(userId: string, filter = ''): Promise<UserChatChannel[]> {
+        let query = this.supabaseAdmin.client
+            .from('chat_channels')
+            .select('id, name, created_by, created_at')
+            .eq('kind', 'user')
+            .order('name')
+            .limit(USER_CHANNEL_LIST_LIMIT);
+        const normalized = filter.trim();
+        if (normalized) query = query.ilike('name', `%${normalized.replace(/[%_]/g, '\\$&')}%`);
+        const [{ data: channels, error }, memberIds] = await Promise.all([
+            query,
+            this.memberChannelIds(userId),
+        ]);
+        if (error) throw new InternalServerErrorException('Impossible de récupérer les canaux');
+        return ((channels ?? []) as UserChannelRow[]).map((row) => this.toUserChannel(row, userId, memberIds));
+    }
+
+    async createUserChannel(userId: string, rawName: string): Promise<UserChatChannel> {
+        const name = rawName.trim().replace(/\s+/g, ' ');
+        if (!name || name.length > USER_CHANNEL_NAME_MAX_LENGTH) throw new Error('invalidName');
+        const id = `user-channel:${randomUUID()}`;
+        const { data, error } = await this.supabaseAdmin.client
+            .from('chat_channels')
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- database column is snake_case
+            .insert({ id, kind: 'user', name, created_by: userId })
+            .select('id, name, created_by, created_at')
+            .single();
+        if (error || !data) throw new Error('databaseError');
+        const { error: memberError } = await this.supabaseAdmin.client
+            .from('chat_channel_members')
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- database columns are snake_case
+            .insert({ channel_id: id, user_id: userId });
+        if (memberError) {
+            await this.supabaseAdmin.client.from('chat_channels').delete().eq('id', id);
+            throw new Error('databaseError');
+        }
+        return this.toUserChannel(data as UserChannelRow, userId, new Set([id]));
+    }
+
+    async joinUserChannel(userId: string, channelId: string): Promise<boolean> {
+        if (!(await this.userChannelExists(channelId))) return false;
+        const { error } = await this.supabaseAdmin.client
+            .from('chat_channel_members')
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- database columns are snake_case
+            .upsert({ channel_id: channelId, user_id: userId }, { onConflict: 'channel_id,user_id', ignoreDuplicates: true });
+        if (error) throw new Error('databaseError');
+        return true;
+    }
+
+    async leaveUserChannel(userId: string, channelId: string): Promise<boolean> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('chat_channel_members')
+            .delete()
+            .eq('channel_id', channelId)
+            .eq('user_id', userId)
+            .select('channel_id');
+        if (error) throw new Error('databaseError');
+        return (data?.length ?? 0) > 0;
+    }
+
+    async deleteUserChannel(userId: string, channelId: string): Promise<boolean> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('chat_channels')
+            .delete()
+            .eq('id', channelId)
+            .eq('kind', 'user')
+            .eq('created_by', userId)
+            .select('id');
+        if (error) throw new Error('databaseError');
+        return (data?.length ?? 0) > 0;
+    }
+
+    async memberUserChannelIds(userId: string): Promise<string[]> {
+        return [...await this.memberChannelIds(userId)];
+    }
+
     private async ensureChannel(roomId: string): Promise<void> {
         if (roomId === GENERAL_CHANNEL_ID) return;
         const { error } = await this.supabaseAdmin.client
             .from('chat_channels')
             .upsert({ id: roomId, kind: 'game' }, { onConflict: 'id', ignoreDuplicates: true });
         if (error) throw new InternalServerErrorException('Impossible de créer le canal');
+    }
+
+    private async userChannelExists(channelId: string): Promise<boolean> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('chat_channels')
+            .select('id')
+            .eq('id', channelId)
+            .eq('kind', 'user')
+            .maybeSingle();
+        if (error) throw new Error('databaseError');
+        return !!data;
+    }
+
+    private async memberChannelIds(userId: string): Promise<Set<string>> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('chat_channel_members')
+            .select('channel_id')
+            .eq('user_id', userId);
+        if (error) throw new InternalServerErrorException('Impossible de récupérer les adhésions');
+        return new Set((data ?? []).map((row) => row.channel_id as string));
+    }
+
+    private toUserChannel(row: UserChannelRow, userId: string, memberIds: Set<string>): UserChatChannel {
+        return {
+            id: row.id,
+            name: row.name,
+            createdBy: row.created_by,
+            createdAt: row.created_at,
+            isMember: memberIds.has(row.id),
+            isOwner: row.created_by === userId,
+        };
     }
 
     private async getIdentity(userId: string): Promise<ChatSenderProfile> {

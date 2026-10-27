@@ -13,14 +13,101 @@
     background: rgba(0, 0, 0, 0.25);
 }
 
+.active-channel-title {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 14px;
+    color: var(--on-background);
+    font-weight: 700;
+}
+
+.chat-workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.channel-sidebar {
+    display: flex;
+    flex: 0 0 210px;
+    min-width: 0;
+    flex-direction: column;
+    background: rgba(0, 0, 0, 0.22);
+    border-right: 1px solid rgba(var(--on-background-rgb), 0.12);
+}
+
+.channel-search,
+.create-channel {
+    display: flex;
+    gap: 5px;
+    padding: 8px;
+    border-bottom: 1px solid rgba(var(--on-background-rgb), 0.1);
+
+    input { min-width: 0; width: 100%; }
+    button { display: grid; place-items: center; cursor: pointer; }
+}
+
+.channel-search {
+    align-items: center;
+    margin: 8px;
+    padding: 0 8px;
+    border: 1px solid rgba(var(--on-background-rgb), 0.2);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.18);
+
+    mat-icon { width: 17px; height: 17px; font-size: 17px; color: var(--on-background-muted); }
+    input { padding: 7px 0; border: 0; outline: 0; background: transparent; color: var(--on-background); }
+}
+
+.create-channel {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 9px;
+    border-top: 1px solid rgba(var(--on-background-rgb), 0.1);
+    border-bottom: 0;
+
+    .create-label { color: var(--on-background-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    input { box-sizing: border-box; padding: 7px 8px; border: 1px solid rgba(var(--on-background-rgb), 0.2); border-radius: 5px; background: rgba(0, 0, 0, 0.18); color: var(--on-background); outline: 0; }
+    button {
+        display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px;
+        border: 1px solid rgba(var(--on-background-rgb), 0.18); border-radius: 5px;
+        background: rgba(var(--on-background-rgb), 0.09); color: var(--on-background); font: inherit;
+    }
+    button:hover:not(:disabled) { border-color: var(--neon-blue); background: rgba(var(--on-background-rgb), 0.14); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+}
+
+.channel-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+.section-label { padding: 12px 8px 5px; color: var(--on-background-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.channel-row { display: flex; align-items: center; border-radius: 5px; }
+.channel-row:hover, .channel-row.active { background: rgba(var(--on-background-rgb), 0.09); }
+.channel-item {
+    display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; padding: 8px;
+    border: 0; background: transparent; color: var(--on-background-muted); cursor: pointer; text-align: left;
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.channel-item.active, .channel-row.active .channel-item { color: var(--on-background); font-weight: 700; }
+.icon-action { display: grid; place-items: center; padding: 4px; border: 0; background: transparent; color: var(--on-background-muted); cursor: pointer; }
+.icon-action mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.icon-action:hover { color: var(--neon-blue); }
+.icon-action.danger:hover { color: #ff6b7a; }
+.available-name { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; padding: 8px; color: var(--on-background-muted); overflow: hidden; }
+.available-name mat-icon { flex-shrink: 0; }
+.conversation-pane { display: flex; flex: 1; min-width: 0; min-height: 0; }
+
 .channel-tabs {
     display: flex;
     flex: 1;
     min-width: 0;
+    overflow-x: auto;
 }
 
 .channel-tab {
-    flex: 1;
+    flex: 1 0 110px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -94,6 +181,23 @@
     flex: 1;
     min-height: 0;
     min-width: 300px;
+}
+
+.user-channel-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px;
+    border-bottom: 1px solid rgba(var(--on-background-rgb), 0.1);
+
+    input {
+        min-width: 0;
+        flex: 1 1 110px;
+    }
+
+    button {
+        cursor: pointer;
+    }
 }
 
 .window-button {

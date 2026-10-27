@@ -1,5 +1,5 @@
 :host {
-    --drawer-panel-width: 380px;
+    --drawer-panel-width: min(720px, calc(100vw - 70px));
     // The panel tucks this far under the tab (see .chat-panel margin-left).
     --drawer-panel-overlap: 10px;
     display: contents;

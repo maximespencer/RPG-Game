@@ -50,6 +50,18 @@ Notification `{ userId }`. Les messages persistés ont déjà été anonymisés 
 La clé étrangère utilise `ON DELETE SET NULL`, ce qui conserve le contenu sans conserver le lien
 vers le profil supprimé.
 
+## Canaux utilisateur
+
+Les canaux `user` réutilisent `chat_messages`, `getChatHistory` et la pagination existante. La
+migration `0012_user_chat_channels.sql` relie propriétaires et membres aux profils et ajoute les
+index de recherche. Le créateur est membre automatiquement; les adhésions sont restaurées après
+authentification. Seul le créateur peut supprimer le canal, avec suppression en cascade de ses
+membres et messages.
+
+Événements : `listUserChatChannels`, `createUserChatChannel`, `joinUserChatChannel`,
+`leaveUserChatChannel`, `deleteUserChatChannel`, `userChatChannels`, `userChatChannelChanged`,
+`userChatChannelDeleted` et `userChatChannelRejected`.
+
 ## Base de données
 
 La migration `0011_chat_history.sql` crée `chat_channels`, `chat_channel_members` et

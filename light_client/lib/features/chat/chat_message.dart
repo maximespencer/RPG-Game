@@ -52,6 +52,16 @@ class ChatMessage {
     senderAvatar: senderAvatar,
   );
 
+  ChatMessage withIdentity(String sender, String? senderAvatar) => ChatMessage(
+    sender: sender,
+    content: content,
+    time: time,
+    id: id,
+    createdAt: createdAt,
+    senderId: senderId,
+    senderAvatar: senderAvatar,
+  );
+
   /// How a deleted account's message reads once it is gone (3.3.1.13).
   ChatMessage anonymized() => ChatMessage(
     sender: deletedSenderName,

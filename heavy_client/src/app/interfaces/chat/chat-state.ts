@@ -2,9 +2,10 @@ import { MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { UserChatChannel } from '@common/interfaces/user-chat-channel.interface';
 import { v4 as uuid } from 'uuid';
 
-export type ChatChannel = 'general' | 'party';
+export type ChatChannel = 'general' | 'party' | string;
 
 export interface ChannelState {
     // Changes when access is lost, even if the same room is joined again later.
@@ -21,6 +22,8 @@ export interface ChatState {
     activeChannel: ChatChannel;
     general: ChannelState;
     party: ChannelState;
+    userChannels: UserChatChannel[];
+    user: Record<string, ChannelState>;
 }
 
 export type ChatAction =
@@ -52,11 +55,19 @@ export function emptyChatState(): ChatState {
         activeChannel: 'general',
         general: emptyChannel(),
         party: emptyChannel(),
+        userChannels: [],
+        user: {},
     };
 }
 
+export function channelState(state: ChatState, channel: ChatChannel): ChannelState | undefined {
+    if (channel === 'general' || channel === 'party') return state[channel];
+    return state.user[channel];
+}
+
 export function canApplyChatAction(state: ChatState, action: ChatAction): boolean {
-    return !!state.username && state[action.channel].version === action.version && (action.channel === 'general' || !!state.partyRoomId);
+    return !!state.username && channelState(state, action.channel)?.version === action.version
+        && (action.channel === 'general' || action.channel !== 'party' || !!state.partyRoomId);
 }
 
 export function isBlankChatText(text: string): boolean {
@@ -67,9 +78,15 @@ export function isBlankChatText(text: string): boolean {
 export function applyChatEdit(state: ChatState, action: ChatAction): ChatState {
     if (!canApplyChatAction(state, action)) return state;
     if (action.type === 'select') return { ...state, activeChannel: action.channel };
-    if (action.type === 'draft') return { ...state, [action.channel]: { ...state[action.channel], draft: action.text } };
-    if ((action.channel === 'party' || state.generalJoined) && !isBlankChatText(action.text) && action.text.length <= MAX_MESSAGE_LENGTH) {
-        return { ...state, [action.channel]: { ...state[action.channel], draft: '' } };
+    const current = channelState(state, action.channel);
+    if (!current) return state;
+    if (action.type === 'draft') {
+        if (action.channel === 'general' || action.channel === 'party') return { ...state, [action.channel]: { ...current, draft: action.text } };
+        return { ...state, user: { ...state.user, [action.channel]: { ...current, draft: action.text } } };
+    }
+    if ((action.channel !== 'general' || state.generalJoined) && !isBlankChatText(action.text) && action.text.length <= MAX_MESSAGE_LENGTH) {
+        if (action.channel === 'general' || action.channel === 'party') return { ...state, [action.channel]: { ...current, draft: '' } };
+        return { ...state, user: { ...state.user, [action.channel]: { ...current, draft: '' } } };
     }
     return state;
 }

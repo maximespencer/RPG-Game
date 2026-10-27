@@ -9,6 +9,8 @@ import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-even
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
 import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { UserChatChannel, UserChatChannelsResult } from '@common/interfaces/user-chat-channel.interface';
+import { ChatIdentity } from '@common/interfaces/chat-identity.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { JournalLog } from '@common/interfaces/journal-log.interface';
 import { merge, Observable } from 'rxjs';
@@ -47,6 +49,43 @@ export class ChatboxSocketService {
         this.socketClientService.send(ChatEvents.LeaveGameChannel, roomId);
     }
 
+    listUserChannels(nameFilter = '', requestId?: number): void {
+        this.socketClientService.send(ChatEvents.ListUserChannels, {
+            filter: nameFilter,
+            ...(requestId === undefined ? {} : { requestId }),
+        });
+    }
+
+    createUserChannel(name: string): void {
+        this.socketClientService.send(ChatEvents.CreateUserChannel, { name });
+    }
+
+    joinUserChannel(channelId: string): void {
+        this.socketClientService.send(ChatEvents.JoinUserChannel, channelId);
+    }
+
+    leaveUserChannel(channelId: string): void {
+        this.socketClientService.send(ChatEvents.LeaveUserChannel, channelId);
+    }
+
+    deleteUserChannel(channelId: string): void {
+        this.socketClientService.send(ChatEvents.DeleteUserChannel, channelId);
+    }
+
+    onUserChannels(): Observable<UserChatChannelsResult> {
+        return this.socketClientService.onObservable<UserChatChannelsResult>(ChatEvents.UserChannels);
+    }
+
+    onUserChannelChanged(): Observable<UserChatChannel | { channelId: string; isMember?: boolean; deleted?: boolean }> {
+        return this.socketClientService.onObservable(ChatEvents.UserChannelChanged);
+    }
+
+    onUserChannelDeleted(): Observable<string> {
+        return this.socketClientService
+            .onObservable<{ channelId: string }>(ChatEvents.UserChannelDeleted)
+            .pipe(map(({ channelId }) => channelId));
+    }
+
     onHistoryPage(): Observable<ChatHistoryPage> {
         return this.socketClientService.onObservable<ChatHistoryPage>(ChatEvents.HistoryPage).pipe(
             map((page) => ({ ...page, messages: page.messages.map((message) => ChatboxSocketService.withLocalTime(message)) })),
@@ -61,6 +100,14 @@ export class ChatboxSocketService {
 
     onSenderDeleted(): Observable<string> {
         return this.socketClientService.onObservable<{ userId: string }>(ChatEvents.SenderDeleted).pipe(map(({ userId }) => userId));
+    }
+
+    notifyProfileIdentityChanged(): void {
+        this.socketClientService.send(ChatEvents.ProfileIdentityChanged);
+    }
+
+    onIdentityUpdated(): Observable<ChatIdentity> {
+        return this.socketClientService.onObservable<ChatIdentity>(ChatEvents.IdentityUpdated);
     }
 
     joinGeneralChannel(accessToken: string): void {

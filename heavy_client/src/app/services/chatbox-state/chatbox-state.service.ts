@@ -72,6 +72,20 @@ export class ChatboxStateService {
         }
     }
 
+    updateSenderIdentity(userId: string, username: string, avatar: string | null): void {
+        for (const key of Object.keys(sessionStorage)) {
+            const roomId = key.slice('chat-'.length);
+            if (key.startsWith('chat-') && key !== ACCOUNT_KEY && !this.messagesMap.has(roomId)) this.loadMessages(roomId);
+        }
+        for (const [roomId, messages] of this.messagesMap) {
+            if (!messages.some((message) => message.senderId === userId)) continue;
+            const updated = messages.map((message) =>
+                message.senderId === userId ? { ...message, sender: username, senderAvatar: avatar } : message,
+            );
+            this.setMessages(roomId, updated);
+        }
+    }
+
     getLogs(roomId: string): JournalLog[] {
         return this.logsMap.get(roomId) ?? [];
     }

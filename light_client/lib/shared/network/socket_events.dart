@@ -104,8 +104,19 @@ abstract final class SocketEvents {
   static const chatHistoryPage = 'chatHistoryPage';
   static const chatHistoryRejected = 'chatHistoryRejected';
   static const leaveGameChatChannel = 'leaveGameChatChannel';
+  static const listUserChatChannels = 'listUserChatChannels';
+  static const userChatChannels = 'userChatChannels';
+  static const createUserChatChannel = 'createUserChatChannel';
+  static const joinUserChatChannel = 'joinUserChatChannel';
+  static const leaveUserChatChannel = 'leaveUserChatChannel';
+  static const deleteUserChatChannel = 'deleteUserChatChannel';
+  static const userChatChannelChanged = 'userChatChannelChanged';
+  static const userChatChannelDeleted = 'userChatChannelDeleted';
+  static const userChatChannelRejected = 'userChatChannelRejected';
   // {userId}: rename that account's messages to "[supprimé]" (3.3.1.13).
   static const senderDeleted = 'chatSenderDeleted';
+  static const profileIdentityChanged = 'chatProfileIdentityChanged';
+  static const identityUpdated = 'chatIdentityUpdated';
   static const joinGeneralChannel = 'joinGeneralChannel';
   static const generalChannelJoined = 'generalChannelJoined';
   static const generalChannelJoinRejected = 'generalChannelJoinRejected';
