@@ -1,11 +1,12 @@
 import { PlayerStatsColumns } from '@app/enums/stats/player-stats-columns.consts';
 
+// Translation keys (assets/i18n) of each column header.
 export const PLAYER_STATS_LABELS: Record<PlayerStatsColumns, string> = {
-    [PlayerStatsColumns.Player]: 'Joueur',
-    [PlayerStatsColumns.NumCombats]: 'Nombre\n de combats',
-    [PlayerStatsColumns.NumVictories]: 'Nombre\n de victoires',
-    [PlayerStatsColumns.NumDefeats]: 'Nombre\n de défaites',
-    [PlayerStatsColumns.NumTotalLostHP]: 'Total\n vies perdues',
-    [PlayerStatsColumns.NumTotalTakenHP]: 'Total\n vies prises',
-    [PlayerStatsColumns.VisitedTilesPercent]: 'Tuiles visitées (%)',
+    [PlayerStatsColumns.Player]: 'stats.player',
+    [PlayerStatsColumns.NumCombats]: 'stats.combatCount',
+    [PlayerStatsColumns.NumVictories]: 'stats.victoryCount',
+    [PlayerStatsColumns.NumDefeats]: 'stats.defeatCount',
+    [PlayerStatsColumns.NumTotalLostHP]: 'stats.totalLivesLost',
+    [PlayerStatsColumns.NumTotalTakenHP]: 'stats.totalLivesTaken',
+    [PlayerStatsColumns.VisitedTilesPercent]: 'stats.tilesVisited',
 };

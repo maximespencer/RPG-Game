@@ -16,7 +16,7 @@ import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { StatsPageComponent } from './stats-page.component';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 describe('StatsPageComponent', () => {
   let mockWalletStore: { rewardFor: jasmine.Spy };
@@ -103,6 +103,15 @@ describe('StatsPageComponent', () => {
 
   it('should show no reward when the game paid nothing', () => {
     expect(fixture.nativeElement.querySelector('.reward-banner')).toBeNull();
+  });
+
+  it('should show the page in the active language', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { stats: { returnHome: 'Return home' } });
+    translate.use('en');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.box-footer button').textContent.trim()).toBe('Return home');
   });
 
   describe('ngOnInit', () => {

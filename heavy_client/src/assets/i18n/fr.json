@@ -207,7 +207,9 @@
         "attackLabel": "Attaque ({{attack}} + {{die}})",
         "attackDescription": "Force d'attaque, influence les dégâts infligés aux ennemis.",
         "defenseLabel": "Défense ({{defense}} + {{die}})",
-        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques."
+        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques.",
+        "wins": "🏆 Victoires : {{count}}",
+        "remainingActions": "⚡ Actions restantes : {{count}}"
     },
     "admin": {
         "title": "SELECTIONNER UNE CARTE",
@@ -389,5 +391,24 @@
         "passwordRuleLowercase": "Une lettre minuscule (a-z)",
         "passwordRuleDigit": "Un chiffre (0-9)",
         "passwordRuleSpecial": "Un caractère spécial (!@#$...)"
+    },
+    "stats": {
+        "title": "STATISTIQUES DE LA PARTIE",
+        "gameDuration": "Durée\ndu jeu",
+        "turnCount": "Nombre\nde tours",
+        "teleportationCount": "Nombre de téléportations",
+        "tilesVisitedAtLeastOnce": "Tuiles visitées ≥ 1 fois (%)",
+        "doorsUsed": "Portes utilisées (%)",
+        "sanctuariesUsed": "Sanctuaires utilisés (%)",
+        "flagHolderCount": "Nombre de\ndétenteurs du drapeau",
+        "player": "Joueur",
+        "combatCount": "Nombre\nde combats",
+        "victoryCount": "Nombre\nde victoires",
+        "defeatCount": "Nombre\nde défaites",
+        "totalLivesLost": "Total\nvies perdues",
+        "totalLivesTaken": "Total\nvies prises",
+        "tilesVisited": "Tuiles visitées (%)",
+        "leftGame": "A quitté la partie",
+        "returnHome": "Retourner à l'accueil"
     }
 }

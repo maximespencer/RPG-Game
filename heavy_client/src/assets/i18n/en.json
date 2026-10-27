@@ -207,7 +207,9 @@
         "attackLabel": "Attack ({{attack}} + {{die}})",
         "attackDescription": "Attack strength, affects damage dealt to enemies.",
         "defenseLabel": "Defense ({{defense}} + {{die}})",
-        "defenseDescription": "Ability to reduce damage and block attacks."
+        "defenseDescription": "Ability to reduce damage and block attacks.",
+        "wins": "🏆 Victories: {{count}}",
+        "remainingActions": "⚡ Remaining actions: {{count}}"
     },
     "admin": {
         "title": "SELECT A MAP",
@@ -389,5 +391,24 @@
         "passwordRuleLowercase": "One lowercase letter (a-z)",
         "passwordRuleDigit": "One digit (0-9)",
         "passwordRuleSpecial": "One special character (!@#$...)"
+    },
+    "stats": {
+        "title": "GAME STATISTICS",
+        "gameDuration": "Game\nduration",
+        "turnCount": "Number\nof turns",
+        "teleportationCount": "Number of teleports",
+        "tilesVisitedAtLeastOnce": "Tiles visited ≥ once (%)",
+        "doorsUsed": "Doors used (%)",
+        "sanctuariesUsed": "Sanctuaries used (%)",
+        "flagHolderCount": "Number of\nflag holders",
+        "player": "Player",
+        "combatCount": "Number\nof combats",
+        "victoryCount": "Number\nof victories",
+        "defeatCount": "Number\nof defeats",
+        "totalLivesLost": "Total life\npoints lost",
+        "totalLivesTaken": "Total life\npoints taken",
+        "tilesVisited": "Tiles visited (%)",
+        "leftGame": "Left the game",
+        "returnHome": "Return home"
     }
 }
