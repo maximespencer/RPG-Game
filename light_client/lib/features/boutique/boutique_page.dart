@@ -6,6 +6,8 @@ import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../auth/auth_scope.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import '../wallet/wallet_api.dart';
 import '../wallet/wallet_balance.dart';
 import '../wallet/wallet_scope.dart';
@@ -97,10 +99,13 @@ class _BoutiquePageState extends State<BoutiquePage> {
                   children: [
                     _BalanceRow(label: l10n.boutiqueBalanceHeading),
                     const SizedBox(height: 16),
-                    _SectionTabs(
-                      active: _activeSection,
-                      onSelected: (section) =>
-                          setState(() => _activeSection = section),
+                    TutorialTarget(
+                      spot: TutorialSpot.boutiqueTabs,
+                      child: _SectionTabs(
+                        active: _activeSection,
+                        onSelected: (section) =>
+                            setState(() => _activeSection = section),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _ItemGrid(

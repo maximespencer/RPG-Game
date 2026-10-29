@@ -123,6 +123,7 @@ void main() {
         username: 'secondTestName',
         avatar: 'assets/images/avatar2.webp',
         isOnline: true,
+        tutorialCompleted: true,
       );
       service.accessToken = 'second-token';
       await login();

@@ -14,6 +14,8 @@ import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
 import '../character/character_form_page.dart';
 import 'map_state_badge.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 
 class CreationPage extends StatefulWidget {
   const CreationPage({super.key, this.mapsService, this.appSocket});
@@ -160,7 +162,12 @@ class _VisibleMapsGrid extends StatelessWidget {
         mainAxisSpacing: 25,
       ),
       itemCount: maps.length,
-      itemBuilder: (context, index) => _MapCard(map: maps[index]),
+      // The tutorial lights up the first card: the mode and badge it talks
+      // about are on every one.
+      itemBuilder: (context, index) => TutorialTarget(
+        spot: TutorialSpot.creationMapCard,
+        child: _MapCard(map: maps[index]),
+      ),
     );
   }
 }
