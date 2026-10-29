@@ -128,6 +128,12 @@
   "friendsNoResults": "Aucun joueur correspondant.",
   "friendsOnline": "En ligne",
   "friendsOffline": "Hors ligne",
+  "friendsCancelRequest": "Annuler la demande",
+  "friendsCancelSemantic": "Annuler la demande d’amitié envoyée à {username}",
+  "@friendsCancelSemantic": {
+    "placeholders": { "username": {"type": "String"} }
+  },
+  "friendsNoticeRequestCancelled": "Une demande d’amitié a été annulée.",
   "friendsPending": "En attente",
   "friendsAccept": "Accepter",
   "friendsReject": "Refuser",
@@ -200,6 +206,9 @@
   "writeMessageHint": "Écrire un message...",
 
   "creationTitle": "CREER UNE PARTIE",
+  "gameAccessLabel": "Choisis une visibilité de partie",
+  "gameAccessPublic": "Publique",
+  "gameAccessFriendsOnly": "Amis seulement",
   "noMapsAvailable": "Aucune carte disponible.",
   "mapsFetchError": "Impossible de récupérer les cartes depuis le serveur.",
   "mapsUpdatesError": "Impossible de recevoir les mises à jour des cartes.",
@@ -261,6 +270,7 @@
   "chooseAvatarError": "Veuillez choisir votre avatar",
   "chooseAttributesError": "Veuillez choisir les attributs",
   "gameLockedMessage": "La partie est verrouillée.",
+  "gameFriendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur.",
   "mapDeletedMessage": "La carte que vous aviez choisie a été supprimée.",
   "quitButton": "Quitter",
   "chooseBonusLabel": "Choisissez votre bonus d’attribut (+2):",
@@ -329,9 +339,6 @@
   "@gameCombatVictoryOther": { "placeholders": { "winner": {"type": "String"} } },
   "gameAwaitingPlayerResponse": "En attente de la réponse du joueur...",
   "gameWaitingOpponent": "En attente de l'adversaire...",
-  "gameSanctuaryChoice": "Veuillez choisir entre le mode normal ou double ou rien",
-  "gameNormalChoice": "Normal",
-  "gameGambleChoice": "Double ou rien",
   "gameRefuseButton": "Refuser",
   "gameAcceptButton": "Accepter",
   "gameNextTurnTimer": "Prochain tour : {seconds}s",
@@ -345,6 +352,13 @@
   "@gameNextPlayer": { "placeholders": { "player": {"type": "String"} } },
   "gamePlayerTurn": "Tour de : {player}",
   "@gamePlayerTurn": { "placeholders": { "player": {"type": "String"} } },
+  "gameYouAreNext": "Tu es le prochain !",
+  "gameCombatInProgress": "Combat en cours...",
+  "gameDebugStatus": "DÉBOGAGE {status}",
+  "@gameDebugStatus": { "placeholders": { "status": {"type": "String"} } },
+  "gameWinnerSelfStatus": "Tu as remporté la partie !",
+  "gameWinnerOtherStatus": "{winner} a remporté la partie !",
+  "@gameWinnerOtherStatus": { "placeholders": { "winner": {"type": "String"} } },
   "gamePlayerFallback": "Joueur",
   "gameUnnamedPlayer": "Sans nom",
   "gamePlayerNotFound": "Joueur introuvable",
@@ -368,7 +382,6 @@
   "statsTeleportationCount": "Nombre de téléportations",
   "statsTilesVisitedAtLeastOnce": "Tuiles visitées ≥ 1 fois (%)",
   "statsDoorsUsed": "Portes utilisées (%)",
-  "statsSanctuariesUsed": "Sanctuaires utilisés (%)",
   "statsFlagHolderCount": "Nombre de\ndétenteurs du drapeau",
   "statsPlayer": "Joueur",
   "statsCombatCount": "Nombre\nde combats",
@@ -421,7 +434,7 @@
   "boutiqueNavigationLabel": "Sections de la boutique",
   "boutiqueTabGameAvatar": "Avatars de jeu",
   "boutiqueTabProfileAvatar": "Avatars de profil",
-  "boutiqueTabNameColor": "Couleurs de pseudonyme",
+  "boutiqueTabNameColor": "Effets de pseudonyme",
   "boutiquePriceLabel": "{price} pièces",
   "@boutiquePriceLabel": {
     "placeholders": { "price": {"type": "int"} }
@@ -431,7 +444,51 @@
   "@boutiqueConfirmPurchase": {
     "placeholders": { "name": {"type": "String"}, "price": {"type": "int"} }
   },
-  "boutiqueComingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant.",
+  "boutiqueBalanceHeading": "Votre solde",
+  "boutiqueEquip": "Équiper",
+  "boutiqueEquipped": "Équipé",
+  "boutiqueUnequip": "Retirer",
+  "boutiqueErrorEquipFailed": "L'élément n'a pas pu être équipé. Réessayez.",
+  "nameColorSectionLabel": "Effet du pseudonyme",
+  "nameColorDefault": "Aucun effet",
+  "nameColorHint": "Achetez des effets spéciaux dans la boutique pour personnaliser votre pseudonyme.",
+  "boutiqueErrorInsufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
+  "boutiqueErrorAlreadyOwned": "Vous possédez déjà cet élément.",
+  "boutiqueErrorUnknownItem": "Cet élément n'est plus offert dans la boutique.",
+  "boutiqueErrorFailed": "L'achat n'a pas pu être complété. Réessayez.",
+  "walletBalanceLabel": "Pièces",
+  "walletBalanceSemantics": "Solde : {balance} pièces",
+  "@walletBalanceSemantics": {
+    "placeholders": { "balance": {"type": "String"} }
+  },
+  "walletVictoryReward": "Victoire ! Vous gagnez {amount} pièces.",
+  "@walletVictoryReward": {
+    "placeholders": { "amount": {"type": "int"} }
+  },
+  "walletConsolationReward": "Prix de consolation : vous gagnez {amount} pièces.",
+  "@walletConsolationReward": {
+    "placeholders": { "amount": {"type": "int"} }
+  },
+  "walletEntryFeeShare": "Dont {amount} pièces des prix d'entrée.",
+  "@walletEntryFeeShare": {
+    "placeholders": { "amount": {"type": "int"} }
+  },
+  "entryFeeLabel": "Prix d'entrée",
+  "entryFeeHint": "Chaque joueur, vous compris, paie ce prix pour entrer (0 = gratuit, maximum {balance} pièces).",
+  "@entryFeeHint": {
+    "placeholders": { "balance": {"type": "int"} }
+  },
+  "entryFeeInvalid": "Le prix d'entrée doit être un nombre entier positif ou nul",
+  "entryFeeTooHigh": "Le prix d'entrée ne peut pas dépasser votre solde",
+  "entryFeeBadge": "Entrée : {price} pièces",
+  "@entryFeeBadge": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "entryFeeConfirm": "Cette partie coûte {price} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
+  "@entryFeeConfirm": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "entryFeeInsufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie.",
   "tutorialStepCounter": "Étape {current} / {total}",
   "@tutorialStepCounter": {
     "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }

@@ -110,6 +110,7 @@ describe('FriendshipsRepository', () => {
                     avatar: AvatarEnum.Avatar1,
                     customAvatarPath: null,
                     isOnline: true,
+                    nameColor: null,
                 },
             ],
             incomingRequests: [
@@ -121,6 +122,7 @@ describe('FriendshipsRepository', () => {
                         avatar: AvatarEnum.Avatar1,
                         customAvatarPath: null,
                         isOnline: true,
+                        nameColor: null,
                     },
                     createdAt: CREATED_AT,
                 },
@@ -162,6 +164,7 @@ describe('FriendshipsRepository', () => {
                 avatar: AvatarEnum.Avatar1,
                 customAvatarPath: null,
                 isOnline: true,
+                nameColor: null,
                 pendingRelationship: 'incoming',
                 requestId: REQUEST_ID,
             },
@@ -209,6 +212,7 @@ describe('FriendshipsRepository', () => {
                     avatar: AvatarEnum.Avatar1,
                     customAvatarPath: null,
                     isOnline: true,
+                    nameColor: null,
                 },
                 createdAt: CREATED_AT,
             },
@@ -228,6 +232,7 @@ describe('FriendshipsRepository', () => {
                 avatar: AvatarEnum.Avatar1,
                 customAvatarPath: null,
                 isOnline: true,
+                nameColor: null,
             },
         });
         expect(query.eq.mock.calls).toEqual([
@@ -243,6 +248,32 @@ describe('FriendshipsRepository', () => {
 
         await expect(repository.rejectRequest(USER_ID, REQUEST_ID)).resolves.toEqual({ kind: 'notFound' });
         expect(query.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels only a pending request sent by the caller in one conditional delete', async () => {
+        const query = makeQuery({ data: { addressee_id: OTHER_ID }, error: null });
+        from.mockReturnValue(query);
+
+        await expect(repository.cancelRequest(USER_ID, REQUEST_ID)).resolves.toEqual({ kind: 'cancelled', addresseeId: OTHER_ID });
+        expect(from).toHaveBeenCalledTimes(1);
+        expect(from).toHaveBeenCalledWith('friendships');
+        expect(query.delete).toHaveBeenCalledTimes(1);
+        expect(query.eq.mock.calls).toEqual([
+            ['id', REQUEST_ID],
+            ['requester_id', USER_ID],
+            ['status', 'pending'],
+        ]);
+        expect(query.select).toHaveBeenCalledWith('addressee_id');
+    });
+
+    it('returns notFound when cancellation affects no pending row owned by the caller', async () => {
+        from.mockReturnValue(makeQuery({ data: null, error: null }));
+        await expect(repository.cancelRequest(USER_ID, REQUEST_ID)).resolves.toEqual({ kind: 'notFound' });
+    });
+
+    it('propagates cancellation database failures', async () => {
+        from.mockReturnValue(makeQuery({ data: null, error: { message: 'database unavailable' } }));
+        await expect(repository.cancelRequest(USER_ID, REQUEST_ID)).rejects.toThrow(InternalServerErrorException);
     });
 
     it('checks accepted friendship as an unordered pair and rejects self-pairs locally', async () => {

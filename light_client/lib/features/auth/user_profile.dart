@@ -11,6 +11,7 @@ class UserProfile {
     this.tutorialCompleted = false,
     this.customAvatarPath,
     this.customAvatarUrl,
+    this.nameColor,
     this.email,
   });
 
@@ -53,6 +54,10 @@ class UserProfile {
   /// [avatar] is the one to render.
   final String? customAvatarUrl;
 
+  /// The equipped username color (`profiles.name_color`): a name-color item
+  /// id bought in the boutique, null for the default color.
+  final String? nameColor;
+
   /// What to show for this account: the photo when there is one (3.4.2.2),
   /// the predefined avatar otherwise. See `accountAvatarImage`.
   String get displayAvatar => customAvatarUrl ?? avatar;
@@ -67,6 +72,8 @@ class UserProfile {
     String? customAvatarPath,
     String? customAvatarUrl,
     bool clearCustomAvatar = false,
+    String? nameColor,
+    bool clearNameColor = false,
     String? email,
   }) => UserProfile(
     id: id,
@@ -83,6 +90,7 @@ class UserProfile {
     customAvatarUrl: clearCustomAvatar
         ? null
         : (customAvatarUrl ?? this.customAvatarUrl),
+    nameColor: clearNameColor ? null : (nameColor ?? this.nameColor),
     email: email ?? this.email,
   );
 
@@ -110,6 +118,7 @@ class UserProfile {
         tutorialCompleted: json['tutorial_completed'] as bool? ?? false,
         customAvatarPath: json['custom_avatar_path'] as String?,
         customAvatarUrl: customAvatarUrl,
+        nameColor: json['name_color'] as String?,
       );
     }
     throw const FormatException('Invalid account profile');

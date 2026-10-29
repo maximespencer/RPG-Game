@@ -1,14 +1,10 @@
 import { Injectable } from '@angular/core';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { MoveType } from '@common/enums/move-type.enum';
-import { ObjectType } from '@common/enums/object-type.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
-import { Player } from '@common/interfaces/player.interface';
-import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
 import { Vec2 } from '@common/interfaces/vec2';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 
 @Injectable({
     providedIn: 'root',
@@ -16,21 +12,14 @@ import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 export class ActionSocketService {
     constructor(private socketClientService: SocketClientService) {}
 
-    sendInteraction(roomId: string, targetPosition: Vec2, sanctuaryMode?: SanctuaryMode): void {
-        this.socketClientService.send(ActionEvents.InteractionIntent, {
-            roomId,
-            targetPosition,
-            ...(sanctuaryMode ? { sanctuaryMode } : {}),
-        });
+    sendInteraction(roomId: string, targetPosition: Vec2): void {
+        this.socketClientService.send(ActionEvents.InteractionIntent, { roomId, targetPosition });
     }
 
     onInteractionResolved() {
         return this.socketClientService.onObservable<{
             kind: string;
             actionsRemaining?: number;
-            targetPosition?: Vec2;
-            sanctuaryType?: ObjectType;
-            sanctuaryId?: string;
         }>(ActionEvents.InteractionResolved);
     }
 
@@ -44,15 +33,6 @@ export class ActionSocketService {
 
     onInteractionState() {
         return this.socketClientService.onObservable<{ actionablePositions: Vec2[] }>(ActionEvents.InteractionState);
-    }
-
-    sendSanctuaryAction(
-        roomId: string,
-        sanctuaryType: ObjectType,
-        sanctuaryId: string,
-        mode: string
-    ): void {
-        this.socketClientService.send(ActionEvents.SanctuaryAction, { roomId, sanctuaryType, sanctuaryId, mode });
     }
 
     sendToggleDoor(position: Vec2, roomId: string, tileType: TileType): void {
@@ -73,12 +53,6 @@ export class ActionSocketService {
         });
     }
 
-    onSanctuaryAction() {
-        return this.socketClientService.onObservable<{ currPlayer: Player }>(ActionEvents.AcceptSanctuaryAction);
-    }
-    onSanctuaryUpdate() {
-        return this.socketClientService.onObservable<Record<string, SanctuaryData>>(ActionEvents.SanctuariesUpdate);
-    }
     onToggleDoor() {
         return this.socketClientService.onObservable<{ updatedBoard: GameBoard }>(ActionEvents.DoorToggled);
     }

@@ -1,11 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ActionSocketService } from './actions-sockets.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
-import { ObjectType } from '@common/enums/object-type.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
-import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { of } from 'rxjs';
 import { MoveType } from '@common/enums/move-type.enum';
@@ -29,65 +27,6 @@ describe('ActionSocketService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
-  });
-
-  describe('sendSanctuaryAction', () => {
-    it('should send SanctuaryAction event with correct data', () => {
-      const mockRoomId = 'room999';
-      const mockSanctuaryType = ObjectType.HealingSanctuary;
-      const mockAction = 'double';
-      const mockSanctuaryId = 'jskdjs';
-
-      service.sendSanctuaryAction(
-        mockRoomId,
-        mockSanctuaryType,
-        mockSanctuaryId,
-        mockAction
-      );
-
-      expect(socketClientServiceSpy.send).toHaveBeenCalledWith(
-        ActionEvents.SanctuaryAction,
-        {
-          roomId: mockRoomId,
-          sanctuaryType: mockSanctuaryType,
-          sanctuaryId: mockSanctuaryId,
-          mode: mockAction
-        }
-      );
-    });
-  });
-
-  describe('onSanctuaryAction', () => {
-    it('should call onObservable with correct event and return observable', () => {
-      const mockPlayer: Player = {
-        character: {
-          characterName: 'Mage',
-          avatarSelected: null,
-          bonusPlus2: undefined,
-          diceBonus: undefined,
-        },
-        isOrganizer: false,
-        isActive: true,
-        socketId: 's-123',
-        playerId: 'p-123',
-        nWins: 1,
-        nLifePoints: 5,
-        position: { x: 1, y: 2 }
-      };
-
-      const mockObservable = of({ currPlayer: mockPlayer });
-      socketClientServiceSpy.onObservable.and.returnValue(mockObservable);
-
-      const result$ = service.onSanctuaryAction();
-
-      expect(socketClientServiceSpy.onObservable).toHaveBeenCalledWith(
-        ActionEvents.AcceptSanctuaryAction
-      );
-
-      result$.subscribe(value => {
-        expect(value).toEqual({ currPlayer: mockPlayer });
-      });
-    });
   });
 
   describe('sendToggleDoor', () => {
@@ -138,7 +77,6 @@ describe('ActionSocketService', () => {
     const mockTargetPlayer = 'player1';
     const mockRoomId = 'room123';
     const mockCurrentPlayer = 'player2';
-
 
     service.sendFlagTransferResponse(mockRoomId, true, mockCurrentPlayer, mockTargetPlayer, true);
 

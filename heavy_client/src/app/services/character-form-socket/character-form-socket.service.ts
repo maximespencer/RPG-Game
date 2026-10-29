@@ -5,6 +5,8 @@ import { SocketClientService } from '@app/services/client-socket/socket-client.s
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
+import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
@@ -13,6 +15,21 @@ import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
 import { catchError, map, Observable, switchMap, take, tap, throwError } from 'rxjs';
+
+// A create or join the server refused; [message] is a translation key or the server's own text.
+export class GameRequestRefusedError extends Error {}
+
+// What to show for a refused create, join or drop-in.
+export const refusalMessage = (error: SocketError | undefined): string => {
+  switch (error?.code) {
+    case SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED:
+      return 'join.friendsOnlyDenied';
+    case SocketErrorCode.INSUFFICIENT_FUNDS:
+      return 'join.insufficientFunds';
+    default:
+      return error?.message ?? '';
+  }
+};
 
 export interface CharacterFormHandlers {
   onAvatars: (avatars: Avatar[]) => void;
@@ -38,17 +55,35 @@ export class CharacterFormSocketService {
     if (roomId) this.emitJoinRoom(roomId);
   }
 
-  createGame(mapId: string | null, player: Player): Observable<Game> {
+  createGame(mapId: string | null, player: Player, access: GameAccess = GameAccess.Public, entryFee = 0): Observable<Game> {
     return this.findMap(mapId).pipe(
-      switchMap((fetchedMap) => this.emitCreateGame(fetchedMap, player)),
+      switchMap((fetchedMap) => this.emitCreateGame(fetchedMap, player, access, entryFee)),
       tap((game) => this.saveOrganizerId(game)),
-      catchError((err) => throwError(() => new Error('Erreur lors de la création du jeu : ' + err)))
+      catchError((err) =>
+        throwError(() => (err instanceof GameRequestRefusedError ? err : new Error('Erreur lors de la création du jeu : ' + err))),
+      )
     );
   }
 
   emitJoinGame(roomId: string | null, player: Player): void {
     if (!roomId) return;
     this.socketClientService.send(WaitingRoomEvents.JoinGame, { roomId, player });
+  }
+
+  joinGame(roomId: string | null, player: Player): Observable<Game> {
+    return new Observable<Game>((observer) => {
+      if (!roomId) {
+        observer.error(new Error('alert.unknownError'));
+        return;
+      }
+      const success = this.socketClientService.onObservable<Game>(WaitingRoomEvents.JoinedGame).pipe(take(1)).subscribe(observer);
+      const failure = this.onError().pipe(take(1)).subscribe((error) => observer.error(new GameRequestRefusedError(refusalMessage(error))));
+      this.emitJoinGame(roomId, player);
+      return () => {
+        success.unsubscribe();
+        failure.unsubscribe();
+      };
+    });
   }
 
   emitDropIn(roomId: string | null, player: Player): void {
@@ -104,11 +139,17 @@ export class CharacterFormSocketService {
     this.socketClientService.send(WaitingRoomEvents.JoinRoom, roomId);
   }
 
-  private emitCreateGame(selectedMap: Map, player: Player): Observable<Game> {
-    this.socketClientService.send(WaitingRoomEvents.CreateGame, { selectedMap, player });
-    return this.socketClientService
-      .onObservable<Game>(WaitingRoomEvents.NewGameCreated)
-      .pipe(take(1));
+  // The server answers with the new game, or refuses it (an entry price above the balance, among others).
+  private emitCreateGame(selectedMap: Map, player: Player, access: GameAccess, entryFee: number): Observable<Game> {
+    return new Observable<Game>((observer) => {
+      const success = this.socketClientService.onObservable<Game>(WaitingRoomEvents.NewGameCreated).pipe(take(1)).subscribe(observer);
+      const failure = this.onError().pipe(take(1)).subscribe((error) => observer.error(new GameRequestRefusedError(refusalMessage(error))));
+      this.socketClientService.send(WaitingRoomEvents.CreateGame, { selectedMap, player, access, entryFee });
+      return () => {
+        success.unsubscribe();
+        failure.unsubscribe();
+      };
+    });
   }
 
   private findMap(mapId: string | null): Observable<Map> {

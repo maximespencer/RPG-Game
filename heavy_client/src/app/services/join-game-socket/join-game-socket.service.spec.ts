@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { DropInOutcome, JoinGameSocketService } from './join-game-socket.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
@@ -32,17 +33,23 @@ describe('JoinGameSocketService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should call initializeConnection and send GetUnlockedGames', (done) => {
+  it('should refetch a personalized list after game or friendship invalidations', () => {
+    const expectedListRequests = 3;
     const initialGames: Game[] = [{ roomId: 'r1' } as Game];
     const updatedGames: Game[] = [{ roomId: 'r2' } as Game];
+    const lists = new Subject<Game[]>();
+    const gamesChanged = new Subject<void>();
+    const friendsChanged = new Subject<void>();
 
     (socketClientSpy.onObservable as jasmine.Spy<(event: string) => ReturnType<SocketClientService['onObservable']>>)
       .and.callFake((event: string) => {
         switch (event) {
           case WaitingRoomEvents.UnlockedGamesList:
-            return of(initialGames);
-          case WaitingRoomEvents.UnlockedGamesUpdated:
-            return of(updatedGames);
+            return lists;
+          case WaitingRoomEvents.GamesChanged:
+            return gamesChanged;
+          case FRIENDS_CHANGED_EVENT:
+            return friendsChanged;
           default:
             return of([]);
         }
@@ -52,19 +59,19 @@ describe('JoinGameSocketService', () => {
 
     const results: Game[][] = [];
 
-    service.getUnlockedGames().subscribe({
-      next: (games) => {
-        results.push(games);
-      },
-      complete: () => {
-        expect(waitingRoomSocketSpy.initializeConnection).toHaveBeenCalled();
-        expect(socketClientSpy.send).toHaveBeenCalledWith(WaitingRoomEvents.GetUnlockedGames);
-        expect(socketClientSpy.onObservable).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesList);
-        expect(socketClientSpy.onObservable).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesUpdated);
-        expect(results).toEqual([initialGames, updatedGames]);
-        done();
-      },
-    });
+    const subscription = service.getUnlockedGames().subscribe((games) => results.push(games));
+    lists.next(initialGames);
+    gamesChanged.next();
+    friendsChanged.next();
+    lists.next(updatedGames);
+
+    expect(waitingRoomSocketSpy.initializeConnection).toHaveBeenCalled();
+    expect(socketClientSpy.send).toHaveBeenCalledTimes(expectedListRequests);
+    expect(socketClientSpy.onObservable).toHaveBeenCalledWith(WaitingRoomEvents.UnlockedGamesList);
+    expect(socketClientSpy.onObservable).toHaveBeenCalledWith(WaitingRoomEvents.GamesChanged);
+    expect(socketClientSpy.onObservable).toHaveBeenCalledWith(FRIENDS_CHANGED_EVENT);
+    expect(results).toEqual([initialGames, updatedGames]);
+    subscription.unsubscribe();
   });
 
   it('should return the gameMode when a matching game is found', (done) => {

@@ -50,6 +50,23 @@
     align-items: center;
 }
 
+.reward-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 18px;
+    border: 2px solid var(--mid-blue);
+    border-radius: 28px;
+    color: var(--on-background);
+    background: rgba(var(--glass-base-rgb), calc(0.8 * var(--glass-alpha-mult)));
+    font-weight: 700;
+}
+
+.reward-banner mat-icon {
+    color: #ffd60a;
+}
+
 .table-container {
   width: 100%;
   border-radius: 15px !important;

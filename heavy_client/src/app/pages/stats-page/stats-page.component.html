@@ -54,7 +54,7 @@
                       <td mat-cell *matCellDef="let element">
                         @if (col.key === 'player') {
                           <div class="player-cell">
-                            <div class="avatar-name"> {{ element.player.characterName }}</div>
+                            <div class="avatar-name" [class]="element.nameColor | nameColor"> {{ element.player.characterName }}</div>
                             <img 
                               class="avatar-image"
                               [src]="element.player.avatarSelected.avatar"
@@ -82,6 +82,15 @@
           </div>
         </div>
         <div class="box-footer"> 
+            @if (wallet.rewardFor(roomId); as reward) {
+              <p class="reward-banner" role="status">
+                <mat-icon aria-hidden="true">toll</mat-icon>
+                {{ (reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward') | translate: { amount: reward.amount } }}
+                @if (reward.entryFeeShare) {
+                {{ 'wallet.entryFeeShare' | translate: { amount: reward.entryFeeShare } }}
+                }
+              </p>
+            }
             <button
                 class="button"
                 (click)="goHome()"

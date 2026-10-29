@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/features/boutique/name_effect_text.dart';
 import 'package:flutter_application_1/features/chat/chat_message.dart';
 import 'package:flutter_application_1/features/chat/chat_panel.dart';
 import 'package:flutter_application_1/features/chat/chat_service.dart';
@@ -55,6 +56,7 @@ void main() {
           body: ChatPanel(
             roomId: 'room',
             playerName: 'moi',
+            userId: 'u-moi',
             playerAvatar: 'assets/profile-avatars/profile2.webp',
             service: chat,
           ),
@@ -107,6 +109,36 @@ void main() {
     expect(find.text('bob'), findsOneWidget);
   });
 
+  testWidgets("a sender's new username effect repaints its past messages", (
+    tester,
+  ) async {
+    await openPanel(tester);
+    for (final (sender, senderId) in [('alice', 'u-alice'), ('bob', 'u-bob')]) {
+      socket.receive(SocketEvents.receiveMessage, {
+        'roomId': 'room',
+        'message': {
+          'sender': sender,
+          'content': 'salut de $sender',
+          'time': 't',
+          'senderId': senderId,
+          'senderNameColor': 'name-color-gold',
+        },
+      });
+    }
+    await tester.pump();
+
+    socket.receive(SocketEvents.senderNameColorChanged, {
+      'userId': 'u-alice',
+      'nameColor': 'name-color-mint',
+    });
+    await tester.pump();
+
+    final effects = tester
+        .widgetList<NameEffectText>(find.byType(NameEffectText))
+        .map((name) => (name.text, name.itemId));
+    expect(effects, [('alice', 'name-color-mint'), ('bob', 'name-color-gold')]);
+  });
+
   testWidgets('a deleted account reads "[deleted]" in English', (tester) async {
     await openPanel(tester, locale: const Locale('en'));
     receive('alice', 'u-alice', null);
@@ -117,5 +149,31 @@ void main() {
 
     expect(find.text('[deleted]'), findsOneWidget);
     expect(find.text(ChatMessage.deletedSenderName), findsNothing);
+  });
+
+  testWidgets('own messages are found by account id, not by name', (
+    tester,
+  ) async {
+    await openPanel(tester);
+    // Sent before renaming away from "ancien"; "moi" now belongs to another account.
+    receive('ancien', 'u-moi', null);
+    receive('moi', 'u-autre', null);
+    await tester.pump();
+
+    Alignment alignmentOf(String content) =>
+        tester
+                .widget<Align>(
+                  find
+                      .ancestor(
+                        of: find.text(content),
+                        matching: find.byType(Align),
+                      )
+                      .first,
+                )
+                .alignment
+            as Alignment;
+
+    expect(alignmentOf('salut de ancien'), Alignment.centerRight);
+    expect(alignmentOf('salut de moi'), Alignment.centerLeft);
   });
 }

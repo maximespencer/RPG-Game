@@ -21,7 +21,6 @@ export const mockGameSinglePlayer = (): Game => {
                 boardSize: BoardSize.Small,
                 isDebug: false,
                 gameMode: GameType.Classic,
-                sanctuaryStates: {}
         };
 };
 
@@ -42,7 +41,6 @@ export const mockGameMultiPlayer = (): Game => {
                 boardSize: BoardSize.Medium,
                 isDebug: false,
                 gameMode: GameType.Classic,
-                sanctuaryStates: {}
 
         };
 };

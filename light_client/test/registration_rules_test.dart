@@ -59,16 +59,16 @@ void main() {
   });
 
   test(
-    'account avatars are their own twelve images, never a character (3.4.1.2)',
+    'account avatars are their own sixteen images, never a character (3.4.1.2)',
     () {
-      expect(RegistrationRules.avatars.length, 12);
+      expect(RegistrationRules.avatars.length, RegistrationRules.avatarCount);
       expect(
         RegistrationRules.avatars.first,
         'assets/profile-avatars/profile1.webp',
       );
       expect(
         RegistrationRules.avatars.last,
-        'assets/profile-avatars/profile12.webp',
+        'assets/profile-avatars/profile16.webp',
       );
       expect(
         RegistrationRules.avatars.where(

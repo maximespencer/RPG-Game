@@ -27,11 +27,19 @@ class GeneralChatSession extends ChangeNotifier {
   GeneralChatSession({required this._auth, AppSocket? socket})
     : _socket = socket ?? AppSocket.instance {
     _auth.addListener(_syncAccount);
+    _nameColorSaved = _auth.nameColorSaved.listen((_) {
+      // The server reads the new effect back from the profile, then
+      // repaints this account's messages on every client.
+      if (joined && _socket.connected) {
+        _socket.emit(SocketEvents.nameColorChanged);
+      }
+    });
     _syncAccount();
   }
 
   final AuthState _auth;
   final AppSocket _socket;
+  late final StreamSubscription<String?> _nameColorSaved;
   final _handlers = <String, void Function(dynamic)>{};
   Timer? _joinTimeout;
   String? _userId;
@@ -51,7 +59,14 @@ class GeneralChatSession extends ChangeNotifier {
 
   void _syncAccount() {
     final user = _auth.user;
-    if (_userId == user?.id) return;
+    if (_userId == user?.id) {
+      // Same account renamed: keep the session, send under the new name.
+      if (user != null && username != user.username) {
+        username = user.username;
+        notifyListeners();
+      }
+      return;
+    }
     _stop();
     if (user != null) {
       _userId = user.id;
@@ -159,6 +174,7 @@ class GeneralChatSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _auth.removeListener(_syncAccount);
+    _nameColorSaved.cancel();
     _stop();
     super.dispose();
   }

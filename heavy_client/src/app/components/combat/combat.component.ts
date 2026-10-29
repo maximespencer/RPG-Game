@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { CombatTimerComponent } from '@app/components/combat-timer/combat-timer.component';
 import { CombatMessages } from '@app/enums/combat-messages.enum';
@@ -24,7 +25,7 @@ function format(msg: string, vars: Record<string, string> = {}): string {
 @Component({
   selector: 'app-combat',
   standalone: true,
-  imports: [CommonModule, CombatTimerComponent],
+  imports: [CommonModule, CombatTimerComponent, NameColorPipe],
   templateUrl: './combat.component.html',
   styleUrls: ['./combat.component.scss']
 })

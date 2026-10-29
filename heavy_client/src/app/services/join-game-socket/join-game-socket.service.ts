@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { refusalMessage } from '@app/services/character-form-socket/character-form-socket.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { GameType } from '@common/enums/game-type.enum';
@@ -7,7 +8,8 @@ import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-even
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
-import { Observable, map, merge, take } from 'rxjs';
+import { Observable, ignoreElements, map, merge, take, tap } from 'rxjs';
+import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
 
 export type DropInOutcome =
   | ({ type: 'accepted' } & DropInAccepted)
@@ -31,13 +33,17 @@ export class JoinGameSocketService {
       WaitingRoomEvents.UnlockedGamesList
     );
 
-    const updates$ = this.socketClientService.onObservable<Game[]>(
-      WaitingRoomEvents.UnlockedGamesUpdated
+    const invalidations$ = merge(
+      this.socketClientService.onObservable<void>(WaitingRoomEvents.GamesChanged),
+      this.socketClientService.onObservable<unknown>(FRIENDS_CHANGED_EVENT),
+    ).pipe(
+      tap(() => this.socketClientService.send(WaitingRoomEvents.GetUnlockedGames)),
+      ignoreElements(),
     );
 
     this.socketClientService.send(WaitingRoomEvents.GetUnlockedGames);
 
-    return merge(initial$, updates$);
+    return merge(initial$, invalidations$);
   }
 
   /**
@@ -54,7 +60,7 @@ export class JoinGameSocketService {
         .pipe(map((): DropInOutcome => ({ type: 'needsCharacter' }))),
       this.socketClientService
         .onObservable<SocketError>(WaitingRoomEvents.Error)
-        .pipe(map((error): DropInOutcome => ({ type: 'refused', message: error?.message ?? '' }))),
+        .pipe(map((error): DropInOutcome => ({ type: 'refused', message: refusalMessage(error) }))),
       this.socketClientService
         .onObservable<string>(WaitingRoomEvents.GameInaccessible)
         .pipe(map((message): DropInOutcome => ({ type: 'refused', message }))),

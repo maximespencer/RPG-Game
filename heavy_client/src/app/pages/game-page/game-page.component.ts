@@ -17,11 +17,12 @@ import { TurnPhase } from '@app/enums/turn-phases.enum';
 import { CombatService } from '@app/services/combat/combat.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { GameType } from '@common/enums/game-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { Team } from '@common/enums/team.enum';
 import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
+import { TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -45,7 +46,6 @@ import { Subscription } from 'rxjs';
 export class GamePageComponent implements OnInit, OnDestroy {
   protected gameType = GameType;
   protected alertType = AlertType;
-  protected sanctuaryMode = SanctuaryMode;
 
   protected gameOverWinner: string | null = null;
   protected message: string | null = null;
@@ -66,6 +66,8 @@ export class GamePageComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly gameCoordinator = inject(GameCoordinatorService);
   private readonly flagTransfer = inject(FlagTransferService);
+  private readonly walletStore = inject(WalletStoreService);
+  private readonly translate = inject(TranslateService);
 
   async ngOnInit(): Promise<void> {
     history.pushState(null, '', window.location.href);
@@ -89,7 +91,6 @@ export class GamePageComponent implements OnInit, OnDestroy {
   handleUnload(): void {
     this.abandonGame();
   }
-  protected get isSanctuaryAction() { return this.gameCoordinator.isSanctuaryAction; }
   protected get pendingTransfer() { return this.flagTransfer.pendingTransfer; }
   protected get flagTransferRequestMessage() { return this.flagTransfer.flagTransferRequestMessage; }
   protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
@@ -107,13 +108,17 @@ export class GamePageComponent implements OnInit, OnDestroy {
     else if (action === 'reject') this.refuseFlagRequest();
   }
 
-  protected handleSanctuaryAction(mode: string): void {
-    this.gameCoordinator.handleSanctuaryAction(mode);
-    this.gameCoordinator.clearSanctuaryAction();
-  }
-
   protected endTurn() {
     this.gameCoordinator.stopTurn();
+  }
+
+  // A game cut short sends its players home instead of to the stats: what it paid is told here.
+  protected get terminationMessage(): string | null {
+    if (!this.message) return null;
+    const reward = this.walletStore.rewardFor(this.gameCoordinator.roomId);
+    if (!reward) return this.message;
+    const rewardKey = reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward';
+    return `${this.message} ${this.translate.instant(rewardKey, { amount: reward.amount })}`;
   }
 
   protected onGameOver(event: { winner: string }) {

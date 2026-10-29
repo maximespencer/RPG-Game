@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 
 import '../../shared/config/server_config.dart';
+import '../../shared/game_access.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/auth_headers.dart';
 import '../../shared/network/socket_events.dart';
@@ -57,6 +58,8 @@ enum GameRequestErrorCode {
   timeout,
   avatarTaken,
   playerNotFound,
+  accessDenied,
+  insufficientFunds,
   server,
 }
 
@@ -148,6 +151,8 @@ class CharacterGameService {
     String? roomId,
     int? maxPlayers,
     String? gameMode,
+    GameAccess access = GameAccess.publicGame,
+    int entryFee = 0,
   }) async {
     await _appSocket.connect();
     final playerId = _newPlayerId();
@@ -178,7 +183,7 @@ class CharacterGameService {
 
     if (mapId == null) throw StateError('Carte introuvable');
     final selectedMap = await _fetchMap(mapId);
-    final game = await _createGame(selectedMap, player);
+    final game = await _createGame(selectedMap, player, access, entryFee);
     return GameSession(
       roomId: game['roomId'] as String,
       maxPlayers: int.parse(game['maxPlayers'].toString()),
@@ -215,10 +220,14 @@ class CharacterGameService {
   Future<Map<String, dynamic>> _createGame(
     Map<String, dynamic> selectedMap,
     Map<String, dynamic> player,
+    GameAccess access,
+    int entryFee,
   ) => _exchange(
     send: () => _appSocket.emit(SocketEvents.createGame, {
       'selectedMap': selectedMap,
       'player': player,
+      'access': access.wire,
+      'entryFee': entryFee,
     }),
     settledBy: {
       SocketEvents.newGameCreated: (data) =>
@@ -310,6 +319,13 @@ class CharacterGameService {
 
   static GameRequestErrorCode _errorCode(dynamic data, {required bool locked}) {
     if (locked) return GameRequestErrorCode.locked;
+    final code = data is Map ? data['code']?.toString() : null;
+    if (code == 'FRIENDS_ONLY_ACCESS_DENIED') {
+      return GameRequestErrorCode.accessDenied;
+    }
+    if (code == 'INSUFFICIENT_FUNDS') {
+      return GameRequestErrorCode.insufficientFunds;
+    }
     final message = (data is Map ? data['message'] : data)?.toString();
     return switch (message) {
       'AvatarNotFound' => GameRequestErrorCode.avatarTaken,

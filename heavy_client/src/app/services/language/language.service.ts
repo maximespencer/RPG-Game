@@ -9,8 +9,8 @@ const STORAGE_KEY = 'app-language';
 
 // Unlike ThemeService, the language has to be choosable "dès le lancement de l'application, même
 // avant une authentification" (spec), so it cannot live only on the account: this keeps a
-// device-local choice (localStorage) that applies before sign-in, and reconciles it with the
-// account once one is available - see hasUnsyncedChoice below.
+// device-local choice (localStorage) that applies before sign-in. Once signed in, the account's
+// language always wins, even over a choice made on the welcome page.
 @Injectable({
     providedIn: 'root',
 })
@@ -18,12 +18,6 @@ export class LanguageService {
     private readonly authStateService = inject(AuthStateService);
     private readonly supabaseService = inject(SupabaseService);
     private readonly translateService = inject(TranslateService);
-
-    // Set by setLanguage (an explicit, interactive user choice) and cleared once reconciled with an
-    // account - either pushed to it on login, or consumed in place of the account's own value.
-    // Without this, logging in right after picking a language pre-auth would get silently overwritten
-    // by the account's still-default value.
-    private hasUnsyncedChoice = false;
 
     constructor() {
         this.translateService.addLangs([LanguageEnum.French, LanguageEnum.English]);
@@ -37,7 +31,6 @@ export class LanguageService {
 
     async setLanguage(language: LanguageEnum): Promise<void> {
         if (this.current === language) return;
-        this.hasUnsyncedChoice = true;
         this.apply(language);
 
         const user = this.authStateService.currentUser$.value;
@@ -46,23 +39,12 @@ export class LanguageService {
     }
 
     private syncFromAccount(user: UserProfile | null): void {
-        if (!user) return;
-        if (this.hasUnsyncedChoice) {
-            const chosen = this.current;
-            if (user.language === chosen) {
-                this.hasUnsyncedChoice = false;
-                return;
-            }
-            void this.pushToAccount(user, chosen);
-            return;
-        }
-        this.apply(user.language);
+        if (user) this.apply(user.language);
     }
 
     private async pushToAccount(user: UserProfile, language: LanguageEnum): Promise<void> {
         const previous = user.language;
         this.authStateService.setCurrentUser({ ...user, language });
-        this.hasUnsyncedChoice = false;
         try {
             await this.supabaseService.updateProfile(user.id, { language });
         } catch (error) {

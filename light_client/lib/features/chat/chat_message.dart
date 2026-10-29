@@ -6,6 +6,7 @@ class ChatMessage {
     required this.time,
     this.senderId,
     this.senderAvatar,
+    this.senderNameColor,
   });
 
   /// Mirrors `DELETED_SENDER_NAME` in `common/constants/consts.ts`.
@@ -21,12 +22,17 @@ class ChatMessage {
   /// A predefined avatar path or a photo URL — see `accountAvatarImage`.
   final String? senderAvatar;
 
+  /// The sender's equipped username color: a name-color item id, null for the
+  /// default color — see `NameEffectText`.
+  final String? senderNameColor;
+
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
     sender: json['sender']?.toString() ?? '',
     content: json['content']?.toString() ?? '',
     time: json['time']?.toString() ?? '',
     senderId: json['senderId'] as String?,
     senderAvatar: json['senderAvatar'] as String?,
+    senderNameColor: json['senderNameColor'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -34,6 +40,7 @@ class ChatMessage {
     'content': content,
     'time': time,
     'senderAvatar': senderAvatar,
+    'senderNameColor': senderNameColor,
   };
 
   ChatMessage withTime(String time) => ChatMessage(
@@ -42,6 +49,18 @@ class ChatMessage {
     time: time,
     senderId: senderId,
     senderAvatar: senderAvatar,
+    senderNameColor: senderNameColor,
+  );
+
+  /// The message as its sender shows now that it wears another username
+  /// effect.
+  ChatMessage withNameColor(String? nameColor) => ChatMessage(
+    sender: sender,
+    content: content,
+    time: time,
+    senderId: senderId,
+    senderAvatar: senderAvatar,
+    senderNameColor: nameColor,
   );
 
   /// How a deleted account's message reads once it is gone (3.3.1.13).

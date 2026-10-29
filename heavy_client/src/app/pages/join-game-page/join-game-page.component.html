@@ -17,6 +17,12 @@
                     } @else if (game.isDropInDropOut) {
                     <span class="badge">{{ 'join.dropInDropOut' | translate }}</span>
                     }
+                    @if (game.access === 'friendsOnly') {
+                    <span class="badge">{{ 'join.friendsOnly' | translate }}</span>
+                    }
+                    @if (game.entryFee) {
+                    <span class="badge entry-fee">{{ 'join.entryFeeBadge' | translate: { price: game.entryFee } }}</span>
+                    }
                 </div>
             </div>
 
@@ -43,3 +49,13 @@
         }
     </div>
 </div>
+
+@if (pendingEntry) {
+<app-destructive-dialog
+    [message]="'join.confirmEntryFee'"
+    [messageParams]="{ price: pendingEntry.game.entryFee }"
+    [confirmLabel]="'join.payAndJoin'"
+    (okClicked)="confirmEntry()"
+    (cancelClicked)="cancelEntry()"
+></app-destructive-dialog>
+}

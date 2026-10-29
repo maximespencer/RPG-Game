@@ -23,13 +23,11 @@
         "reset": "Réinitialiser",
         "continue": "Continuer"
     },
-
     "welcome": {
         "login": "Se connecter",
         "signup": "Créer un compte",
         "team": "Équipe 202"
     },
-
     "home": {
         "joinGame": "Joindre une partie",
         "createGame": "Créer une partie",
@@ -37,7 +35,6 @@
         "friends": "Amis",
         "boutique": "Boutique"
     },
-
     "friends": {
         "title": "Amis",
         "navigationLabel": "Sections de la page des amis",
@@ -65,6 +62,8 @@
         "noResults": "Aucun joueur correspondant.",
         "online": "En ligne",
         "offline": "Hors ligne",
+        "cancelRequest": "Annuler la demande",
+        "cancelAria": "Annuler la demande d’amitié envoyée à {{username}}",
         "pending": "En attente",
         "accept": "Accepter",
         "reject": "Refuser",
@@ -88,6 +87,7 @@
         "notices": {
             "requestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
             "requestAccepted": "Une demande d’amitié a été acceptée.",
+            "requestCancelled": "Une demande d’amitié a été annulée.",
             "requestRejected": "Une demande d’amitié a été refusée.",
             "requestRejectedBy": "{{username}} a refusé votre demande d’amitié.",
             "friendRemoved": "Une amitié a été retirée."
@@ -97,21 +97,36 @@
             "friendOnline": "{{username}} est maintenant en ligne."
         }
     },
-
     "boutique": {
         "title": "Boutique",
         "navigationLabel": "Sections de la boutique",
         "tabs": {
             "gameAvatar": "Avatars de jeu",
             "profileAvatar": "Avatars de profil",
-            "nameColor": "Couleurs de pseudonyme"
+            "nameColor": "Effets de pseudonyme"
         },
         "priceLabel": "{{price}} pièces",
         "bought": "Acheté",
         "confirmPurchase": "Acheter {{name}} pour {{price}} pièces ?",
-        "comingSoonNotice": "Les achats ne sont pas encore reliés à votre portefeuille — c'est gratuit pour l'instant."
+        "balanceHeading": "Votre solde",
+        "equip": "Équiper",
+        "equipped": "Équipé",
+        "unequip": "Retirer",
+        "errors": {
+            "insufficientFunds": "Solde insuffisant : il vous manque des pièces pour acheter cet élément.",
+            "alreadyOwned": "Vous possédez déjà cet élément.",
+            "unknownItem": "Cet élément n'est plus offert dans la boutique.",
+            "failed": "L'achat n'a pas pu être complété. Réessayez.",
+            "equipFailed": "L'élément n'a pas pu être équipé. Réessayez."
+        }
     },
-
+    "wallet": {
+        "balanceLabel": "Pièces",
+        "balanceAria": "Solde : {{balance}} pièces",
+        "victoryReward": "Victoire ! Vous gagnez {{amount}} pièces.",
+        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces.",
+        "entryFeeShare": "Dont {{amount}} pièces des prix d'entrée."
+    },
     "alert": {
         "noMapsAvailable": "Aucune carte disponible.",
         "mapAlreadyDeleted": "La carte a déjà été supprimée.",
@@ -132,26 +147,31 @@
         "noGames": "Aucune partie disponible",
         "mapDeleted": "La carte que vous aviez choisie a été supprimée."
     },
-
     "creation": {
         "title": "CREER UNE PARTIE",
-        "lastModified": "Modifié le {{date}}"
+        "lastModified": "Modifié le {{date}}",
+        "accessLabel": "Choisis une visibilité de partie",
+        "public": "Publique",
+        "friendsOnly": "Amis seulement"
     },
-
     "join": {
         "title": "JOINDRE UNE PARTIE",
         "organizer": "Organisateur",
         "players": "Joueurs :",
         "joinButton": "Joindre",
         "inProgress": "En cours",
-        "dropInDropOut": "Drop-in / Drop-out"
+        "dropInDropOut": "Drop-in / Drop-out",
+        "friendsOnly": "Amis seulement",
+        "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur.",
+        "entryFeeBadge": "Entrée : {{price}} pièces",
+        "confirmEntryFee": "Cette partie coûte {{price}} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
+        "payAndJoin": "Payer et rejoindre",
+        "insufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie."
     },
-
     "gameMode": {
         "classic": "Classique",
         "ctf": "CTF"
     },
-
     "wait": {
         "characterAvatar": "Avatar du personnage",
         "title": "PAGE D’ATTENTE",
@@ -171,7 +191,6 @@
         "dropInDropOutOn": "Drop-in / Drop-out : activé",
         "dropInDropOutOff": "Drop-in / Drop-out : désactivé"
     },
-
     "character": {
         "title": "CREER UN PERSONNAGE",
         "reset": "Réinitialiser",
@@ -193,20 +212,21 @@
         "attackLabel": "Attaque ({{attack}} + {{die}})",
         "attackDescription": "Force d'attaque, influence les dégâts infligés aux ennemis.",
         "defenseLabel": "Défense ({{defense}} + {{die}})",
-        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques."
+        "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques.",
+        "entryFee": "Prix d'entrée",
+        "entryFeeHint": "Chaque joueur, vous compris, paie ce prix pour entrer (0 = gratuit, maximum {{balance}} pièces).",
+        "entryFeeInvalid": "Le prix d'entrée doit être un nombre entier positif ou nul",
+        "entryFeeTooHigh": "Le prix d'entrée ne peut pas dépasser votre solde"
     },
-
     "admin": {
         "title": "SELECTIONNER UNE CARTE",
         "confirmDeleteMap": "Êtes-vous sûr de vouloir supprimer la carte {{name}} ?"
     },
-
     "mapState": {
         "public": "Public",
         "private": "Privé",
         "shared": "Privé-partagé"
     },
-
     "map": {
         "stateSelect": "État de la carte",
         "ownedBy": "Par",
@@ -216,7 +236,6 @@
         "delete": "Supprimer",
         "deleteAria": "Supprimer la carte"
     },
-
     "editor": {
         "title": "MODIFIER UNE CARTE",
         "confirmLeave": "Êtes-vous sûr de vouloir retourner en arrière ? Toutes les modifications seront perdues.",
@@ -246,8 +265,6 @@
         "tileDescriptionClosedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer.(Si ouverte, coût de mouvement: 1)",
         "tileDescriptionWall": "Asteroide : infranchissable, il bloque le passage comme un mur.",
         "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)",
-        "objectDescriptionFightSanctuary": "Sanctuaire de combat: zone spéciale pour les affrontements dans l'espace.",
-        "objectDescriptionHealingSanctuary": "Sanctuaire de soin: zone spéciale pour restaurer la vie.",
         "objectDescriptionFlag": "Drapeau spatial: objectif à capturer.",
         "objectDescriptionStartingPoint": "Point de départ: lieu d'apparition des joueurs.",
         "objectDescriptionShuttle": "Vaisseau spatiale : utilisez le sur la tuile d'espace seulement pour vous déplacer au coût de 1 au lieu de 2.",
@@ -263,7 +280,6 @@
         "gameTypeClassic": "Classique",
         "gameTypeCtf": "CTF"
     },
-
     "chat": {
         "detach": "Détacher",
         "attach": "Réintégrer",
@@ -271,7 +287,6 @@
         "attachLabel": "Réintégrer le clavardage",
         "loading": "Chargement du clavardage…",
         "windowError": "Impossible d’ouvrir la fenêtre de clavardage. Réessaie.",
-
         "open": "Ouvrir le chat",
         "close": "Fermer le chat",
         "general": "Général",
@@ -284,14 +299,12 @@
         "filterMentionsOnly": "Afficher les entrées qui me mentionnent seulement",
         "messageTooLong": "Message trop long (max 200 caractères)."
     },
-
     "login": {
         "title": "Se connecter",
         "identifierHint": "Pseudonyme ou courriel",
         "inProgress": "Connexion en cours...",
         "newHere": "Nouveau ici ?"
     },
-
     "signup": {
         "createAccount": "Créer mon compte",
         "inProgress": "Création en cours...",
@@ -302,7 +315,6 @@
         "passwordInvalid": "Le mot de passe ne respecte pas les critères ci-dessous",
         "passwordsMatch": "Les mots de passe correspondent"
     },
-
     "profilePicture": {
         "chooseAvatar": "Choisir un avatar",
         "changeAvatar": "Changer d’avatar",
@@ -310,8 +322,10 @@
         "noAvatarAvailable": "Aucun avatar disponible.",
         "importPhoto": "Importer une photo"
     },
-
     "account": {
+        "nameColorSection": "Effet du pseudonyme",
+        "nameColorDefault": "Aucun effet",
+        "nameColorHint": "Achetez des effets spéciaux dans la boutique pour personnaliser votre pseudonyme.",
         "title": "Mon compte",
         "tabProfile": "Profil",
         "tabStatistics": "Statistiques",
@@ -347,7 +361,6 @@
         "deleteConfirmKeyword": "SUPPRIMER",
         "deletePermanently": "Supprimer définitivement"
     },
-
     "auth": {
         "usernameRequired": "Veuillez entrer un pseudonyme",
         "usernameTooShort": "Le pseudonyme doit contenir au moins 3 caractères",

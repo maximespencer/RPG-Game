@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -22,6 +23,7 @@ import { mockPlayers as players } from '@common/mocks/player-mocks';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 
 describe('GamePageComponent', () => {
+    let mockWalletStore: { rewardFor: jasmine.Spy };
     let component: GamePageComponent;
     let fixture: ComponentFixture<GamePageComponent>;
     let mockGameCoordinator: jasmine.SpyObj<GameCoordinatorService>;
@@ -42,6 +44,7 @@ describe('GamePageComponent', () => {
     const mockTeams: TeamInfo[] = [];
 
     beforeEach(async () => {
+        mockWalletStore = { rewardFor: jasmine.createSpy('rewardFor').and.returnValue(null) };
         combatStateSubject = new BehaviorSubject<Combat | null>(null);
         players$ = new Subject();
         teams$ = new Subject();
@@ -168,6 +171,7 @@ describe('GamePageComponent', () => {
         await TestBed.configureTestingModule({
             imports: [GamePageComponent],
             providers: [
+        { provide: WalletStoreService, useValue: mockWalletStore },
         provideTranslateService(),
                 { provide: GameCoordinatorService, useValue: mockGameCoordinator },
                 { provide: CombatSocketService, useValue: mockCombatSocket },
@@ -224,6 +228,25 @@ describe('GamePageComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    describe('terminationMessage', () => {
+        it('should be the server message alone when the game paid nothing', () => {
+            component['message'] = 'Partie terminée';
+            expect(component['terminationMessage']).toBe('Partie terminée');
+        });
+
+        it('should add what the game paid', () => {
+            mockWalletStore.rewardFor.and.returnValue({ roomId: '123', amount: 50, isWinner: true });
+            component['message'] = 'Partie terminée';
+
+            expect(component['terminationMessage']).toBe('Partie terminée wallet.victoryReward');
+            expect(mockWalletStore.rewardFor).toHaveBeenCalledWith('123');
+        });
+
+        it('should be null without a message', () => {
+            expect(component['terminationMessage']).toBeNull();
+        });
     });
 
     describe('ngOnInit', () => {

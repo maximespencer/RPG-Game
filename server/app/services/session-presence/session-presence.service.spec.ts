@@ -1,4 +1,4 @@
-import { AuthService, SessionContext } from '@app/services/auth/auth.service';
+import { AuthService, SessionContext, SessionStatus } from '@app/services/auth/auth.service';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -14,7 +14,7 @@ const AUTH_SESSION_ID = 'auth-session-1';
 
 interface AuthServiceMock {
     verifySession: jest.Mock;
-    isCurrentSession: jest.Mock;
+    sessionStatus: jest.Mock;
     touchSessions: jest.Mock;
     releaseSessionForUser: jest.Mock;
 }
@@ -41,7 +41,7 @@ describe('SessionPresenceService', () => {
 
         authService = {
             verifySession: jest.fn(),
-            isCurrentSession: jest.fn().mockResolvedValue(true),
+            sessionStatus: jest.fn().mockResolvedValue(SessionStatus.Current),
             touchSessions: jest.fn().mockResolvedValue([]),
             releaseSessionForUser: jest.fn().mockResolvedValue(undefined),
         };
@@ -80,16 +80,27 @@ describe('SessionPresenceService', () => {
             expect(await presence.identify(mockClient as Socket, 'bad-token')).toBe(false);
             expect(mockClient.data.userId).toBeUndefined();
             expect(mockClient.emit).not.toHaveBeenCalledWith(ChatEvents.SessionRevoked);
-            expect(authService.isCurrentSession).not.toHaveBeenCalled();
+            expect(authService.sessionStatus).not.toHaveBeenCalled();
         });
 
         it('should tell a client that lost the account to sign out instead of merely refusing it', async () => {
             authService.verifySession.mockResolvedValue(sessionOf('user-1'));
-            authService.isCurrentSession.mockResolvedValue(false);
+            authService.sessionStatus.mockResolvedValue(SessionStatus.Superseded);
 
             expect(await presence.identify(mockClient as Socket, 'valid-but-evicted')).toBe(false);
-            expect(authService.isCurrentSession).toHaveBeenCalledWith('user-1', AUTH_SESSION_ID);
+            expect(authService.sessionStatus).toHaveBeenCalledWith('user-1', AUTH_SESSION_ID);
             expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.SessionRevoked);
+            expect(mockClient.data.userId).toBeUndefined();
+        });
+
+        // Nobody else took the account: telling this user it was taken over would be false.
+        it('should tell a client whose lease lapsed that it expired, not that it was taken over', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            authService.sessionStatus.mockResolvedValue(SessionStatus.Expired);
+
+            expect(await presence.identify(mockClient as Socket, 'valid-but-lapsed')).toBe(false);
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.SessionExpired);
+            expect(mockClient.emit).not.toHaveBeenCalledWith(ChatEvents.SessionRevoked);
             expect(mockClient.data.userId).toBeUndefined();
         });
 
@@ -97,11 +108,12 @@ describe('SessionPresenceService', () => {
         // one would turn a transient outage into a fleet-wide logout.
         it('should refuse without ordering a sign-out when the ownership check cannot be answered', async () => {
             authService.verifySession.mockResolvedValue(sessionOf('user-1'));
-            authService.isCurrentSession.mockRejectedValue(new Error('database unreachable'));
+            authService.sessionStatus.mockRejectedValue(new Error('database unreachable'));
             jest.spyOn(presence['logger'], 'warn').mockImplementation(() => undefined);
 
             expect(await presence.identify(mockClient as Socket, 'valid-token')).toBe(false);
             expect(mockClient.emit).not.toHaveBeenCalledWith(ChatEvents.SessionRevoked);
+            expect(mockClient.emit).not.toHaveBeenCalledWith(ChatEvents.SessionExpired);
         });
 
         it('should not register a socket that died while its token was being verified', async () => {
@@ -185,15 +197,69 @@ describe('SessionPresenceService', () => {
             expect(authService.touchSessions).toHaveBeenCalledWith([{ userId: 'user-1', authSessionId: AUTH_SESSION_ID }]);
         });
 
-        it('should revoke and disconnect a session the database refuses to renew', async () => {
+        it('should revoke and disconnect a session another device took over', async () => {
             authService.verifySession.mockResolvedValue(sessionOf('user-1'));
             await presence.identify(mockClient as Socket, 'valid-token');
             authService.touchSessions.mockResolvedValue(['user-1']);
+            authService.sessionStatus.mockResolvedValue(SessionStatus.Superseded);
 
             await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS);
 
+            expect(authService.sessionStatus).toHaveBeenCalledWith('user-1', AUTH_SESSION_ID);
             expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.SessionRevoked);
             expect(mockClient.disconnect).toHaveBeenCalledWith(true);
+        });
+
+        it('should disconnect a session whose lease lapsed as expired, not taken over', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            await presence.identify(mockClient as Socket, 'valid-token');
+            authService.touchSessions.mockResolvedValue(['user-1']);
+            authService.sessionStatus.mockResolvedValue(SessionStatus.Expired);
+
+            await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS);
+
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.SessionExpired);
+            expect(mockClient.emit).not.toHaveBeenCalledWith(ChatEvents.SessionRevoked);
+            expect(mockClient.disconnect).toHaveBeenCalledWith(true);
+        });
+
+        it('should not claim a takeover when the reason for a refused renewal cannot be found out', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            await presence.identify(mockClient as Socket, 'valid-token');
+            authService.touchSessions.mockResolvedValue(['user-1']);
+            authService.sessionStatus.mockRejectedValue(new Error('database unreachable'));
+            jest.spyOn(presence['logger'], 'warn').mockImplementation(() => undefined);
+
+            await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS);
+
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.SessionExpired);
+        });
+
+        it('should keep renewing the lease during the grace period after the last socket is gone', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            await presence.identify(mockClient as Socket, 'valid-token');
+            presence.forget(mockClient as Socket);
+            authService.touchSessions.mockClear();
+
+            await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS);
+
+            expect(authService.touchSessions).toHaveBeenCalledWith([{ userId: 'user-1', authSessionId: AUTH_SESSION_ID }]);
+            expect(authService.releaseSessionForUser).not.toHaveBeenCalled();
+        });
+
+        it('should stop renewing a lapsed lease in the grace period and still release it', async () => {
+            authService.verifySession.mockResolvedValue(sessionOf('user-1'));
+            await presence.identify(mockClient as Socket, 'valid-token');
+            presence.forget(mockClient as Socket);
+            authService.touchSessions.mockResolvedValue(['user-1']);
+
+            await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS);
+            authService.touchSessions.mockClear();
+            await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS);
+
+            expect(authService.touchSessions).not.toHaveBeenCalled();
+            await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
+            expect(authService.releaseSessionForUser).toHaveBeenCalledWith('user-1', AUTH_SESSION_ID);
         });
 
         it('should never release the lease of the client that took the account over', async () => {
@@ -219,11 +285,12 @@ describe('SessionPresenceService', () => {
             expect(mockClient.disconnect).not.toHaveBeenCalled();
         });
 
-        it('should stop heartbeating once the last socket is gone and resume on the next identify', async () => {
+        it('should stop heartbeating once the last socket is released and resume on the next identify', async () => {
             authService.verifySession.mockResolvedValue(sessionOf('user-1'));
             await presence.identify(mockClient as Socket, 'valid-token');
 
             presence.forget(mockClient as Socket);
+            await jest.advanceTimersByTimeAsync(DISCONNECT_GRACE_PERIOD_MS);
             authService.touchSessions.mockClear();
             await jest.advanceTimersByTimeAsync(SESSION_HEARTBEAT_INTERVAL_MS * 2);
             expect(authService.touchSessions).not.toHaveBeenCalled();

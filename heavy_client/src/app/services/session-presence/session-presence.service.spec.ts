@@ -21,11 +21,14 @@ describe('SessionPresenceService', () => {
   const refreshedSession = { access_token: 'token-new', user: { id: 'user-1' } } as unknown as Session;
 
   const fire = (event: string) => socketEvents.get(event)?.next();
-  // The gateway emits sessionRevoked before acknowledging the refusal.
-  const refuseAfterRevocation = async <R>(): Promise<R> => {
-    fire(ChatEvents.SessionRevoked);
-    return { ok: false } as R;
-  };
+  // The gateway emits sessionRevoked or sessionExpired before acknowledging the refusal.
+  const refuseAfter =
+    (event: ChatEvents) =>
+    async <R>(): Promise<R> => {
+      fire(event);
+      return { ok: false } as R;
+    };
+  const refuseAfterRevocation = refuseAfter(ChatEvents.SessionRevoked);
   const flush = async () => {
     for (let i = 0; i < PENDING_TICKS; i++) await Promise.resolve();
   };
@@ -150,13 +153,23 @@ describe('SessionPresenceService', () => {
     });
 
     it('reports ConnectionLost rather than a takeover when the lease lapsed during the outage', async () => {
-      socketClientSpy.emitWithAck.and.callFake(refuseAfterRevocation);
+      socketClientSpy.emitWithAck.and.callFake(refuseAfter(ChatEvents.SessionExpired));
 
       fire('disconnect');
       fire('connect');
       await flush();
 
       expect(ended).toEqual([AuthMessages.ConnectionLost]);
+    });
+
+    it('reports a takeover that happened during the outage as one', async () => {
+      socketClientSpy.emitWithAck.and.callFake(refuseAfterRevocation);
+
+      fire('disconnect');
+      fire('connect');
+      await flush();
+
+      expect(ended).toEqual([AuthMessages.SessionRevoked]);
     });
 
     it('ends the session when the stored login no longer matches', async () => {
@@ -191,6 +204,16 @@ describe('SessionPresenceService', () => {
       fire(ChatEvents.SessionRevoked);
 
       expect(ended).toEqual([AuthMessages.SessionRevoked]);
+    });
+
+    it('ends the session with SessionExpired, not a takeover, when the lease lapsed while connected', async () => {
+      const ended: AuthMessages[] = [];
+      service.ended$.subscribe((message) => ended.push(message));
+      await service.start(session);
+
+      fire(ChatEvents.SessionExpired);
+
+      expect(ended).toEqual([AuthMessages.SessionExpired]);
     });
 
     it('ignores a revocation received before the registration completed', async () => {

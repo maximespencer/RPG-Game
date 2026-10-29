@@ -16,9 +16,13 @@ import '../auth/auth_visuals.dart';
 import '../auth/avatar_selection.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
+import '../boutique/boutique_catalog.dart';
+import '../boutique/boutique_item.dart';
+import '../boutique/name_effect_text.dart';
 import '../tutorial/tutorial_controller.dart';
 import '../tutorial/tutorial_step.dart';
 import '../tutorial/tutorial_target.dart';
+import '../wallet/wallet_scope.dart';
 import 'delete_account_dialog.dart';
 import 'user_statistics_service.dart';
 
@@ -329,6 +333,7 @@ class _AccountPageState extends State<AccountPage> {
                           setState(() => _pendingAvatar = value),
                       isAvatarSaveDisabled: _isAvatarSaveDisabled,
                       onSaveAvatar: _saveAvatar,
+                      onShowResult: _showResult,
                     ),
                     AccountTab.statistics => _StatisticsTab(
                       statistics: _statistics,
@@ -573,6 +578,7 @@ class _ProfileTab extends StatelessWidget {
     required this.onAvatarChanged,
     required this.isAvatarSaveDisabled,
     required this.onSaveAvatar,
+    required this.onShowResult,
   });
 
   final TextEditingController usernameController;
@@ -589,11 +595,13 @@ class _ProfileTab extends StatelessWidget {
   final ValueChanged<AvatarSelection> onAvatarChanged;
   final bool isAvatarSaveDisabled;
   final VoidCallback onSaveAvatar;
+  final Future<void> Function(bool success) onShowResult;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
+    final wallet = WalletScope.maybeOf(context);
     // AuthVisuals.input is hardcoded white, for the auth pages' always-dark
     // card. This page follows the account's own light/dark choice, so its
     // fields need theme-aware text instead (white-on-white in light mode).
@@ -720,6 +728,8 @@ class _ProfileTab extends StatelessWidget {
                 value: pendingAvatar ?? _currentAvatarSelection(auth.user),
                 enabled: true,
                 onChanged: onAvatarChanged,
+                // The boutique's exclusive avatars, once bought.
+                canUse: (path) => wallet?.canUseProfileAvatar(path) ?? true,
               ),
               const SizedBox(height: 12),
               _SaveButton(
@@ -730,7 +740,57 @@ class _ProfileTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        _nameColorSection(context),
       ],
+    );
+  }
+
+  // The default color and each color bought in the boutique.
+  Widget _nameColorSection(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final auth = AuthScope.of(context);
+    final wallet = WalletScope.maybeOf(context);
+    final current = auth.user?.nameColor;
+    final owned = boutiqueCatalog.where(
+      (item) =>
+          item.type == BoutiqueItemType.nameColor &&
+          (wallet?.isOwned(item.id) ?? false),
+    );
+
+    Future<void> select(String? nameColor) async {
+      // Same guard as the theme: Enter on the result alert re-taps the tile.
+      if (nameColor == current) return;
+      final ok = await auth.updateNameColor(nameColor);
+      if (context.mounted) await onShowResult(ok);
+    }
+
+    return _AccountSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionLabel(l10n.nameColorSectionLabel),
+          _OptionTile(
+            key: const ValueKey('name-color-option-default'),
+            label: l10n.nameColorDefault,
+            selected: current == null,
+            onSelected: () => select(null),
+          ),
+          for (final item in owned)
+            _OptionTile(
+              key: ValueKey('name-color-option-${item.id}'),
+              label: item.name,
+              nameColorId: item.id,
+              selected: current == item.id,
+              onSelected: () => select(item.id),
+            ),
+          if (owned.isEmpty)
+            Text(
+              l10n.nameColorHint,
+              style: TextStyle(color: AppPalette.of(context).onBackgroundMuted),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1204,11 +1264,15 @@ class _OptionTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.nameColorId,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onSelected;
+
+  /// Shows a name-color item as itself; null keeps the usual text color.
+  final String? nameColorId;
 
   @override
   Widget build(BuildContext context) {
@@ -1240,8 +1304,9 @@ class _OptionTile extends StatelessWidget {
                       : palette.onBackgroundMuted,
                 ),
                 const SizedBox(width: 12),
-                Text(
+                NameEffectText(
                   label,
+                  itemId: nameColorId,
                   style: TextStyle(
                     color: palette.onBackground,
                     fontWeight: FontWeight.bold,

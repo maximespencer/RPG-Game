@@ -10,7 +10,6 @@ export interface GameStats {
     nTurns: number,
     visitedTiles: Set<string>, // stringified tile position
     usedDoors: Set<string>, // stringified tile position
-    visitedSanctuaries: Set<string>, //sanctuary id
     nTeleportations?: number;
     flagHolders?: Set<string>, // player id
 }

@@ -1,13 +1,17 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
+import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
-import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
+import { DropInDropOutService, DropInResult } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameService } from '@app/services/game/game.service';
+import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SocketManagerService } from '@app/services/socket-manager/socket-manager.service';
 import { TimerService } from '@app/services/timer/timer.service';
 import { TurnService } from '@app/services/turn/turn.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
@@ -48,6 +52,10 @@ export class GameGateway implements OnGatewayDisconnect {
     @Inject(TimerService) private readonly timerService: TimerService;
     @Inject(SocketManagerService) private readonly socketManager: SocketManagerService;
     @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
+    @Inject(WalletService) private readonly walletService: WalletService;
+    @Inject(AuthService) private readonly authService: AuthService;
+    @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
+    @Inject(EntryFeeService) private readonly entryFeeService: EntryFeeService;
     private readonly roomsChangingTurn = new Set<string>();
 
     @SubscribeMessage(WaitingRoomEvents.StartGame)
@@ -64,8 +72,7 @@ export class GameGateway implements OnGatewayDisconnect {
             roomId,
         });
 
-        const unlocked = this.roomsService.sendUnlockedGames();
-        this.server.emit(WaitingRoomEvents.UnlockedGamesUpdated, unlocked);
+        this.server.emit(WaitingRoomEvents.GamesChanged);
 
         game.freeStartingPoints = this.gameService.initGame(game.players, game.board);
 
@@ -88,9 +95,6 @@ export class GameGateway implements OnGatewayDisconnect {
         // A delayed TimerEnd response from the previous client must never end
         // the player who has since received the turn.
         if (client && game.currPlayer?.socketId !== client.id) return;
-        const sanctuaryStates = this.gameService.checkSanctuaryStates(game, game.currPlayer);
-
-        this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, sanctuaryStates);
         const flagRequest = this.flagTransferService.getRequest(roomId);
         if (flagRequest) {
             this.handlePendingFlagRequest(roomId);
@@ -146,7 +150,6 @@ export class GameGateway implements OnGatewayDisconnect {
         }
 
         this.disableDebug(player, game, client, roomId);
-        this.gameService.resetSanctuariesForPlayer(game, player);
         this.removePlayerFromBoard(player, game);
         this.dropInDropOutService.dropOut(game, player, client.data?.userId);
         this.handleCombatAbandoned(player, roomId, game);
@@ -154,7 +157,6 @@ export class GameGateway implements OnGatewayDisconnect {
         this.socketManager.leaveRoom(client, roomId);
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
-        this.server.to(roomId).emit(ActionEvents.SanctuariesUpdate, game.sanctuaryStates);
 
         this.server.to(roomId).emit(ChatEvents.SendLog, {
             mentionedPlayers: [player.character.characterName],
@@ -183,17 +185,27 @@ export class GameGateway implements OnGatewayDisconnect {
     // Sent without a player first: someone coming back is seated as they were, anyone else is asked
     // for a character (DropInNeedsCharacter) and sends it with a second DropIn.
     @SubscribeMessage(GameEvents.DropIn)
-    handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
+    async handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
         const userId: string | undefined = client.data?.userId;
         if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+
+        // Before every other check, so none of them can go stale while the account is read.
+        const identity = await this.findDropInIdentity(userId, data);
+        if (typeof identity === 'string') return this.emitError(client, SocketErrorCode.INVALID_DATA, identity);
 
         const game = this.roomsService.findGameByRoomId(data?.roomId);
         if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
 
+        if (!(await this.gameAccessService.canAccess(game, userId))) {
+            return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+        }
+
         const isAlreadyPlaying = this.roomsService.findWaitingGameBySocketId(client.id) || this.roomsService.findStartedGameBySocketId(client.id);
         if (isAlreadyPlaying) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInGame);
 
-        const { player, isReturning, needsCharacter, error } = this.dropInDropOutService.dropIn(game, data.player ?? null, client.id, userId);
+        const seating = await this.seatPayingPlayer(client, game, data.player, identity);
+        if (!seating) return;
+        const { player, isReturning, needsCharacter, error } = seating;
         if (error?.code === SocketErrorCode.GAME_LOCKED) return client.emit(WaitingRoomEvents.GameInaccessible, error.message);
         if (error) return this.emitError(client, error.code, error.message);
         if (needsCharacter) return client.emit(GameEvents.DropInNeedsCharacter, { roomId: game.roomId, maxPlayers: game.maxPlayers });
@@ -213,6 +225,50 @@ export class GameGateway implements OnGatewayDisconnect {
         if (!this.roomsService.canDropIn(game)) {
             const playingSockets = game.players.filter((gamePlayer) => gamePlayer.isActive).map((gamePlayer) => gamePlayer.socketId);
             this.server.to(game.roomId).except(playingSockets).emit(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+        }
+    }
+
+    /**
+     * Seats [incoming] once paid: a newcomer pays the entry fee once for the whole game (with their
+     * character), someone coming back already did. The fee is given back when no seat was taken. Null
+     * (the client already told why) when the player could not pay.
+     */
+    private async seatPayingPlayer(client: Socket, game: Game, incoming: Player | null | undefined, identity: AccountIdentity) {
+        const userId: string = client.data.userId;
+        const entryFee = incoming && !this.entryFeeService.hasPaid(game.roomId, userId) ? (game.entryFee ?? 0) : 0;
+        const refusal = await this.entryFeeService.debit(userId, entryFee);
+        if (refusal) return void this.emitError(client, refusal.code, refusal.message);
+
+        // Checked again: the game or this socket may have moved on during the debit.
+        const isStale =
+            this.roomsService.findGameByRoomId(game.roomId) !== game ||
+            !!this.roomsService.findStartedGameBySocketId(client.id) ||
+            (entryFee > 0 && this.entryFeeService.hasPaid(game.roomId, userId));
+        const result: DropInResult = isStale
+            ? { error: { code: SocketErrorCode.INVALID_DATA, message: Messages.AlreadyInGame } }
+            : this.dropInDropOutService.dropIn(game, incoming ?? null, client.id, userId, identity);
+
+        if (!result.player) await this.entryFeeService.refund(userId, entryFee);
+        else if (entryFee > 0) this.entryFeeService.recordPayment(game.roomId, userId, result.player.playerId, entryFee);
+        return result;
+    }
+
+    // What a drop-in player is shown as (avatar, username color), as on create/join; or why they may not drop in.
+    private async findDropInIdentity(userId: string, data: { player?: Player | null } | undefined): Promise<AccountIdentity | Messages> {
+        if (!(await this.ownsSelectedAvatar(userId, data))) return Messages.AvatarNotOwned;
+        try {
+            return await this.authService.getAccountIdentity(userId);
+        } catch {
+            return Messages.ProfileUnavailable;
+        }
+    }
+
+    // Exclusive avatars are sold in the boutique: only the accounts that bought one may play it.
+    private async ownsSelectedAvatar(userId: string, data: { player?: Player | null } | undefined): Promise<boolean> {
+        try {
+            return await this.walletService.ownsAvatar(userId, data?.player?.character?.avatarSelected?.avatar);
+        } catch {
+            return false;
         }
     }
 
@@ -269,7 +325,7 @@ export class GameGateway implements OnGatewayDisconnect {
     }
 
     private broadcastJoinableGames(): void {
-        this.server.emit(WaitingRoomEvents.UnlockedGamesUpdated, this.roomsService.sendUnlockedGames());
+        this.server.emit(WaitingRoomEvents.GamesChanged);
     }
 
     private emitError(client: Socket, code: SocketErrorCode, message: string) {

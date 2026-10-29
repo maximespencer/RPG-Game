@@ -5,10 +5,7 @@ import { GameService } from '@app/services/game/game.service';
 import { InteractionService } from '@app/services/interaction/interaction.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { BoardSize } from '@common/enums/board-size.enum';
-import { AttributeEnum } from '@common/enums/attribute.enum';
 import { GameType } from '@common/enums/game-type.enum';
-import { ObjectType } from '@common/enums/object-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
@@ -35,7 +32,6 @@ describe('ActionGateway', () => {
       toggleDoor: jest.fn(),
       buildFlagRequestMessage: jest.fn(),
       applyFlagTransfer: jest.fn(),
-      useSanctuary: jest.fn(),
 
     } as unknown as jest.Mocked<ActionService>;
 
@@ -89,30 +85,6 @@ describe('ActionGateway', () => {
 
   it('should be defined', () => {
     expect(gateway).toBeDefined();
-  });
-
-  it('should preserve life points when using a combat sanctuary', () => {
-    const lifePoints = 5;
-    const currPlayer = {
-      socketId: 'socket-A',
-      nLifePoints: lifePoints,
-      character: {
-        characterName: 'Alice',
-        bonusPlus2: AttributeEnum.Speed,
-      },
-    } as Player;
-    const game = { roomId: 'room1', currPlayer } as Game;
-    mockRoomsService.findGameByRoomId.mockReturnValue(game);
-
-    gateway.handleSanctuaryRequest({
-      roomId: 'room1',
-      sanctuaryType: ObjectType.FightSanctuary,
-      sanctuaryId: 'fight-1',
-      mode: SanctuaryMode.Normal,
-    });
-
-    expect(currPlayer.nLifePoints).toBe(lifePoints);
-    expect(mockActionService.useSanctuary).toHaveBeenCalled();
   });
 
   describe('handleToggleDoorRequest', () => {

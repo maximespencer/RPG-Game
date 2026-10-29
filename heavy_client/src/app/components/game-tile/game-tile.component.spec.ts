@@ -10,8 +10,6 @@ import { ObjectType } from '@common/enums/object-type.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameTile } from '@common/interfaces/game-tile.interface';
 import { MOCK_PLAYERS } from '@common/test-utils/mock-players.const.test-utils';
-import { mockSanctuaryStates } from '@common/test-utils/mock-sanctuary-states.test.utils';
-import { of } from 'rxjs';
 import { GameTileComponent } from './game-tile.component';
 
 describe('GameTileComponent', () => {
@@ -29,7 +27,6 @@ describe('GameTileComponent', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let mockPositionStrategy: any;
 
-
     const mockTile: GameTile = {
         type: TileType.Sky,
         position: { x: 0, y: 0 },
@@ -38,10 +35,9 @@ describe('GameTileComponent', () => {
     };
 
     beforeEach(async () => {
-        mockTileService = jasmine.createSpyObj('TileService', ['getAvatarUrl', 'getTileImage', 'isTileOccupied', 'hasSanctuary']);
+        mockTileService = jasmine.createSpyObj('TileService', ['getAvatarUrl', 'getTileImage', 'isTileOccupied']);
         mockObjectItemService = jasmine.createSpyObj('ObjectItemService', ['getObjectImage']);
         mockCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['handleActionOnTile']);
-
 
         mockComponentRef = {
             instance: { tile: null },
@@ -50,7 +46,6 @@ describe('GameTileComponent', () => {
 
         mockOverlayRef = jasmine.createSpyObj('OverlayRef', ['dispose', 'attach', 'detach']);
         mockOverlayRef.attach.and.returnValue(mockComponentRef);
-
 
         mockPositionStrategy = {
             flexibleConnectedTo: jasmine.createSpy('flexibleConnectedTo'),
@@ -69,9 +64,6 @@ describe('GameTileComponent', () => {
 
         mockOverlay.position.and.returnValue(mockPositionStrategy);
         mockOverlay.create.and.returnValue(mockOverlayRef);
-        Object.defineProperty(mockCoordinator, 'sanctuaryStates$', {
-            get: () => of(mockSanctuaryStates),
-        });
 
         await TestBed.configureTestingModule({
             providers: [
@@ -177,23 +169,12 @@ describe('GameTileComponent', () => {
             mockCoordinator.handleActionOnTile.and.returnValue();
             component['onTileLeftClick']();
 
-
             expect(mockCoordinator.handleActionOnTile).toHaveBeenCalledWith(mockTile);
         });
     });
     describe('getItemImage', () => {
-        it('should return imagePathSanctuary if tile.item.imagePathSanctuary exists', () => {
-            const sanctuaryPath = OBJECT_IMAGES_PATHS.HealingSanctuary;
-            component.tile.items = [{
-                type: ObjectType.HealingSanctuary,
-                imagePathSanctuary: sanctuaryPath
-            }];
 
-            const result = component['getItemImage'](component.tile.items[0]);
-            expect(result).toBe(sanctuaryPath);
-        });
-
-        it('should call getObjectImage from objectItemService if tile has an item without imagePathSanctuary', () => {
+        it('should call getObjectImage from objectItemService if tile has an item', () => {
             component.tile.items = [{ type: ObjectType.Flag }];
             mockObjectItemService.getObjectImage.and.returnValue(OBJECT_IMAGES_PATHS.Flag);
 
@@ -239,5 +220,4 @@ describe('GameTileComponent', () => {
     });
     
 });
-
 

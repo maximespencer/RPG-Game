@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/game_access.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../wallet/wallet_scope.dart';
 import '../game/game_in_progress_route.dart';
 import '../auth/auth_scope.dart';
 import '../waiting/waiting_room_page.dart';
@@ -22,6 +24,7 @@ class CharacterFormPage extends StatefulWidget {
     this.gameMode,
     this.inProgress = false,
     this.gameService,
+    this.access = GameAccess.publicGame,
     super.key,
   }) : assert(mapId != null || roomId != null),
        assert(!inProgress || roomId != null);
@@ -35,6 +38,7 @@ class CharacterFormPage extends StatefulWidget {
   /// game instead of the waiting room.
   final bool inProgress;
   final CharacterGameService? gameService;
+  final GameAccess access;
 
   @override
   State<CharacterFormPage> createState() => _CharacterFormPageState();
@@ -48,6 +52,8 @@ String localizedGameRequestError(
   GameRequestErrorCode.timeout => l10n.serverNotResponding,
   GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
   GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
+  GameRequestErrorCode.accessDenied => l10n.gameFriendsOnlyDenied,
+  GameRequestErrorCode.insufficientFunds => l10n.entryFeeInsufficientFunds,
   GameRequestErrorCode.server => l10n.serverErrorMessage,
 };
 
@@ -61,9 +67,14 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   late final _gameService = widget.gameService ?? CharacterGameService();
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _alerts = <_AlertSlot, Route<Object?>>{};
-  List<int> _availableAvatars = List.generate(12, (index) => index + 1);
+  List<int> _availableAvatars = List.generate(
+    characterAvatarCount,
+    (index) => index + 1,
+  );
   bool _saving = false;
   bool _locked = false;
+  // Set by the organizer when creating the game; every player pays it.
+  final _entryFee = TextEditingController(text: '0');
 
   @override
   void initState() {
@@ -109,6 +120,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       subscription.cancel();
     }
     _gameService.dispose();
+    _entryFee.dispose();
     super.dispose();
   }
 
@@ -168,6 +180,16 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   bool _isTaken(int avatar) =>
       widget.roomId != null && !_availableAvatars.contains(avatar);
 
+  // The boutique's exclusive avatars only show up for the accounts that
+  // bought them.
+  bool _canUse(int avatar) =>
+      WalletScope.maybeOf(context)?.canUseAvatar(avatar) ?? true;
+
+  List<int> get _selectableAvatars => [
+    for (var avatar = 1; avatar <= characterAvatarCount; avatar++)
+      if (_canUse(avatar)) avatar,
+  ];
+
   Future<void> _save() async {
     if (!_canSubmit) return;
     if (_locked) {
@@ -194,6 +216,8 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         roomId: widget.roomId,
         maxPlayers: widget.maxPlayers,
         gameMode: widget.gameMode,
+        access: widget.access,
+        entryFee: _isCreating ? _entryFeeValue ?? 0 : 0,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -223,8 +247,26 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       return l10n.chooseAttributesError;
     }
     final avatar = _draft.avatar;
-    if (avatar == null) return l10n.chooseAvatarError;
+    if (avatar == null || !_canUse(avatar)) return l10n.chooseAvatarError;
     if (_isTaken(avatar)) return l10n.avatarTakenError;
+    return _entryFeeError(l10n);
+  }
+
+  bool get _isCreating => widget.roomId == null;
+
+  int? get _entryFeeValue {
+    final text = _entryFee.text.trim();
+    return text.isEmpty ? 0 : int.tryParse(text);
+  }
+
+  // The organizer pays the price too, so it cannot go above their balance.
+  int get _maxEntryFee => WalletScope.maybeOf(context)?.balance ?? 0;
+
+  String? _entryFeeError(AppLocalizations l10n) {
+    if (!_isCreating) return null;
+    final entryFee = _entryFeeValue;
+    if (entryFee == null || entryFee < 0) return l10n.entryFeeInvalid;
+    if (entryFee > _maxEntryFee) return l10n.entryFeeTooHigh;
     return null;
   }
 
@@ -233,7 +275,9 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
   void _changeDraft(bool random) {
     setState(() {
       if (random) {
-        _draft.randomize(availableAvatars: _availableAvatars);
+        _draft.randomize(
+          availableAvatars: _availableAvatars.where(_canUse).toList(),
+        );
       } else {
         _draft.reset();
       }
@@ -326,8 +370,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
         crossAxisSpacing: 20,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        children: List.generate(12, (index) {
-          final avatar = index + 1;
+        children: _selectableAvatars.map((avatar) {
           final selected = _draft.avatar == avatar;
           final taken =
               widget.roomId != null && !_availableAvatars.contains(avatar);
@@ -395,7 +438,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
               ),
             ),
           );
-        }),
+        }).toList(),
       ),
     ],
   );
@@ -522,6 +565,10 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                 : Column(children: [bonus, const SizedBox(height: 16), dice]);
           },
         ),
+        if (_isCreating) ...[
+          const SizedBox(height: 8),
+          _entryFeeField(l10n, palette),
+        ],
         const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -552,6 +599,49 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
       ],
     );
   }
+
+  Widget _entryFeeField(AppLocalizations l10n, AppPalette palette) => Column(
+    children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.toll, color: Color(0xFFFFD60A)),
+          const SizedBox(width: 6),
+          Text(
+            l10n.entryFeeLabel,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 100,
+            child: TextField(
+              key: const ValueKey('entry-fee-field'),
+              controller: _entryFee,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              onChanged: (_) => setState(() {}),
+              style: GoogleFonts.spaceMono(color: Colors.black),
+              decoration: const InputDecoration(
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.zero,
+                  borderSide: BorderSide(color: Colors.black, width: 3),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(
+        l10n.entryFeeHint(_maxEntryFee),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: palette.onBackgroundMuted, fontSize: 12),
+      ),
+    ],
+  );
 
   // The heavy form's field error: warning pink, 0.9rem.
   static final _errorStyle = GoogleFonts.spaceMono(

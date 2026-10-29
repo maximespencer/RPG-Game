@@ -5,6 +5,7 @@ import { SessionStorageService } from '@app/services/session-storage/session-sto
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { BehaviorSubject, of } from 'rxjs';
@@ -24,6 +25,7 @@ describe('CharacterFormService', () => {
 
     socketServiceSpy = jasmine.createSpyObj('CharacterFormSocketService', [
       'emitJoinGame',
+      'joinGame',
       'emitDropIn',
       'createGame',
       'emitAvatars'
@@ -39,6 +41,7 @@ describe('CharacterFormService', () => {
     });
 
     service = TestBed.inject(CharacterFormService);
+    socketServiceSpy.joinGame.and.returnValue(of({ roomId: 'room1' } as Game));
 
     spyOn(sessionStorage, 'getItem').and.callFake((key: string) => {
       if (key === 'playerId') return 'existingId';
@@ -106,7 +109,7 @@ describe('CharacterFormService', () => {
 
       service.submitCharacter(character, true, 'room1', 'map1').subscribe();
 
-      const sent = socketServiceSpy.emitJoinGame.calls.mostRecent().args[1];
+      const sent = socketServiceSpy.joinGame.calls.mostRecent().args[1];
       expect(sent.character.characterName).toBe('alice');
       expect(sessionStorage.setItem).toHaveBeenCalledWith('playerName', 'alice');
     });
@@ -117,14 +120,14 @@ describe('CharacterFormService', () => {
         expect(result).toBeNull();
       });
       expect(socketServiceSpy.emitDropIn).toHaveBeenCalledWith('room1', jasmine.any(Object));
-      expect(socketServiceSpy.emitJoinGame).not.toHaveBeenCalled();
+      expect(socketServiceSpy.joinGame).not.toHaveBeenCalled();
     });
 
-    it('should emitJoinGame in join mode', () => {
+    it('should wait for the server to confirm a join', () => {
       service.submitCharacter(character, true, 'room1', 'map1').subscribe((result) => {
-        expect(result).toBeNull();
+        expect(result?.roomId).toBe('room1');
       });
-      expect(socketServiceSpy.emitJoinGame).toHaveBeenCalled();
+      expect(socketServiceSpy.joinGame).toHaveBeenCalled();
     });
 
     it('should create game when not in join mode', () => {
@@ -135,10 +138,12 @@ describe('CharacterFormService', () => {
         }
       ] } as Game;
       socketServiceSpy.createGame.and.returnValue(of(gameMock));
+      service.setGameAccess(GameAccess.FriendsOnly);
+      service.setEntryFee(25);
       service.submitCharacter(character, false, 'r1', 'm1').subscribe((result) => {
         expect(result).toEqual(gameMock);
       });
-      expect(socketServiceSpy.createGame).toHaveBeenCalledWith('m1', jasmine.any(Object));
+      expect(socketServiceSpy.createGame).toHaveBeenCalledWith('m1', jasmine.any(Object), GameAccess.FriendsOnly, 25);
     });
   });
 

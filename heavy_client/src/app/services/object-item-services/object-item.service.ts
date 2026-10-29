@@ -72,18 +72,9 @@ export class ObjectItemService {
   initiateObjectCount(board: Board): void {
     this.initiateObjectCountMax();
 
-    // Track which sanctuaries we have already counted
-    const countedSanctuaries = new Set<string>();
     for (const tile of board.tiles) {
       if (tile.item) {
-        if (tile.item.sanctuaryId) {
-          if (!countedSanctuaries.has(tile.item.sanctuaryId)) {
-            this.decreaseObjectCount(tile.item.type);
-            countedSanctuaries.add(tile.item.sanctuaryId);
-          }
-        } else {
-          this.decreaseObjectCount(tile.item.type);
-        }
+        this.decreaseObjectCount(tile.item.type);
       }
     }
   }

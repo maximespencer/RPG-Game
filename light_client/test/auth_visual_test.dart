@@ -87,6 +87,8 @@ void main() {
     await capture('signup');
     await tap('signup-avatar-picker');
     expect(find.byKey(const ValueKey('signup-avatar-12')), findsOneWidget);
+    // The boutique's exclusive profile avatars (13 to 16) are not offered to a new account.
+    expect(find.byKey(const ValueKey('signup-avatar-16')), findsNothing);
     await capture('avatars');
     await tap('signup-avatar-3');
     expect(find.text('Changer d’avatar'), findsOneWidget);

@@ -1,3 +1,4 @@
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CommonModule } from '@angular/common';
 import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
@@ -11,12 +12,13 @@ import { JournalLog } from '@common/interfaces/journal-log.interface';
 
 @Component({
     selector: 'app-chatbox',
-    imports: [TranslatePipe, CommonModule, FormsModule, MatIconModule],
+    imports: [TranslatePipe, CommonModule, FormsModule, MatIconModule, NameColorPipe],
     templateUrl: './chatbox.component.html',
     styleUrls: ['./chatbox.component.scss'],
 })
 export class ChatBoxComponent implements AfterViewChecked, OnChanges {
     @Input() playerName = '';
+    @Input() userId: string | null = null;
     @Input() disabled = false;
     @Input() showJournal = true;
     @Input() isJournalActive = false;
@@ -69,6 +71,11 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges {
         }
         // Retain the caret even when validation refuses a draft or the user clicks Envoyer.
         this.messageInput?.nativeElement.focus();
+    }
+
+    // By account id: comparing names would flip a message's side after a rename (3.3.1).
+    protected isOwn(message: ChatMessage): boolean {
+        return !!this.userId && message.senderId === this.userId;
     }
 
     protected get isDraftBlank(): boolean {

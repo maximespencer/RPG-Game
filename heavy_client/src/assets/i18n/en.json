@@ -62,6 +62,8 @@
         "noResults": "No matching players found.",
         "online": "Online",
         "offline": "Offline",
+        "cancelRequest": "Cancel request",
+        "cancelAria": "Cancel the friend request sent to {{username}}",
         "pending": "Pending",
         "accept": "Accept",
         "reject": "Reject",
@@ -85,6 +87,7 @@
         "notices": {
             "requestReceived": "You received a new friend request.",
             "requestAccepted": "A friend request was accepted.",
+            "requestCancelled": "A friend request was cancelled.",
             "requestRejected": "A friend request was rejected.",
             "requestRejectedBy": "{{username}} rejected your friend request.",
             "friendRemoved": "A friendship was removed."
@@ -100,12 +103,29 @@
         "tabs": {
             "gameAvatar": "Game avatars",
             "profileAvatar": "Profile avatars",
-            "nameColor": "Username colors"
+            "nameColor": "Username effects"
         },
         "priceLabel": "{{price}} coins",
         "bought": "Bought",
         "confirmPurchase": "Buy {{name}} for {{price}} coins?",
-        "comingSoonNotice": "Purchases aren’t connected to your wallet yet — buying is free for now."
+        "balanceHeading": "Your balance",
+        "equip": "Equip",
+        "equipped": "Equipped",
+        "unequip": "Remove",
+        "errors": {
+            "insufficientFunds": "Insufficient balance: you don’t have enough coins to buy this item.",
+            "alreadyOwned": "You already own this item.",
+            "unknownItem": "This item is no longer sold in the boutique.",
+            "failed": "The purchase could not be completed. Please try again.",
+            "equipFailed": "The item could not be equipped. Please try again."
+        }
+    },
+    "wallet": {
+        "balanceLabel": "Coins",
+        "balanceAria": "Balance: {{balance}} coins",
+        "victoryReward": "Victory! You earn {{amount}} coins.",
+        "consolationReward": "Consolation prize: you earn {{amount}} coins.",
+        "entryFeeShare": "Including {{amount}} coins from the entry fees."
     },
     "alert": {
         "noMapsAvailable": "No maps available.",
@@ -129,7 +149,10 @@
     },
     "creation": {
         "title": "CREATE A GAME",
-        "lastModified": "Modified on {{date}}"
+        "lastModified": "Modified on {{date}}",
+        "accessLabel": "Choose a game visibiliy",
+        "public": "Public",
+        "friendsOnly": "Friends only"
     },
     "join": {
         "title": "JOIN A GAME",
@@ -137,14 +160,18 @@
         "players": "Players:",
         "joinButton": "Join",
         "inProgress": "In progress",
-        "dropInDropOut": "Drop-in / Drop-out"
+        "dropInDropOut": "Drop-in / Drop-out",
+        "friendsOnly": "Friends only",
+        "friendsOnlyDenied": "This game is only available to friends of its organizer.",
+        "entryFeeBadge": "Entry: {{price}} coins",
+        "confirmEntryFee": "This game costs {{price}} coins to enter. It is charged before the waiting room and refunded if you leave it before the game starts.",
+        "payAndJoin": "Pay and join",
+        "insufficientFunds": "Your balance is too low to pay this game's entry fee."
     },
-
     "gameMode": {
         "classic": "Classic",
         "ctf": "CTF"
     },
-
     "wait": {
         "characterAvatar": "Character avatar",
         "title": "WAITING ROOM",
@@ -185,19 +212,21 @@
         "attackLabel": "Attack ({{attack}} + {{die}})",
         "attackDescription": "Attack strength, affects damage dealt to enemies.",
         "defenseLabel": "Defense ({{defense}} + {{die}})",
-        "defenseDescription": "Ability to reduce damage and block attacks."
+        "defenseDescription": "Ability to reduce damage and block attacks.",
+        "entryFee": "Entry fee",
+        "entryFeeHint": "Every player, you included, pays this fee to enter (0 = free, at most {{balance}} coins).",
+        "entryFeeInvalid": "The entry fee must be a whole number, 0 or more",
+        "entryFeeTooHigh": "The entry fee cannot be more than your balance"
     },
     "admin": {
         "title": "SELECT A MAP",
         "confirmDeleteMap": "Are you sure you want to delete the map {{name}}?"
     },
-
     "mapState": {
         "public": "Public",
         "private": "Private",
         "shared": "Private-shared"
     },
-
     "map": {
         "stateSelect": "Map state",
         "ownedBy": "By",
@@ -236,8 +265,6 @@
         "tileDescriptionClosedDoor": "Airtight door: it must be open to pass through. (If open, movement cost: 1)",
         "tileDescriptionWall": "Asteroid: impassable, it blocks the way like a wall.",
         "tileDescriptionSky": "Space: gravity is reduced. (Movement cost: 2)",
-        "objectDescriptionFightSanctuary": "Combat sanctuary: special zone for fights in space.",
-        "objectDescriptionHealingSanctuary": "Healing sanctuary: special zone to restore life.",
         "objectDescriptionFlag": "Space flag: objective to capture.",
         "objectDescriptionStartingPoint": "Starting point: where players spawn.",
         "objectDescriptionShuttle": "Spaceship: use it on a space tile only to move at a cost of 1 instead of 2.",
@@ -260,7 +287,6 @@
         "attachLabel": "Reattach chat",
         "loading": "Loading chat…",
         "windowError": "Unable to open the chat window. Please try again.",
-
         "open": "Open chat",
         "close": "Close chat",
         "general": "General",
@@ -297,6 +323,9 @@
         "importPhoto": "Import a photo"
     },
     "account": {
+        "nameColorSection": "Username effect",
+        "nameColorDefault": "No effect",
+        "nameColorHint": "Buy special effects in the boutique to customize your username.",
         "title": "My account",
         "tabProfile": "Profile",
         "tabStatistics": "Statistics",

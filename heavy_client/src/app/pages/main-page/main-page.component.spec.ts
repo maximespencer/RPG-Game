@@ -1,3 +1,4 @@
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -19,6 +20,7 @@ describe('MainPageComponent', () => {
         await TestBed.configureTestingModule({
             imports: [MainPageComponent],
             providers: [
+                { provide: WalletStoreService, useValue: { balance: signal<number | null>(null) } },
                 { provide: Router, useValue: routerSpy },
                 { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
                 { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },

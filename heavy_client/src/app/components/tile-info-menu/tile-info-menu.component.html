@@ -1,7 +1,7 @@
 <div class="tile-info-container">
     @if(tile.player) {
     <div class="player-info">
-        <strong class="info-text">{{ tile.player.character.characterName }}</strong>
+        <strong class="info-text" [class]="tile.player.accountNameColor | nameColor">{{ tile.player.character.characterName }}</strong>
         <img [src]="getAvatarUrl(tile)" width="80" height="80" class="player-image-info" />
     </div>
     }

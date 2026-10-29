@@ -17,7 +17,7 @@ describe('PlayerMovesService', () => {
 
   beforeEach(() => {
     movementSocket = jasmine.createSpyObj('MovementSocketService', ['sendMoveIntent', 'sendMoveRequest']);
-    tileService = jasmine.createSpyObj('TileService', ['getTileFromPosition', 'hasSanctuary']);
+    tileService = jasmine.createSpyObj('TileService', ['getTileFromPosition']);
     TestBed.configureTestingModule({
       providers: [
         PlayerMovesService,
@@ -41,7 +41,6 @@ describe('PlayerMovesService', () => {
 
   it('keeps debug jumps on their dedicated legacy event', () => {
     tileService.getTileFromPosition.and.returnValue(groundTile);
-    tileService.hasSanctuary.and.returnValue(false);
     service.handleJump('room', 'tile-1-0', board);
     expect(movementSocket.sendMoveRequest).toHaveBeenCalledWith('room', { x: 1, y: 0 }, MoveType.DebugJump);
   });

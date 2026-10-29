@@ -3,6 +3,7 @@ import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { MaxPlayers } from '@common/enums/max-players.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
@@ -27,6 +28,8 @@ describe('RoomsService', () => {
     service['games'] = [
       {
         roomId: '3728',
+        organizerUserId: 'user-1',
+        access: GameAccess.Public,
         players: [],
         currPlayer: {} as Player,
         mapId: '9607',

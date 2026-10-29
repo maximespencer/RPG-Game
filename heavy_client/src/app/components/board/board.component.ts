@@ -1,5 +1,5 @@
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
-import { Component, effect, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { MatGridListModule } from '@angular/material/grid-list';
 import { getTileFromPosition } from '@app/classes-and-functions/tile-helper-function/find-tile-position';
 import { TileComponent } from '@app/components/tile/tile.component';
@@ -34,7 +34,6 @@ export class BoardComponent implements OnInit, OnDestroy {
   protected size: BoardSize = BoardSize.Small;
   protected board: Board = { tiles: [] };
   private boardSub: Subscription;
-  protected draggedSanctuaryTiles: Set<Vec2> = new Set();
 
   private isLeftClick: boolean = false;
   private isRightClick: boolean = false;
@@ -44,9 +43,7 @@ export class BoardComponent implements OnInit, OnDestroy {
     private tileApplicationService: TileApplicationService,
     private editorService: EditorService,
     private advancedEditorService: AdvancedEditorService
-  ) {
-    this.listenToSanctuaryChanges();
-  }
+  ) {}
 
   ngOnInit() {
     this.size = this.editorService.getBoardSize();
@@ -59,17 +56,6 @@ export class BoardComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.boardSub.unsubscribe();
   }
-  listenToSanctuaryChanges() {
-    effect(
-      () => {
-        const tile = this.advancedEditorService.sanctuaryRemoveSignal();
-        if (tile) {
-          this.advancedEditorService.removeSanctuary(
-            tile,
-            this.board.tiles);
-        }
-      });
-  }
   /**
    * Handles tile mousedown event
    */
@@ -81,10 +67,10 @@ export class BoardComponent implements OnInit, OnDestroy {
       if (this.tileApplicationService.hasTileVisited(tile.position)) {
         return;
       }
-      this.tileApplicationService.replaceTile(tile, this.board.tiles, TileApplicationType.Click);
+      this.tileApplicationService.replaceTile(tile, TileApplicationType.Click);
     } else if (event.button === ClickState.Right) {
       this.isRightClick = true;
-      this.tileApplicationService.handleRightClickOnTile(tile, this.board.tiles);
+      this.tileApplicationService.handleRightClickOnTile(tile);
     }
     this.tileApplicationService.addVisitedTile(tile.position);
   }
@@ -114,7 +100,7 @@ export class BoardComponent implements OnInit, OnDestroy {
   }
 
   protected onObjectDrop(event: CdkDragDrop<ObjectItem | Tile>, tile: Tile): void {
-    this.tileApplicationService.onObjectDropOnBoard(event, tile, this.size, this.board.tiles);
+    this.tileApplicationService.onObjectDropOnBoard(event, tile);
   }
 
   protected trackTileId(tile: Tile): string {
@@ -133,7 +119,7 @@ export class BoardComponent implements OnInit, OnDestroy {
       }
 
       if (this.isLeftClick) {
-        this.tileApplicationService.replaceTile(tile, this.board.tiles, TileApplicationType.Paint);
+        this.tileApplicationService.replaceTile(tile, TileApplicationType.Paint);
       } else if (this.isRightClick) {
         this.tileApplicationService.removeTile(tile);
       }
@@ -147,17 +133,5 @@ export class BoardComponent implements OnInit, OnDestroy {
   @HostListener('document:keydown.escape')
   onEscapePressed(): void {
     this.advancedEditorService.cancelFirstTeleportation(this.board);
-  }
-  protected onDragStart(tile: Tile) {
-    const sanctuaryTiles = this.advancedEditorService.findSanctuaryTilesWithId(tile, this.board.tiles);
-    this.draggedSanctuaryTiles = new Set(sanctuaryTiles.map(tileSanctuary => tileSanctuary.position));
-
-  }
-
-  protected onDragEnd() {
-    this.draggedSanctuaryTiles.clear();
-  }
-  protected hideItem(tile: Tile): boolean {
-    return this.draggedSanctuaryTiles.has(tile.position);
   }
 }

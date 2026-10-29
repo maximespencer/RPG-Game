@@ -7,12 +7,9 @@ import { MovementSocketService } from '@app/services/movement-sockets/movement-s
 import { PlayerMovesService } from '@app/services/player-moves/player-moves.service';
 import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.service';
 import { getTeamOfPlayer } from '@app/utils/team.utils';
-import { ObjectType } from '@common/enums/object-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { GameBoard } from '@common/interfaces/game-board.interface';
-import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
 import { Vec2 } from '@common/interfaces/vec2';
-import { BehaviorSubject, Subject, Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
@@ -39,7 +36,6 @@ export class GameEventOrchestratorService {
   readonly doorToggled$ = this.doorToggledSubject.asObservable();
   readonly turnStarted$ = this.turnStartedSubject.asObservable();
   readonly ctfGameOver$ = this.ctfGameOverSubject.asObservable();
-  readonly sanctuaryStates$ = new BehaviorSubject<Record<string, SanctuaryData>>({});
 
   private readonly gameFacade = inject(GameFacade);
   private readonly turnSocket = inject(TurnSocketService);
@@ -83,7 +79,6 @@ export class GameEventOrchestratorService {
 
   resetActionService() {
     this.actionService.reset();
-    this.sanctuaryStates$.next({});
   }
   /**
    * Toggle debug mode
@@ -91,19 +86,6 @@ export class GameEventOrchestratorService {
   toggleDebugMode(): void {
     const newState = this.gameFacade.toggleDebugMode();
     this.gameSocket.emitDebugMode(this.gameFacade.roomId, newState);
-  }
-  hasUsedSameTypeSanctuary(sanctuaryType: ObjectType): boolean {
-    return this.actionService.hasUsedSameTypeSanctuary(
-      this.sanctuaryStates$.value,
-      this.gameFacade.myPlayer,
-      this.gameFacade.currentBoard,
-      sanctuaryType);
-  }
-
-  sanctuaryAction(mode: string): void {
-    const position = this.actionService.sanctuaryPosition;
-    if (!position) return;
-    this.actionSocket.sendInteraction(this.gameFacade.roomId, position, mode as SanctuaryMode);
   }
   // ==== SOCKET EVENT LISTENERS ==== //
 
@@ -133,20 +115,6 @@ export class GameEventOrchestratorService {
         }
       })
     );
-
-    this.subscriptions.add(
-      this.actionSocket.onSanctuaryUpdate().subscribe((newStates: Record<string, SanctuaryData>) => {
-
-        if (!newStates) {
-          this.sanctuaryStates$.next({});
-          return;
-        }
-
-        this.sanctuaryStates$.next(newStates);
-      }
-      )
-    );
-
 
   }
 
@@ -240,16 +208,7 @@ export class GameEventOrchestratorService {
     );
     this.subscriptions.add(
       this.actionSocket.onInteractionResolved().subscribe(result => {
-        if (result.kind === 'sanctuaryChoice' && result.targetPosition && result.sanctuaryType && result.sanctuaryId) {
-          this.actionService.prepareSanctuary({
-            targetPosition: result.targetPosition,
-            sanctuaryType: result.sanctuaryType,
-            sanctuaryId: result.sanctuaryId,
-          });
-          return;
-        }
         this.actionService.isWaitingForResponse = false;
-        this.actionService.isSanctuaryAction = false;
         this.actionService.setInteractionState([]);
         if (result.actionsRemaining !== undefined) this.gameFacade.setActionsRemaining(result.actionsRemaining);
         this.gameFacade.setActionMode(false);
@@ -267,12 +226,6 @@ export class GameEventOrchestratorService {
       this.actionSocket.onToggleDoor().subscribe(({ updatedBoard }: { updatedBoard: GameBoard }) => {
         this.gameFacade.updateBoard(updatedBoard);
         this.doorToggledSubject.next();
-      })
-    );
-
-    this.subscriptions.add(
-      this.actionSocket.onSanctuaryAction().subscribe(({ currPlayer }) => {
-        this.gameFacade.updatePlayerAfterSanctuary(currPlayer);
       })
     );
   }

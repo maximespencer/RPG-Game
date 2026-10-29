@@ -2,6 +2,7 @@ import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-boa
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameType } from '@common/enums/game-type.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { Board } from '@common/interfaces/board.interface';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { GameTile } from '@common/interfaces/game-tile.interface';
@@ -50,7 +51,7 @@ export class RoomsService {
         return playerId;
     }
 
-    createGame(map: Map, player: Player) {
+    createGame(map: Map, player: Player, organizerUserId = '', access = GameAccess.Public) {
         const roomId = uuidv4();
         const nMaxPlayers = MAX_PLAYERS_PER_BOARD_SIZE[map.size as BoardSize];
         const avatars = Object.values(AvatarEnum).map((avatar) => ({
@@ -59,6 +60,8 @@ export class RoomsService {
         }));
         const game: Game = {
             roomId,
+            organizerUserId,
+            access,
             players: [player],
             mapId: map._id,
             maxPlayers: nMaxPlayers,
@@ -68,7 +71,6 @@ export class RoomsService {
             boardSize: map.size,
             isDebug: false,
             gameMode: map.mode,
-            sanctuaryStates: {},
         };
 
         this.games.push(game);

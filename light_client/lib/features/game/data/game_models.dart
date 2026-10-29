@@ -88,6 +88,7 @@ class GamePlayer {
     this.isVirtual = false,
     this.profile,
     this.isFrozen = false,
+    this.accountNameColor,
   });
 
   factory GamePlayer.fromJson(Object? json) {
@@ -110,6 +111,7 @@ class GamePlayer {
       isVirtual: map['isVirtual'] == true,
       profile: map['profile']?.toString(),
       isFrozen: map['isFrozen'] == true,
+      accountNameColor: map['accountNameColor'] as String?,
     );
   }
 
@@ -126,23 +128,21 @@ class GamePlayer {
   final bool isVirtual;
   final String? profile;
   final bool isFrozen;
+
+  /// The account's equipped username color (a name-color item id), null for
+  /// the default color or a virtual player.
+  final String? accountNameColor;
 }
 
 class BoardItem {
-  const BoardItem({required this.type, this.sanctuaryId, this.imagePath});
+  const BoardItem({required this.type});
 
   factory BoardItem.fromJson(Object? json) {
     final map = _jsonMap(json, 'item');
-    return BoardItem(
-      type: _jsonString(map['type'], 'item.type'),
-      sanctuaryId: map['sanctuaryId']?.toString(),
-      imagePath: map['imagePathSanctuary']?.toString(),
-    );
+    return BoardItem(type: _jsonString(map['type'], 'item.type'));
   }
 
   final String type;
-  final String? sanctuaryId;
-  final String? imagePath;
 }
 
 class GameTile {

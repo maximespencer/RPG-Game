@@ -1,6 +1,6 @@
 @if(message) {
     <app-alert-modal
-        [message]="message"
+        [message]="terminationMessage"
         [type]="alertType.Error"
         [buttons]="[{ label: 'OK', action: 'close' }]"
         (action)="goToHome()">
@@ -52,20 +52,6 @@
     >
     </app-alert-modal>
 }
-@if(isSanctuaryAction){
-    <app-alert-modal
-    message="Veuillez choisir entre le mode normal ou double ou rien"
-    [type]="alertType.Info"
-    [buttons]="[
-        {label:'Normal', action: sanctuaryMode.Normal},
-        {label:'Double ou rien', action: sanctuaryMode.Gamble}
-    ]"
-    (action)="handleSanctuaryAction($event)"
-    >
-    </app-alert-modal>
-
-}
-
 <div class="header-wrapper">
     <app-page-header
         [title]="createCustomMessage()"

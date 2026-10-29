@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../auth/account_avatar.dart';
+import '../boutique/name_effect_text.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
 
@@ -14,31 +15,28 @@ class ChatPanel extends StatefulWidget {
   const ChatPanel({
     required this.roomId,
     required this.playerName,
+    this.userId,
     this.playerAvatar,
+    this.playerNameColor,
     this.service,
     this.enabled = true,
-    this.onMount,
-    this.onUnmount,
     super.key,
   });
 
   final String roomId;
   final String playerName;
 
+  /// The logged-in account: its messages are the ones drawn as "mine".
+  /// Matched on id, since a rename would orphan name-matched messages.
+  final String? userId;
+
   /// Sent with each message so others see it next to [playerName] (3.4.1.3).
   final String? playerAvatar;
+
+  /// Sent with each message so others see [playerName] in that color.
+  final String? playerNameColor;
   final ChatService? service;
   final bool enabled;
-
-  /// Fired from [State.initState]/[State.dispose]. Lets an ancestor reach
-  /// this panel's state (e.g. to trigger a shake-sent reaction) even when
-  /// the panel is rebuilt under a fresh key — such as `ObjectKey(service)`
-  /// resetting the general channel's panel on reconnect — where a plain
-  /// `GlobalKey` would go stale. [onUnmount] always fires with the exact
-  /// state instance that mounted, so a later instance's registration can
-  /// never be clobbered by an earlier instance's disposal.
-  final void Function(ChatPanelState state)? onMount;
-  final void Function(ChatPanelState state)? onUnmount;
 
   @override
   State<ChatPanel> createState() => ChatPanelState();
@@ -52,7 +50,8 @@ class ChatPanelState extends State<ChatPanel> {
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
   StreamSubscription<String>? _deletedSubscription;
-  String? _lastSentContent;
+  StreamSubscription<({String userId, String? nameColor})>?
+  _recoloredSubscription;
 
   @override
   void initState() {
@@ -73,15 +72,24 @@ class ChatPanelState extends State<ChatPanel> {
         }
       });
     });
+    _recoloredSubscription = _service.recoloredSenders.listen((change) {
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < _messages.length; i++) {
+          if (_messages[i].senderId == change.userId) {
+            _messages[i] = _messages[i].withNameColor(change.nameColor);
+          }
+        }
+      });
+    });
     if (widget.service == null) _service.start(widget.roomId);
-    widget.onMount?.call(this);
   }
 
   @override
   void dispose() {
-    widget.onUnmount?.call(this);
     _subscription?.cancel();
     _deletedSubscription?.cancel();
+    _recoloredSubscription?.cancel();
     if (widget.service == null) _service.dispose();
     _controller.dispose();
     _focusNode.dispose();
@@ -103,32 +111,17 @@ class ChatPanelState extends State<ChatPanel> {
   /// Sends the current draft, then re-focuses the input regardless of
   /// whether the send happened via the button or the Enter key.
   void sendDraft() {
-    final content = _controller.text;
-    if (!widget.enabled || !_sendContent(content)) return;
-    _controller.clear();
-    _focusNode.requestFocus();
-  }
-
-  /// Sends [emoji] as a message, same as manually typing and sending it —
-  /// used by a vertical shake (2.4).
-  void sendReaction(String emoji) => _sendContent(emoji);
-
-  /// Resends the last message this user sent, manually or as a reaction —
-  /// used by a horizontal shake (2.4). No-op if nothing has been sent yet.
-  void resendLastMessage() {
-    final last = _lastSentContent;
-    if (last != null) _sendContent(last);
-  }
-
-  bool _sendContent(String content) {
+    if (!widget.enabled) return;
     final sent = _service.send(
       widget.roomId,
       widget.playerName,
-      content,
+      _controller.text,
       senderAvatar: widget.playerAvatar,
+      senderNameColor: widget.playerNameColor,
     );
-    if (sent) _lastSentContent = content;
-    return sent;
+    if (!sent) return;
+    _controller.clear();
+    _focusNode.requestFocus();
   }
 
   @override
@@ -163,7 +156,7 @@ class ChatPanelState extends State<ChatPanel> {
   }
 
   Widget _messageBubble(ChatMessage message) {
-    final isMe = message.sender == widget.playerName;
+    final isMe = widget.userId != null && message.senderId == widget.userId;
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -184,12 +177,13 @@ class ChatPanelState extends State<ChatPanel> {
                 _senderAvatar(message),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
+                  child: NameEffectText(
                     // Stored under the shared marker, shown in the
                     // current language (3.3.1.13).
                     message.sender == ChatMessage.deletedSenderName
                         ? AppLocalizations.of(context).deletedSenderLabel
                         : message.sender,
+                    itemId: message.senderNameColor,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.spaceMono(
                       color: Colors.white70,

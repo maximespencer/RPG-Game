@@ -29,6 +29,7 @@ abstract interface class FriendsRepository {
   Future<FriendRequest> sendRequest(String targetUserId);
   Future<FriendProfile> acceptRequest(String requestId);
   Future<void> rejectRequest(String requestId);
+  Future<void> cancelRequest(String requestId);
   Future<void> removeFriend(String friendId);
 }
 
@@ -87,6 +88,14 @@ class FriendsApi implements FriendsRepository {
   Future<void> rejectRequest(String requestId) async {
     final response = await _request(
       () => _client.patch('/api/friends/requests/$requestId/reject'),
+    );
+    _expect(response, 204);
+  }
+
+  @override
+  Future<void> cancelRequest(String requestId) async {
+    final response = await _request(
+      () => _client.delete('/api/friends/requests/$requestId'),
     );
     _expect(response, 204);
   }

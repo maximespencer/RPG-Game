@@ -11,7 +11,6 @@ export interface SerializedGameStats {
     nTurns: number;
     visitedTiles: string[];
     usedDoors: string[];
-    visitedSanctuaries: string[];
     nTeleportations?: number;
     flagHolders?: string[];
 }
