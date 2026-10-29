@@ -31,6 +31,26 @@ import 'user_statistics_service.dart';
 /// on Preferences.
 enum AccountTab { profile, statistics, security, preferences, account }
 
+/// What the tutorial lights up on each tab: the whole of what it holds.
+TutorialSpot _tutorialSpotOf(AccountTab tab) => switch (tab) {
+  AccountTab.profile => TutorialSpot.accountProfile,
+  AccountTab.statistics => TutorialSpot.accountStatistics,
+  AccountTab.security => TutorialSpot.accountSecurity,
+  AccountTab.preferences => TutorialSpot.accountPreferences,
+  AccountTab.account => TutorialSpot.accountManagement,
+};
+
+/// The tab the tutorial's [spot] is on, or null for one off this page.
+AccountTab? _tabOfTutorialSpot(TutorialSpot? spot) => switch (spot) {
+  TutorialSpot.accountProfile => AccountTab.profile,
+  TutorialSpot.accountStatistics => AccountTab.statistics,
+  TutorialSpot.accountSecurity => AccountTab.security,
+  TutorialSpot.accountPreferences ||
+  TutorialSpot.tutorialRestart => AccountTab.preferences,
+  TutorialSpot.accountManagement => AccountTab.account,
+  _ => null,
+};
+
 /// Why the username field's inline message is showing, resolved to actual
 /// text only at render time (see [_ProfileTab]) - like heavy's `usernameError`
 /// key piped through `| translate`, so switching the app's language updates
@@ -97,6 +117,12 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The tutorial walks through the tabs on this one page, one per step.
+    final tutorialSpot = TutorialScope.maybeOf(context)?.step?.spot;
+    if (_tabOfTutorialSpot(tutorialSpot) case final tab?
+        when tab != _activeTab) {
+      _selectTab(tab);
+    }
     if (!_prefilled) {
       _prefilled = true;
       final user = AuthScope.of(context).user;
@@ -416,28 +442,22 @@ class _TabStrip extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Hugs the tabs, so the tutorial lights them and not the row.
-                TutorialTarget(
-                  spot: TutorialSpot.accountTabs,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var index = 0; index < tabs.length; index++) ...[
-                        SizedBox(
-                          width: tabWidth,
-                          child: _TabButton(
-                            key: ValueKey('account-tab-${tabs[index].$1.name}'),
-                            label: tabs[index].$2,
-                            selected: tabs[index].$1 == active,
-                            palette: palette,
-                            onTap: () => onSelected(tabs[index].$1),
-                          ),
-                        ),
-                        if (index < tabs.length - 1) const SizedBox(width: gap),
-                      ],
-                    ],
+                for (var index = 0; index < tabs.length; index++) ...[
+                  SizedBox(
+                    width: tabWidth,
+                    child: TutorialTarget(
+                      spot: _tutorialSpotOf(tabs[index].$1),
+                      child: _TabButton(
+                        key: ValueKey('account-tab-${tabs[index].$1.name}'),
+                        label: tabs[index].$2,
+                        selected: tabs[index].$1 == active,
+                        palette: palette,
+                        onTap: () => onSelected(tabs[index].$1),
+                      ),
+                    ),
                   ),
-                ),
+                  if (index < tabs.length - 1) const SizedBox(width: gap),
+                ],
               ],
             ),
           ),

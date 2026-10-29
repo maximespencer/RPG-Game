@@ -18,9 +18,6 @@ Widget? defaultTutorialPage(TutorialScreen screen) => switch (screen) {
   TutorialScreen.friends => const FriendsPage(),
   TutorialScreen.boutique => const BoutiquePage(),
   TutorialScreen.creation => const CreationPage(),
-  TutorialScreen.preferences => const AccountPage(
-    initialTab: AccountTab.preferences,
-  ),
 };
 
 /// Runs the light client tutorial (SRS 3.10.1) over the real app: each step

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/app/app.dart';
 import 'package:flutter_application_1/features/account/account_page.dart';
+import 'package:flutter_application_1/features/account/user_statistics_service.dart';
 import 'package:flutter_application_1/features/auth/auth_service_exception.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
@@ -9,6 +10,8 @@ import 'package:flutter_application_1/features/tutorial/tutorial_step.dart';
 import 'package:flutter_application_1/features/tutorial/tutorial_target.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -18,6 +21,7 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   late FakeAuthService service;
   late AuthState auth;
+  late UserStatisticsService statistics;
 
   setUp(() {
     service = FakeAuthService();
@@ -30,21 +34,24 @@ void main() {
     );
     addTearDown(service.events.close);
     addTearDown(auth.dispose);
+    // The statistics tab fails to load, which shows its retry button.
+    statistics = UserStatisticsService(
+      client: MockClient((_) async => http.Response('', 500)),
+      accessToken: () => 'token',
+    );
+    addTearDown(statistics.dispose);
   });
 
   Finder key(String value) => find.byKey(ValueKey(value));
   final counter = key('tutorial-step-counter');
   String counterText(WidgetTester tester) => tester.widget<Text>(counter).data!;
 
-  // The real account page (no network on its profile and preferences tabs);
-  // a stand-in for the screens that load from the server, with a target so
+  // The real account page (its statistics answered by a fake server); a
+  // stand-in for the screens that load from the server, with a target so
   // the spotlight has something to find.
   Widget? pages(TutorialScreen screen) => switch (screen) {
     TutorialScreen.home => null,
-    TutorialScreen.account => const AccountPage(),
-    TutorialScreen.preferences => const AccountPage(
-      initialTab: AccountTab.preferences,
-    ),
+    TutorialScreen.account => AccountPage(statisticsService: statistics),
     _ => Scaffold(
       body: Center(
         child: TutorialTarget(
@@ -80,6 +87,10 @@ void main() {
       'welcome',
       'home',
       'account',
+      'account-statistics',
+      'account-security',
+      'account-preferences',
+      'account-management',
       'friends',
       'chat',
       'shop',
@@ -107,7 +118,7 @@ void main() {
     await openTutorial(tester);
 
     expect(counter, findsOneWidget);
-    expect(counterText(tester), endsWith('1 / 8'));
+    expect(counterText(tester), endsWith('1 / 12'));
     expect(find.byType(HomePage), findsOneWidget);
     expect(service.lastTutorialStep, 'welcome');
   });
@@ -153,7 +164,7 @@ void main() {
     await tester.tap(key('friends-button'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 8'));
+    expect(counterText(tester), endsWith('2 / 12'));
     expect(find.text('screen-friends'), findsNothing);
   });
 
@@ -167,10 +178,34 @@ void main() {
     expect(service.lastTutorialStep, 'account');
     expect(key('tutorial-spot'), findsWidgets);
 
-    await next(tester);
+    await next(tester, 5);
     expect(find.byType(AccountPage), findsNothing);
     expect(find.text('screen-friends'), findsOneWidget);
     expect(service.lastTutorialStep, 'friends');
+  });
+
+  // One account page for all its steps: each one opens its tab and lights
+  // up that tab's button.
+  testWidgets('the account steps walk through every tab', (tester) async {
+    await openTutorial(tester);
+    await next(tester, 2);
+
+    for (final (step, tab, content) in const [
+      ('account', 'profile', 'account-username-field'),
+      ('account-statistics', 'statistics', 'statistics-retry'),
+      ('account-security', 'security', 'account-new-password-field'),
+      ('account-preferences', 'preferences', 'theme-option-dark'),
+      ('account-management', 'account', 'account-logout-button'),
+    ]) {
+      expect(service.lastTutorialStep, step);
+      expect(find.byType(AccountPage), findsOneWidget, reason: step);
+      expect(key(content), findsOneWidget, reason: step);
+      final spot = tester.getRect(key('tutorial-spot'));
+      final button = tester.getRect(key('account-tab-$tab'));
+      expect(spot.contains(button.center), isTrue, reason: step);
+      expect(spot.height, lessThan(button.height * 2), reason: step);
+      await next(tester);
+    }
   });
 
   testWidgets('the chat step slides the chat open, and closes it after', (
@@ -179,7 +214,7 @@ void main() {
     await openTutorial(tester);
     final closed = tester.getRect(key('chat-toggle'));
 
-    await next(tester, 4);
+    await next(tester, 8);
     expect(service.lastTutorialStep, 'chat');
     expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
 
@@ -197,20 +232,22 @@ void main() {
     await tester.tap(key('tutorial-back'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 8'));
+    expect(counterText(tester), endsWith('2 / 12'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialStep, 'home');
   });
 
   testWidgets('the system back button walks the tutorial back', (tester) async {
     await openTutorial(tester);
-    await next(tester, 3);
+    await next(tester, 7);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('3 / 8'));
+    // Back on the account's last tab.
+    expect(counterText(tester), endsWith('7 / 12'));
     expect(find.byType(AccountPage), findsOneWidget);
+    expect(key('account-logout-button'), findsOneWidget);
   });
 
   testWidgets('close lands on home from any step and keeps the step', (
@@ -239,7 +276,7 @@ void main() {
   ) async {
     await openTutorial(tester);
     await next(tester, TutorialStep.values.length - 1);
-    expect(counterText(tester), endsWith('8 / 8'));
+    expect(counterText(tester), endsWith('12 / 12'));
     expect(key('tutorial-restart'), findsOneWidget);
 
     await next(tester);
@@ -265,7 +302,7 @@ void main() {
     await tester.tap(key('tutorial-restart'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('1 / 8'));
+    expect(counterText(tester), endsWith('1 / 12'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialCompleted, isFalse);
   });
@@ -279,7 +316,7 @@ void main() {
 
     await next(tester);
 
-    expect(counterText(tester), endsWith('2 / 8'));
+    expect(counterText(tester), endsWith('2 / 12'));
     expect(find.byType(SnackBar), findsNothing);
   });
 

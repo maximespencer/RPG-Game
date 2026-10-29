@@ -2,13 +2,17 @@ import '../../l10n/generated/app_localizations.dart';
 
 /// The real screens the tutorial walks the player through. [home] is the
 /// app's first route; every other one is pushed over it.
-enum TutorialScreen { home, account, friends, boutique, creation, preferences }
+enum TutorialScreen { home, account, friends, boutique, creation }
 
 /// What a step's line is about, wrapped in the app by a `TutorialTarget` so
 /// the guide can light it up on the real screen.
 enum TutorialSpot {
   homeGameButtons,
-  accountTabs,
+  accountProfile,
+  accountStatistics,
+  accountSecurity,
+  accountPreferences,
+  accountManagement,
   friendsTabs,
   chatToggle,
   boutiqueTabs,
@@ -23,7 +27,33 @@ enum TutorialSpot {
 enum TutorialStep {
   welcome('welcome', TutorialScreen.home, null),
   home('home', TutorialScreen.home, TutorialSpot.homeGameButtons),
-  account('account', TutorialScreen.account, TutorialSpot.accountTabs),
+  // Keeps the id of the single account step it replaced, so a player saved
+  // there resumes on the account's first tab.
+  accountProfile(
+    'account',
+    TutorialScreen.account,
+    TutorialSpot.accountProfile,
+  ),
+  accountStatistics(
+    'account-statistics',
+    TutorialScreen.account,
+    TutorialSpot.accountStatistics,
+  ),
+  accountSecurity(
+    'account-security',
+    TutorialScreen.account,
+    TutorialSpot.accountSecurity,
+  ),
+  accountPreferences(
+    'account-preferences',
+    TutorialScreen.account,
+    TutorialSpot.accountPreferences,
+  ),
+  accountManagement(
+    'account-management',
+    TutorialScreen.account,
+    TutorialSpot.accountManagement,
+  ),
   friends('friends', TutorialScreen.friends, TutorialSpot.friendsTabs),
   chat('chat', TutorialScreen.home, TutorialSpot.chatToggle, opensChat: true),
   shop('shop', TutorialScreen.boutique, TutorialSpot.boutiqueTabs),
@@ -32,7 +62,7 @@ enum TutorialStep {
     TutorialScreen.creation,
     TutorialSpot.creationMapCard,
   ),
-  done('done', TutorialScreen.preferences, TutorialSpot.tutorialRestart);
+  done('done', TutorialScreen.account, TutorialSpot.tutorialRestart);
 
   const TutorialStep(this.id, this.screen, this.spot, {this.opensChat = false});
 
@@ -62,7 +92,11 @@ String tutorialStepTitle(AppLocalizations l10n, TutorialStep step) =>
     switch (step) {
       TutorialStep.welcome => l10n.tutorialWelcomeTitle,
       TutorialStep.home => l10n.tutorialHomeTitle,
-      TutorialStep.account => l10n.tutorialAccountTitle,
+      TutorialStep.accountProfile => l10n.tutorialAccountProfileTitle,
+      TutorialStep.accountStatistics => l10n.tutorialAccountStatisticsTitle,
+      TutorialStep.accountSecurity => l10n.tutorialAccountSecurityTitle,
+      TutorialStep.accountPreferences => l10n.tutorialAccountPreferencesTitle,
+      TutorialStep.accountManagement => l10n.tutorialAccountManagementTitle,
       TutorialStep.friends => l10n.tutorialFriendsTitle,
       TutorialStep.chat => l10n.tutorialChatTitle,
       TutorialStep.shop => l10n.tutorialShopTitle,
@@ -74,7 +108,11 @@ String tutorialStepBody(AppLocalizations l10n, TutorialStep step) =>
     switch (step) {
       TutorialStep.welcome => l10n.tutorialWelcomeBody,
       TutorialStep.home => l10n.tutorialHomeBody,
-      TutorialStep.account => l10n.tutorialAccountBody,
+      TutorialStep.accountProfile => l10n.tutorialAccountProfileBody,
+      TutorialStep.accountStatistics => l10n.tutorialAccountStatisticsBody,
+      TutorialStep.accountSecurity => l10n.tutorialAccountSecurityBody,
+      TutorialStep.accountPreferences => l10n.tutorialAccountPreferencesBody,
+      TutorialStep.accountManagement => l10n.tutorialAccountManagementBody,
       TutorialStep.friends => l10n.tutorialFriendsBody,
       TutorialStep.chat => l10n.tutorialChatBody,
       TutorialStep.shop => l10n.tutorialShopBody,
