@@ -20,7 +20,9 @@ enum _ChatChannel { general, party }
 
 const _tabSize = 56.0;
 const _panelWidth = 380.0;
-const _totalDrawerWidth = _tabSize + _panelWidth;
+
+/// How much of the screen the open drawer covers, toggle included.
+const chatDrawerWidth = _tabSize + _panelWidth;
 
 /// Global slide-out chat drawer, mirroring heavy_client's `ChatShellComponent`.
 /// Mounted once above the whole app (see `InvasionApp.builder`) so it stays
@@ -110,7 +112,7 @@ class _ChatShellState extends State<ChatShell> {
       (media.size.height * 0.65).clamp(280.0, 620.0),
       math.max(160.0, visibleHeight),
     );
-    const closedFraction = _panelWidth / _totalDrawerWidth;
+    const closedFraction = _panelWidth / chatDrawerWidth;
     final palette = AppPalette.of(context);
     // Held open while the tutorial shows it; the player's own choice is
     // back as soon as it moves on.
@@ -211,32 +213,29 @@ class _ChatShellState extends State<ChatShell> {
   ) {
     final l10n = AppLocalizations.of(context);
     if (room == null) {
-      return TutorialTarget(
-        spot: TutorialSpot.chatGeneral,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.12),
-            border: Border(
-              bottom: BorderSide(
-                color: palette.glassBorder.withValues(alpha: 0.3),
-              ),
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.12),
+          border: Border(
+            bottom: BorderSide(
+              color: palette.glassBorder.withValues(alpha: 0.3),
             ),
           ),
-          child: Row(
-            children: [
-              const Icon(Icons.public, color: AppTheme.accentCool, size: 18),
-              const SizedBox(width: 6),
-              Text(
-                l10n.generalChannel,
-                style: GoogleFonts.spaceMono(
-                  color: palette.onBackground,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.public, color: AppTheme.accentCool, size: 18),
+            const SizedBox(width: 6),
+            Text(
+              l10n.generalChannel,
+              style: GoogleFonts.spaceMono(
+                color: palette.onBackground,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }

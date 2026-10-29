@@ -204,9 +204,9 @@ class _FriendsPageState extends State<FriendsPage> {
       children: [
         ?refreshWarning,
         switch (_section) {
-          FriendsSection.friends => TutorialTarget(
-            spot: TutorialSpot.friendsList,
-            child: _FriendsList(friends: snapshot.friends, store: store),
+          FriendsSection.friends => _FriendsList(
+            friends: snapshot.friends,
+            store: store,
           ),
           FriendsSection.requests => _RequestsList(
             incoming: snapshot.incomingRequests,
@@ -265,29 +265,30 @@ class _SectionTabs extends StatelessWidget {
       label: l10n.friendsNavigationLabel,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            _TabButton(
-              label: l10n.friendsTabFriends,
-              selected: selected == FriendsSection.friends,
-              onPressed: () => onSelected(FriendsSection.friends),
-            ),
-            const SizedBox(width: 10),
-            _TabButton(
-              label: l10n.friendsTabRequests,
-              spot: TutorialSpot.friendsRequestsTab,
-              selected: selected == FriendsSection.requests,
-              badge: pendingCount,
-              onPressed: () => onSelected(FriendsSection.requests),
-            ),
-            const SizedBox(width: 10),
-            _TabButton(
-              label: l10n.friendsTabSearch,
-              spot: TutorialSpot.friendsSearchTab,
-              selected: selected == FriendsSection.search,
-              onPressed: () => onSelected(FriendsSection.search),
-            ),
-          ],
+        child: TutorialTarget(
+          spot: TutorialSpot.friendsTabs,
+          child: Row(
+            children: [
+              _TabButton(
+                label: l10n.friendsTabFriends,
+                selected: selected == FriendsSection.friends,
+                onPressed: () => onSelected(FriendsSection.friends),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabRequests,
+                selected: selected == FriendsSection.requests,
+                badge: pendingCount,
+                onPressed: () => onSelected(FriendsSection.requests),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabSearch,
+                selected: selected == FriendsSection.search,
+                onPressed: () => onSelected(FriendsSection.search),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -300,7 +301,6 @@ class _TabButton extends StatelessWidget {
     required this.selected,
     required this.onPressed,
     this.badge = 0,
-    this.spot,
   });
 
   final String label;
@@ -308,42 +308,36 @@ class _TabButton extends StatelessWidget {
   final VoidCallback onPressed;
   final int badge;
 
-  /// What the tutorial calls this tab, when it points at it.
-  final TutorialSpot? spot;
-
   @override
   Widget build(BuildContext context) {
-    final button = SizedBox(
-      height: 48,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: selected
-              ? AppTheme.white
-              : AppPalette.of(context).onBackground,
-          backgroundColor: selected ? AppTheme.purple : Colors.transparent,
-          side: const BorderSide(color: AppTheme.midBlue, width: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+    return Expanded(
+      child: SizedBox(
+        height: 48,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: selected
+                ? AppTheme.white
+                : AppPalette.of(context).onBackground,
+            backgroundColor: selected ? AppTheme.purple : Colors.transparent,
+            side: const BorderSide(color: AppTheme.midBlue, width: 2),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              if (badge > 0) ...[
+                const SizedBox(width: 8),
+                _CountBadge(count: badge),
+              ],
+            ],
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-            if (badge > 0) ...[
-              const SizedBox(width: 8),
-              _CountBadge(count: badge),
-            ],
-          ],
-        ),
       ),
-    );
-    return Expanded(
-      child: spot == null
-          ? button
-          : TutorialTarget(spot: spot!, child: button),
     );
   }
 }

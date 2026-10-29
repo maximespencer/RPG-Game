@@ -241,8 +241,7 @@ class _ItemGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final rawCount =
-            ((constraints.maxWidth + _spacing) /
-                    (_minColumnWidth + _spacing))
+            ((constraints.maxWidth + _spacing) / (_minColumnWidth + _spacing))
                 .floor();
         final crossAxisCount = rawCount.clamp(1, items.length.clamp(1, 999));
         return GridView.builder(
@@ -257,11 +256,7 @@ class _ItemGrid extends StatelessWidget {
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
-            return _ItemCard(
-              item: item,
-              owned: isOwned(item.id),
-              onBuy: onBuy,
-            );
+            return _ItemCard(item: item, owned: isOwned(item.id), onBuy: onBuy);
           },
         );
       },
@@ -317,10 +312,7 @@ class _ItemCard extends StatelessWidget {
           if (owned)
             Container(
               key: ValueKey('boutique-bought-${item.id}'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: _bought,
                 borderRadius: BorderRadius.circular(8),
@@ -334,27 +326,24 @@ class _ItemCard extends StatelessWidget {
               ),
             )
           else
-            TutorialTarget(
-              spot: TutorialSpot.boutiquePrice,
-              child: ElevatedButton(
-                key: ValueKey('boutique-price-${item.id}'),
-                onPressed: () => onBuy(item),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.purple,
-                  foregroundColor: AppTheme.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: AppTheme.purple, width: 2),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  textStyle: const TextStyle(fontWeight: FontWeight.bold),
+            ElevatedButton(
+              key: ValueKey('boutique-price-${item.id}'),
+              onPressed: () => onBuy(item),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.purple,
+                foregroundColor: AppTheme.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: AppTheme.purple, width: 2),
                 ),
-                child: Text(l10n.boutiquePriceLabel(item.price)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.bold),
               ),
+              child: Text(l10n.boutiquePriceLabel(item.price)),
             ),
         ],
       ),

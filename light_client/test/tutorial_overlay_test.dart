@@ -34,8 +34,7 @@ void main() {
 
   Finder key(String value) => find.byKey(ValueKey(value));
   final counter = key('tutorial-step-counter');
-  String counterText(WidgetTester tester) =>
-      tester.widget<Text>(counter).data!;
+  String counterText(WidgetTester tester) => tester.widget<Text>(counter).data!;
 
   // The real account page (no network on its profile and preferences tabs);
   // a stand-in for the screens that load from the server, with a target so
@@ -49,7 +48,7 @@ void main() {
     _ => Scaffold(
       body: Center(
         child: TutorialTarget(
-          spot: TutorialSpot.creationMapMode,
+          spot: TutorialSpot.creationMapCard,
           child: Text('screen-${screen.name}'),
         ),
       ),
@@ -93,12 +92,12 @@ void main() {
     expect(TutorialStep.fromId(null), isNull);
   });
 
-  // Whatever a line names, the screen lights up; only the welcome has
-  // nothing to point at.
+  // One thing lit per step, so the player knows where to look; only the
+  // welcome has nothing to point at.
   test('every step but the welcome points at what it talks about', () {
-    expect(TutorialStep.welcome.spots, isEmpty);
+    expect(TutorialStep.welcome.spot, isNull);
     for (final step in TutorialStep.values.skip(1)) {
-      expect(step.spots, isNotEmpty, reason: step.id);
+      expect(step.spot, isNotNull, reason: step.id);
     }
   });
 
@@ -113,19 +112,36 @@ void main() {
     expect(service.lastTutorialStep, 'welcome');
   });
 
-  testWidgets('lights up the real buttons the line names', (tester) async {
+  testWidgets('lights up the one real thing the line is about', (tester) async {
     await openTutorial(tester);
     expect(key('tutorial-spot'), findsNothing);
 
     await next(tester);
 
-    // The game buttons, friends, the Boutique and the account.
-    expect(key('tutorial-spot'), findsNWidgets(4));
-    final friends = tester.getRect(key('friends-button'));
-    final spots = [
-      for (var i = 0; i < 4; i++) tester.getRect(key('tutorial-spot').at(i)),
-    ];
-    expect(spots.any((spot) => spot.contains(friends.center)), isTrue);
+    // The game buttons, and nothing else.
+    expect(key('tutorial-spot'), findsOneWidget);
+    final spot = tester.getRect(key('tutorial-spot'));
+    for (final button in ['join-game-button', 'create-game-button']) {
+      expect(spot.contains(tester.getCenter(key(button))), isTrue);
+    }
+    expect(spot.contains(tester.getCenter(key('friends-button'))), isFalse);
+  });
+
+  // The guide's sprite rises above the dialog box: the counter and the
+  // close button must stay clear of it.
+  testWidgets('the guide never covers the step counter or close button', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+
+    for (var i = 0; i < TutorialStep.values.length; i++) {
+      final guide = tester.getRect(key('tutorial-guide'));
+      for (final control in ['tutorial-step-counter', 'tutorial-close']) {
+        final rect = tester.getRect(key(control));
+        expect(rect.overlaps(guide), isFalse, reason: '$control, step $i');
+      }
+      if (i < TutorialStep.values.length - 1) await next(tester);
+    }
   });
 
   testWidgets('taps on the app wait until the tutorial is closed', (
@@ -141,9 +157,7 @@ void main() {
     expect(find.text('screen-friends'), findsNothing);
   });
 
-  testWidgets('next opens the step\'s own screen and saves it', (
-    tester,
-  ) async {
+  testWidgets('next opens the step\'s own screen and saves it', (tester) async {
     await openTutorial(tester);
 
     await next(tester, 2);
@@ -188,9 +202,7 @@ void main() {
     expect(service.lastTutorialStep, 'home');
   });
 
-  testWidgets('the system back button walks the tutorial back', (
-    tester,
-  ) async {
+  testWidgets('the system back button walks the tutorial back', (tester) async {
     await openTutorial(tester);
     await next(tester, 3);
 

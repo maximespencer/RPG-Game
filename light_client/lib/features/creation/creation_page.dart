@@ -160,7 +160,12 @@ class _VisibleMapsGrid extends StatelessWidget {
         mainAxisSpacing: 25,
       ),
       itemCount: maps.length,
-      itemBuilder: (context, index) => _MapCard(map: maps[index]),
+      // The tutorial lights up the first card: the mode and badge it talks
+      // about are on every one.
+      itemBuilder: (context, index) => TutorialTarget(
+        spot: TutorialSpot.creationMapCard,
+        child: _MapCard(map: maps[index]),
+      ),
     );
   }
 }
@@ -212,14 +217,11 @@ class _MapCard extends StatelessWidget {
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                          TutorialTarget(
-                            spot: TutorialSpot.creationMapMode,
-                            child: Text(
-                              gameModeLabel(context, map.mode),
-                              style: const TextStyle(
-                                color: AppTheme.textMuted,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          Text(
+                            gameModeLabel(context, map.mode),
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
@@ -279,10 +281,7 @@ class _CardHeader extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: TutorialTarget(
-                spot: TutorialSpot.creationMapBadge,
-                child: MapStateBadge(state: state),
-              ),
+              child: MapStateBadge(state: state),
             ),
           ),
         ],

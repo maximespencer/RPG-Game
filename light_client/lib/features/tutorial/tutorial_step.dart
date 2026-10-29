@@ -4,26 +4,15 @@ import '../../l10n/generated/app_localizations.dart';
 /// app's first route; every other one is pushed over it.
 enum TutorialScreen { home, account, friends, boutique, creation, preferences }
 
-/// What a step's line names, wrapped in the app by a `TutorialTarget` so the
-/// guide can light it up on the real screen.
+/// What a step's line is about, wrapped in the app by a `TutorialTarget` so
+/// the guide can light it up on the real screen.
 enum TutorialSpot {
   homeGameButtons,
-  homeFriends,
-  homeBoutique,
-  homeAccount,
-  accountUsername,
-  accountAvatar,
-  accountStatisticsTab,
-  accountPreferencesTab,
-  friendsList,
-  friendsRequestsTab,
-  friendsSearchTab,
+  accountTabs,
+  friendsTabs,
   chatToggle,
-  chatGeneral,
   boutiqueTabs,
-  boutiquePrice,
-  creationMapMode,
-  creationMapBadge,
+  creationMapCard,
   tutorialRestart,
 }
 
@@ -32,56 +21,29 @@ enum TutorialSpot {
 /// to the game itself. Progress is saved on the account by [id], never by
 /// index, so adding or removing steps never resumes a player on the wrong one.
 enum TutorialStep {
-  welcome('welcome', TutorialScreen.home, []),
-  home('home', TutorialScreen.home, [
-    TutorialSpot.homeGameButtons,
-    TutorialSpot.homeFriends,
-    TutorialSpot.homeBoutique,
-    TutorialSpot.homeAccount,
-  ]),
-  account('account', TutorialScreen.account, [
-    TutorialSpot.accountUsername,
-    TutorialSpot.accountAvatar,
-    TutorialSpot.accountStatisticsTab,
-    TutorialSpot.accountPreferencesTab,
-  ]),
-  friends('friends', TutorialScreen.friends, [
-    TutorialSpot.friendsList,
-    TutorialSpot.friendsRequestsTab,
-    TutorialSpot.friendsSearchTab,
-  ]),
-  chat('chat', TutorialScreen.home, [
-    TutorialSpot.chatToggle,
-    TutorialSpot.chatGeneral,
-  ], opensChat: true),
-  shop('shop', TutorialScreen.boutique, [
-    TutorialSpot.boutiqueTabs,
-    TutorialSpot.boutiquePrice,
-  ]),
-  createMap('create-map', TutorialScreen.creation, [
-    TutorialSpot.creationMapMode,
-    TutorialSpot.creationMapBadge,
-  ]),
-  done('done', TutorialScreen.preferences, [
-    TutorialSpot.tutorialRestart,
-    TutorialSpot.accountPreferencesTab,
-  ]);
+  welcome('welcome', TutorialScreen.home, null),
+  home('home', TutorialScreen.home, TutorialSpot.homeGameButtons),
+  account('account', TutorialScreen.account, TutorialSpot.accountTabs),
+  friends('friends', TutorialScreen.friends, TutorialSpot.friendsTabs),
+  chat('chat', TutorialScreen.home, TutorialSpot.chatToggle, opensChat: true),
+  shop('shop', TutorialScreen.boutique, TutorialSpot.boutiqueTabs),
+  createMap(
+    'create-map',
+    TutorialScreen.creation,
+    TutorialSpot.creationMapCard,
+  ),
+  done('done', TutorialScreen.preferences, TutorialSpot.tutorialRestart);
 
-  const TutorialStep(
-    this.id,
-    this.screen,
-    this.spots, {
-    this.opensChat = false,
-  });
+  const TutorialStep(this.id, this.screen, this.spot, {this.opensChat = false});
 
   final String id;
 
   /// The screen shown under the guide while this step is up.
   final TutorialScreen screen;
 
-  /// Everything the line names: if the guide says it, the screen shows where
-  /// it is. The first one is scrolled into view.
-  final List<TutorialSpot> spots;
+  /// The one thing the line is about, scrolled into view and lit up. A single
+  /// spot per step, so the player always knows where to look.
+  final TutorialSpot? spot;
 
   /// The chat drawer slides open for this step.
   final bool opensChat;

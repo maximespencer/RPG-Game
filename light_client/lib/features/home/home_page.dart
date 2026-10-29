@@ -79,37 +79,28 @@ class _AccountActions extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          TutorialTarget(
-            spot: TutorialSpot.homeFriends,
-            child: _FriendsButton(
-              count: friends.pendingIncomingCount,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
-              ),
+          _FriendsButton(
+            count: friends.pendingIncomingCount,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const FriendsPage()),
             ),
           ),
           const SizedBox(width: 16),
-          TutorialTarget(
-            spot: TutorialSpot.homeBoutique,
-            child: _BoutiqueButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
-              ),
+          _BoutiqueButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
             ),
           ),
           const SizedBox(width: 16),
           const Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: TutorialTarget(
-                spot: TutorialSpot.homeAccount,
-                child: AccountBadge(
-                  keyPrefix: 'home',
-                  accountButtonKey: ValueKey('account-profile-link'),
-                  avatarKey: ValueKey('account-avatar'),
-                  settingsButtonKey: ValueKey('settings-button'),
-                  logoutButtonKey: ValueKey('logout-button'),
-                ),
+              child: AccountBadge(
+                keyPrefix: 'home',
+                accountButtonKey: ValueKey('account-profile-link'),
+                avatarKey: ValueKey('account-avatar'),
+                settingsButtonKey: ValueKey('settings-button'),
+                logoutButtonKey: ValueKey('logout-button'),
               ),
             ),
           ),

@@ -411,22 +411,28 @@ class _TabStrip extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var index = 0; index < tabs.length; index++) ...[
-                  SizedBox(
-                    width: tabWidth,
-                    child: _tutorialTarget(
-                      tabs[index].$1,
-                      _TabButton(
-                        key: ValueKey('account-tab-${tabs[index].$1.name}'),
-                        label: tabs[index].$2,
-                        selected: tabs[index].$1 == active,
-                        palette: palette,
-                        onTap: () => onSelected(tabs[index].$1),
-                      ),
-                    ),
+                // Hugs the tabs, so the tutorial lights them and not the row.
+                TutorialTarget(
+                  spot: TutorialSpot.accountTabs,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var index = 0; index < tabs.length; index++) ...[
+                        SizedBox(
+                          width: tabWidth,
+                          child: _TabButton(
+                            key: ValueKey('account-tab-${tabs[index].$1.name}'),
+                            label: tabs[index].$2,
+                            selected: tabs[index].$1 == active,
+                            palette: palette,
+                            onTap: () => onSelected(tabs[index].$1),
+                          ),
+                        ),
+                        if (index < tabs.length - 1) const SizedBox(width: gap),
+                      ],
+                    ],
                   ),
-                  if (index < tabs.length - 1) const SizedBox(width: gap),
-                ],
+                ),
               ],
             ),
           ),
@@ -435,19 +441,6 @@ class _TabStrip extends StatelessWidget {
     );
   }
 }
-
-// The tabs the tutorial's account steps point at.
-Widget _tutorialTarget(AccountTab tab, Widget child) => switch (tab) {
-  AccountTab.statistics => TutorialTarget(
-    spot: TutorialSpot.accountStatisticsTab,
-    child: child,
-  ),
-  AccountTab.preferences => TutorialTarget(
-    spot: TutorialSpot.accountPreferencesTab,
-    child: child,
-  ),
-  _ => child,
-};
 
 class _TabButton extends StatelessWidget {
   const _TabButton({
@@ -610,67 +603,61 @@ class _ProfileTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TutorialTarget(
-          spot: TutorialSpot.accountUsername,
-          child: _AccountSection(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SectionLabel(l10n.usernameLabel),
-                TextField(
-                  key: const ValueKey('account-username-field'),
-                  controller: usernameController,
-                  style: inputStyle,
-                  maxLength: 15,
-                  inputFormatters: RegistrationRules.noWhitespaceInput,
-                  onChanged: onUsernameChanged,
-                  onSubmitted: (_) => onSaveUsername(),
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: _fieldFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: _fieldBorder,
-                        width: 2,
-                      ),
-                    ),
-                    counterText: '',
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.usernameLabel),
+              TextField(
+                key: const ValueKey('account-username-field'),
+                controller: usernameController,
+                style: inputStyle,
+                maxLength: 15,
+                inputFormatters: RegistrationRules.noWhitespaceInput,
+                onChanged: onUsernameChanged,
+                onSubmitted: (_) => onSaveUsername(),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: _fieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _fieldBorder, width: 2),
                   ),
+                  counterText: '',
                 ),
-                // Mirrors heavy's <p class="field-error">: a plain message
-                // under the field (e.g. "this username is already taken"),
-                // not a popup or an icon you have to tap to read. Resolved
-                // fresh from l10n right here (not a string stored earlier at
-                // check time), so switching the app's language updates an
-                // already-shown message immediately, like heavy's own
-                // `usernameError | translate`.
-                if (usernameIssue != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      switch (usernameIssue!) {
-                        _UsernameIssue.invalidFormat =>
-                          l10n.invalidUsernameFeedback,
-                        _UsernameIssue.taken => l10n.usernameTakenFeedback,
-                        _UsernameIssue.checkFailed =>
-                          l10n.checkUnavailableFeedback,
-                      },
-                      key: const ValueKey('account-username-availability'),
-                      style: const TextStyle(
-                        color: AuthVisuals.pink,
-                        fontSize: 13,
-                      ),
+              ),
+              // Mirrors heavy's <p class="field-error">: a plain message
+              // under the field (e.g. "this username is already taken"),
+              // not a popup or an icon you have to tap to read. Resolved
+              // fresh from l10n right here (not a string stored earlier at
+              // check time), so switching the app's language updates an
+              // already-shown message immediately, like heavy's own
+              // `usernameError | translate`.
+              if (usernameIssue != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    switch (usernameIssue!) {
+                      _UsernameIssue.invalidFormat =>
+                        l10n.invalidUsernameFeedback,
+                      _UsernameIssue.taken => l10n.usernameTakenFeedback,
+                      _UsernameIssue.checkFailed =>
+                        l10n.checkUnavailableFeedback,
+                    },
+                    key: const ValueKey('account-username-availability'),
+                    style: const TextStyle(
+                      color: AuthVisuals.pink,
+                      fontSize: 13,
                     ),
                   ),
-                const SizedBox(height: 12),
-                _SaveButton(
-                  buttonKey: const ValueKey('account-save-username'),
-                  onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
-                  label: l10n.saveButton,
                 ),
-              ],
-            ),
+              const SizedBox(height: 12),
+              _SaveButton(
+                buttonKey: const ValueKey('account-save-username'),
+                onPressed: isUsernameSaveDisabled ? null : onSaveUsername,
+                label: l10n.saveButton,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 20),
@@ -724,26 +711,23 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        TutorialTarget(
-          spot: TutorialSpot.accountAvatar,
-          child: _AccountSection(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _SectionLabel(l10n.avatarLabel),
-                AuthAvatarPicker(
-                  value: pendingAvatar ?? _currentAvatarSelection(auth.user),
-                  enabled: true,
-                  onChanged: onAvatarChanged,
-                ),
-                const SizedBox(height: 12),
-                _SaveButton(
-                  buttonKey: const ValueKey('account-save-avatar'),
-                  onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
-                  label: l10n.saveButton,
-                ),
-              ],
-            ),
+        _AccountSection(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionLabel(l10n.avatarLabel),
+              AuthAvatarPicker(
+                value: pendingAvatar ?? _currentAvatarSelection(auth.user),
+                enabled: true,
+                onChanged: onAvatarChanged,
+              ),
+              const SizedBox(height: 12),
+              _SaveButton(
+                buttonKey: const ValueKey('account-save-avatar'),
+                onPressed: isAvatarSaveDisabled ? null : onSaveAvatar,
+                label: l10n.saveButton,
+              ),
+            ],
           ),
         ),
       ],
@@ -1201,14 +1185,12 @@ class _TutorialSection extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          TutorialTarget(
+          _RetroButton(
+            buttonKey: const ValueKey('tutorial-restart'),
+            label: l10n.tutorialRestart,
+            color: AppTheme.purple,
             spot: TutorialSpot.tutorialRestart,
-            child: _RetroButton(
-              buttonKey: const ValueKey('tutorial-restart'),
-              label: l10n.tutorialRestart,
-              color: AppTheme.purple,
-              onPressed: () => open(TutorialStep.welcome),
-            ),
+            onPressed: () => open(TutorialStep.welcome),
           ),
         ],
       ),
@@ -1349,6 +1331,7 @@ class _RetroButton extends StatelessWidget {
     required this.onPressed,
     required this.label,
     required this.color,
+    this.spot,
   });
 
   final Key buttonKey;
@@ -1356,39 +1339,47 @@ class _RetroButton extends StatelessWidget {
   final String label;
   final Color color;
 
+  /// What the tutorial calls this button, when it points at it. Inside the
+  /// centering, so the spotlight hugs the button and not its whole line.
+  final TutorialSpot? spot;
+
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    return Center(
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
-          ),
-          child: ElevatedButton(
-            key: buttonKey,
-            onPressed: onPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: color,
-              disabledForegroundColor: Colors.white,
-              elevation: 0,
-              minimumSize: const Size(0, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: const RoundedRectangleBorder(
-                side: BorderSide(color: Colors.black, width: 3),
-              ),
-              textStyle: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
+    final button = Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+        ),
+        child: ElevatedButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: color,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: color,
+            disabledForegroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size(0, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            shape: const RoundedRectangleBorder(
+              side: BorderSide(color: Colors.black, width: 3),
             ),
-            child: Text(label),
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
+          child: Text(label),
         ),
       ),
+    );
+    return Center(
+      child: switch (spot) {
+        final spot? => TutorialTarget(spot: spot, child: button),
+        null => button,
+      },
     );
   }
 }
