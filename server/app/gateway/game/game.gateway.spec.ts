@@ -2,6 +2,7 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { DropInDropOutService } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameAiService } from '@app/services/game-ai/game-ai.service';
 import { GameService } from '@app/services/game/game.service';
@@ -52,6 +53,7 @@ describe('GameGateway', () => {
     let mockDropInDropOut: jest.Mocked<Partial<DropInDropOutService>>;
     let mockUserStatisticsService: jest.Mocked<Partial<UserStatisticsService>>;
     const mockWalletService = { ownsAvatar: jest.fn() };
+    const mockEntryFeeService = { debit: jest.fn(), refund: jest.fn(), hasPaid: jest.fn(), recordPayment: jest.fn() };
     const mockAuthService = { getAccountIdentity: jest.fn() };
     let mockGameAccessService: jest.Mocked<Partial<GameAccessService>>;
     const organizerClient = { id: 'organizer-socket', data: { userId: 'user-1' } } as unknown as Socket;
@@ -81,8 +83,6 @@ describe('GameGateway', () => {
             updatePosition: jest.fn(),
             tileHasitem: jest.fn(),
             dropFlag: jest.fn(),
-            resetSanctuariesForPlayer: jest.fn(),
-            checkSanctuaryStates: jest.fn(),
         };
 
         mockTurnService = {
@@ -154,6 +154,7 @@ describe('GameGateway', () => {
                 { provide: WalletService, useValue: mockWalletService },
                 { provide: AuthService, useValue: mockAuthService },
                 { provide: GameAccessService, useValue: mockGameAccessService },
+                { provide: EntryFeeService, useValue: mockEntryFeeService },
             ],
         }).compile();
 
@@ -162,6 +163,9 @@ describe('GameGateway', () => {
 
         jest.clearAllMocks();
         mockWalletService.ownsAvatar.mockResolvedValue(true);
+        mockEntryFeeService.debit.mockResolvedValue(null);
+        mockEntryFeeService.refund.mockResolvedValue(undefined);
+        mockEntryFeeService.hasPaid.mockReturnValue(false);
         mockAuthService.getAccountIdentity.mockResolvedValue({ username: 'Carl', avatar: 'assets/profile-avatars/profile1.webp', nameColor: null });
     });
 
@@ -254,7 +258,6 @@ describe('GameGateway', () => {
         it('should call handlePendingFlagRequest and startPlayerTurn when a flag request exists', () => {
             (mockFlagService.getRequest as jest.Mock).mockReturnValue({ from: 'A', to: 'B' });
             mockRoomsService.findGameByRoomId.mockReturnValue({} as Game);
-            mockGameService.checkSanctuaryStates.mockReturnValue({});
 
             const spyPending = jest
                 .spyOn(gateway as unknown as { handlePendingFlagRequest: (roomId: string) => void }, 'handlePendingFlagRequest')
@@ -287,14 +290,12 @@ describe('GameGateway', () => {
         it('should ignore a duplicate end-turn request while the next turn is transitioning', () => {
             const game = { currPlayer: {} as Player } as Game;
             mockRoomsService.findGameByRoomId.mockReturnValue(game);
-            mockGameService.checkSanctuaryStates.mockReturnValue({});
             mockTurnService.nextTurn.mockReturnValue({} as Player);
 
             gateway.handleEndTurn('room1');
             gateway.handleEndTurn('room1');
 
             expect(mockTurnService.nextTurn).toHaveBeenCalledTimes(1);
-            expect(mockGameService.checkSanctuaryStates).toHaveBeenCalledTimes(1);
         });
 
         it('should ignore an end-turn request sent by a player whose turn has ended', () => {
@@ -305,7 +306,6 @@ describe('GameGateway', () => {
 
             gateway.handleEndTurn('room1', { id: 'previous-socket' } as Socket);
 
-            expect(mockGameService.checkSanctuaryStates).not.toHaveBeenCalled();
             expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
         });
 
@@ -317,7 +317,6 @@ describe('GameGateway', () => {
 
             gateway.handleEndTurnEvent({ roomId: 'room1', playerId: 'previous-bot' });
 
-            expect(mockGameService.checkSanctuaryStates).not.toHaveBeenCalled();
             expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
         });
     });
@@ -1594,6 +1593,68 @@ describe('GameGateway', () => {
                 expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.TeamsUpdated, game.teams);
                 expect(mockServer.except).toHaveBeenCalledWith(['s1', 's2', 's3']);
                 expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
+            });
+
+            describe('entry fee', () => {
+                const ENTRY_FEE = 25;
+                beforeEach(() => (game.entryFee = ENTRY_FEE));
+                afterEach(() => delete game.entryFee);
+
+                it('should debit a newcomer once, with their character', async () => {
+                    const seated = human('s4', 'Dave');
+                    (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: seated, isReturning: false });
+
+                    await gateway.handleDropIn(makeClient('s4', 'user4'), { roomId: 'room1', player: incoming });
+
+                    expect(mockEntryFeeService.debit).toHaveBeenCalledWith('user4', ENTRY_FEE);
+                    expect(mockEntryFeeService.recordPayment).toHaveBeenCalledWith('room1', 'user4', seated.playerId, ENTRY_FEE);
+                });
+
+                it('should not debit someone asked for a character yet', async () => {
+                    (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ needsCharacter: true });
+
+                    await gateway.handleDropIn(makeClient('s4', 'user4'), { roomId: 'room1' });
+
+                    expect(mockEntryFeeService.debit).toHaveBeenCalledWith('user4', 0);
+                    expect(mockEntryFeeService.recordPayment).not.toHaveBeenCalled();
+                });
+
+                it('should not debit a player coming back who already paid', async () => {
+                    mockEntryFeeService.hasPaid.mockReturnValue(true);
+                    (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({ player: human('s4', 'Dave'), isReturning: true });
+
+                    await gateway.handleDropIn(makeClient('s4', 'user4'), { roomId: 'room1', player: incoming });
+
+                    expect(mockEntryFeeService.debit).toHaveBeenCalledWith('user4', 0);
+                    expect(mockEntryFeeService.recordPayment).not.toHaveBeenCalled();
+                });
+
+                it('should keep a newcomer who cannot pay out of the game', async () => {
+                    mockEntryFeeService.debit.mockResolvedValue({
+                        code: SocketErrorCode.INSUFFICIENT_FUNDS,
+                        message: Messages.InsufficientFundsForEntry,
+                    });
+                    const client = makeClient('s4', 'user4');
+
+                    await gateway.handleDropIn(client, { roomId: 'room1', player: incoming });
+
+                    expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.Error, {
+                        code: SocketErrorCode.INSUFFICIENT_FUNDS,
+                        message: Messages.InsufficientFundsForEntry,
+                    });
+                    expect(mockDropInDropOut.dropIn).not.toHaveBeenCalled();
+                });
+
+                it('should give the fee back when the seat could not be taken', async () => {
+                    (mockDropInDropOut.dropIn as jest.Mock).mockReturnValue({
+                        error: { code: SocketErrorCode.GAME_LOCKED, message: Messages.GameLocked },
+                    });
+
+                    await gateway.handleDropIn(makeClient('s4', 'user4'), { roomId: 'room1', player: incoming });
+
+                    expect(mockEntryFeeService.refund).toHaveBeenCalledWith('user4', ENTRY_FEE);
+                    expect(mockEntryFeeService.recordPayment).not.toHaveBeenCalled();
+                });
             });
         });
     });

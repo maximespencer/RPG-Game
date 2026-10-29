@@ -13,7 +13,6 @@ export const MOCK_GAME_STATS: GameStats = {
     nTurns: 10,
     visitedTiles: new Set(['0,3', '6,2']),
     usedDoors: new Set(['0,1', '1,2']),
-    visitedSanctuaries: new Set(['sanctuary1']),
     nTeleportations: 3,
     flagHolders: new Set(['1', '3'])
 };

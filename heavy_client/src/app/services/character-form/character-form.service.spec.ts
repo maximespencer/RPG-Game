@@ -140,10 +140,11 @@ describe('CharacterFormService', () => {
       ] } as Game;
       socketServiceSpy.createGame.and.returnValue(of(gameMock));
       service.setGameAccess(GameAccess.FriendsOnly);
+      service.setEntryFee(25);
       service.submitCharacter(character, false, 'r1', 'm1').subscribe((result) => {
         expect(result).toEqual(gameMock);
       });
-      expect(socketServiceSpy.createGame).toHaveBeenCalledWith('m1', jasmine.any(Object), GameAccess.FriendsOnly);
+      expect(socketServiceSpy.createGame).toHaveBeenCalledWith('m1', jasmine.any(Object), GameAccess.FriendsOnly, 25);
     });
   });
 

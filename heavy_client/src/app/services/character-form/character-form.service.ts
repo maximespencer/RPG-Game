@@ -22,6 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 export class CharacterFormService {
     private isCreatingGame = false;
     private gameAccess = GameAccess.Public;
+    private entryFee = 0;
     private readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({
         avatar,
         isTaken: false,
@@ -53,6 +54,11 @@ export class CharacterFormService {
     }
     setGameAccess(access: GameAccess): void {
         this.gameAccess = access;
+    }
+
+    // What every player, the organizer included, pays to enter the game being created.
+    setEntryFee(entryFee: number): void {
+        this.entryFee = entryFee;
     }
 
     validate(character: Character): CharacterFormMessages | null {
@@ -98,7 +104,7 @@ export class CharacterFormService {
             return this.characterFormSocket.joinGame(roomId, player);
         }
         this.isCreatingGame = true;
-        return this.createGameAndSyncName(mapId, player, character, this.gameAccess).pipe(
+        return this.createGameAndSyncName(mapId, player, character).pipe(
             tap(() => {
                 this.isCreatingGame = false;
             }),
@@ -166,8 +172,8 @@ export class CharacterFormService {
         };
     }
 
-    private createGameAndSyncName(mapId: string | null, player: Player, character: Character, access: GameAccess): Observable<Game> {
-        return this.characterFormSocket.createGame(mapId, player, access).pipe(
+    private createGameAndSyncName(mapId: string | null, player: Player, character: Character): Observable<Game> {
+        return this.characterFormSocket.createGame(mapId, player, this.gameAccess, this.entryFee).pipe(
             tap((game) => {
                 const updatedPlayer = game.players.find(
                     (updatePlayer) =>

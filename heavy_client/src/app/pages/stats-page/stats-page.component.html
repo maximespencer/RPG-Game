@@ -86,6 +86,9 @@
               <p class="reward-banner" role="status">
                 <mat-icon aria-hidden="true">toll</mat-icon>
                 {{ (reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward') | translate: { amount: reward.amount } }}
+                @if (reward.entryFeeShare) {
+                {{ 'wallet.entryFeeShare' | translate: { amount: reward.entryFeeShare } }}
+                }
               </p>
             }
             <button

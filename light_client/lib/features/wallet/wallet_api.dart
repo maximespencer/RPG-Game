@@ -44,11 +44,15 @@ class GameReward {
     required this.roomId,
     required this.amount,
     required this.isWinner,
+    this.entryFeeShare = 0,
   });
 
   final String roomId;
   final int amount;
   final bool isWinner;
+
+  /// The part of [amount] taken from the game's entry fees.
+  final int entryFeeShare;
 
   static GameReward? tryParse(dynamic json) {
     if (json is! Map) return null;
@@ -60,6 +64,7 @@ class GameReward {
       roomId: roomId,
       amount: amount.toInt(),
       isWinner: isWinner,
+      entryFeeShare: (json['entryFeeShare'] as num?)?.toInt() ?? 0,
     );
   }
 }

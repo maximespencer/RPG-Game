@@ -52,20 +52,6 @@
     >
     </app-alert-modal>
 }
-@if(isSanctuaryAction){
-    <app-alert-modal
-    message="game.sanctuaryChoice"
-    [type]="alertType.Info"
-    [buttons]="[
-        {label:'game.normalChoice', action: sanctuaryMode.Normal},
-        {label:'game.gambleChoice', action: sanctuaryMode.Gamble}
-    ]"
-    (action)="handleSanctuaryAction($event)"
-    >
-    </app-alert-modal>
-
-}
-
 <div class="header-wrapper">
     <app-page-header
         [title]="createCustomMessage()"

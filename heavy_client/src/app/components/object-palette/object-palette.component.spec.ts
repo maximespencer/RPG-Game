@@ -21,8 +21,6 @@ describe('ObjectPaletteComponent', () => {
     beforeEach(async () => {
         advancedEditorService = jasmine.createSpyObj('AdvancedEditorService', [
             'removeTileItem',
-            'isSanctuary',
-            'emitSanctuaryRemove',
             'handleDropBackInToolbox',
         ]);
         objectItemServiceSpy = jasmine.createSpyObj('ObjectItemService', ['objectCounter$', 'getObjectDescription', 'getObjectImage']);

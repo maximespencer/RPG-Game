@@ -11,7 +11,6 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
-import '../chat/shake_detector.dart';
 import '../home/home_page.dart';
 import '../stats/stats_page.dart';
 import '../wallet/wallet_api.dart';
@@ -19,6 +18,7 @@ import '../wallet/wallet_balance.dart';
 import '../wallet/wallet_scope.dart';
 import 'data/game_models.dart';
 import 'game_session_controller.dart';
+import 'shake_detector.dart';
 import '../boutique/name_effect_text.dart';
 
 const _purple = Color(0xFF7900BF);
@@ -51,6 +51,8 @@ class _GamePageState extends State<GamePage> {
   bool _leavingGame = false;
   bool _goingToStats = false;
   Map<String, dynamic>? _combat;
+  bool _spectatingCombat = false;
+  String? _gameWinner;
   int? _combatSeconds;
   bool _combatChoiceSubmitted = false;
   bool _combatActionsDisabled = false;
@@ -86,7 +88,6 @@ class _GamePageState extends State<GamePage> {
     _subscriptions
       ..add(_controller.gameTerminations.listen(_handleGameTerminated))
       ..add(_controller.gameAbandons.listen((_) => _returnHome()))
-      ..add(_controller.sanctuaryChoices.listen(_chooseSanctuaryMode))
       ..add(_controller.flagTransferRequests.listen(_answerFlagTransfer))
       ..add(_controller.flagTransferErrors.listen(_showFlagTransferError))
       ..add(_controller.combatEvents.listen(_handleCombatEvent));
@@ -158,7 +159,10 @@ class _GamePageState extends State<GamePage> {
     if (!_combatEventBelongsToCurrentRoom(message.event, payload)) return;
     switch (message.event) {
       case SocketEvents.combatStarted:
-        if (!_isMyCombat(payload)) return;
+        if (!_isMyCombat(payload)) {
+          setState(() => _spectatingCombat = true);
+          return;
+        }
         setState(() {
           _combat = _asMap(payload);
           _combatChoiceSubmitted = false;
@@ -219,7 +223,10 @@ class _GamePageState extends State<GamePage> {
       case SocketEvents.combatEnded:
         if (payload is! Map) return;
         _controller.applyCombatResult(payload);
-        if (!_isMyCombat(payload['combat'])) return;
+        if (!_isMyCombat(payload['combat'])) {
+          setState(() => _spectatingCombat = false);
+          return;
+        }
         final winner = payload['winner'];
         final winnerName = winner is Map
             ? _asMap(winner['character'])['characterName']?.toString()
@@ -234,6 +241,7 @@ class _GamePageState extends State<GamePage> {
             : <String, dynamic>{};
         final gameWinner = gameOverPayload['winner']?.toString() ?? '';
         setState(() {
+          _gameWinner = gameWinner;
           _combatLog
             ..add(l10n.gameOverLogTitle)
             ..add(l10n.gameClassicWinnerLog(gameWinner));
@@ -282,6 +290,7 @@ class _GamePageState extends State<GamePage> {
     final winner = rawWinner is Map
         ? _asMap(rawWinner['character'])['characterName']?.toString()
         : rawWinner?.toString();
+    if (winner != null) setState(() => _gameWinner = winner);
     final l10n = AppLocalizations.of(context);
     final message = isCtf
         ? _ctfVictoryMessage(rawWinner)
@@ -784,28 +793,6 @@ class _GamePageState extends State<GamePage> {
     );
   }
 
-  Future<void> _chooseSanctuaryMode(Position position) async {
-    if (!mounted) return;
-    final choice = await showPixelAlert<String>(
-      context,
-      message: AppLocalizations.of(context).gameSanctuaryChoice,
-      type: PixelAlertType.info,
-      buttons: {
-        AppLocalizations.of(context).gameNormalChoice: 'normal',
-        AppLocalizations.of(context).gameGambleChoice: 'gamble',
-      },
-    );
-    if (!mounted || choice == null) return;
-    final tile = _controller.board.tiles.cast<GameTile?>().firstWhere(
-      (tile) =>
-          tile?.position.x == position.x && tile?.position.y == position.y,
-      orElse: () => null,
-    );
-    if (tile != null) {
-      _controller.requestInteraction(tile, sanctuaryMode: choice);
-    }
-  }
-
   Future<void> _answerFlagTransfer(Map<String, dynamic> request) async {
     if (!mounted) return;
     final message = request['message']?.toString();
@@ -881,11 +868,26 @@ class _GamePageState extends State<GamePage> {
     ),
   );
 
+  /// Mirrors heavy_client's `GamePageComponent.createCustomMessage`.
   String get _statusText {
     final l10n = AppLocalizations.of(context);
+    final winner = _gameWinner;
+    if (winner != null && winner.isNotEmpty) {
+      return winner == _controller.me?.character.name
+          ? l10n.gameWinnerSelfStatus
+          : l10n.gameWinnerOtherStatus(winner);
+    }
+    final status = _turnStatusText(l10n);
+    return _controller.isDebug ? l10n.gameDebugStatus(status) : status;
+  }
+
+  String _turnStatusText(AppLocalizations l10n) {
+    if (_spectatingCombat) return l10n.gameCombatInProgress;
     if (_controller.turnPhase == TurnPhase.transition) {
-      final name = _controller.nextPlayer?.character.name;
-      return name == null ? l10n.gameInProgress : l10n.gameNextPlayer(name);
+      final next = _controller.nextPlayer;
+      if (next == null) return l10n.gameInProgress;
+      if (next.playerId == _controller.playerId) return l10n.gameYouAreNext;
+      return l10n.gameNextPlayer(next.character.name ?? '...');
     }
     if (_controller.isMyTurn) return l10n.gameYourTurn;
     return l10n.gamePlayerTurn(
@@ -1621,13 +1623,7 @@ String _tileDescription(AppLocalizations l10n, TileType type) => switch (type) {
 };
 
 String _itemImage(BoardItem item) {
-  final custom = item.imagePath;
-  if (custom != null && custom.isNotEmpty) {
-    return 'assets/objects/${custom.replaceAll('\\', '/').split('/').last}';
-  }
   return switch (item.type) {
-    'FightSanctuary' => 'assets/objects/combat.png',
-    'HealingSanctuary' => 'assets/objects/heal.png',
     'Flag' => 'assets/objects/flag.png',
     'StartingPoint' => 'assets/objects/starting-point.png',
     'Shuttle' => 'assets/objects/shuttle.png',

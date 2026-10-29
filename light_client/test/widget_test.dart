@@ -220,6 +220,7 @@ void main() {
       username: 'secondTestName',
       avatar: 'assets/profile-avatars/profile12.webp',
       isOnline: true,
+      tutorialCompleted: true,
     );
     await start(tester);
     await tester.tap(find.byKey(const ValueKey('welcome-login-button')));
@@ -312,6 +313,7 @@ void main() {
       username: 'testName',
       avatar: 'unknown.webp',
       isOnline: true,
+      tutorialCompleted: true,
     );
     await start(tester, connected: true);
     expect(
@@ -336,6 +338,7 @@ void main() {
       username: 'testName',
       avatar: 'assets/profile-avatars/profile1.webp',
       isOnline: true,
+      tutorialCompleted: true,
       customAvatarUrl: photoUrl,
     );
     await start(tester, connected: true);

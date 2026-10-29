@@ -4,11 +4,13 @@ import 'package:flutter_application_1/features/account/account_page.dart';
 import 'package:flutter_application_1/features/account/user_statistics_service.dart';
 import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_application_1/shared/locale/app_locale.dart';
 import 'package:flutter_application_1/shared/locale/app_locale_scope.dart';
 import 'package:flutter_application_1/shared/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -17,6 +19,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'helpers/fake_auth_service.dart';
 
 void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   late FakeAuthService service;
   late AuthState auth;
   setUp(() {
@@ -500,5 +503,80 @@ void main() {
     expect(service.deleteAccountCalls, 0);
     expect(auth.isAuthenticated, isTrue);
     expect(key('account-delete-button'), findsOneWidget);
+  });
+
+  group('tutorial in preferences', () {
+    Future<void> openPreferencesAs(
+      WidgetTester tester, {
+      String? tutorialStep,
+      bool tutorialCompleted = false,
+    }) async {
+      service.onLogin = () async => testProfile.copyWith(
+        tutorialStep: tutorialStep,
+        tutorialCompleted: tutorialCompleted,
+      );
+      await openAccountPage(tester);
+      await tap(tester, 'account-tab-preferences');
+    }
+
+    testWidgets('offers to resume the tutorial at the saved step', (
+      tester,
+    ) async {
+      await openPreferencesAs(tester, tutorialStep: 'shop');
+      expect(find.text('Reprendre (étape 10 / 12)'), findsOneWidget);
+
+      await tap(tester, 'tutorial-resume');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Étape 10 / 12'), findsOneWidget);
+    });
+
+    // A null tutorial_step can't outlive the first login: opening the
+    // tutorial saves 'welcome' right away. fromId(null) is unit-tested in
+    // tutorial_overlay_test.dart.
+    testWidgets('a first login closed on card 1 resumes at step 1', (
+      tester,
+    ) async {
+      service.onLogin = () async => UserProfile(
+        id: testProfile.id,
+        username: testProfile.username,
+        avatar: testProfile.avatar,
+        isOnline: true,
+      );
+      await auth.login(identifier: 'testName', password: 'password');
+      await tester.pumpWidget(InvasionApp(authState: auth));
+      await tester.pumpAndSettle();
+      // The first login opens the tutorial; close it right away.
+      await tap(tester, 'tutorial-close');
+      await tester.pumpAndSettle();
+      await tap(tester, 'account-profile-link');
+      await tester.pumpAndSettle();
+      await tap(tester, 'account-tab-preferences');
+
+      expect(find.text('Reprendre (étape 1 / 12)'), findsOneWidget);
+    });
+
+    testWidgets('a saved step that no longer exists resumes at step 1', (
+      tester,
+    ) async {
+      await openPreferencesAs(tester, tutorialStep: 'sanctuary');
+
+      expect(find.text('Reprendre (étape 1 / 12)'), findsOneWidget);
+    });
+
+    testWidgets('a finished tutorial only offers restart', (tester) async {
+      await openPreferencesAs(
+        tester,
+        tutorialStep: 'done',
+        tutorialCompleted: true,
+      );
+      expect(key('tutorial-resume'), findsNothing);
+
+      await tap(tester, 'tutorial-restart');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Étape 1 / 12'), findsOneWidget);
+      expect(service.lastTutorialCompleted, isFalse);
+    });
   });
 }

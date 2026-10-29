@@ -1,19 +1,42 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../auth/auth_scope.dart';
 import '../boutique/boutique_page.dart';
 import '../creation/creation_page.dart';
 import '../friends/friends_page.dart';
 import '../friends/friends_scope.dart';
 import '../join/join_game_page.dart';
+import '../tutorial/tutorial_controller.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import '../wallet/wallet_balance.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    // The app is re-keyed on every login, so this runs once per session. The
+    // tutorial saves its first step as soon as it opens, which is what keeps
+    // it from coming back on the next login (SRS 3.10.1.1).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (AuthScope.of(context).user?.hasStartedTutorial == false) {
+        TutorialScope.read(context)?.start();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -246,28 +269,33 @@ class _MainActions extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      child: Flex(
-        direction: isMobile ? Axis.vertical : Axis.horizontal,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: _MainButton(
-              key: const ValueKey('join-game-button'),
-              label: l10n.joinGameButton,
-              onPressed: () => _openPage(context, const JoinGamePage()),
+      child: TutorialTarget(
+        spot: TutorialSpot.homeGameButtons,
+        child: Flex(
+          direction: isMobile ? Axis.vertical : Axis.horizontal,
+          // Hugs the buttons, so the tutorial lights them and not the row.
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: _MainButton(
+                key: const ValueKey('join-game-button'),
+                label: l10n.joinGameButton,
+                onPressed: () => _openPage(context, const JoinGamePage()),
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: _MainButton(
-              key: const ValueKey('create-game-button'),
-              label: l10n.createGameButton,
-              onPressed: () => _openPage(context, const CreationPage()),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: _MainButton(
+                key: const ValueKey('create-game-button'),
+                label: l10n.createGameButton,
+                onPressed: () => _openPage(context, const CreationPage()),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

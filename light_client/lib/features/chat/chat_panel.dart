@@ -20,8 +20,6 @@ class ChatPanel extends StatefulWidget {
     this.playerNameColor,
     this.service,
     this.enabled = true,
-    this.onMount,
-    this.onUnmount,
     super.key,
   });
 
@@ -40,16 +38,6 @@ class ChatPanel extends StatefulWidget {
   final ChatService? service;
   final bool enabled;
 
-  /// Fired from [State.initState]/[State.dispose]. Lets an ancestor reach
-  /// this panel's state (e.g. to trigger a shake-sent reaction) even when
-  /// the panel is rebuilt under a fresh key — such as `ObjectKey(service)`
-  /// resetting the general channel's panel on reconnect — where a plain
-  /// `GlobalKey` would go stale. [onUnmount] always fires with the exact
-  /// state instance that mounted, so a later instance's registration can
-  /// never be clobbered by an earlier instance's disposal.
-  final void Function(ChatPanelState state)? onMount;
-  final void Function(ChatPanelState state)? onUnmount;
-
   @override
   State<ChatPanel> createState() => ChatPanelState();
 }
@@ -64,7 +52,6 @@ class ChatPanelState extends State<ChatPanel> {
   StreamSubscription<String>? _deletedSubscription;
   StreamSubscription<({String userId, String? nameColor})>?
   _recoloredSubscription;
-  String? _lastSentContent;
 
   @override
   void initState() {
@@ -96,12 +83,10 @@ class ChatPanelState extends State<ChatPanel> {
       });
     });
     if (widget.service == null) _service.start(widget.roomId);
-    widget.onMount?.call(this);
   }
 
   @override
   void dispose() {
-    widget.onUnmount?.call(this);
     _subscription?.cancel();
     _deletedSubscription?.cancel();
     _recoloredSubscription?.cancel();
@@ -126,33 +111,17 @@ class ChatPanelState extends State<ChatPanel> {
   /// Sends the current draft, then re-focuses the input regardless of
   /// whether the send happened via the button or the Enter key.
   void sendDraft() {
-    final content = _controller.text;
-    if (!widget.enabled || !_sendContent(content)) return;
-    _controller.clear();
-    _focusNode.requestFocus();
-  }
-
-  /// Sends [emoji] as a message, same as manually typing and sending it —
-  /// used by a vertical shake (2.4).
-  void sendReaction(String emoji) => _sendContent(emoji);
-
-  /// Resends the last message this user sent, manually or as a reaction —
-  /// used by a horizontal shake (2.4). No-op if nothing has been sent yet.
-  void resendLastMessage() {
-    final last = _lastSentContent;
-    if (last != null) _sendContent(last);
-  }
-
-  bool _sendContent(String content) {
+    if (!widget.enabled) return;
     final sent = _service.send(
       widget.roomId,
       widget.playerName,
-      content,
+      _controller.text,
       senderAvatar: widget.playerAvatar,
       senderNameColor: widget.playerNameColor,
     );
-    if (sent) _lastSentContent = content;
-    return sent;
+    if (!sent) return;
+    _controller.clear();
+    _focusNode.requestFocus();
   }
 
   @override

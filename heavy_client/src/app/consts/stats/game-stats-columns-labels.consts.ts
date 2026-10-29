@@ -7,6 +7,5 @@ export const GAME_STATS_LABELS: Record<GameStatsColumns, string> = {
     [GameStatsColumns.NumTeleportations]: 'stats.teleportationCount',
     [GameStatsColumns.VisitedTilesPercent]: 'stats.tilesVisitedAtLeastOnce',
     [GameStatsColumns.UsedDoors]: 'stats.doorsUsed',
-    [GameStatsColumns.UsedSanctuaries]: 'stats.sanctuariesUsed',
     [GameStatsColumns.NumFlagHolders]: 'stats.flagHolderCount',
 };

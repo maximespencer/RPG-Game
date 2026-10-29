@@ -13,6 +13,14 @@ export const WALLET_REWARDS = {
     consolation: 10,
 } as const;
 
+// How the entry fees of a game are shared at its end: the winners' part of the pot (rounded), the
+// other players still in it sharing the rest.
+export const ENTRY_FEE_POT = {
+    // 2/3 of the pot.
+    winnersParts: 2,
+    totalParts: 3,
+} as const;
+
 export interface WalletRewards {
     startingBalance: number;
     victory: number;

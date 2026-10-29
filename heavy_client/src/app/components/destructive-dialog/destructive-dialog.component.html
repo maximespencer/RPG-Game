@@ -12,7 +12,7 @@
             {{ backLabel | translate }}
         </button>
         }
-        <p>{{ message | translate }}</p>
+        <p>{{ message | translate: messageParams }}</p>
         <div class="dialog-actions">
             @if (showCancelButton) {
             <button (click)="onCancel()">{{ cancelLabel | translate }}</button>

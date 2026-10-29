@@ -306,10 +306,6 @@ export class GameStateFacadeService {
     this.turnState.setActionMode(isMode);
   }
 
-  updatePlayerAfterSanctuary(currPlayer: Player): void {
-    this.playerState.updatePlayerAfterSanctuary(currPlayer);
-  }
-
   resetGameState(): void {
     this.turnState.setTurnPhase(TurnPhase.Transition);
     this.turnState.setIsMyTurn(false);

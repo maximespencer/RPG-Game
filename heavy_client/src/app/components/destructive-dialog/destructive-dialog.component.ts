@@ -11,6 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class DestructiveDialogComponent {
     @Input() message: string;
+    @Input() messageParams: Record<string, unknown> | undefined;
     @Input() confirmDisabled: boolean = false;
     @Input() showCancelButton: boolean = true;
     @Input() cancelLabel = 'common.cancel';

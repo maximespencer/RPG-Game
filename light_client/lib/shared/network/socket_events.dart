@@ -80,9 +80,6 @@ abstract final class SocketEvents {
   static const unboardSpaceship = 'unboardSpaceShip';
   static const unboardedSpaceship = 'unboardedSpaceShip';
   static const invalidFlagTransfer = 'invalidFlagTransfer';
-  static const sanctuaryAction = 'sanctuaryAction';
-  static const acceptSanctuaryAction = 'acceptSanctuaryAction';
-  static const sanctuariesUpdate = 'sanctuariesUpdate';
 
   // Combat
   static const startCombat = 'startCombat';

@@ -339,9 +339,6 @@
   "@gameCombatVictoryOther": { "placeholders": { "winner": {"type": "String"} } },
   "gameAwaitingPlayerResponse": "En attente de la réponse du joueur...",
   "gameWaitingOpponent": "En attente de l'adversaire...",
-  "gameSanctuaryChoice": "Veuillez choisir entre le mode normal ou double ou rien",
-  "gameNormalChoice": "Normal",
-  "gameGambleChoice": "Double ou rien",
   "gameRefuseButton": "Refuser",
   "gameAcceptButton": "Accepter",
   "gameNextTurnTimer": "Prochain tour : {seconds}s",
@@ -355,6 +352,13 @@
   "@gameNextPlayer": { "placeholders": { "player": {"type": "String"} } },
   "gamePlayerTurn": "Tour de : {player}",
   "@gamePlayerTurn": { "placeholders": { "player": {"type": "String"} } },
+  "gameYouAreNext": "Tu es le prochain !",
+  "gameCombatInProgress": "Combat en cours...",
+  "gameDebugStatus": "DÉBOGAGE {status}",
+  "@gameDebugStatus": { "placeholders": { "status": {"type": "String"} } },
+  "gameWinnerSelfStatus": "Tu as remporté la partie !",
+  "gameWinnerOtherStatus": "{winner} a remporté la partie !",
+  "@gameWinnerOtherStatus": { "placeholders": { "winner": {"type": "String"} } },
   "gamePlayerFallback": "Joueur",
   "gameUnnamedPlayer": "Sans nom",
   "gamePlayerNotFound": "Joueur introuvable",
@@ -378,7 +382,6 @@
   "statsTeleportationCount": "Nombre de téléportations",
   "statsTilesVisitedAtLeastOnce": "Tuiles visitées ≥ 1 fois (%)",
   "statsDoorsUsed": "Portes utilisées (%)",
-  "statsSanctuariesUsed": "Sanctuaires utilisés (%)",
   "statsFlagHolderCount": "Nombre de\ndétenteurs du drapeau",
   "statsPlayer": "Joueur",
   "statsCombatCount": "Nombre\nde combats",
@@ -465,5 +468,64 @@
   "walletConsolationReward": "Prix de consolation : vous gagnez {amount} pièces.",
   "@walletConsolationReward": {
     "placeholders": { "amount": {"type": "int"} }
-  }
+  },
+  "walletEntryFeeShare": "Dont {amount} pièces des prix d'entrée.",
+  "@walletEntryFeeShare": {
+    "placeholders": { "amount": {"type": "int"} }
+  },
+  "entryFeeLabel": "Prix d'entrée",
+  "entryFeeHint": "Chaque joueur, vous compris, paie ce prix pour entrer (0 = gratuit, maximum {balance} pièces).",
+  "@entryFeeHint": {
+    "placeholders": { "balance": {"type": "int"} }
+  },
+  "entryFeeInvalid": "Le prix d'entrée doit être un nombre entier positif ou nul",
+  "entryFeeTooHigh": "Le prix d'entrée ne peut pas dépasser votre solde",
+  "entryFeeBadge": "Entrée : {price} pièces",
+  "@entryFeeBadge": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "entryFeeConfirm": "Cette partie coûte {price} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
+  "@entryFeeConfirm": {
+    "placeholders": { "price": {"type": "int"} }
+  },
+  "entryFeeInsufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie.",
+  "tutorialStepCounter": "Étape {current} / {total}",
+  "@tutorialStepCounter": {
+    "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }
+  },
+  "tutorialBack": "Retour",
+  "tutorialNext": "Suivant",
+  "tutorialFinish": "On joue !",
+  "tutorialClose": "Fermer le tutoriel",
+  "tutorialGuideName": "Commandant",
+  "tutorialWelcomeTitle": "Bienvenue à bord",
+  "tutorialWelcomeBody": "Bienvenue à bord, recrue ! Je suis le Commandant. Suis-moi : je vais te faire visiter la base, un écran à la fois.",
+  "tutorialHomeTitle": "Ta base",
+  "tutorialHomeBody": "Voici ta base. Lance ou rejoins une partie avec ces deux boutons. Tes amis, la boutique et ton compte sont en haut : je vais t'y emmener.",
+  "tutorialAccountProfileTitle": "Ton profil",
+  "tutorialAccountProfileBody": "Voici ton compte, un onglet par sujet. D'abord, Profil : change ici ton pseudonyme, ton courriel et ton avatar, et choisis un effet de pseudonyme acheté à la Boutique.",
+  "tutorialAccountStatisticsTitle": "Tes états de service",
+  "tutorialAccountStatisticsBody": "Statistiques garde tes résultats pour chaque mode, Classique et Capture du drapeau : parties jouées, parties gagnées et leur durée moyenne.",
+  "tutorialAccountSecurityTitle": "Verrouille le sas",
+  "tutorialAccountSecurityBody": "Dans Sécurité, choisis un nouveau mot de passe. Tape-le deux fois : les règles sous le champ montrent ce qu'il lui manque encore.",
+  "tutorialAccountPreferencesTitle": "Tes préférences",
+  "tutorialAccountPreferencesBody": "Préférences règle l'apparence et la langue de l'application : thème sombre ou clair, français ou anglais. Ton choix suit ton compte sur tous tes appareils.",
+  "tutorialAccountManagementTitle": "Quitter la base",
+  "tutorialAccountManagementBody": "Compte, c'est pour te déconnecter. Juste en dessous, la zone de danger supprime ton compte pour de bon : impossible de revenir en arrière.",
+  "tutorialFriendsTitle": "Ton équipage",
+  "tutorialFriendsBody": "Personne n'envahit seul. Tes amis et qui est en ligne sont dans Amis, les demandes à accepter dans Demandes, et Recherche en envoie une par pseudonyme.",
+  "tutorialChatTitle": "Reste en contact",
+  "tutorialChatBody": "Ce bouton ouvre le clavardage depuis n'importe quel écran. Général est pour tout le monde ; dans une partie, un canal réservé à ses joueurs apparaît.",
+  "tutorialShopTitle": "La boutique",
+  "tutorialShopBody": "Bienvenue à la boutique. Dépense tes pièces ici : nouveaux avatars de jeu, avatars de profil et couleurs de pseudonyme.",
+  "tutorialCreateMapTitle": "Créer une partie",
+  "tutorialCreateMapBody": "Pour créer une partie, touche Créer une partie sur ta base, puis choisis une carte ici. Chaque carte affiche son mode, Classique ou CTF, et si elle est publique, privée ou privée-partagée.",
+  "tutorialDoneTitle": "En route pour ta mission",
+  "tutorialDoneBody": "C'est tout, recrue ! Pour revoir ce tutoriel quand tu veux, ouvre Compte → Préférences et touche Recommencer. Maintenant, va créer ta première partie.",
+  "tutorialSectionLabel": "Tutoriel",
+  "tutorialResume": "Reprendre (étape {current} / {total})",
+  "@tutorialResume": {
+    "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }
+  },
+  "tutorialRestart": "Recommencer"
 }

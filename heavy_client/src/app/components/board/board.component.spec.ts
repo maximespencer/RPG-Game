@@ -1,7 +1,6 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Injector, runInInjectionContext, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatGridListModule } from '@angular/material/grid-list';
 import { ClickState } from '@app/enums/click-state.enum';
@@ -48,15 +47,11 @@ describe('BoardComponent', () => {
         ]);
         advancedEditorService = jasmine.createSpyObj('AdvancedEditorService', [
             'addTileItem',
-            'removeTileItem',
-            'sanctuaryRemoveSignal',
-            'removeSanctuary',
-            'findSanctuaryTilesWithId']);
+            'removeTileItem']);
         tileApplicationServiceSpy.replaceTile.and.returnValue();
         tileApplicationServiceSpy.removeTile.and.returnValue();
         advancedEditorService.addTileItem.and.returnValue();
         tileApplicationServiceSpy.addVisitedTile.and.returnValue();
-        advancedEditorService.sanctuaryRemoveSignal.and.returnValue(null);
         tileApplicationServiceSpy.estimateTilePath.and.returnValue([]);
 
         await TestBed.configureTestingModule({
@@ -80,25 +75,6 @@ describe('BoardComponent', () => {
     it('should create', () => {
         expect(component).toBeTruthy();
     });
-    describe('sanctuary removal effect', () => {
-        it('should call removeSanctuary when sanctuaryRemoveSignal returns a tile', () => {
-            //TODO: write test. mock signal(not empty tile)
-        });
-        it('should not call removeSanctuary when sanctuaryRemoveSignal returns null', () => {
-            const mockSanctuarySignal: WritableSignal<Tile | null> = signal<Tile | null>(null);
-
-            Object.defineProperty(tileApplicationServiceSpy, 'sanctuaryRemoveSignal', {
-                get: () => mockSanctuarySignal
-            });
-            mockSanctuarySignal.set(null);
-            runInInjectionContext(TestBed.inject(Injector), () => {
-                component.listenToSanctuaryChanges();
-            });
-
-            expect(advancedEditorService.removeSanctuary).not.toHaveBeenCalled();
-        });
-
-    });
 
     it('should handle a left click event on a tile and tile not visited', () => {
         const mockBoard: Board = { ...mockBoardSmall };
@@ -112,7 +88,7 @@ describe('BoardComponent', () => {
         expect(component['isLeftClick']).toBe(true);
         expect(component['isRightClick']).toBe(false);
         expect(component['lastTilePosition']).toEqual({ x: 5, y: 5 });
-        expect(tileApplicationServiceSpy.replaceTile).toHaveBeenCalledWith(mockTile, mockBoard.tiles, TileApplicationType.Click);
+        expect(tileApplicationServiceSpy.replaceTile).toHaveBeenCalledWith(mockTile, TileApplicationType.Click);
     });
 
     it('should handle a left click event on a tile and tile visited', () => {
@@ -139,7 +115,7 @@ describe('BoardComponent', () => {
         expect(component['isLeftClick']).toBe(false);
         expect(component['isRightClick']).toBe(true);
         expect(component['lastTilePosition']).toEqual({ x: 3, y: 6 });
-        expect(tileApplicationServiceSpy.handleRightClickOnTile).toHaveBeenCalledWith(mockTile, mockBoard.tiles);
+        expect(tileApplicationServiceSpy.handleRightClickOnTile).toHaveBeenCalledWith(mockTile);
     });
 
     it('should handle mouse entering the board while left button down and replace tiles on the path', () => {
@@ -175,7 +151,6 @@ describe('BoardComponent', () => {
         for (let i = nExpectedTiles; i >= 0; i--) {
             expect(tileApplicationServiceSpy.replaceTile).toHaveBeenCalledWith(
                 jasmine.objectContaining({ position: { x: 0, y: i } }),
-                mockBoard.tiles,
                 TileApplicationType.Paint,
             );
         }
@@ -188,7 +163,6 @@ describe('BoardComponent', () => {
         const endTile: Tile = { type: TileType.Sky, position: { x: 0, y: 0 }, item: null };
         const mockEvent = { button: ClickState.Left } as MouseEvent;
         tileApplicationServiceSpy.hasTileVisited.and.returnValue(true);
-
 
         component['board'] = mockBoard;
         component['onTileMouseDown'](mockEvent, startTile);
@@ -252,7 +226,7 @@ describe('BoardComponent', () => {
         const mockEvent = {
             isPointerOverContainer: false,
             item: {
-                data: { type: ObjectType.HealingSanctuary }
+                data: { type: ObjectType.StartingPoint }
             }
         } as CdkDragDrop<ObjectItem | Tile>;
 
@@ -263,9 +237,8 @@ describe('BoardComponent', () => {
 
     });
 
-
     it('should handle object drop onto tile from tile', () => {
-        const mockObject: ObjectItem = { type: ObjectType.HealingSanctuary };
+        const mockObject: ObjectItem = { type: ObjectType.StartingPoint };
         const mockSourceTile: Tile = { type: TileType.Moon, position: { x: 3, y: 5 }, item: mockObject };
         const mockTile: Tile = { type: TileType.Ice, position: { x: 1, y: 2 }, item: null };
 
@@ -294,9 +267,7 @@ describe('BoardComponent', () => {
 
         expect(tileApplicationServiceSpy.onObjectDropOnBoard).toHaveBeenCalledWith(
             mockEvent,
-            mockTile,
-            BoardSize.Small,
-            mockBoardSmall.tiles
+            mockTile
         );
     });
 
@@ -307,7 +278,7 @@ describe('BoardComponent', () => {
                 id: 'tile-1-2',
             },
             item: {
-                data: { type: TileType.Moon, position: { x: 3, y: 5 }, item: ObjectType.HealingSanctuary }
+                data: { type: TileType.Moon, position: { x: 3, y: 5 }, item: ObjectType.StartingPoint }
             },
         } as CdkDragDrop<ObjectItem | Tile>;
 
@@ -332,41 +303,6 @@ describe('BoardComponent', () => {
         document.dispatchEvent(event);
 
         expect(advancedEditorService.cancelFirstTeleportation).toHaveBeenCalledOnceWith(mockBoard);
-    });
-
-    describe('dragging sanctuary tiles', () => {
-        let sanctuaryTile1: Tile;
-        let sanctuaryTile2: Tile;
-        let normalTile: Tile;
-
-        beforeEach(() => {
-            sanctuaryTile1 = { type: TileType.Sky, position: { x: 0, y: 0 }, item: { type: ObjectType.FightSanctuary, sanctuaryId: 's1' } };
-            sanctuaryTile2 = { type: TileType.Sky, position: { x: 0, y: 1 }, item: { type: ObjectType.FightSanctuary, sanctuaryId: 's1' } };
-            normalTile = { type: TileType.Sky, position: { x: 1, y: 0 }, item: null };
-
-            component['board'] = { tiles: [sanctuaryTile1, sanctuaryTile2, normalTile] };
-        });
-
-        it('should populate draggedSanctuaryTiles on drag start', () => {
-            advancedEditorService.findSanctuaryTilesWithId.and.returnValue([sanctuaryTile1, sanctuaryTile2]);
-            component['onDragStart'](sanctuaryTile1);
-
-            expect(component['draggedSanctuaryTiles'].has(sanctuaryTile1.position)).toBeTrue();
-            expect(component['draggedSanctuaryTiles'].has(sanctuaryTile2.position)).toBeTrue();
-            expect(advancedEditorService.findSanctuaryTilesWithId).toHaveBeenCalledWith(sanctuaryTile1, component['board'].tiles);
-        });
-
-        it('should clear draggedSanctuaryTiles on drag end', () => {
-            component['draggedSanctuaryTiles'] = new Set([sanctuaryTile1.position, sanctuaryTile2.position]);
-            component['onDragEnd']();
-            expect(component['draggedSanctuaryTiles'].size).toBe(0);
-        });
-
-        it('should hide tiles that are being dragged', () => {
-            component['draggedSanctuaryTiles'] = new Set([sanctuaryTile1.position]);
-            expect(component['hideItem'](sanctuaryTile1)).toBeTrue();
-            expect(component['hideItem'](sanctuaryTile2)).toBeFalse();
-        });
     });
 
     it('should skip positions with no tile when handling tile actions', () => {
@@ -395,12 +331,10 @@ describe('BoardComponent', () => {
         expect(tileApplicationServiceSpy.replaceTile).toHaveBeenCalledTimes(2);
         expect(tileApplicationServiceSpy.replaceTile).toHaveBeenCalledWith(
             jasmine.objectContaining({ position: { x: 0, y: 0 } }),
-            board.tiles,
             TileApplicationType.Paint,
         );
         expect(tileApplicationServiceSpy.replaceTile).toHaveBeenCalledWith(
             jasmine.objectContaining({ position: { x: 2, y: 0 } }),
-            board.tiles,
             TileApplicationType.Paint,
         );
     });

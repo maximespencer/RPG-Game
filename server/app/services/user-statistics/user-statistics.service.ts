@@ -1,6 +1,7 @@
 import { GameParticipantIdentity } from '@app/interfaces/game-participant-identity.interface';
 import { UserGameModeStatisticsDto, UserStatisticsGameMode } from '@app/model/dto/user-statistics/user-statistics.dto';
 import { UserStatisticsRepository } from '@app/services/user-statistics/user-statistics.repository';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { WalletService } from '@app/services/wallet/wallet.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { Game } from '@common/interfaces/game.interface';
@@ -32,6 +33,7 @@ export class UserStatisticsService {
     constructor(
         private readonly repository: UserStatisticsRepository,
         private readonly walletService: WalletService,
+        private readonly entryFeeService: EntryFeeService,
     ) {}
 
     registerParticipant(roomId: string, userId: string, playerId: string, socketId: string): void {
@@ -196,6 +198,7 @@ export class UserStatisticsService {
                 gameMode: game.gameMode,
                 presentUserIds: presentParticipants.map((participant) => participant.userId),
                 winnerUserIds: new Set(winnerUserIds),
+                entryFeePot: this.entryFeeService.getPot(game.roomId),
             });
         }
 
@@ -221,5 +224,6 @@ export class UserStatisticsService {
         this.startedParticipants.delete(roomId);
         this.startedAt.delete(roomId);
         this.rewardedRooms.delete(roomId);
+        this.entryFeeService.clear(roomId);
     }
 }

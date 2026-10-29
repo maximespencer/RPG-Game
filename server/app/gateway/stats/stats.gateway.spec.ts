@@ -109,7 +109,6 @@ describe('StatsGateway', () => {
         nTurns: 10,
         visitedTiles: new Set(['0-0', '1-1', '2-2']),
         usedDoors: new Set(['0-1', '1-2']),
-        visitedSanctuaries: new Set(['sanctuary1']),
         nTeleportations: 3,
         flagHolders: new Set(['1']),
       };
@@ -126,7 +125,6 @@ describe('StatsGateway', () => {
       expect(serializedStats.endTime).toBe(endTime.toISOString());
       expect(serializedStats.visitedTiles).toEqual(['0-0', '1-1', '2-2']);
       expect(serializedStats.usedDoors).toEqual(['0-1', '1-2']);
-      expect(serializedStats.visitedSanctuaries).toEqual(['sanctuary1']);
       expect(serializedStats.flagHolders).toEqual(['1']);
       expect(serializedStats.playersStats).toHaveLength(1);
       expect(serializedStats.playersStats[0][0]).toBe('1');
@@ -145,7 +143,6 @@ describe('StatsGateway', () => {
         playersStats: new Map(),
         visitedTiles: new Set(),
         usedDoors: new Set(),
-        visitedSanctuaries: new Set(),
       };
 
       const result = gateway['serializeGameStats'](mockStats);
@@ -154,13 +151,12 @@ describe('StatsGateway', () => {
       expect(result.endTime).toBe(endTime.toISOString());
     });
 
-    it('should convert Set to Array for visitedTiles, usedDoors, and visitedSanctuaries', () => {
+    it('should convert Set to Array for visitedTiles and usedDoors', () => {
       const mockStats: GameStats = {
         ...structuredClone(MOCK_GAME_STATS),
         playersStats: new Map(),
         visitedTiles: new Set(['1-1', '2-2', '3-3']),
         usedDoors: new Set(['1-1', '4-4']),
-        visitedSanctuaries: new Set(['s1', 's2', 's3']),
       };
 
       const result = gateway['serializeGameStats'](mockStats);
@@ -169,8 +165,6 @@ describe('StatsGateway', () => {
       expect(result.visitedTiles).toEqual(expect.arrayContaining(['1-1', '2-2', '3-3']));
       expect(Array.isArray(result.usedDoors)).toBe(true);
       expect(result.usedDoors).toEqual(expect.arrayContaining(['1-1', '4-4']));
-      expect(Array.isArray(result.visitedSanctuaries)).toBe(true);
-      expect(result.visitedSanctuaries).toEqual(expect.arrayContaining(['s1', 's2', 's3']));
     });
 
     it('should convert playersStats Map to array of entries', () => {
@@ -201,7 +195,6 @@ describe('StatsGateway', () => {
         ]),
         visitedTiles: new Set(),
         usedDoors: new Set(),
-        visitedSanctuaries: new Set(),
       };
 
       const result = gateway['serializeGameStats'](mockStats);
@@ -248,7 +241,6 @@ describe('StatsGateway', () => {
         playersStats: new Map(),
         visitedTiles: new Set(),
         usedDoors: new Set(),
-        visitedSanctuaries: new Set(),
         flagHolders: new Set(['1', '2', '3']),
       };
 
@@ -264,7 +256,6 @@ describe('StatsGateway', () => {
         playersStats: new Map(),
         visitedTiles: new Set(),
         usedDoors: new Set(),
-        visitedSanctuaries: new Set(),
         flagHolders: undefined,
       };
 

@@ -25,5 +25,8 @@ export enum Messages {
     DropInUnavailable = 'Cette partie n’accepte pas de nouveaux joueurs en cours de route.',
     AlreadyInGame = 'Vous êtes déjà dans une partie.',
     LastPlayerRemaining = 'Tous les autres joueurs ont quitté la partie. Vous êtes le dernier joueur : la partie est terminée.',
-    ProfileUnavailable = 'Impossible de récupérer votre profil. Réessayez.'
+    ProfileUnavailable = 'Impossible de récupérer votre profil. Réessayez.',
+    InvalidEntryFee = 'Le prix d’entrée doit être un nombre entier positif ou nul.',
+    InsufficientFundsForEntry = 'Solde insuffisant pour payer le prix d’entrée de cette partie.',
+    EntryFeeFailed = 'Impossible de débiter le prix d’entrée. Réessayez.',
 }

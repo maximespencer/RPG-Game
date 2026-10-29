@@ -124,7 +124,8 @@
         "balanceLabel": "Pièces",
         "balanceAria": "Solde : {{balance}} pièces",
         "victoryReward": "Victoire ! Vous gagnez {{amount}} pièces.",
-        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces."
+        "consolationReward": "Prix de consolation : vous gagnez {{amount}} pièces.",
+        "entryFeeShare": "Dont {{amount}} pièces des prix d'entrée."
     },
     "alert": {
         "noMapsAvailable": "Aucune carte disponible.",
@@ -161,7 +162,11 @@
         "inProgress": "En cours",
         "dropInDropOut": "Drop-in / Drop-out",
         "friendsOnly": "Amis seulement",
-        "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur."
+        "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur.",
+        "entryFeeBadge": "Entrée : {{price}} pièces",
+        "confirmEntryFee": "Cette partie coûte {{price}} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
+        "payAndJoin": "Payer et rejoindre",
+        "insufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie."
     },
     "gameMode": {
         "classic": "Classique",
@@ -209,7 +214,11 @@
         "defenseLabel": "Défense ({{defense}} + {{die}})",
         "defenseDescription": "Capacité à réduire les dégâts et bloquer les attaques.",
         "wins": "🏆 Victoires : {{count}}",
-        "remainingActions": "⚡ Actions restantes : {{count}}"
+        "remainingActions": "⚡ Actions restantes : {{count}}",
+        "entryFee": "Prix d'entrée",
+        "entryFeeHint": "Chaque joueur, vous compris, paie ce prix pour entrer (0 = gratuit, maximum {{balance}} pièces).",
+        "entryFeeInvalid": "Le prix d'entrée doit être un nombre entier positif ou nul",
+        "entryFeeTooHigh": "Le prix d'entrée ne peut pas dépasser votre solde"
     },
     "admin": {
         "title": "SELECTIONNER UNE CARTE",
@@ -258,8 +267,6 @@
         "tileDescriptionClosedDoor": "Porte hermétique : elle doit être ouverte pour pouvoir passer.(Si ouverte, coût de mouvement: 1)",
         "tileDescriptionWall": "Asteroide : infranchissable, il bloque le passage comme un mur.",
         "tileDescriptionSky": "Espace : la gravité est réduite. (Coût de mouvement: 2)",
-        "objectDescriptionFightSanctuary": "Sanctuaire de combat: zone spéciale pour les affrontements dans l'espace.",
-        "objectDescriptionHealingSanctuary": "Sanctuaire de soin: zone spéciale pour restaurer la vie.",
         "objectDescriptionFlag": "Drapeau spatial: objectif à capturer.",
         "objectDescriptionStartingPoint": "Point de départ: lieu d'apparition des joueurs.",
         "objectDescriptionShuttle": "Vaisseau spatiale : utilisez le sur la tuile d'espace seulement pour vous déplacer au coût de 1 au lieu de 2.",
@@ -399,7 +406,6 @@
         "teleportationCount": "Nombre de téléportations",
         "tilesVisitedAtLeastOnce": "Tuiles visitées ≥ 1 fois (%)",
         "doorsUsed": "Portes utilisées (%)",
-        "sanctuariesUsed": "Sanctuaires utilisés (%)",
         "flagHolderCount": "Nombre de\ndétenteurs du drapeau",
         "player": "Joueur",
         "combatCount": "Nombre\nde combats",
@@ -415,9 +421,6 @@
         "abandonButton": "Abandonner la partie",
         "abandonConfirmation": "Êtes-vous sûr de vouloir abandonner la partie en cours ? Vous ne pourrez pas revenir en arrière.",
         "awaitingPlayerResponse": "En attente de la réponse du joueur...",
-        "sanctuaryChoice": "Veuillez choisir entre le mode normal ou double ou rien",
-        "normalChoice": "Normal",
-        "gambleChoice": "Double ou rien",
         "refuseButton": "Refuser",
         "acceptButton": "Accepter",
         "endTurn": "Fin du tour",

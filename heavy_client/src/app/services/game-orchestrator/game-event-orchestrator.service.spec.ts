@@ -9,12 +9,9 @@ import { MovementSocketService } from '@app/services/movement-sockets/movement-s
 import { PlayerMovesService } from '@app/services/player-moves/player-moves.service';
 import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.service';
 import { MoveType } from '@common/enums/move-type.enum';
-import { ObjectType } from '@common/enums/object-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { SanctuaryData } from '@common/interfaces/sanctuary-data.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { mockPlayers } from '@common/mocks/player-mocks';
@@ -47,14 +44,9 @@ describe('GameEventOrchestratorService', () => {
   let toggleDoorSubject: Subject<{ updatedBoard: GameBoard }>;
   let boardSapceShip: Subject<{ board: GameBoard, newPosition: Vec2, moveType: MoveType }>;
   let unboardSpaceShip: Subject<{ board: GameBoard, newPosition: Vec2, moveType: MoveType }>;
-  let sanctuaryStates: Subject<Record<string, SanctuaryData>>;
-  let normalSanctuarySubject: Subject<{ currPlayer: Player }>;
   let interactionResolvedSubject: Subject<{
     kind: string;
     actionsRemaining?: number;
-    targetPosition?: Vec2;
-    sanctuaryType?: ObjectType;
-    sanctuaryId?: string;
   }>;
   let interactionRejectedSubject: Subject<{ message: string }>;
   let interactionStateSubject: Subject<{ actionablePositions: Vec2[] }>;
@@ -83,7 +75,6 @@ describe('GameEventOrchestratorService', () => {
         'updateAfterMove',
         'setTeams',
         'updateAfterServerMove',
-        'updatePlayerAfterSanctuary',
         'setMovementRemaining',
         'setActionsRemaining',
         'setActionMode'
@@ -122,7 +113,6 @@ describe('GameEventOrchestratorService', () => {
       writable: false
     });
 
-
     nextTurnCountdownSubject = new Subject();
     startTurnSubject = new Subject();
     timerEndSubject = new Subject();
@@ -137,8 +127,6 @@ describe('GameEventOrchestratorService', () => {
     unboardSpaceShip = new Subject();
     gameOverCTFSubject = new Subject();
     teamsUpdatedSubject = new Subject();
-    sanctuaryStates = new Subject();
-    normalSanctuarySubject = new Subject();
     interactionResolvedSubject = new Subject();
     interactionRejectedSubject = new Subject();
     interactionStateSubject = new Subject();
@@ -179,8 +167,7 @@ describe('GameEventOrchestratorService', () => {
     attributeServiceSpy = jasmine.createSpyObj('AttributeService', ['getLifeAttribute']);
     actionServiceSpy = jasmine.createSpyObj(
       'ActionService',
-      ['setInteractionState', 'beginInteractionStateRequest', 'prepareSanctuary', 'reset', 'hasUsedSameTypeSanctuary'],
-      { sanctuaryType: 'HealingSanctuary' }
+      ['setInteractionState', 'beginInteractionStateRequest', 'reset']
     );
     movementSocketSpy = jasmine.createSpyObj('MovementSocketService', [
       'onMovePlayer',
@@ -196,9 +183,6 @@ describe('GameEventOrchestratorService', () => {
       'onToggleDoor',
       'onSpaceShipBoarded',
       'onSpaceShipUnBoarded',
-      'onSanctuaryAction',
-      'sendSanctuaryAction',
-      'onSanctuaryUpdate',
       'sendInteraction',
       'onInteractionResolved',
       'onInteractionRejected',
@@ -208,8 +192,6 @@ describe('GameEventOrchestratorService', () => {
     actionSocketSpy.onToggleDoor.and.returnValue(toggleDoorSubject.asObservable());
     actionSocketSpy.onSpaceShipBoarded.and.returnValue(boardSapceShip.asObservable());
     actionSocketSpy.onSpaceShipUnBoarded.and.returnValue(unboardSpaceShip.asObservable());
-    actionSocketSpy.onSanctuaryAction.and.returnValue(normalSanctuarySubject.asObservable());
-    actionSocketSpy.onSanctuaryUpdate.and.returnValue(sanctuaryStates.asObservable());
     actionSocketSpy.onInteractionResolved.and.returnValue(interactionResolvedSubject.asObservable());
     actionSocketSpy.onInteractionRejected.and.returnValue(interactionRejectedSubject.asObservable());
     actionSocketSpy.onInteractionState.and.returnValue(interactionStateSubject.asObservable());
@@ -448,14 +430,6 @@ describe('GameEventOrchestratorService', () => {
       toggleDoorSubject.next({ updatedBoard });
     });
 
-    it('should handle onSanctuaryAction and update player after sanctuary', () => {
-      const currPlayer = mockPlayers1[0];
-
-      normalSanctuarySubject.next({ currPlayer });
-
-      expect(gameFacadeSpy.updatePlayerAfterSanctuary)
-        .toHaveBeenCalledWith(currPlayer);
-    });
   });
 
   describe('Event emissions', () => {
@@ -547,20 +521,6 @@ describe('GameEventOrchestratorService', () => {
     });
 
     gameOverCTFSubject.next(winner);
-  });
-
-  describe('sanctuaryAction', () => {
-    it('should send sanctuary action with correct params', () => {
-      actionServiceSpy.sanctuaryPosition = { x: 2, y: 3 };
-
-      service.sanctuaryAction(SanctuaryMode.Gamble);
-
-      expect(actionSocketSpy.sendInteraction).toHaveBeenCalledWith(
-        'room123',
-        { x: 2, y: 3 },
-        SanctuaryMode.Gamble
-      );
-    });
   });
 
   it('should replace the teams when a player drops into a CTF game', () => {

@@ -4,6 +4,8 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'friend_avatar.dart';
 import 'friends_api.dart';
 import 'friends_models.dart';
@@ -265,27 +267,30 @@ class _SectionTabs extends StatelessWidget {
       label: l10n.friendsNavigationLabel,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            _TabButton(
-              label: l10n.friendsTabFriends,
-              selected: selected == FriendsSection.friends,
-              onPressed: () => onSelected(FriendsSection.friends),
-            ),
-            const SizedBox(width: 10),
-            _TabButton(
-              label: l10n.friendsTabRequests,
-              selected: selected == FriendsSection.requests,
-              badge: pendingCount,
-              onPressed: () => onSelected(FriendsSection.requests),
-            ),
-            const SizedBox(width: 10),
-            _TabButton(
-              label: l10n.friendsTabSearch,
-              selected: selected == FriendsSection.search,
-              onPressed: () => onSelected(FriendsSection.search),
-            ),
-          ],
+        child: TutorialTarget(
+          spot: TutorialSpot.friendsTabs,
+          child: Row(
+            children: [
+              _TabButton(
+                label: l10n.friendsTabFriends,
+                selected: selected == FriendsSection.friends,
+                onPressed: () => onSelected(FriendsSection.friends),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabRequests,
+                selected: selected == FriendsSection.requests,
+                badge: pendingCount,
+                onPressed: () => onSelected(FriendsSection.requests),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabSearch,
+                selected: selected == FriendsSection.search,
+                onPressed: () => onSelected(FriendsSection.search),
+              ),
+            ],
+          ),
         ),
       ),
     );

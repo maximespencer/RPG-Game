@@ -6,7 +6,7 @@ import { AvatarEnum } from '@common/enums/avatar.enum';
 import { GameType } from '@common/enums/game-type.enum';
 import { WalletErrorCode } from '@common/enums/wallet-error-code.enum';
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
-import { validateWalletRewards, WalletService } from './wallet.service';
+import { splitEntryFeePot, validateWalletRewards, WalletService } from './wallet.service';
 
 describe('validateWalletRewards', () => {
     it('accepts the configured amounts', () => {
@@ -28,13 +28,56 @@ describe('validateWalletRewards', () => {
     });
 });
 
+describe('splitEntryFeePot', () => {
+    // 2/3 of 100 is 66.67: the winner gets 67, the 33 left are shared by two.
+    const ROUNDED_POT = 100;
+    const ROUNDED_WINNER_SHARE = 67;
+    const ROUNDED_LOSER_SHARE = 16;
+    const EVEN_POT = 120;
+    const EVEN_WINNER_SHARE = 40;
+    const EVEN_LOSER_SHARE = 20;
+    const POT = 90;
+
+    it('gives 2/3 of the pot (rounded) to the winner and shares the rest between the others', () => {
+        const shares = splitEntryFeePot(ROUNDED_POT, ['winner'], ['loser-1', 'loser-2']);
+
+        expect(shares.get('winner')).toBe(ROUNDED_WINNER_SHARE);
+        expect(shares.get('loser-1')).toBe(ROUNDED_LOSER_SHARE);
+        expect(shares.get('loser-2')).toBe(ROUNDED_LOSER_SHARE);
+    });
+
+    it('gives the same amount to every winner', () => {
+        const shares = splitEntryFeePot(EVEN_POT, ['winner-1', 'winner-2'], ['loser-1', 'loser-2']);
+
+        expect(shares.get('winner-1')).toBe(EVEN_WINNER_SHARE);
+        expect(shares.get('winner-2')).toBe(EVEN_WINNER_SHARE);
+        expect(shares.get('loser-1')).toBe(EVEN_LOSER_SHARE);
+        expect(shares.get('loser-2')).toBe(EVEN_LOSER_SHARE);
+    });
+
+    it('gives only the winners part to the last player left: the consolation is lost', () => {
+        const winnersPart = 60;
+        expect([...splitEntryFeePot(POT, ['winner'], [])]).toEqual([['winner', winnersPart]]);
+    });
+
+    it('gives nothing for a free game or a game nobody is left in', () => {
+        expect(splitEntryFeePot(0, ['winner'], ['loser']).size).toBe(0);
+        expect(splitEntryFeePot(POT, [], []).size).toBe(0);
+    });
+});
+
 const WINNER_BALANCE = 150;
+const ENTRY_FEE = 30;
+const BALANCE_AFTER_FEE = 70;
+const ABOVE_BALANCE = 500;
+const REFUNDED_BALANCE = 100;
 const OTHER_BALANCE = 110;
 
 describe('WalletService', () => {
     const getWallet = jest.fn();
     const purchaseItem = jest.fn();
     const awardCoins = jest.fn();
+    const spendCoins = jest.fn();
     const emitToUser = jest.fn();
     let service: WalletService;
 
@@ -42,7 +85,7 @@ describe('WalletService', () => {
         jest.clearAllMocks();
         getWallet.mockResolvedValue({ balance: 40, ownedItemIds: ['game-avatar-nebula'] });
         service = new WalletService(
-            { getWallet, purchaseItem, awardCoins } as unknown as WalletRepository,
+            { getWallet, purchaseItem, awardCoins, spendCoins } as unknown as WalletRepository,
             { emitToUser } as unknown as SessionPresenceService,
         );
     });
@@ -95,7 +138,82 @@ describe('WalletService', () => {
         });
     });
 
+    describe('debitEntryFee', () => {
+        it('debits the fee and tells the account its new balance', async () => {
+            spendCoins.mockResolvedValue({ kind: 'spent', balance: BALANCE_AFTER_FEE });
+
+            await expect(service.debitEntryFee('user-1', ENTRY_FEE)).resolves.toBe('debited');
+            expect(spendCoins).toHaveBeenCalledWith('user-1', ENTRY_FEE, WALLET_REWARDS.startingBalance);
+            expect(emitToUser).toHaveBeenCalledWith('user-1', WALLET_UPDATED_EVENT, { balance: BALANCE_AFTER_FEE });
+        });
+
+        it('never reaches the database for a free game', async () => {
+            await expect(service.debitEntryFee('user-1', 0)).resolves.toBe('debited');
+            expect(spendCoins).not.toHaveBeenCalled();
+        });
+
+        it('refuses an account that cannot pay', async () => {
+            spendCoins.mockResolvedValue({ kind: WalletErrorCode.InsufficientFunds });
+
+            await expect(service.debitEntryFee('user-1', ABOVE_BALANCE)).resolves.toBe(WalletErrorCode.InsufficientFunds);
+            expect(emitToUser).not.toHaveBeenCalled();
+        });
+
+        it('reports a database failure instead of throwing', async () => {
+            jest.spyOn(Logger.prototype, 'error').mockImplementation();
+            spendCoins.mockRejectedValue(new Error('database unavailable'));
+
+            await expect(service.debitEntryFee('user-1', ENTRY_FEE)).resolves.toBe('failed');
+        });
+    });
+
+    describe('refundEntryFees', () => {
+        it('credits back what was paid and tells each account', async () => {
+            awardCoins.mockResolvedValue(new Map([['user-1', REFUNDED_BALANCE]]));
+
+            await service.refundEntryFees([
+                { userId: 'user-1', amount: ENTRY_FEE },
+                { userId: 'user-2', amount: 0 },
+            ]);
+
+            expect(awardCoins).toHaveBeenCalledWith([{ userId: 'user-1', amount: ENTRY_FEE }], WALLET_REWARDS.startingBalance);
+            expect(emitToUser).toHaveBeenCalledWith('user-1', WALLET_UPDATED_EVENT, { balance: REFUNDED_BALANCE });
+        });
+
+        it('does nothing when nothing was paid', async () => {
+            await service.refundEntryFees([{ userId: 'user-1', amount: 0 }]);
+            expect(awardCoins).not.toHaveBeenCalled();
+        });
+    });
+
     describe('grantGameRewards', () => {
+        it('adds the share of the entry fees to the usual prizes', async () => {
+            const pot = 60;
+            const winnerShare = 40;
+            const loserShare = 20;
+            awardCoins.mockResolvedValue(new Map([['user-1', WINNER_BALANCE]]));
+
+            await service.grantGameRewards({
+                roomId: 'room-1',
+                gameMode: GameType.Classic,
+                presentUserIds: ['user-1', 'user-2'],
+                winnerUserIds: new Set(['user-1']),
+                entryFeePot: pot,
+            });
+
+            expect(awardCoins).toHaveBeenCalledWith(
+                [
+                    { userId: 'user-1', isWinner: true, entryFeeShare: winnerShare, amount: WALLET_REWARDS.victory + winnerShare },
+                    { userId: 'user-2', isWinner: false, entryFeeShare: loserShare, amount: WALLET_REWARDS.consolation + loserShare },
+                ],
+                WALLET_REWARDS.startingBalance,
+            );
+            expect(emitToUser).toHaveBeenCalledWith('user-1', WALLET_UPDATED_EVENT, {
+                balance: WINNER_BALANCE,
+                reward: { roomId: 'room-1', amount: WALLET_REWARDS.victory + winnerShare, isWinner: true, entryFeeShare: winnerShare },
+            });
+        });
+
         it('pays the victory prize to the winner and the consolation prize to the others', async () => {
             awardCoins.mockResolvedValue(
                 new Map([
@@ -113,18 +231,18 @@ describe('WalletService', () => {
 
             expect(awardCoins).toHaveBeenCalledWith(
                 [
-                    { userId: 'user-1', isWinner: true, amount: WALLET_REWARDS.victory },
-                    { userId: 'user-2', isWinner: false, amount: WALLET_REWARDS.consolation },
+                    { userId: 'user-1', isWinner: true, entryFeeShare: 0, amount: WALLET_REWARDS.victory },
+                    { userId: 'user-2', isWinner: false, entryFeeShare: 0, amount: WALLET_REWARDS.consolation },
                 ],
                 WALLET_REWARDS.startingBalance,
             );
             expect(emitToUser).toHaveBeenCalledWith('user-1', WALLET_UPDATED_EVENT, {
                 balance: WINNER_BALANCE,
-                reward: { roomId: 'room-1', amount: WALLET_REWARDS.victory, isWinner: true },
+                reward: { roomId: 'room-1', amount: WALLET_REWARDS.victory, isWinner: true, entryFeeShare: 0 },
             });
             expect(emitToUser).toHaveBeenCalledWith('user-2', WALLET_UPDATED_EVENT, {
                 balance: OTHER_BALANCE,
-                reward: { roomId: 'room-1', amount: WALLET_REWARDS.consolation, isWinner: false },
+                reward: { roomId: 'room-1', amount: WALLET_REWARDS.consolation, isWinner: false, entryFeeShare: 0 },
             });
         });
 
@@ -140,8 +258,8 @@ describe('WalletService', () => {
 
             expect(awardCoins).toHaveBeenCalledWith(
                 [
-                    { userId: 'user-1', isWinner: true, amount: WALLET_REWARDS.ctfTeamVictory },
-                    { userId: 'user-2', isWinner: true, amount: WALLET_REWARDS.ctfTeamVictory },
+                    { userId: 'user-1', isWinner: true, entryFeeShare: 0, amount: WALLET_REWARDS.ctfTeamVictory },
+                    { userId: 'user-2', isWinner: true, entryFeeShare: 0, amount: WALLET_REWARDS.ctfTeamVictory },
                 ],
                 WALLET_REWARDS.startingBalance,
             );

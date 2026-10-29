@@ -1,9 +1,7 @@
-import { DOUBLE_MULTIPLIER, NORMAL_HEAL_AMOUNT } from '@app/constants/action.service.const';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Game } from '@common/interfaces/game.interface';
-import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ActionService } from './action.service';
@@ -114,91 +112,6 @@ describe('ActionService', () => {
 
       expect(spyChange).toHaveBeenCalledWith(position, expect.any(Object), TileType.OpenedDoor);
       expect(spyUpdate).toHaveBeenCalledWith(game, expect.any(Object));
-    });
-  });
-
-  describe('normalHealing', () => {
-
-    const MAX_LIFE = 6;
-    const HP_WITH_ROOM = MAX_LIFE - NORMAL_HEAL_AMOUNT;
-    const HP_NEAR_MAX = MAX_LIFE - 1;
-
-    it('should heal NORMAL_HEAL_AMOUNT when there is enough room', () => {
-      const player = { nLifePoints: HP_WITH_ROOM } as Player;
-
-      const result = service.normalHealing(player, MAX_LIFE);
-
-      const expected = HP_WITH_ROOM + NORMAL_HEAL_AMOUNT;
-      expect(result).toBe(expected);
-    });
-
-    it('should heal only up to maxLifePoints when healing would exceed max', () => {
-      const player = { nLifePoints: HP_NEAR_MAX } as Player;
-
-      const result = service.normalHealing(player, MAX_LIFE);
-
-      expect(result).toBe(MAX_LIFE);
-    });
-  });
-
-  describe('doubleOrNothingHealing', () => {
-
-    const maximumLife = 6;
-    const lifeJustBeforeNormalHealMax = maximumLife - NORMAL_HEAL_AMOUNT;
-    const lifeOneBelowMaximum = maximumLife - 1;
-
-    beforeEach(() => {
-      jest.spyOn(Math, 'random');
-    });
-
-    afterEach(() => {
-      (Math.random as jest.Mock).mockRestore();
-    });
-
-    it('should return current life when losing the double or nothing roll', () => {
-      (Math.random as jest.Mock).mockReturnValue(0);
-
-      const player = { nLifePoints: lifeJustBeforeNormalHealMax } as Player;
-
-      const result = service.doubleOrNothingHealing(player, maximumLife);
-
-      expect(result).toBe(lifeJustBeforeNormalHealMax);
-    });
-
-    it('should clamp the result to the maximum life when doubled healing exceeds the limit', () => {
-      (Math.random as jest.Mock).mockReturnValue(1);
-
-      const player = { nLifePoints: lifeJustBeforeNormalHealMax } as Player;
-
-      const normalHealResult = service.normalHealing(player, maximumLife);
-
-      const doubledLifeBeforeClamp =
-        lifeJustBeforeNormalHealMax +
-        (normalHealResult - lifeJustBeforeNormalHealMax) *
-        DOUBLE_MULTIPLIER;
-
-      expect(doubledLifeBeforeClamp).toBeGreaterThan(maximumLife);
-
-      const result = service.doubleOrNothingHealing(player, maximumLife);
-
-      expect(result).toBe(maximumLife);
-    });
-
-    it('should return doubled life points when the doubled value does not exceed the maximum', () => {
-      (Math.random as jest.Mock).mockReturnValue(1);
-
-      const player = { nLifePoints: lifeJustBeforeNormalHealMax } as Player;
-
-      jest.spyOn(service, 'normalHealing').mockReturnValue(lifeOneBelowMaximum);
-
-      const expected =
-        lifeJustBeforeNormalHealMax +
-        (lifeOneBelowMaximum - lifeJustBeforeNormalHealMax) *
-        DOUBLE_MULTIPLIER;
-
-      const result = service.doubleOrNothingHealing(player, maximumLife);
-
-      expect(result).toBe(expected);
     });
   });
 });
