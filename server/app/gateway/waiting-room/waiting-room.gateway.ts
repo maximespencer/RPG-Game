@@ -42,6 +42,8 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
   afterInit() {
     this.socketManager.setServer(this.server);
+    // A game deleted anywhere (a win ends it from the combat or movement code) leaves the lists.
+    this.roomsService.deletedRooms.subscribe(() => this.broadcastUnlockedGames());
   }
 
   @SubscribeMessage(WaitingRoomEvents.CreateGame)

@@ -98,6 +98,18 @@ describe('RoomsService', () => {
     expect(service.mapImageOf(roomId)).toBeNull();
   });
 
+  it('should announce every deleted game, so the game lists drop it', () => {
+    const deleted: string[] = [];
+    const subscription = service.deletedRooms.subscribe((deletedId) => deleted.push(deletedId));
+    const mockMap = { _id: 'map1', size: BoardSize.Small, board: [[]] } as unknown as Map;
+    const { roomId } = service.createGame(mockMap, { socketId: 'p1', character: { characterName: 'Test' } } as Player);
+
+    service.deleteGame(roomId);
+
+    expect(deleted).toEqual([roomId]);
+    subscription.unsubscribe();
+  });
+
   it('should have no map preview for a map without an image', () => {
     const mockMap = { _id: 'map1', size: BoardSize.Small, board: [[]] } as unknown as Map;
     const mockPlayer = { socketId: 'p1', character: { characterName: 'Test' } } as Player;
