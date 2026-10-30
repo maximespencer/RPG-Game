@@ -1,6 +1,6 @@
 /* eslint-disable max-lines */
+import { TranslateService } from '@ngx-translate/core';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
-import { provideTranslateService } from '@ngx-translate/core';
 import { Component, Input, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -21,6 +21,7 @@ import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { mockPlayers as players } from '@common/mocks/player-mocks';
 import { BehaviorSubject, of, Subject } from 'rxjs';
+import { provideFrenchTranslations } from 'src/test-utils/french-translations.test-utils';
 
 describe('GamePageComponent', () => {
     let mockWalletStore: { rewardFor: jasmine.Spy };
@@ -172,7 +173,7 @@ describe('GamePageComponent', () => {
             imports: [GamePageComponent],
             providers: [
         { provide: WalletStoreService, useValue: mockWalletStore },
-        provideTranslateService(),
+        provideFrenchTranslations(),
                 { provide: GameCoordinatorService, useValue: mockGameCoordinator },
                 { provide: CombatSocketService, useValue: mockCombatSocket },
                 { provide: CombatService, useValue: mockCombatService },
@@ -209,7 +210,7 @@ describe('GamePageComponent', () => {
                 configurable: true,
             });
 
-            expect(component['timerLabel']).toBe('Prochain tour');
+            expect(component['timerLabel']).toBe('game.nextTurn');
         });
 
         it('should identify the active turn timer', () => {
@@ -218,7 +219,7 @@ describe('GamePageComponent', () => {
                 configurable: true,
             });
 
-            expect(component['timerLabel']).toBe('Temps');
+            expect(component['timerLabel']).toBe('game.time');
         });
     });
 
@@ -240,7 +241,7 @@ describe('GamePageComponent', () => {
             mockWalletStore.rewardFor.and.returnValue({ roomId: '123', amount: 50, isWinner: true });
             component['message'] = 'Partie terminée';
 
-            expect(component['terminationMessage']).toBe('Partie terminée wallet.victoryReward');
+            expect(component['terminationMessage']).toBe('Partie terminée Victoire ! Vous gagnez 50 pièces.');
             expect(mockWalletStore.rewardFor).toHaveBeenCalledWith('123');
         });
 
@@ -371,7 +372,7 @@ describe('GamePageComponent', () => {
 
             const message = component['createCustomMessage']();
 
-            expect(message).toBe('Combat en cours...:');
+            expect(message).toBe('Combat en cours...');
         });
 
         it('should return transition message when in transition phase', () => {
@@ -429,6 +430,22 @@ describe('GamePageComponent', () => {
             const message = component['createCustomMessage']();
 
             expect(message).toBe("C'est ton tour !");
+        });
+
+        it('should follow the active language', () => {
+            Object.defineProperty(mockGameCoordinator, 'turnPhase', {
+                get: () => TurnPhase.Turn,
+                configurable: true,
+            });
+            Object.defineProperty(mockGameCoordinator, 'isMyTurn', {
+                get: () => true,
+                configurable: true,
+            });
+            const translate = TestBed.inject(TranslateService);
+            translate.setTranslation('en', { game: { yourTurn: 'It’s your turn!' } });
+            translate.use('en');
+
+            expect(component['createCustomMessage']()).toBe('It’s your turn!');
         });
 
         it('should return current player name when not my turn', () => {

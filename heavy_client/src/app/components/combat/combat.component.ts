@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { NameColorPipe } from '@app/pipes/name-color.pipe';
-import { Component, ElementRef, EventEmitter, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, inject, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import { CombatTimerComponent } from '@app/components/combat-timer/combat-timer.component';
 import { CombatMessages } from '@app/enums/combat-messages.enum';
 import { CombatService } from '@app/services/combat/combat.service';
@@ -16,16 +16,13 @@ import { CombatPlayer } from '@common/interfaces/combat/combat-player.interface'
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { Combat } from '@common/interfaces/combat/combat.interface';
 import { Player } from '@common/interfaces/player.interface';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
-
-function format(msg: string, vars: Record<string, string> = {}): string {
-  return msg.replace(/\{(\w+)\}/g, (_, key) => vars[key] ?? '');
-}
 
 @Component({
   selector: 'app-combat',
   standalone: true,
-  imports: [CommonModule, CombatTimerComponent, NameColorPipe],
+  imports: [CommonModule, CombatTimerComponent, NameColorPipe, TranslatePipe],
   templateUrl: './combat.component.html',
   styleUrls: ['./combat.component.scss']
 })
@@ -52,6 +49,7 @@ export class CombatComponent implements OnInit, OnDestroy {
 
   private myPlayer!: Player;
   private subscriptions: Subscription[] = [];
+  private readonly translate = inject(TranslateService);
 
   constructor(
     private readonly combatSocketService: CombatSocketService,
@@ -79,7 +77,7 @@ export class CombatComponent implements OnInit, OnDestroy {
     const choice = action === 'atk' ? CombatChoice.Attack : CombatChoice.Defense;
 
     this.combatSocketService.makeChoice(this.combatRoomId, myName, choice);
-    this.addLog(CombatMessages.AwaitingOpponent);
+    this.addLog(this.translate.instant(CombatMessages.AwaitingOpponent));
   }
 
   private setupCombatSubscriptions() {
@@ -133,25 +131,26 @@ export class CombatComponent implements OnInit, OnDestroy {
     const attacker = this.getPlayerName(combat.attacker.player);
     const defender = this.getPlayerName(combat.defender.player);
 
-    this.addLog(format(CombatMessages.NewCombat, { attacker, defender }));
+    this.addLog(this.translate.instant(CombatMessages.NewCombat, { attacker, defender }));
   }
 
   private startNewRound() {
     this.addLog(CombatMessages.Separator);
-    this.addLog(CombatMessages.ChoosePosture);
+    this.addLog(this.translate.instant(CombatMessages.ChoosePosture));
   }
 
   private handleRoundReport(report: CombatRoundReport) {
-    this.addLog(format(CombatMessages.DamageToDefender, {
+    this.addLog(this.translate.instant(CombatMessages.Damage, {
       attacker: report.attackerName,
       defender: report.defenderName,
-      damage: report.damageToDefender.toString()
+      damage: report.damageToDefender
     }));
 
-    this.addLog(format(CombatMessages.DamageToAttacker, {
-      defender: report.defenderName,
-      attacker: report.attackerName,
-      damage: report.damageToAttacker.toString()
+    // The defender strikes back: same message, roles swapped.
+    this.addLog(this.translate.instant(CombatMessages.Damage, {
+      attacker: report.defenderName,
+      defender: report.attackerName,
+      damage: report.damageToAttacker
     }));
   }
 
@@ -172,11 +171,11 @@ export class CombatComponent implements OnInit, OnDestroy {
     let message = '';
 
     if (!winner) {
-      message = CombatMessages.Draw;
+      message = this.translate.instant(CombatMessages.Draw);
     } else if (winnerName === myName) {
-      message = CombatMessages.YouWin;
+      message = this.translate.instant(CombatMessages.YouWin);
     } else {
-      message = format(CombatMessages.YouLose, { winner: winnerName });
+      message = this.translate.instant(CombatMessages.YouLose, { winner: winnerName });
     }
 
     // Close the combat interface before displaying its result so the two
@@ -202,8 +201,8 @@ export class CombatComponent implements OnInit, OnDestroy {
   }
 
   private handleGameOver(data: { winner: string }) {
-    this.addLog(CombatMessages.GameOver);
-    this.addLog(format(CombatMessages.GameOverLose, { winner: data.winner }));
+    this.addLog(this.translate.instant(CombatMessages.GameOver));
+    this.addLog(this.translate.instant(CombatMessages.GameOverLose, { winner: data.winner }));
 
     setTimeout(() => {
       this.closePopup();

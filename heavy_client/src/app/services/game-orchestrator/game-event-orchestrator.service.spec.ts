@@ -17,6 +17,7 @@ import { Vec2 } from '@common/interfaces/vec2';
 import { mockPlayers } from '@common/mocks/player-mocks';
 import { Subject } from 'rxjs';
 import { GameEventOrchestratorService } from './game-event-orchestrator.service';
+import { provideFrenchTranslations } from 'src/test-utils/french-translations.test-utils';
 
 describe('GameEventOrchestratorService', () => {
   let service: GameEventOrchestratorService;
@@ -198,7 +199,7 @@ describe('GameEventOrchestratorService', () => {
     playerMovesServiceSpy = jasmine.createSpyObj('PlayerMovesService', ['setAccessiblePositions']);
 
     TestBed.configureTestingModule({
-      providers: [
+      providers: [provideFrenchTranslations(), 
         GameEventOrchestratorService,
         { provide: GameStateFacadeService, useValue: gameFacadeSpy },
         { provide: TurnSocketService, useValue: turnSocketSpy },

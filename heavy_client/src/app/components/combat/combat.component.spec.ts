@@ -20,6 +20,7 @@ import { mockPlayers } from '@common/mocks/player-mocks';
 import { of, Subject, Subscription } from 'rxjs';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { CombatComponent } from './combat.component';
+import { provideFrenchTranslations } from 'src/test-utils/french-translations.test-utils';
 
 describe('CombatComponent', () => {
     let component: CombatComponent;
@@ -106,7 +107,7 @@ describe('CombatComponent', () => {
 
         await TestBed.configureTestingModule({
             imports: [CombatComponent],
-            providers: [
+            providers: [provideFrenchTranslations(), 
                 { provide: CombatSocketService, useValue: combatSocketService },
                 { provide: GameSocketService, useValue: gameSocketService },
                 { provide: GameCoordinatorService, useValue: gameCoordinatorService },
@@ -395,7 +396,7 @@ describe('CombatComponent', () => {
     it('should handle new round and reset state', () => {
         component['startNewRound']();
         expect(component['combatLog'].join(' ')).toContain(CombatMessages.Separator);
-        expect(component['combatLog'].join(' ')).toContain(CombatMessages.ChoosePosture);
+        expect(component['combatLog'].join(' ')).toContain('Choisissez votre posture');
     });
 
     it('should show and close result popup', () => {

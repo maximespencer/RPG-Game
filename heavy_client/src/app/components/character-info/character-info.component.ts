@@ -8,10 +8,11 @@ import { GameCoordinatorService } from '@app/services/game-coordinator/game-coor
 import { TileService } from '@app/services/tile-service/tile.service';
 import { TileType } from '@common/enums/tile-type.enum';
 import { Player } from '@common/interfaces/player.interface';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
   selector: 'app-character-info',
-  imports: [MatIconModule, NameColorPipe],
+  imports: [MatIconModule, NameColorPipe, TranslatePipe],
   templateUrl: './character-info.component.html',
   styleUrl: './character-info.component.scss'
 })

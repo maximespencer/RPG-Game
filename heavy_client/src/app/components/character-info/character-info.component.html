@@ -34,6 +34,6 @@
 </div>
 
 <div class="combat-stats">
-  <span>🏆 Victoires : {{ playerWins }}</span>
-  <span>⚡ Actions restantes : {{ nActions }}</span>
+  <span>{{ 'character.wins' | translate: { count: playerWins } }}</span>
+  <span>{{ 'character.remainingActions' | translate: { count: nActions } }}</span>
 </div>

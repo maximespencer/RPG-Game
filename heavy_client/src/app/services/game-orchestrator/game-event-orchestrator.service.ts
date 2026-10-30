@@ -9,6 +9,7 @@ import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.servic
 import { getTeamOfPlayer } from '@app/utils/team.utils';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Vec2 } from '@common/interfaces/vec2';
+import { TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription } from 'rxjs';
 
 @Injectable({
@@ -44,6 +45,7 @@ export class GameEventOrchestratorService {
   private readonly actionSocket = inject(ActionSocketService);
   private readonly playerMovesService = inject(PlayerMovesService);
   private readonly actionService = inject(ActionService);
+  private readonly translate = inject(TranslateService);
 
   // ===== EVENT SUBCRIPTION HANDLING ===== //
 
@@ -246,13 +248,9 @@ export class GameEventOrchestratorService {
         const winnerTeam = getTeamOfPlayer(teams, winnerName);
         const myTeam = getTeamOfPlayer(teams, myName);
 
-        let message = '';
-
-        if (winnerTeam === myTeam) {
-          message = `${winnerName} a récupéré le drapeau. 🎉 Félicitations ! Votre équipe a gagné !`;
-        } else {
-          message = `${winnerName} a récupéré le drapeau. L’équipe ${winnerTeam} a remporté la victoire !`;
-        }
+        const message = winnerTeam === myTeam
+          ? this.translate.instant('game.ctfVictorySelf', { winner: winnerName })
+          : this.translate.instant('game.ctfVictoryOther', { winner: winnerName, team: winnerTeam });
 
         this.ctfGameOverSubject.next(message);
       })

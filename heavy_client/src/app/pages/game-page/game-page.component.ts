@@ -22,7 +22,7 @@ import { GameType } from '@common/enums/game-type.enum';
 import { Team } from '@common/enums/team.enum';
 import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -38,7 +38,8 @@ import { Subscription } from 'rxjs';
     CombatComponent,
     CommonModule,
     AlertModalComponent,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    TranslatePipe
   ],
   templateUrl: './game-page.component.html',
   styleUrl: './game-page.component.scss'
@@ -96,7 +97,7 @@ export class GamePageComponent implements OnInit, OnDestroy {
   protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
   protected get isWaiting() { return this.gameCoordinator.isWaiting; }
   protected get timerLabel(): string {
-    return this.gameCoordinator.turnPhase === TurnPhase.Transition ? 'Prochain tour' : 'Temps';
+    return this.gameCoordinator.turnPhase === TurnPhase.Transition ? 'game.nextTurn' : 'game.time';
   }
 
   protected getTeamColor(player: Player): Team | null {
@@ -126,9 +127,9 @@ export class GamePageComponent implements OnInit, OnDestroy {
     const winnerName = event.winner;
 
     if (myName === winnerName) {
-      this.gameOverMessage = 'Tu as gagné la partie ! Félicitations !';
+      this.gameOverMessage = this.translate.instant('game.victorySelf');
     } else {
-      this.gameOverMessage = `Fin de la partie ! ${winnerName} a remporté la victoire.`;
+      this.gameOverMessage = this.translate.instant('game.victoryOther', { winner: winnerName });
     }
 
     this.gameOverWinner = winnerName;
@@ -179,25 +180,29 @@ export class GamePageComponent implements OnInit, OnDestroy {
 
     if (this.gameOverWinner) {
       return this.gameOverWinner === myName
-        ? 'Tu as remporté la partie !'
-        : `${this.gameOverWinner} a remporté la partie !`;
+        ? this.translate.instant('game.wonTitleSelf')
+        : this.translate.instant('game.wonTitleOther', { winner: this.gameOverWinner });
     }
 
-    const debugPrefix = isDebugMode ? 'DÉBOGAGE ' : '';
+    const debugPrefix = isDebugMode ? `${this.translate.instant('game.debug')} ` : '';
 
     if (this.isSpectatingCombat && this.combatPlayers) {
-      return `${debugPrefix}Combat en cours...:`;
+      return `${debugPrefix}${this.translate.instant('game.combatInProgress')}`;
     }
 
     switch (turnPhase) {
       case TurnPhase.Transition:
-        return `${debugPrefix}${isNextMe ? 'Tu es le prochain !' : `Prochain joueur : ${nextName}`}`;
+        return `${debugPrefix}${isNextMe
+          ? this.translate.instant('game.youAreNext')
+          : this.translate.instant('game.nextPlayer', { player: nextName })}`;
 
       case TurnPhase.Turn:
-        return `${debugPrefix}${isMyTurn ? "C'est ton tour !" : `Tour de : ${currName}`}`;
+        return `${debugPrefix}${isMyTurn
+          ? this.translate.instant('game.yourTurn')
+          : this.translate.instant('game.playerTurn', { player: currName })}`;
 
       default:
-        return `${debugPrefix}Jeu en cours...`;
+        return `${debugPrefix}${this.translate.instant('game.inProgress')}`;
     }
   }
 
