@@ -229,10 +229,8 @@
   "gamesFetchError": "Impossible de récupérer les parties.",
   "joinMapPreviewLabel": "Aperçu de la carte de la partie",
   "organizerLabel": "Organisateur",
-  "playersCountLabel": "Joueurs : {count} / {max}",
-  "@playersCountLabel": {
-    "placeholders": { "count": {"type": "int"}, "max": {"type": "int"} }
-  },
+  "joinPlayersLabel": "Joueurs",
+  "joinFreeSeatLabel": "Place libre",
   "joinButton": "Joindre",
   "gameModeClassic": "Classique",
   "gameModeCtf": "CTF",

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { AlertComponent } from '@app/components/alert/alert.component';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
@@ -14,11 +15,12 @@ import { WalletStoreService } from '@app/services/wallet-store/wallet-store.serv
 import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { Game } from '@common/interfaces/game.interface';
 import { JoinableGame } from '@common/interfaces/joinable-game.interface';
+import { Player } from '@common/interfaces/player.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-join-game-page',
-    imports: [PageHeaderComponent, CommonModule, AlertComponent, DestructiveDialogComponent, TranslatePipe],
+    imports: [PageHeaderComponent, CommonModule, AlertComponent, DestructiveDialogComponent, TranslatePipe, MatIconModule],
     templateUrl: './join-game-page.component.html',
     styleUrl: './join-game-page.component.scss',
 })
@@ -87,6 +89,12 @@ export class JoinGamePageComponent implements OnInit {
 
     protected activePlayers(game: Game) {
         return game.players.filter((player) => !game.hasStarted || player.isActive);
+    }
+
+    // One entry per seat: its player, or null for a free seat.
+    protected seats(game: Game): (Player | null)[] {
+        const players = this.activePlayers(game);
+        return Array.from({ length: game.maxPlayers }, (_, seat) => players[seat] ?? null);
     }
 
     private handleDropInOutcome(game: Game, outcome: DropInOutcome): void {

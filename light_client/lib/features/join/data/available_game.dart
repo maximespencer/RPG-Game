@@ -7,6 +7,7 @@ class AvailableGame {
     required this.playerCount,
     required this.maxPlayers,
     required this.avatarImages,
+    this.playerNames = const [],
     required this.mode,
     this.hasStarted = false,
     this.isDropInDropOut = false,
@@ -28,16 +29,17 @@ class AvailableGame {
                       as Map<String, dynamic>?)?['characterName']
                   as String? ??
               '');
-    final avatars = players
-        .map(
-          (player) =>
-              ((player['character'] as Map<String, dynamic>?)?['avatarSelected']
-                      as Map<String, dynamic>?)?['avatar']
-                  as String?,
-        )
-        .whereType<String>()
-        .map(_localAvatarPath)
-        .toList();
+    // Each seated player's character avatar and name, in seat order.
+    final seated = [
+      for (final player in players)
+        if (player['character'] case final Map<String, dynamic> character)
+          if ((character['avatarSelected'] as Map<String, dynamic>?)?['avatar']
+              case final String avatar)
+            (
+              avatar: _localAvatarPath(avatar),
+              name: character['characterName'] as String? ?? '',
+            ),
+    ];
 
     return AvailableGame(
       roomId: json['roomId'] as String,
@@ -46,7 +48,8 @@ class AvailableGame {
       boardSize: int.parse(json['boardSize'].toString()),
       playerCount: players.length,
       maxPlayers: int.parse(json['maxPlayers'].toString()),
-      avatarImages: avatars,
+      avatarImages: [for (final player in seated) player.avatar],
+      playerNames: [for (final player in seated) player.name],
       mode: json['gameMode'] as String? ?? '',
       hasStarted: hasStarted,
       isDropInDropOut: json['isDropInDropOut'] == true,
@@ -66,6 +69,9 @@ class AvailableGame {
   final int playerCount;
   final int maxPlayers;
   final List<String> avatarImages;
+
+  /// The seated players' names, in the same order as [avatarImages].
+  final List<String> playerNames;
   final String mode;
   final bool hasStarted;
   final bool isDropInDropOut;

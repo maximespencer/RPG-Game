@@ -99,6 +99,22 @@ describe('JoinGamePageComponent', () => {
         expect(previews[1].querySelector('img')).toBeNull();
     });
 
+    it('should show one slot per seat: the avatar alone when taken, a free slot otherwise', () => {
+        const host = { character: { characterName: 'Host', avatarSelected: { avatar: 'assets/images/avatar1.webp' } }, playerId: 'p1' };
+        const games = [{ roomId: 'r1', players: [host], maxPlayers: 4, boardSize: 15, mapImage: null }] as unknown as JoinableGame[];
+        mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
+
+        fixture.detectChanges();
+
+        const card: HTMLElement = fixture.nativeElement.querySelector('.game-card');
+        expect(card.querySelectorAll('.seat.taken').length).toBe(1);
+        expect(card.querySelectorAll('.seat.free').length).toBe(3);
+        expect(card.querySelector('.seats-count')?.textContent?.trim()).toBe('1 / 4');
+        expect((card.querySelector('.seat-bar-fill') as HTMLElement).style.width).toBe('25%');
+        const names = Array.from(card.querySelectorAll('.seat-name')).map((el) => el.textContent?.trim());
+        expect(names).toEqual(['Host', '', '', '']);
+    });
+
     it('should handle empty games list', () => {
         mockJoinGameSocketService.getUnlockedGames.and.returnValue(of([]));
         component.ngOnInit();

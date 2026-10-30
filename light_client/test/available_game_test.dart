@@ -29,6 +29,7 @@ void main() {
     expect(game.playerCount, 1);
     expect(game.maxPlayers, 2);
     expect(game.avatarImages, ['assets/avatars/avatar4.webp']);
+    expect(game.playerNames, ['Oriona Quill']);
     expect(game.mode, 'Classique');
     expect(game.isFriendsOnly, isTrue);
     expect(game.entryFee, 0);
