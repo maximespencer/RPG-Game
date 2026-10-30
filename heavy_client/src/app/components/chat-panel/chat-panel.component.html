@@ -6,12 +6,12 @@
     <aside class="channel-sidebar" [attr.aria-label]="'chat.channelsAria' | translate">
         @if (!detached) { <div class="channel-search"><mat-icon>search</mat-icon><input [(ngModel)]="channelFilter" [placeholder]="'chat.searchChannels' | translate" (ngModelChange)="manage.emit({ action: 'list', value: $event })" /></div> }
         <div class="channel-list">
-            <button type="button" class="channel-item general-tab" [class.active]="state.activeChannel === 'general'" (click)="select('general')"><mat-icon>public</mat-icon><span>{{ 'chat.general' | translate }}</span></button>
-            @if (state.partyRoomId) { <button type="button" class="channel-item party-tab" [class.active]="state.activeChannel === 'party'" (click)="select('party')"><mat-icon>groups</mat-icon><span>{{ 'chat.party' | translate }}</span></button> }
+            <button type="button" class="channel-item general-tab" [class.active]="state.activeChannel === 'general'" (click)="select('general')"><mat-icon>public</mat-icon><span>{{ 'chat.general' | translate }}</span>@if (unread('general') > 0) { <span class="channel-unread">{{ unread('general') > 99 ? '99+' : unread('general') }}</span> }</button>
+            @if (state.partyRoomId) { <button type="button" class="channel-item party-tab" [class.active]="state.activeChannel === 'party'" (click)="select('party')"><mat-icon>groups</mat-icon><span>{{ 'chat.party' | translate }}</span>@if (unread('party') > 0) { <span class="channel-unread">{{ unread('party') > 99 ? '99+' : unread('party') }}</span> }</button> }
             @if (hasMemberChannels) { <div class="section-label">{{ 'chat.myChannels' | translate }}</div> }
             @for (channel of memberChannels; track channel.id) {
             <div class="channel-row" [class.active]="state.activeChannel === channel.id">
-                <button type="button" class="channel-item" (click)="select(channel.id)"><mat-icon>tag</mat-icon><span>{{ channel.name }}</span></button>
+                <button type="button" class="channel-item" (click)="select(channel.id)"><mat-icon>tag</mat-icon><span>{{ channel.name }}</span>@if (unread(channel.id) > 0) { <span class="channel-unread">{{ unread(channel.id) > 99 ? '99+' : unread(channel.id) }}</span> }</button>
                 @if (!detached) {
                 <button type="button" class="icon-action" [title]="'chat.leaveChannel' | translate" (click)="manage.emit({ action: 'leave', value: channel.id })"><mat-icon>logout</mat-icon></button>
                 @if (channel.isOwner) { <button type="button" class="icon-action danger" [title]="'chat.deleteChannel' | translate" (click)="manage.emit({ action: 'delete', value: channel.id })"><mat-icon>delete</mat-icon></button> }

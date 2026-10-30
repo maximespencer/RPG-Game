@@ -1,8 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
+import 'chat_message.dart';
 import 'chat_service.dart';
+
+class UserChannelMessage {
+  const UserChannelMessage(this.channelId, this.message);
+  final String channelId;
+  final ChatMessage message;
+}
 
 class UserChatChannel {
   const UserChatChannel({
@@ -30,6 +39,9 @@ class UserChatChannels extends ChangeNotifier {
   final AppSocket _socket;
   final channels = <UserChatChannel>[];
   final chats = <String, ChatService>{};
+  final _liveMessages = StreamController<UserChannelMessage>.broadcast();
+  final _chatSubscriptions = <String, StreamSubscription<ChatMessage>>{};
+  Stream<UserChannelMessage> get liveMessages => _liveMessages.stream;
   bool _started = false;
   int _nextRequestId = 0;
   int _latestRequestId = 0;
@@ -70,15 +82,19 @@ class UserChatChannels extends ChangeNotifier {
           .map((channel) => channel.id)
           .toSet();
       for (final channel in channels.where((channel) => channel.isMember)) {
-        chats.putIfAbsent(
-          channel.id,
-          () =>
-              ChatService(appSocket: _socket)
-                ..start(channel.id, loadInitialHistory: false),
-        );
+        if (!chats.containsKey(channel.id)) {
+          final chat = ChatService(appSocket: _socket)
+            ..start(channel.id, loadInitialHistory: false);
+          chats[channel.id] = chat;
+          _chatSubscriptions[channel.id] = chat.liveMessages.listen(
+            (message) =>
+                _liveMessages.add(UserChannelMessage(channel.id, message)),
+          );
+        }
       }
       for (final id
           in chats.keys.where((id) => !memberIds.contains(id)).toList()) {
+        _chatSubscriptions.remove(id)?.cancel();
         chats.remove(id)?.dispose();
       }
       notifyListeners();
@@ -88,6 +104,7 @@ class UserChatChannels extends ChangeNotifier {
       final channelId = data is Map ? data['channelId']?.toString() : null;
       if (channelId != null) {
         channels.removeWhere((channel) => channel.id == channelId);
+        _chatSubscriptions.remove(channelId)?.cancel();
         chats.remove(channelId)?.dispose();
         notifyListeners();
       }
@@ -142,6 +159,10 @@ class UserChatChannels extends ChangeNotifier {
     for (final chat in chats.values) {
       chat.dispose();
     }
+    for (final subscription in _chatSubscriptions.values) {
+      subscription.cancel();
+    }
+    _liveMessages.close();
     super.dispose();
   }
 }

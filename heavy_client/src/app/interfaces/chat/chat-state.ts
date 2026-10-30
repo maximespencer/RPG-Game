@@ -24,6 +24,7 @@ export interface ChatState {
     party: ChannelState;
     userChannels: UserChatChannel[];
     user: Record<string, ChannelState>;
+    unread: Record<string, number>;
     userChannelError: UserChatChannelError | null;
 }
 
@@ -58,6 +59,7 @@ export function emptyChatState(): ChatState {
         party: emptyChannel(),
         userChannels: [],
         user: {},
+        unread: {},
         userChannelError: null,
     };
 }
@@ -79,7 +81,11 @@ export function isBlankChatText(text: string): boolean {
 // Also used by the detached view to keep typing responsive while IPC acknowledgements arrive.
 export function applyChatEdit(state: ChatState, action: ChatAction): ChatState {
     if (!canApplyChatAction(state, action)) return state;
-    if (action.type === 'select') return { ...state, activeChannel: action.channel };
+    if (action.type === 'select') {
+        const unread = { ...state.unread };
+        delete unread[action.channel];
+        return { ...state, activeChannel: action.channel, unread };
+    }
     const current = channelState(state, action.channel);
     if (!current) return state;
     if (action.type === 'draft') {

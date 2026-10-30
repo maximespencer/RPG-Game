@@ -17,6 +17,7 @@ export class ChatShellComponent implements OnDestroy {
     protected isExpanded = false;
     private wasDetached = false;
     private readonly modeSubscription: Subscription;
+    private readonly stateSubscription: Subscription;
 
     constructor(
         protected readonly chat: ChatSessionService,
@@ -26,10 +27,27 @@ export class ChatShellComponent implements OnDestroy {
             if (this.wasDetached && !detached) this.isExpanded = true;
             this.wasDetached = detached;
         });
+        this.stateSubscription = chat.state$.subscribe((state) => {
+            if (!this.isExpanded || !state.unread[state.activeChannel]) return;
+            queueMicrotask(() => {
+                const current = this.chat.state$.value;
+                if (this.isExpanded && current.activeChannel === state.activeChannel) this.chat.markRead(state.activeChannel);
+            });
+        });
     }
 
     ngOnDestroy(): void {
         this.modeSubscription.unsubscribe();
+        this.stateSubscription.unsubscribe();
+    }
+
+    protected toggle(): void {
+        this.isExpanded = !this.isExpanded;
+        if (this.isExpanded) this.chat.markRead(this.chat.state$.value.activeChannel);
+    }
+
+    protected get unreadTotal(): number {
+        return Object.values(this.chat.state$.value.unread).reduce((total, count) => total + count, 0);
     }
 
     protected manageChannel(command: { action: 'list' | 'create' | 'join' | 'leave' | 'delete'; value: string }): void {

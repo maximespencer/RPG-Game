@@ -27,6 +27,10 @@ export class ChatPanelComponent {
         if (current) this.action.emit({ type: 'select', channel, version: current.version });
     }
 
+    protected unread(channel: ChatChannel): number {
+        return this.state.unread[channel] ?? 0;
+    }
+
     protected edit(type: 'draft' | 'send', channel: ChatChannel, text: string): void {
         const current = this.channelState(channel);
         if (current) this.action.emit({ type, channel, version: current.version, text });

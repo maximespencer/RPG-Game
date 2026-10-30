@@ -57,6 +57,24 @@
     background: var(--dark-blue);
 }
 
+.unread-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 2px solid var(--black);
+    border-radius: 11px;
+    background: #f02849;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
 .chat-panel {
     pointer-events: auto;
     flex-shrink: 0;

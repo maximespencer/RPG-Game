@@ -5,11 +5,12 @@
             type="button"
             class="chat-tab"
             [class.active]="isExpanded"
-            (click)="isExpanded = !isExpanded"
+            (click)="toggle()"
             [attr.aria-expanded]="isExpanded"
             [attr.aria-label]="(isExpanded ? 'chat.close' : 'chat.open') | translate"
         >
             <mat-icon>{{ isExpanded ? 'chevron_right' : 'forum' }}</mat-icon>
+            @if (!isExpanded && unreadTotal > 0) { <span class="unread-badge">{{ unreadTotal > 99 ? '99+' : unreadTotal }}</span> }
         </button>
         <div class="chat-panel" [attr.inert]="isExpanded ? null : ''">
             <app-chat-panel

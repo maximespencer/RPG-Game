@@ -19,6 +19,7 @@ class ChatPanel extends StatefulWidget {
     this.enabled = true,
     this.onMount,
     this.onUnmount,
+    this.onLiveMessage,
     super.key,
   });
 
@@ -39,6 +40,7 @@ class ChatPanel extends StatefulWidget {
   /// never be clobbered by an earlier instance's disposal.
   final void Function(ChatPanelState state)? onMount;
   final void Function(ChatPanelState state)? onUnmount;
+  final void Function(ChatMessage message)? onLiveMessage;
 
   @override
   State<ChatPanel> createState() => ChatPanelState();
@@ -52,6 +54,7 @@ class ChatPanelState extends State<ChatPanel> {
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
   StreamSubscription<String>? _deletedSubscription;
+  StreamSubscription<ChatMessage>? _liveSubscription;
   String? _lastSentContent;
 
   @override
@@ -76,6 +79,9 @@ class ChatPanelState extends State<ChatPanel> {
         }
       });
     });
+    _liveSubscription = _service.liveMessages.listen(
+      (message) => widget.onLiveMessage?.call(message),
+    );
     if (widget.service == null) _service.start(widget.roomId);
     widget.onMount?.call(this);
   }
@@ -99,6 +105,7 @@ class ChatPanelState extends State<ChatPanel> {
     widget.onUnmount?.call(this);
     _subscription?.cancel();
     _deletedSubscription?.cancel();
+    _liveSubscription?.cancel();
     if (widget.service == null) _service.dispose();
     _controller.dispose();
     _focusNode.dispose();

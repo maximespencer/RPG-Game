@@ -22,7 +22,7 @@ describe('ChatShellComponent', () => {
             imports: [ChatShellComponent],
             providers: [
                 provideTranslateService({ lang: 'fr' }),
-                { provide: ChatSessionService, useValue: { state$, dispatch, listUserChannels: jasmine.createSpy('listUserChannels') } },
+                { provide: ChatSessionService, useValue: { state$, dispatch, markRead: jasmine.createSpy('markRead'), listUserChannels: jasmine.createSpy('listUserChannels') } },
                 { provide: ChatWindowService, useValue: windowService },
             ],
         }).compileComponents();

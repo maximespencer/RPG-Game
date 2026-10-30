@@ -116,6 +116,40 @@ void main() {
     },
   );
 
+  testWidgets('does not notify messages visible in the active channel', (
+    tester,
+  ) async {
+    await auth.login(identifier: 'testName', password: 'password');
+    await tester.pumpWidget(InvasionApp(authState: auth, chatSocket: socket));
+    socket.receive(SocketEvents.generalChannelJoined);
+    await tester.pump();
+
+    void receiveMessage(String content) =>
+        socket.receive(SocketEvents.receiveMessage, {
+          'roomId': 'general',
+          'message': {
+            'senderId': 'other-id',
+            'sender': 'otherUser',
+            'content': content,
+            'time': '12:00:00',
+          },
+        });
+
+    receiveMessage('Non lu');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('chat-unread-total')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('chat-toggle')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('chat-unread-total')), findsNothing);
+
+    receiveMessage('Visible');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('chat-unread-total')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-unread-general')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'party chat keeps the character name and filters out general messages',
     (tester) async {
@@ -141,8 +175,11 @@ void main() {
         'Bonjour partie',
       );
       await tester.tap(find.byKey(const ValueKey('chat-send-party-id')));
-      expect(socket.sent.single.data['message']['sender'], 'testCharacter');
-      expect(socket.sent.single.data['roomId'], 'party-id');
+      final sentMessage = socket.sent
+          .where((event) => event.event == SocketEvents.sendMessage)
+          .single;
+      expect(sentMessage.data['message']['sender'], 'testCharacter');
+      expect(sentMessage.data['roomId'], 'party-id');
       socket.receive(SocketEvents.receiveMessage, {
         'roomId': 'general',
         'message': {'content': 'Autre canal'},

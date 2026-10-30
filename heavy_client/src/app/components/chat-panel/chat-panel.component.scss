@@ -101,6 +101,11 @@
     span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .channel-item.active, .channel-row.active .channel-item { color: var(--on-background); font-weight: 700; }
+.channel-unread {
+    flex-shrink: 0; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+    border-radius: 9px; background: #f02849; color: #fff; font-size: 10px; font-weight: 700;
+    line-height: 18px; text-align: center;
+}
 .icon-action { display: grid; place-items: center; padding: 4px; border: 0; background: transparent; color: var(--on-background-muted); cursor: pointer; }
 .icon-action mat-icon { width: 16px; height: 16px; font-size: 16px; }
 .icon-action:hover { color: var(--neon-blue); }

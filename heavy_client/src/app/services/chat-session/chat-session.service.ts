@@ -74,6 +74,13 @@ export class ChatSessionService implements OnDestroy {
   leaveUserChannel(channelId: string): void { this.socket.leaveUserChannel(channelId); }
   deleteUserChannel(channelId: string): void { this.socket.deleteUserChannel(channelId); }
   notifyProfileIdentityChanged(): void { this.socket.notifyProfileIdentityChanged(); }
+  markRead(channel: string): void {
+    const state = this.state$.value;
+    if (!state.unread[channel]) return;
+    const unread = { ...state.unread };
+    delete unread[channel];
+    this.update({ unread });
+  }
 
   private send(action: { type: 'draft' | 'send'; channel: string; version: string; text: string }, state: ChatState): void {
     if (action.channel === 'general' && !state.generalJoined) return;
@@ -120,7 +127,10 @@ export class ChatSessionService implements OnDestroy {
     if (!user) return;
     this.accountSubscriptions.add(this.socket.onMessage(GENERAL_CHANNEL_ID).subscribe((message) => {
       this.storage.addMessage(GENERAL_CHANNEL_ID, message);
-      this.update({ general: { ...this.state$.value.general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] } });
+      this.update({
+        general: { ...this.state$.value.general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] },
+        unread: this.withUnreadMessage('general', message),
+      });
     }));
     this.accountSubscriptions.add(this.socket.onSenderDeleted().subscribe((deletedId) => this.anonymizeSender(deletedId)));
     this.accountSubscriptions.add(this.socket.onIdentityUpdated().subscribe((identity) => this.updateIdentity(identity)));
@@ -151,6 +161,8 @@ export class ChatSessionService implements OnDestroy {
       this.storage.clearRoom(state.partyRoomId);
     }
     const party = emptyChannel();
+    const unread = { ...state.unread };
+    delete unread.party;
     if (roomId) {
       this.storage.loadMessages(roomId);
       party.messages = [...this.storage.getMessages(roomId)];
@@ -159,12 +171,16 @@ export class ChatSessionService implements OnDestroy {
       partyRoomId: roomId,
       playerName: roomId ? sessionStorage.getItem(SessionStorageKeys.PlayerName) || state.username : '',
       party,
+      unread,
       activeChannel: 'general',
     });
     if (!roomId) return;
     this.partySubscription = this.socket.onMessage(roomId).subscribe((message) => {
       this.storage.addMessage(roomId, message);
-      this.update({ party: { ...this.state$.value.party, messages: [...this.storage.getMessages(roomId)] } });
+      this.update({
+        party: { ...this.state$.value.party, messages: [...this.storage.getMessages(roomId)] },
+        unread: this.withUnreadMessage('party', message),
+      });
     });
     this.socket.requestHistory(roomId);
   }
@@ -254,6 +270,7 @@ export class ChatSessionService implements OnDestroy {
           const current = this.state$.value.user[channel.id];
           if (current) this.update({
             user: { ...this.state$.value.user, [channel.id]: { ...current, messages: [...this.storage.getMessages(channel.id)] } },
+            unread: this.withUnreadMessage(channel.id, message),
           });
         });
         this.userChannelSubscriptions.set(channel.id, subscription);
@@ -265,7 +282,9 @@ export class ChatSessionService implements OnDestroy {
       this.userChannelSubscriptions.delete(id);
     }
     const activeChannel = this.state$.value.activeChannel;
-    this.update({ userChannels: channels, user: nextUser, activeChannel: nextUser[activeChannel] ? activeChannel : 'general', userChannelError: null });
+    const unread = Object.fromEntries(Object.entries(this.state$.value.unread)
+      .filter(([id]) => id === 'general' || id === 'party' || !!nextUser[id]));
+    this.update({ userChannels: channels, user: nextUser, unread, activeChannel: nextUser[activeChannel] ? activeChannel : 'general', userChannelError: null });
   }
 
   private removeUserChannel(channelId: string): void {
@@ -288,5 +307,11 @@ export class ChatSessionService implements OnDestroy {
       else byId.set(message.id, message);
     }
     return [...legacy, ...[...byId.values()].sort((a, b) => (a.id as number) - (b.id as number))];
+  }
+
+  private withUnreadMessage(channel: string, message: ChatMessage): Record<string, number> {
+    const unread = this.state$.value.unread;
+    if (message.senderId === this.userId) return unread;
+    return { ...unread, [channel]: (unread[channel] ?? 0) + 1 };
   }
 }

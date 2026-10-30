@@ -15,6 +15,7 @@ class ChatService {
   final bool Function()? canSend;
   bool _disposed = false;
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _liveMessages = StreamController<ChatMessage>.broadcast();
   final _messageHistory = <ChatMessage>[];
   final _deletedSenders = StreamController<String>.broadcast();
   String? _roomId;
@@ -29,6 +30,7 @@ class ChatService {
   static const _maxHistoryRetries = 4;
 
   Stream<ChatMessage> get messages => _messages.stream;
+  Stream<ChatMessage> get liveMessages => _liveMessages.stream;
   List<ChatMessage> get currentMessages => List.unmodifiable(_messageHistory);
 
   /// Ids of accounts deleted since: their messages read "[supprimé]".
@@ -45,7 +47,9 @@ class ChatService {
       final message = broadcast['message'];
       if (message is! Map) return;
       final received = ChatMessage.fromJson(message.cast<String, dynamic>());
-      _publish(received.withTime(_displayTime(received)));
+      final displayed = received.withTime(_displayTime(received));
+      _publish(displayed);
+      _liveMessages.add(displayed);
     };
     _deletedHandler = (dynamic data) {
       if (_disposed || data is! Map) return;
@@ -180,6 +184,7 @@ class ChatService {
       _socket.off(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
     }
     _messages.close();
+    _liveMessages.close();
     _deletedSenders.close();
   }
 }

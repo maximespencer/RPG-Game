@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import '../../shared/theme/app_theme.dart';
 import '../auth/auth_scope.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
+import 'chat_message.dart';
+import 'chat_service.dart';
 import 'general_chat_session.dart';
 import 'reactions.dart';
 import 'shake_detector.dart';
@@ -20,6 +23,7 @@ const _tabSize = 52.0;
 const _panelWidth = 520.0;
 const _channelSidebarWidth = 160.0;
 const _totalDrawerWidth = _tabSize + _panelWidth;
+const _closedBubbleInset = 14.0;
 
 /// Global slide-out chat drawer, mirroring heavy_client's `ChatShellComponent`.
 /// Mounted once above the whole app (see `InvasionApp.builder`) so it stays
@@ -45,6 +49,12 @@ class _ChatShellState extends State<ChatShell> {
   final _channelScroll = ScrollController();
   final _newChannelName = TextEditingController();
   String? _selectedUserChannelId;
+  final _unread = <String, int>{};
+  StreamSubscription<UserChannelMessage>? _userMessageSubscription;
+  StreamSubscription<ChatMessage>? _generalMessageSubscription;
+  ChatService? _watchedGeneralChat;
+  final _knownUserChannelIds = <String>{};
+  String? _lastRoomId;
 
   // Not a GlobalKey: the general panel is rebuilt under `ObjectKey(service)`
   // on reconnect, which a GlobalKey doesn't survive. Tracked via
@@ -58,6 +68,9 @@ class _ChatShellState extends State<ChatShell> {
     // being in a partie, since Général is usable on its own too.
     _shakeDetector = ShakeDetector()..start(_handleShake);
     _userChannels = UserChatChannels()..addListener(_reconcileSelectedChannel);
+    _userMessageSubscription = _userChannels.liveMessages.listen(
+      (event) => _onIncomingMessage(event.channelId, event.message),
+    );
   }
 
   @override
@@ -67,6 +80,8 @@ class _ChatShellState extends State<ChatShell> {
     _channelScroll.dispose();
     _newChannelName.dispose();
     _userChannels.removeListener(_reconcileSelectedChannel);
+    _userMessageSubscription?.cancel();
+    _generalMessageSubscription?.cancel();
     _userChannels.dispose();
     super.dispose();
   }
@@ -74,20 +89,69 @@ class _ChatShellState extends State<ChatShell> {
   void _onGeneralChatMount(ChatPanelState state) => _generalChatState = state;
 
   void _reconcileSelectedChannel() {
+    final memberIds = _userChannels.channels
+        .where((channel) => channel.isMember)
+        .map((channel) => channel.id)
+        .toSet();
+    final departedIds = _knownUserChannelIds.difference(memberIds);
+    _knownUserChannelIds
+      ..clear()
+      ..addAll(memberIds);
     final selectedId = _selectedUserChannelId;
-    if (selectedId == null ||
-        _userChannels.channels.any(
-          (channel) => channel.id == selectedId && channel.isMember,
-        )) {
-      return;
-    }
     if (!mounted) return;
+    final selectionLost = selectedId != null && !memberIds.contains(selectedId);
+    if (departedIds.isEmpty && !selectionLost) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _selectedUserChannelId = null;
-      _activeChannel = _ChatChannel.general;
+      for (final id in departedIds) {
+        _unread.remove(id);
+      }
+      if (selectionLost) {
+        _selectedUserChannelId = null;
+        _activeChannel = _ChatChannel.general;
+      }
     });
   }
+
+  void _watchGeneralChat(ChatService? chat) {
+    if (identical(chat, _watchedGeneralChat)) return;
+    _generalMessageSubscription?.cancel();
+    _watchedGeneralChat = chat;
+    _generalMessageSubscription = chat?.liveMessages.listen(
+      (message) => _onIncomingMessage(generalChannelId, message),
+    );
+  }
+
+  String _activeChannelId(ActiveRoomInfo? room) =>
+      _selectedUserChannelId ??
+      (room != null && _activeChannel == _ChatChannel.party
+          ? room.roomId
+          : generalChannelId);
+
+  void _onIncomingMessage(String channelId, ChatMessage message) {
+    final room = ActiveRoom.instance.current.value;
+    if (!mounted) return;
+    if (_isExpanded && _activeChannelId(room) == channelId) {
+      if (_unread.remove(channelId) != null) setState(() {});
+      return;
+    }
+    if (message.sender == widget.session.username ||
+        message.sender == room?.playerName) {
+      return;
+    }
+    setState(() => _unread[channelId] = (_unread[channelId] ?? 0) + 1);
+  }
+
+  void _selectChannel(String channelId, VoidCallback selection) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      selection();
+      _unread.remove(channelId);
+    });
+  }
+
+  int get _unreadTotal =>
+      _unread.values.fold(0, (total, count) => total + count);
 
   void _onGeneralChatUnmount(ChatPanelState state) {
     // Guards against dispose-after-recreate ordering: only clear the
@@ -130,6 +194,11 @@ class _ChatShellState extends State<ChatShell> {
     builder: (context, _) => ValueListenableBuilder<ActiveRoomInfo?>(
       valueListenable: ActiveRoom.instance.current,
       builder: (context, room, _) {
+        _watchGeneralChat(widget.session.chat);
+        if (_lastRoomId != room?.roomId) {
+          if (_lastRoomId != null) _unread.remove(_lastRoomId);
+          _lastRoomId = room?.roomId;
+        }
         if (widget.session.joined) _userChannels.start();
         final activeChannel = room == null
             ? _ChatChannel.general
@@ -152,7 +221,8 @@ class _ChatShellState extends State<ChatShell> {
       (media.size.height * 0.58).clamp(280.0, 520.0),
       math.max(160.0, visibleHeight),
     );
-    const closedFraction = _panelWidth / _totalDrawerWidth;
+    const closedFraction =
+        (_panelWidth - _closedBubbleInset) / _totalDrawerWidth;
     final palette = AppPalette.of(context);
 
     return Material(
@@ -174,7 +244,13 @@ class _ChatShellState extends State<ChatShell> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _toggleTab(),
-                _panel(palette, panelHeight, room, activeChannel),
+                Visibility(
+                  visible: _isExpanded,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: _panel(palette, panelHeight, room, activeChannel),
+                ),
               ],
             ),
           ),
@@ -185,7 +261,12 @@ class _ChatShellState extends State<ChatShell> {
 
   Widget _toggleTab() => GestureDetector(
     key: const ValueKey('chat-toggle'),
-    onTap: () => setState(() => _isExpanded = !_isExpanded),
+    onTap: () => setState(() {
+      _isExpanded = !_isExpanded;
+      if (_isExpanded) {
+        _unread.remove(_activeChannelId(ActiveRoom.instance.current.value));
+      }
+    }),
     child: Container(
       width: _tabSize,
       height: _tabSize,
@@ -197,9 +278,24 @@ class _ChatShellState extends State<ChatShell> {
           BoxShadow(color: Colors.black, offset: Offset(-3, 3)),
         ],
       ),
-      child: Icon(
-        _isExpanded ? Icons.chevron_right : Icons.forum,
-        color: Colors.white,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            _isExpanded ? Icons.chevron_right : Icons.forum,
+            color: Colors.white,
+          ),
+          if (!_isExpanded && _unreadTotal > 0)
+            Positioned(
+              top: -9,
+              right: -9,
+              child: _unreadBadge(
+                _unreadTotal,
+                key: const ValueKey('chat-unread-total'),
+              ),
+            ),
+        ],
       ),
     ),
   );
@@ -313,10 +409,11 @@ class _ChatShellState extends State<ChatShell> {
                     AppLocalizations.of(context).generalChannel,
                     _selectedUserChannelId == null &&
                         _activeChannel == _ChatChannel.general,
-                    () => setState(() {
+                    () => _selectChannel(generalChannelId, () {
                       _selectedUserChannelId = null;
                       _activeChannel = _ChatChannel.general;
                     }),
+                    channelId: generalChannelId,
                   ),
                   if (room != null)
                     _sidebarChannel(
@@ -325,10 +422,11 @@ class _ChatShellState extends State<ChatShell> {
                       AppLocalizations.of(context).partyChannel,
                       _selectedUserChannelId == null &&
                           _activeChannel == _ChatChannel.party,
-                      () => setState(() {
+                      () => _selectChannel(room.roomId, () {
                         _selectedUserChannelId = null;
                         _activeChannel = _ChatChannel.party;
                       }),
+                      channelId: room.roomId,
                     ),
                   if (_visibleChannels(member: true).isNotEmpty)
                     Padding(
@@ -477,23 +575,76 @@ class _ChatShellState extends State<ChatShell> {
     child: Row(
       children: [
         Expanded(
-          child: _sidebarChannel(palette, Icons.tag, channel.name, active, () {
-            _userChannels.chats[channel.id]?.loadHistory();
-            setState(() => _selectedUserChannelId = channel.id);
-          }),
-        ),
-        _channelAction(
-          Icons.logout,
-          AppLocalizations.of(context).chatLeaveChannel,
-          () => _userChannels.leave(channel.id),
-        ),
-        if (channel.isOwner)
-          _channelAction(
-            Icons.delete,
-            AppLocalizations.of(context).chatDeleteChannel,
-            () => _userChannels.delete(channel.id),
-            danger: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () {
+              _userChannels.chats[channel.id]?.loadHistory();
+              _selectChannel(
+                channel.id,
+                () => _selectedUserChannelId = channel.id,
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.tag,
+                    size: 15,
+                    color: active
+                        ? AppTheme.accentCool
+                        : palette.onBackgroundMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      channel.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.spaceMono(
+                        fontSize: 10.5,
+                        color: active
+                            ? palette.onBackground
+                            : palette.onBackgroundMuted,
+                        fontWeight: active
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                  if ((_unread[channel.id] ?? 0) > 0) ...[
+                    const SizedBox(width: 4),
+                    _unreadBadge(
+                      _unread[channel.id]!,
+                      key: ValueKey('chat-unread-${channel.id}'),
+                      outlined: false,
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
+        ),
+        SizedBox(
+          width: channel.isOwner ? 38 : 19,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _channelAction(
+                Icons.logout,
+                AppLocalizations.of(context).chatLeaveChannel,
+                () => _userChannels.leave(channel.id),
+              ),
+              if (channel.isOwner)
+                _channelAction(
+                  Icons.delete,
+                  AppLocalizations.of(context).chatDeleteChannel,
+                  () => _userChannels.delete(channel.id),
+                  danger: true,
+                ),
+            ],
+          ),
+        ),
       ],
     ),
   );
@@ -535,13 +686,40 @@ class _ChatShellState extends State<ChatShell> {
     String tooltip,
     VoidCallback action, {
     bool danger = false,
-  }) => IconButton(
-    tooltip: tooltip,
-    visualDensity: VisualDensity.compact,
-    padding: const EdgeInsets.all(4),
-    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-    icon: Icon(icon, size: 16, color: danger ? Colors.redAccent : null),
-    onPressed: action,
+  }) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      onTap: action,
+      child: SizedBox(
+        width: 19,
+        height: 28,
+        child: Icon(icon, size: 13, color: danger ? Colors.redAccent : null),
+      ),
+    ),
+  );
+
+  Widget _unreadBadge(int count, {Key? key, bool outlined = true}) => Container(
+    key: key,
+    constraints: BoxConstraints(
+      minWidth: outlined ? 20 : 18,
+      minHeight: outlined ? 20 : 18,
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 5),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF02849),
+      borderRadius: BorderRadius.circular(10),
+      border: outlined ? Border.all(color: Colors.black, width: 2) : null,
+    ),
+    alignment: Alignment.center,
+    child: Text(
+      count > 99 ? '99+' : '$count',
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        fontWeight: FontWeight.bold,
+        height: 1,
+      ),
+    ),
   );
 
   Widget _sidebarChannel(
@@ -549,8 +727,9 @@ class _ChatShellState extends State<ChatShell> {
     IconData icon,
     String label,
     bool active,
-    VoidCallback onTap,
-  ) => Material(
+    VoidCallback onTap, {
+    String? channelId,
+  }) => Material(
     color: active
         ? palette.onBackground.withValues(alpha: 0.10)
         : Colors.transparent,
@@ -563,15 +742,31 @@ class _ChatShellState extends State<ChatShell> {
         size: 18,
         color: active ? AppTheme.accentCool : palette.onBackgroundMuted,
       ),
-      title: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.spaceMono(
-          fontSize: 12,
-          color: active ? palette.onBackground : palette.onBackgroundMuted,
-          fontWeight: active ? FontWeight.bold : FontWeight.normal,
-        ),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.spaceMono(
+                fontSize: 12,
+                color: active
+                    ? palette.onBackground
+                    : palette.onBackgroundMuted,
+                fontWeight: active ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ),
+          if (channelId != null && (_unread[channelId] ?? 0) > 0) ...[
+            const SizedBox(width: 5),
+            _unreadBadge(
+              _unread[channelId]!,
+              key: ValueKey('chat-unread-$channelId'),
+              outlined: false,
+            ),
+          ],
+        ],
       ),
       onTap: onTap,
     ),
@@ -706,6 +901,8 @@ class _ChatShellState extends State<ChatShell> {
                 playerAvatar: AuthScope.of(context).user?.displayAvatar,
                 onMount: _onPartyChatMount,
                 onUnmount: _onPartyChatUnmount,
+                onLiveMessage: (message) =>
+                    _onIncomingMessage(room.roomId, message),
               ),
             ),
           ),

@@ -117,6 +117,16 @@ describe('ChatSessionService', () => {
         expect(socket.onMessage).toHaveBeenCalledTimes(1);
     });
 
+    it('counts only unread messages from other users and clears the selected channel', () => {
+        auth$.next(user);
+        channelMessages(GENERAL_CHANNEL_ID).next({ senderId: 'bob', sender: 'Bob', content: 'Bonjour', time: '12:00:00' });
+        channelMessages(GENERAL_CHANNEL_ID).next({ senderId: user.id, sender: user.username, content: 'Moi', time: '12:00:01' });
+
+        expect(service.state$.value.unread.general).toBe(1);
+        service.markRead('general');
+        expect(service.state$.value.unread.general).toBeUndefined();
+    });
+
     it('preserves both drafts, messages and selection during wait/game/stats in the same room', () => {
         auth$.next(user);
         room$.next('ROOM1');
