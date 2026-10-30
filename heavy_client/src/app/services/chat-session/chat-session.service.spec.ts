@@ -38,6 +38,7 @@ describe('ChatSessionService', () => {
     let userChannels$: Subject<UserChatChannelsResult>;
     let userChannelChanged$: Subject<UserChatChannel | { channelId: string }>;
     let userChannelDeleted$: Subject<string>;
+    let userChannelRejected$: Subject<{ action: 'create'; error: 'nameTaken' }>;
     let identityUpdated$: Subject<{ userId: string; username: string; avatar: string | null }>;
     let socket: jasmine.SpyObj<ChatboxSocketService>;
     let service: ChatSessionService;
@@ -63,12 +64,14 @@ describe('ChatSessionService', () => {
         userChannels$ = new Subject();
         userChannelChanged$ = new Subject();
         userChannelDeleted$ = new Subject();
+        userChannelRejected$ = new Subject();
         identityUpdated$ = new Subject();
         socket = jasmine.createSpyObj('ChatboxSocketService', [
             'onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted', 'onHistoryPage', 'requestHistory',
             'leaveGameChannel', 'onHistoryRejected', 'listUserChannels', 'createUserChannel', 'joinUserChannel',
             'leaveUserChannel', 'deleteUserChannel', 'onUserChannels', 'onUserChannelChanged', 'onUserChannelDeleted',
             'notifyProfileIdentityChanged', 'onIdentityUpdated',
+            'onUserChannelRejected',
         ]);
         socket.onMessage.and.callFake((id) => channelMessages(id).asObservable());
         socket.onPartyAccessLost.and.returnValue(lost$);
@@ -78,6 +81,7 @@ describe('ChatSessionService', () => {
         socket.onUserChannels.and.returnValue(userChannels$);
         socket.onUserChannelChanged.and.returnValue(userChannelChanged$);
         socket.onUserChannelDeleted.and.returnValue(userChannelDeleted$);
+        socket.onUserChannelRejected.and.returnValue(userChannelRejected$);
         socket.onIdentityUpdated.and.returnValue(identityUpdated$);
         TestBed.configureTestingModule({
             providers: [

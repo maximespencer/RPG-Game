@@ -9,7 +9,7 @@ import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-even
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
 import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
-import { UserChatChannel, UserChatChannelsResult } from '@common/interfaces/user-chat-channel.interface';
+import { UserChatChannel, UserChatChannelRejected, UserChatChannelsResult } from '@common/interfaces/user-chat-channel.interface';
 import { ChatIdentity } from '@common/interfaces/chat-identity.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { JournalLog } from '@common/interfaces/journal-log.interface';
@@ -84,6 +84,10 @@ export class ChatboxSocketService {
         return this.socketClientService
             .onObservable<{ channelId: string }>(ChatEvents.UserChannelDeleted)
             .pipe(map(({ channelId }) => channelId));
+    }
+
+    onUserChannelRejected(): Observable<UserChatChannelRejected> {
+        return this.socketClientService.onObservable<UserChatChannelRejected>(ChatEvents.UserChannelRejected);
     }
 
     onHistoryPage(): Observable<ChatHistoryPage> {

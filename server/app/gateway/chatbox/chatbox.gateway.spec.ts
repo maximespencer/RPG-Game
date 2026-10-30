@@ -385,6 +385,16 @@ describe('ChatboxGateway', () => {
             expect(mockServer.emit).toHaveBeenCalledWith(ChatEvents.UserChannelChanged, channel);
         });
 
+        it('reports a duplicate channel name distinctly', async () => {
+            history.createUserChannel.mockRejectedValue(new Error('nameTaken'));
+
+            await gateway.handleCreateUserChannel(mockClient as Socket, { name: 'Amis' });
+
+            expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.UserChannelRejected, {
+                action: 'create', error: 'nameTaken',
+            });
+        });
+
         it('lists channels using the requested name filter', async () => {
             history.listUserChannels.mockResolvedValue([]);
 

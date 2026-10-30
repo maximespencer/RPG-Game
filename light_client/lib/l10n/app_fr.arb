@@ -198,6 +198,7 @@
   "chatChannelName": "Nom du canal",
   "chatCreateButton": "Créer",
   "chatChannelManagementError": "Impossible de mettre à jour les canaux.",
+  "chatChannelNameTaken": "Un canal porte déjà ce nom.",
   "deletedSenderLabel": "[supprimé]",
   "connectingToChat": "Connexion au chat…",
   "chatErrorSessionUnavailable": "Session indisponible. Reconnectez-vous.",

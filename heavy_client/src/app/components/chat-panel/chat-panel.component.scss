@@ -49,6 +49,7 @@
     input { min-width: 0; width: 100%; }
     button { display: grid; place-items: center; cursor: pointer; }
 }
+.channel-error { padding: 6px 9px; color: #ff6b7a; font-size: 10px; }
 
 .channel-search {
     align-items: center;
@@ -81,7 +82,16 @@
     mat-icon { width: 16px; height: 16px; font-size: 16px; }
 }
 
-.channel-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+.channel-list {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--on-background-muted) rgba(var(--on-background-rgb), 0.08);
+
+    &::-webkit-scrollbar { width: 8px; }
+    &::-webkit-scrollbar-track { background: rgba(var(--on-background-rgb), 0.08); border-radius: 8px; }
+    &::-webkit-scrollbar-thumb { background: var(--on-background-muted); border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
+    &::-webkit-scrollbar-thumb:hover { background: var(--on-background-muted); background-clip: padding-box; }
+}
 .section-label { padding: 12px 8px 5px; color: var(--on-background-muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .channel-row { display: flex; align-items: center; border-radius: 5px; }
 .channel-row:hover, .channel-row.active { background: rgba(var(--on-background-rgb), 0.09); }

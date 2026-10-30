@@ -16,5 +16,7 @@ alter table public.chat_channels
 create index if not exists chat_channel_members_user_id_idx
     on public.chat_channel_members(user_id, joined_at desc);
 
-create index if not exists chat_channels_user_name_idx
-    on public.chat_channels(lower(name)) where kind = 'user';
+-- Channel names are globally unique for user-created channels, ignoring case
+-- and surrounding whitespace. Application code also normalizes inner spaces.
+create unique index if not exists chat_channels_user_name_idx
+    on public.chat_channels(lower(btrim(name))) where kind = 'user';

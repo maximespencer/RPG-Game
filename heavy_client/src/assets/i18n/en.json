@@ -276,6 +276,8 @@
         "createChannel": "Create a channel",
         "channelName": "Channel name",
         "create": "Create",
+        "channelNameTaken": "A channel already uses this name.",
+        "channelManagementError": "Unable to update channels.",
         "deletedSender": "[deleted]",
         "chatTab": "Chat",
         "journalTab": "Journal",

@@ -42,6 +42,7 @@ class _ChatShellState extends State<ChatShell> {
   ChatPanelState? _userChatState;
   late final UserChatChannels _userChannels;
   final _channelFilter = TextEditingController();
+  final _channelScroll = ScrollController();
   final _newChannelName = TextEditingController();
   String? _selectedUserChannelId;
 
@@ -63,6 +64,7 @@ class _ChatShellState extends State<ChatShell> {
   void dispose() {
     _shakeDetector.stop();
     _channelFilter.dispose();
+    _channelScroll.dispose();
     _newChannelName.dispose();
     _userChannels.removeListener(_reconcileSelectedChannel);
     _userChannels.dispose();
@@ -270,82 +272,108 @@ class _ChatShellState extends State<ChatShell> {
                 contentPadding: EdgeInsets.symmetric(horizontal: 8),
                 border: OutlineInputBorder(),
               ),
-              onChanged: _userChannels.list,
+              onChanged: (value) {
+                setState(() {});
+                _userChannels.list(value);
+              },
             ),
           ),
         ),
         Divider(height: 1, color: palette.glassBorder.withValues(alpha: 0.2)),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(8),
-            children: [
-              _sidebarChannel(
-                palette,
-                Icons.public,
-                AppLocalizations.of(context).generalChannel,
-                _selectedUserChannelId == null &&
-                    _activeChannel == _ChatChannel.general,
-                () => setState(() {
-                  _selectedUserChannelId = null;
-                  _activeChannel = _ChatChannel.general;
-                }),
+          child: ScrollbarTheme(
+            data: ScrollbarThemeData(
+              thumbColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.dragged)
+                    ? palette.onBackground
+                    : palette.onBackgroundMuted,
               ),
-              if (room != null)
-                _sidebarChannel(
-                  palette,
-                  Icons.groups,
-                  AppLocalizations.of(context).partyChannel,
-                  _selectedUserChannelId == null &&
-                      _activeChannel == _ChatChannel.party,
-                  () => setState(() {
-                    _selectedUserChannelId = null;
-                    _activeChannel = _ChatChannel.party;
-                  }),
-                ),
-              if (_userChannels.channels.any((channel) => channel.isMember))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
-                  child: Text(
-                    AppLocalizations.of(context).chatMyChannels,
-                    style: GoogleFonts.spaceMono(
-                      fontSize: 10,
-                      color: palette.onBackgroundMuted,
-                      fontWeight: FontWeight.bold,
-                    ),
+              trackColor: WidgetStatePropertyAll(
+                palette.onBackground.withValues(alpha: 0.08),
+              ),
+              trackBorderColor: WidgetStatePropertyAll(
+                palette.glassBorder.withValues(alpha: 0.18),
+              ),
+            ),
+            child: RawScrollbar(
+              controller: _channelScroll,
+              thumbVisibility: true,
+              trackVisibility: true,
+              thickness: 6,
+              radius: const Radius.circular(8),
+              child: ListView(
+                controller: _channelScroll,
+                padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+                children: [
+                  _sidebarChannel(
+                    palette,
+                    Icons.public,
+                    AppLocalizations.of(context).generalChannel,
+                    _selectedUserChannelId == null &&
+                        _activeChannel == _ChatChannel.general,
+                    () => setState(() {
+                      _selectedUserChannelId = null;
+                      _activeChannel = _ChatChannel.general;
+                    }),
                   ),
-                ),
-              for (final channel in _userChannels.channels.where(
-                (channel) => channel.isMember,
-              ))
-                _userChannelRow(
-                  palette: palette,
-                  channel: channel,
-                  active: _selectedUserChannelId == channel.id,
-                ),
-              if (_userChannels.channels.any((channel) => !channel.isMember))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
-                  child: Text(
-                    AppLocalizations.of(context).chatAvailableChannels,
-                    style: GoogleFonts.spaceMono(
-                      fontSize: 10,
-                      color: palette.onBackgroundMuted,
-                      fontWeight: FontWeight.bold,
+                  if (room != null)
+                    _sidebarChannel(
+                      palette,
+                      Icons.groups,
+                      AppLocalizations.of(context).partyChannel,
+                      _selectedUserChannelId == null &&
+                          _activeChannel == _ChatChannel.party,
+                      () => setState(() {
+                        _selectedUserChannelId = null;
+                        _activeChannel = _ChatChannel.party;
+                      }),
                     ),
-                  ),
-                ),
-              for (final channel in _userChannels.channels.where(
-                (channel) => !channel.isMember,
-              ))
-                _availableChannelRow(palette, channel),
-            ],
+                  if (_visibleChannels(member: true).isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
+                      child: Text(
+                        AppLocalizations.of(context).chatMyChannels,
+                        style: GoogleFonts.spaceMono(
+                          fontSize: 10,
+                          color: palette.onBackgroundMuted,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  for (final channel in _visibleChannels(member: true))
+                    _userChannelRow(
+                      palette: palette,
+                      channel: channel,
+                      active: _selectedUserChannelId == channel.id,
+                    ),
+                  if (_visibleChannels(member: false).isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
+                      child: Text(
+                        AppLocalizations.of(context).chatAvailableChannels,
+                        style: GoogleFonts.spaceMono(
+                          fontSize: 10,
+                          color: palette.onBackgroundMuted,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  for (final channel in _visibleChannels(member: false))
+                    _availableChannelRow(palette, channel),
+                ],
+              ),
+            ),
           ),
         ),
         if (_userChannels.lastError != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Text(
-              AppLocalizations.of(context).chatChannelManagementError,
+              _userChannels.lastError?.endsWith('nameTaken') == true
+                  ? AppLocalizations.of(context).chatChannelNameTaken
+                  : AppLocalizations.of(context).chatChannelManagementError,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.redAccent, fontSize: 10),
@@ -418,6 +446,17 @@ class _ChatShellState extends State<ChatShell> {
       ],
     ),
   );
+
+  List<UserChatChannel> _visibleChannels({required bool member}) {
+    final filter = _channelFilter.text.trim().toLowerCase();
+    return _userChannels.channels
+        .where(
+          (channel) =>
+              channel.isMember == member &&
+              channel.name.toLowerCase().contains(filter),
+        )
+        .toList();
+  }
 
   void _createChannel() {
     final name = _newChannelName.text.trim();

@@ -287,6 +287,8 @@
         "createChannel": "Créer un canal",
         "channelName": "Nom du canal",
         "create": "Créer",
+        "channelNameTaken": "Un canal porte déjà ce nom.",
+        "channelManagementError": "Impossible de mettre à jour les canaux.",
         "deletedSender": "[supprimé]",
         "chatTab": "Chat",
         "journalTab": "Journal",

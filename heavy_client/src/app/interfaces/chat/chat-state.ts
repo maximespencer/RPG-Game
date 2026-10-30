@@ -2,7 +2,7 @@ import { MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
-import { UserChatChannel } from '@common/interfaces/user-chat-channel.interface';
+import { UserChatChannel, UserChatChannelError } from '@common/interfaces/user-chat-channel.interface';
 import { v4 as uuid } from 'uuid';
 
 export type ChatChannel = 'general' | 'party' | string;
@@ -24,6 +24,7 @@ export interface ChatState {
     party: ChannelState;
     userChannels: UserChatChannel[];
     user: Record<string, ChannelState>;
+    userChannelError: UserChatChannelError | null;
 }
 
 export type ChatAction =
@@ -57,6 +58,7 @@ export function emptyChatState(): ChatState {
         party: emptyChannel(),
         userChannels: [],
         user: {},
+        userChannelError: null,
     };
 }
 

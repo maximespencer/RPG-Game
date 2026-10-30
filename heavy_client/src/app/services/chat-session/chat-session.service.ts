@@ -69,7 +69,7 @@ export class ChatSessionService implements OnDestroy {
   }
 
   listUserChannels(filter = ''): void { this.requestUserChannels(filter); }
-  createUserChannel(name: string): void { this.socket.createUserChannel(name); }
+  createUserChannel(name: string): void { this.update({ userChannelError: null }); this.socket.createUserChannel(name); }
   joinUserChannel(channelId: string): void { this.socket.joinUserChannel(channelId); }
   leaveUserChannel(channelId: string): void { this.socket.leaveUserChannel(channelId); }
   deleteUserChannel(channelId: string): void { this.socket.deleteUserChannel(channelId); }
@@ -132,6 +132,7 @@ export class ChatSessionService implements OnDestroy {
     }));
     this.accountSubscriptions.add(this.socket.onUserChannelChanged().subscribe(() => this.requestUserChannels()));
     this.accountSubscriptions.add(this.socket.onUserChannelDeleted().subscribe((channelId) => this.removeUserChannel(channelId)));
+    this.accountSubscriptions.add(this.socket.onUserChannelRejected().subscribe(({ error }) => this.update({ userChannelError: error })));
     this.accountSubscriptions.add(this.socket.onPartyAccessLost().subscribe(() => {
       this.contextRoomId = null;
       this.setRoom(null);
@@ -264,7 +265,7 @@ export class ChatSessionService implements OnDestroy {
       this.userChannelSubscriptions.delete(id);
     }
     const activeChannel = this.state$.value.activeChannel;
-    this.update({ userChannels: channels, user: nextUser, activeChannel: nextUser[activeChannel] ? activeChannel : 'general' });
+    this.update({ userChannels: channels, user: nextUser, activeChannel: nextUser[activeChannel] ? activeChannel : 'general', userChannelError: null });
   }
 
   private removeUserChannel(channelId: string): void {

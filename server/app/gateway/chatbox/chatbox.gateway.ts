@@ -136,7 +136,8 @@ export class ChatboxGateway implements OnGatewayConnection {
             await client.join(channel.id);
             this.server.emit(ChatEvents.UserChannelChanged, channel);
         } catch (error) {
-            this.rejectUserChannel(client, 'create', error instanceof Error && error.message === 'invalidName' ? 'invalidName' : 'databaseError');
+            const code = error instanceof Error ? error.message : '';
+            this.rejectUserChannel(client, 'create', code === 'invalidName' || code === 'nameTaken' ? code : 'databaseError');
         }
     }
 

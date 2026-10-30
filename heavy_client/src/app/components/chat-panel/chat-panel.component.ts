@@ -51,10 +51,26 @@ export class ChatPanelComponent {
     }
 
     protected get hasMemberChannels(): boolean {
-        return this.state.userChannels.some((channel) => channel.isMember);
+        return this.memberChannels.length > 0;
     }
 
     protected get hasAvailableChannels(): boolean {
-        return this.state.userChannels.some((channel) => !channel.isMember);
+        return this.availableChannels.length > 0;
+    }
+
+    protected get memberChannels() {
+        return this.state.userChannels.filter((channel) => channel.isMember && this.matchesFilter(channel.name));
+    }
+
+    protected get availableChannels() {
+        return this.state.userChannels.filter((channel) => !channel.isMember && this.matchesFilter(channel.name));
+    }
+
+    protected get channelErrorKey(): string {
+        return this.state.userChannelError === 'nameTaken' ? 'chat.channelNameTaken' : 'chat.channelManagementError';
+    }
+
+    private matchesFilter(name: string): boolean {
+        return name.toLocaleLowerCase().includes(this.channelFilter.trim().toLocaleLowerCase());
     }
 }

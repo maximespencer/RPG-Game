@@ -13,7 +13,7 @@ export interface UserChatChannelsResult {
     requestId?: number;
 }
 
-export type UserChatChannelError = 'invalidName' | 'channelNotFound' | 'alreadyMember' | 'notMember' | 'notOwner' | 'databaseError';
+export type UserChatChannelError = 'invalidName' | 'nameTaken' | 'channelNotFound' | 'alreadyMember' | 'notMember' | 'notOwner' | 'databaseError';
 
 export interface UserChatChannelRejected {
     action: 'list' | 'create' | 'join' | 'leave' | 'delete';

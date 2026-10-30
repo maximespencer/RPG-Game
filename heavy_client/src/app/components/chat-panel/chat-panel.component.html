@@ -9,7 +9,7 @@
             <button type="button" class="channel-item general-tab" [class.active]="state.activeChannel === 'general'" (click)="select('general')"><mat-icon>public</mat-icon><span>{{ 'chat.general' | translate }}</span></button>
             @if (state.partyRoomId) { <button type="button" class="channel-item party-tab" [class.active]="state.activeChannel === 'party'" (click)="select('party')"><mat-icon>groups</mat-icon><span>{{ 'chat.party' | translate }}</span></button> }
             @if (hasMemberChannels) { <div class="section-label">{{ 'chat.myChannels' | translate }}</div> }
-            @for (channel of state.userChannels; track channel.id) { @if (channel.isMember) {
+            @for (channel of memberChannels; track channel.id) {
             <div class="channel-row" [class.active]="state.activeChannel === channel.id">
                 <button type="button" class="channel-item" (click)="select(channel.id)"><mat-icon>tag</mat-icon><span>{{ channel.name }}</span></button>
                 @if (!detached) {
@@ -17,14 +17,15 @@
                 @if (channel.isOwner) { <button type="button" class="icon-action danger" [title]="'chat.deleteChannel' | translate" (click)="manage.emit({ action: 'delete', value: channel.id })"><mat-icon>delete</mat-icon></button> }
                 }
             </div>
-            } }
+            }
             @if (!detached) {
             @if (hasAvailableChannels) { <div class="section-label">{{ 'chat.availableChannels' | translate }}</div> }
-            @for (channel of state.userChannels; track channel.id) { @if (!channel.isMember) {
+            @for (channel of availableChannels; track channel.id) {
             <div class="channel-row"><span class="available-name"><mat-icon>tag</mat-icon>{{ channel.name }}</span><button type="button" class="icon-action" [title]="'chat.joinChannel' | translate" (click)="manage.emit({ action: 'join', value: channel.id })"><mat-icon>add</mat-icon></button></div>
-            } }
+            }
             }
         </div>
+        @if (!detached && state.userChannelError) { <div class="channel-error">{{ channelErrorKey | translate }}</div> }
         @if (!detached) {
         <div class="create-channel">
             <div class="create-label">{{ 'chat.createChannel' | translate }}</div>

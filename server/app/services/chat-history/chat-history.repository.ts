@@ -126,6 +126,14 @@ export class ChatHistoryRepository {
     async createUserChannel(userId: string, rawName: string): Promise<UserChatChannel> {
         const name = rawName.trim().replace(/\s+/g, ' ');
         if (!name || name.length > USER_CHANNEL_NAME_MAX_LENGTH) throw new Error('invalidName');
+        const { data: existing, error: lookupError } = await this.supabaseAdmin.client
+            .from('chat_channels')
+            .select('id')
+            .eq('kind', 'user')
+            .ilike('name', name.replace(/[%_]/g, '\\$&'))
+            .limit(1);
+        if (lookupError) throw new Error('databaseError');
+        if (existing?.length) throw new Error('nameTaken');
         const id = `user-channel:${randomUUID()}`;
         const { data, error } = await this.supabaseAdmin.client
             .from('chat_channels')
@@ -133,6 +141,7 @@ export class ChatHistoryRepository {
             .insert({ id, kind: 'user', name, created_by: userId })
             .select('id, name, created_by, created_at')
             .single();
+        if (error?.code === '23505') throw new Error('nameTaken');
         if (error || !data) throw new Error('databaseError');
         const { error: memberError } = await this.supabaseAdmin.client
             .from('chat_channel_members')
