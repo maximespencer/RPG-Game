@@ -266,6 +266,7 @@
 
   "gameAbandonButton": "Abandon game",
   "gameAbandonConfirmation": "Are you sure you want to abandon the current game? You won’t be able to return.",
+  "gameAbandonConfirmationDropIn": "Are you sure you want to abandon the current game? Since it has Drop-in / Drop-out, you can rejoin it as long as a seat is free.",
   "gameCombatChallenge": "{attacker} challenges {defender} to combat!",
   "gameCombatDamage": "{attacker} deals {damage} damage to {defender}",
   "gameChoosePosture": "Choose your stance",

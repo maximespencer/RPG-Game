@@ -22,8 +22,13 @@ class FakeAuthService implements AuthService {
   @override
   String? accessToken;
   final events = StreamController<void>.broadcast(sync: true);
+
+  /// What the session presence would report (revoked, expired...).
+  final interruptionEvents = StreamController<AuthErrorCode>.broadcast(
+    sync: true,
+  );
   @override
-  Stream<AuthErrorCode> get interruptions => const Stream.empty();
+  Stream<AuthErrorCode> get interruptions => interruptionEvents.stream;
   Future<UserProfile> Function()? onLogin;
   Future<void> Function()? onLogout;
   Future<RegistrationResult> Function()? onRegister;

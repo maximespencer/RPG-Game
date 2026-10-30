@@ -30,6 +30,8 @@ export class GameStateFacadeService {
 
   roomId: string = '';
   private gameModeValue: GameType = GameType.Classic;
+  // Chosen in the waiting room, frozen once the game starts.
+  private isDropInDropOutValue = false;
   private readonly isDebugModeSubject = new BehaviorSubject<boolean>(false);
 
 
@@ -47,6 +49,7 @@ export class GameStateFacadeService {
 
   // ===== GETTERS ==== //
   get gameMode(): GameType { return this.gameModeValue; }
+  get isDropInDropOut(): boolean { return this.isDropInDropOutValue; }
   get isDebugMode(): boolean { return this.isDebugModeSubject.value; }
   get myPlayer(): Player { return this.playerState.myPlayer; }
   get currentPlayer(): Player { return this.playerState.currentPlayer; }
@@ -82,6 +85,7 @@ export class GameStateFacadeService {
     this.roomId = game.roomId;
     this.boardState.updateBoard(game.board);
     this.gameModeValue = game.gameMode;
+    this.isDropInDropOutValue = !!game.isDropInDropOut;
 
     this.playerState.setPlayers(game.players);
     const myPlayer = this.playerState.findPlayerInList(this.playerState.myPlayer.playerId, game.players);

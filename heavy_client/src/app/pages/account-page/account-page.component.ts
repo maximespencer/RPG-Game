@@ -19,6 +19,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { EquipmentService } from '@app/services/equipment/equipment.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
 import { ThemeService } from '@app/services/theme/theme.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
@@ -55,6 +56,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     private readonly userStatisticsService = inject(UserStatisticsService);
     private readonly wallet = inject(WalletStoreService);
     private readonly equipment = inject(EquipmentService);
+    private readonly sessionPresence = inject(SessionPresenceService);
 
     protected readonly avatars: ProfileAvatar[] = Object.values(ProfileAvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
@@ -457,6 +459,9 @@ export class AccountPageComponent implements OnInit, OnDestroy {
 
         try {
             const session = await this.supabaseService.getSession();
+            // Deleting the profile ends its session lease on purpose: the server's next heartbeat would
+            // otherwise report it expired or taken over, beating "account deleted" to the welcome page.
+            this.sessionPresence.stop();
             await this.supabaseService.softDeleteOwnProfile();
 
             if (session) {

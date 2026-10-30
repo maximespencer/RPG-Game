@@ -330,6 +330,14 @@ describe('GamePageComponent', () => {
             component['abandonGame']();
             expect(mockGameCoordinator.abandonGame).toHaveBeenCalled();
         });
+
+        it('should not warn of a final departure in a drop-in/drop-out game (#122)', () => {
+            Object.defineProperty(mockGameCoordinator, 'isDropInDropOut', { value: false, configurable: true });
+            expect(component['abandonConfirmation']).toBe('game.abandonConfirmation');
+
+            Object.defineProperty(mockGameCoordinator, 'isDropInDropOut', { value: true, configurable: true });
+            expect(component['abandonConfirmation']).toBe('game.abandonConfirmationDropIn');
+        });
     });
 
     describe('handleBrowserBack', () => {

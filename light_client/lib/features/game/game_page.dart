@@ -727,7 +727,10 @@ class _GamePageState extends State<GamePage> {
   Future<void> _abandonGame() async {
     final confirmed = await showPixelConfirmation(
       context,
-      message: AppLocalizations.of(context).gameAbandonConfirmation,
+      // In a drop-in/drop-out game, leaving is not for good.
+      message: widget.game.isDropInDropOut
+          ? AppLocalizations.of(context).gameAbandonConfirmationDropIn
+          : AppLocalizations.of(context).gameAbandonConfirmation,
     );
     if (!confirmed || !mounted) return;
     _controller.abandonGame();

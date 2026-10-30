@@ -57,7 +57,7 @@
         [title]="createCustomMessage()"
         [returnPath]="'/home'"
         [buttonMessage]="'game.abandonButton'"
-        [warnMessage]="'game.abandonConfirmation'"
+        [warnMessage]="abandonConfirmation"
         [returnFn]="abandonGame.bind(this)"
         [rightSideContent]="getBoardSize()">
     </app-page-header>

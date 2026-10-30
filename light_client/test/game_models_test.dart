@@ -72,6 +72,20 @@ void main() {
     expect(game.playerById('player-1')?.lifePoints, 6);
   });
 
+  test('reads whether the game takes drop-ins (frozen once started)', () {
+    final payload = initialization();
+    expect(
+      GameStateSnapshot.fromInitializationEvent(payload).isDropInDropOut,
+      isFalse,
+    );
+
+    (payload['game'] as Map<String, dynamic>)['isDropInDropOut'] = true;
+    expect(
+      GameStateSnapshot.fromInitializationEvent(payload).isDropInDropOut,
+      isTrue,
+    );
+  });
+
   test('supports a classic game without optional teams', () {
     final payload = initialization(mode: 'Classique');
     (payload['game'] as Map<String, dynamic>).remove('teams');

@@ -93,6 +93,10 @@ export class GamePageComponent implements OnInit, OnDestroy {
     this.abandonGame();
   }
   protected get pendingTransfer() { return this.flagTransfer.pendingTransfer; }
+  // In a drop-in/drop-out game, leaving is not for good: the player may come back while a seat is free.
+  protected get abandonConfirmation(): string {
+    return this.gameCoordinator.isDropInDropOut ? 'game.abandonConfirmationDropIn' : 'game.abandonConfirmation';
+  }
   protected get flagTransferRequestMessage() { return this.flagTransfer.flagTransferRequestMessage; }
   protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
   protected get isWaiting() { return this.gameCoordinator.isWaiting; }
