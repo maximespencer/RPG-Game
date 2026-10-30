@@ -2,6 +2,7 @@ import { FriendshipsService } from '@app/services/friendships/friendships.servic
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { GameAccess } from '@common/enums/game-access.enum';
 import { Game } from '@common/interfaces/game.interface';
+import { JoinableGame } from '@common/interfaces/joinable-game.interface';
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
@@ -19,9 +20,11 @@ export class GameAccessService {
         return this.friendshipsService.areFriends(game.organizerUserId, userId);
     }
 
-    async getVisibleJoinableGames(userId: string): Promise<Game[]> {
+    async getVisibleJoinableGames(userId: string): Promise<JoinableGame[]> {
         const candidates = this.roomsService.sendUnlockedGames();
         const visibility = await Promise.all(candidates.map((game) => this.canAccess(game, userId)));
-        return candidates.filter((_, index) => visibility[index]);
+        return candidates
+            .filter((_, index) => visibility[index])
+            .map((game) => ({ ...game, mapImage: this.roomsService.mapImageOf(game.roomId) }));
     }
 }
