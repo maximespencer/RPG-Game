@@ -97,6 +97,36 @@ describe('SupabaseService', () => {
         }
     });
 
+    describe('isAccountDeleted', () => {
+        const queryResolving = (result: { data: unknown; error: unknown }) => {
+            const maybeSingle = jasmine.createSpy('maybeSingle').and.resolveTo(result);
+            const eq = jasmine.createSpy('eq').and.returnValue({ maybeSingle });
+            const select = jasmine.createSpy('select').and.returnValue({ eq });
+            mockClient.from.and.returnValue({ select });
+            return eq;
+        };
+
+        it('says an account is deleted when its profile row is gone', async () => {
+            const eq = queryResolving({ data: null, error: null });
+
+            await expectAsync(service.isAccountDeleted('user-1')).toBeResolvedTo(true);
+            expect(mockClient.from).toHaveBeenCalledWith('profiles');
+            expect(eq).toHaveBeenCalledWith('id', 'user-1');
+        });
+
+        it('says an account still exists when its profile row is there', async () => {
+            queryResolving({ data: { id: 'user-1' }, error: null });
+
+            await expectAsync(service.isAccountDeleted('user-1')).toBeResolvedTo(false);
+        });
+
+        it('never takes an outage for a deletion', async () => {
+            queryResolving({ data: null, error: { message: 'offline' } });
+
+            await expectAsync(service.isAccountDeleted('user-1')).toBeRejectedWithError(AuthMessages.ServiceUnavailable);
+        });
+    });
+
     describe('getProfile', () => {
         it('reads is_online by name from profiles, where it is computed from the session lease', async () => {
             const row = {
@@ -467,10 +497,30 @@ describe('SupabaseService', () => {
         it('preserves a stored session when the profile cannot be read', async () => {
             authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
             spyOn(service, 'getProfile').and.resolveTo(null);
+            // The server could not even say whether the account still exists.
+            spyOn(service, 'isAccountDeleted').and.rejectWith(new Error(AuthMessages.ServiceUnavailable));
             await expectAsync(service.signInWithPassword('testName', 'password')).toBeRejectedWithError(AuthMessages.ServiceUnavailable);
             expect(authSpy.signOut).not.toHaveBeenCalled();
             expect(authSpy.signInWithPassword).not.toHaveBeenCalled();
             expect(rpcSpy).not.toHaveBeenCalled();
+        });
+
+        it('clears a stored login whose account was deleted from another device, then logs in (#128)', async () => {
+            authSpy.getSession.and.resolveTo({ data: { session: mockSessionWithToken } });
+            spyOn(service, 'getProfile').and.resolveTo(null);
+            spyOn(service, 'isAccountDeleted').and.resolveTo(true);
+            rpcSpy.and.callFake((name: string) => {
+                if (name === 'resolve_login_email') return Promise.resolve({ data: 'other@example.test', error: null });
+                if (name === 'claim_session') return Promise.resolve({ data: null, error: null });
+                throw new Error(`Unexpected RPC: ${name}`);
+            });
+            authSpy.signInWithPassword.and.resolveTo({ error: null });
+
+            await service.signInWithPassword('otherName', 'password');
+
+            expect(authSpy.signOut).toHaveBeenCalledWith({ scope: 'local' });
+            expect(authSpy.signInWithPassword).toHaveBeenCalledWith({ email: 'other@example.test', password: 'password' });
+            expect(rpcSpy).not.toHaveBeenCalledWith('release_session');
         });
 
         it('does not report a database outage as an occupied account', async () => {

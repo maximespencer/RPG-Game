@@ -30,7 +30,16 @@ describe('AuthStateService', () => {
 
     beforeEach(() => {
         authStateChange$ = new Subject();
-        supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['onAuthStateChange', 'getSession', 'getProfile', 'signOut']);
+        supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', [
+            'onAuthStateChange',
+            'getSession',
+            'getProfile',
+            'signOut',
+            'isAccountDeleted',
+            'clearLocalSession',
+        ]);
+        supabaseServiceSpy.isAccountDeleted.and.resolveTo(false);
+        supabaseServiceSpy.clearLocalSession.and.resolveTo();
         supabaseServiceSpy.onAuthStateChange.and.returnValue(authStateChange$);
         supabaseServiceSpy.getSession.and.resolveTo(null);
         supabaseServiceSpy.getProfile.and.resolveTo(mockProfile);
@@ -117,6 +126,39 @@ describe('AuthStateService', () => {
 
             await service.initialize();
 
+            expect(service.takeRestoreFailure()).toBe(AuthMessages.ServiceUnavailable);
+            expect(supabaseServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+        });
+
+        it('forgets a stored login whose account was deleted from another device (#128)', async () => {
+            supabaseServiceSpy.getProfile.and.resolveTo(null);
+            supabaseServiceSpy.isAccountDeleted.and.resolveTo(true);
+
+            await service.initialize();
+
+            expect(supabaseServiceSpy.isAccountDeleted).toHaveBeenCalledWith('user-1');
+            expect(supabaseServiceSpy.clearLocalSession).toHaveBeenCalled();
+            expect(service.takeRestoreFailure()).toBe(AuthMessages.AccountDeleted);
+            expect(service.isAuthenticated()).toBeFalse();
+        });
+
+        it('still says the account was deleted when clearing the session fires SIGNED_OUT', async () => {
+            supabaseServiceSpy.getProfile.and.resolveTo(null);
+            supabaseServiceSpy.isAccountDeleted.and.resolveTo(true);
+            supabaseServiceSpy.clearLocalSession.and.callFake(async () => authStateChange$.next({ event: 'SIGNED_OUT', session: null }));
+
+            await service.initialize();
+
+            expect(service.takeRestoreFailure()).toBe(AuthMessages.AccountDeleted);
+        });
+
+        it('keeps reporting an outage when the deletion check itself fails', async () => {
+            supabaseServiceSpy.getProfile.and.resolveTo(null);
+            supabaseServiceSpy.isAccountDeleted.and.rejectWith(new Error(AuthMessages.ServiceUnavailable));
+
+            await service.initialize();
+
+            expect(supabaseServiceSpy.clearLocalSession).not.toHaveBeenCalled();
             expect(service.takeRestoreFailure()).toBe(AuthMessages.ServiceUnavailable);
         });
 
