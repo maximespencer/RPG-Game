@@ -329,6 +329,7 @@
   "statsDefeatCount": "Number\nof defeats",
   "statsTotalLivesLost": "Total life\npoints lost",
   "statsTotalLivesTaken": "Total life\npoints taken",
+  "statsFlagPickups": "Flag\npickups",
   "statsTilesVisited": "Tiles visited (%)",
   "statsReturnHome": "Return home",
 
