@@ -32,12 +32,6 @@ export class ActionService {
         return updatedBoard;
     }
 
-    buildFlagRequestMessage(currName: string, isGiving: boolean): string {
-        return isGiving
-            ? `${currName} souhaite te donner le drapeau. Acceptes-tu ?`
-            : `${currName} te demande le drapeau. Acceptes-tu ?`;
-    }
-
     applyFlagTransfer(currPlayer: Player, targetPlayer: Player, isGiving: boolean) {
         currPlayer.hasFlag = !isGiving;
         targetPlayer.hasFlag = isGiving;

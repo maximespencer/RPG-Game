@@ -18,6 +18,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Server, Socket } from 'socket.io';
 import { ActionGateway } from './action.gateway';
+import { FlagTransferRefusalReason } from '@common/interfaces/flag-transfer-refusal.interface';
 
 describe('ActionGateway', () => {
   let gateway: ActionGateway;
@@ -30,7 +31,6 @@ describe('ActionGateway', () => {
   beforeEach(async () => {
     mockActionService = {
       toggleDoor: jest.fn(),
-      buildFlagRequestMessage: jest.fn(),
       applyFlagTransfer: jest.fn(),
 
     } as unknown as jest.Mocked<ActionService>;
@@ -226,7 +226,6 @@ describe('ActionGateway', () => {
 
     it('should create transfer request and freeze current player', () => {
       mockRoomsService.findGameByRoomId.mockReturnValue(mockGame);
-      mockActionService.buildFlagRequestMessage.mockReturnValue('msg');
 
       gateway.handleFlagTransferRequest({
         roomId: 'room123',
@@ -236,7 +235,12 @@ describe('ActionGateway', () => {
 
       expect(currPlayer.isFrozen).toBe(true);
       expect(mockServer.to).toHaveBeenCalledWith(targetPlayer.socketId);
-      expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RequestedFlagTransfer, expect.any(Object));
+      // The facts only, no French sentence: each client words the request (3.8.1.6).
+      expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RequestedFlagTransfer, {
+        currPlayerName: 'Alice',
+        targetPlayerName: 'Bob',
+        isGiving: expect.any(Boolean),
+      });
     });
   });
 
@@ -313,10 +317,10 @@ describe('ActionGateway', () => {
       });
 
       expect(mockServer.to).toHaveBeenCalledWith(currPlayer.socketId);
-      expect(mockServer.emit).toHaveBeenCalledWith(
-        ActionEvents.RefuseFlagTransfer,
-        expect.any(String)
-      );
+      expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, {
+        reason: FlagTransferRefusalReason.Refused,
+        playerName: 'Bob',
+      });
       expect(currPlayer.isFrozen).toBe(false);
 
     });
