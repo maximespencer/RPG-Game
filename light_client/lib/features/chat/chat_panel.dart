@@ -171,11 +171,29 @@ class ChatPanelState extends State<ChatPanel> {
         ),
       );
     }
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      itemCount: _messages.length,
-      itemBuilder: (context, index) => _messageBubble(_messages[index]),
+    return ScrollbarTheme(
+      data: ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(palette.onBackgroundMuted),
+        trackColor: WidgetStatePropertyAll(
+          palette.onBackground.withValues(alpha: 0.08),
+        ),
+        trackBorderColor: WidgetStatePropertyAll(
+          palette.glassBorder.withValues(alpha: 0.18),
+        ),
+      ),
+      child: RawScrollbar(
+        controller: _scrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        thickness: 6,
+        radius: const Radius.circular(8),
+        child: ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+          itemCount: _messages.length,
+          itemBuilder: (context, index) => _messageBubble(_messages[index]),
+        ),
+      ),
     );
   }
 
