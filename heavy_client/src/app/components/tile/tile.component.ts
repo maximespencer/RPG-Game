@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { AppMaterialModule } from '@app/modules/material.module';
 import { ObjectItemService } from '@app/services/object-item-services/object-item.service';
 import { TileService } from '@app/services/tile-service/tile.service';
@@ -16,9 +16,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 export class TileComponent {
     @Input() tile!: Tile;
     @Input() isActive: boolean = false;
-    @Input() hideItem: boolean = false;
-    @Output() dragStart = new EventEmitter<Tile>();
-    @Output() dragEnd = new EventEmitter<void>();
     readonly tileType = TileType;
 
     constructor(
@@ -32,7 +29,6 @@ export class TileComponent {
 
     getItemImage(): string | undefined {
         return (
-            this.tile.item?.imagePathSanctuary ??
             (this.tile.item ? this.objectItemService.getObjectImage(this.tile.item.type) : undefined) ??
             this.tileService.getTileImage(this.tile)
         );

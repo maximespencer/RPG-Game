@@ -18,12 +18,15 @@ class ChatService {
   final _liveMessages = StreamController<ChatMessage>.broadcast();
   final _messageHistory = <ChatMessage>[];
   final _deletedSenders = StreamController<String>.broadcast();
+  final _recoloredSenders =
+      StreamController<({String userId, String? nameColor})>.broadcast();
   String? _roomId;
   late final void Function(dynamic) _messageHandler;
   late final void Function(dynamic) _deletedHandler;
   late final void Function(dynamic) _historyHandler;
   late final void Function(dynamic) _historyRejectedHandler;
   late final void Function(dynamic) _identityHandler;
+  late final void Function(dynamic) _recoloredHandler;
   bool _listening = false;
   Timer? _historyRetryTimer;
   int _historyRetryCount = 0;
@@ -35,6 +38,11 @@ class ChatService {
 
   /// Ids of accounts deleted since: their messages read "[supprimé]".
   Stream<String> get deletedSenders => _deletedSenders.stream;
+
+  /// Accounts that equipped another username effect since: their past
+  /// messages show the new one.
+  Stream<({String userId, String? nameColor})> get recoloredSenders =>
+      _recoloredSenders.stream;
 
   void start(String roomId, {bool loadInitialHistory = true}) {
     _roomId = roomId;
@@ -62,6 +70,15 @@ class ChatService {
         }
         _deletedSenders.add(userId);
       }
+    };
+    _recoloredHandler = (dynamic data) {
+      if (_disposed || data is! Map) return;
+      final userId = data['userId'];
+      final nameColor = data['nameColor'];
+      if (userId is! String || (nameColor != null && nameColor is! String)) {
+        return;
+      }
+      _recoloredSenders.add((userId: userId, nameColor: nameColor as String?));
     };
     _socket.on(SocketEvents.receiveMessage, _messageHandler);
     _socket.on(SocketEvents.senderDeleted, _deletedHandler);
@@ -104,6 +121,7 @@ class ChatService {
       );
     };
     _socket.on(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
+    _socket.on(SocketEvents.senderNameColorChanged, _recoloredHandler);
     _listening = true;
     if (_socket.connected && loadInitialHistory) loadHistory();
   }
@@ -121,6 +139,7 @@ class ChatService {
     String sender,
     String content, {
     String? senderAvatar,
+    String? senderNameColor,
   }) {
     final trimmed = content.trim();
     if (_disposed ||
@@ -138,6 +157,7 @@ class ChatService {
         content: content,
         time: _now(),
         senderAvatar: senderAvatar,
+        senderNameColor: senderNameColor,
       ).toJson(),
     });
     return true;
@@ -182,9 +202,11 @@ class ChatService {
       _socket.off(SocketEvents.identityUpdated, _identityHandler);
       _socket.off(SocketEvents.chatHistoryPage, _historyHandler);
       _socket.off(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
+      _socket.off(SocketEvents.senderNameColorChanged, _recoloredHandler);
     }
     _messages.close();
     _liveMessages.close();
     _deletedSenders.close();
+    _recoloredSenders.close();
   }
 }

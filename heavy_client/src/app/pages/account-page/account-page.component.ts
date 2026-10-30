@@ -14,12 +14,15 @@ import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AvatarSelection } from '@app/interfaces/avatar-selection.interface';
 import { UserGameModeStatistics } from '@app/interfaces/user-game-statistics.interface';
+import { BOUTIQUE_CATALOG } from '@app/models/boutique/boutique-catalog';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
+import { EquipmentService } from '@app/services/equipment/equipment.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
 import { ThemeService } from '@app/services/theme/theme.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { getEmailFormatError } from '@app/utils/email-validator.util';
 import { isPasswordValid } from '@app/utils/password-requirements.util';
 import { getUsernameFormatError, isSameUsername, normalizeUsername } from '@app/utils/username.util';
@@ -50,6 +53,8 @@ import { firstValueFrom } from 'rxjs';
 export class AccountPageComponent implements OnInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
     private readonly userStatisticsService = inject(UserStatisticsService);
+    private readonly wallet = inject(WalletStoreService);
+    private readonly equipment = inject(EquipmentService);
 
     protected readonly avatars: ProfileAvatar[] = Object.values(ProfileAvatarEnum).map((avatar) => ({ avatar, isTaken: false }));
     protected readonly alertType = AlertType;
@@ -309,6 +314,24 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         // Picking the same predefined avatar the account already falls back to is still a real change
         // when a custom photo is currently active: saving must be able to clear it.
         return this.editAvatar.avatar === this.currentUser.avatar && !this.currentUser.customAvatarPath;
+    }
+
+    // The boutique's exclusive profile avatars only show up for the accounts that bought them.
+    protected get selectableAvatars(): ProfileAvatar[] {
+        return this.avatars.filter((avatar) => this.wallet.canUseAvatar(avatar.avatar));
+    }
+
+    protected get nameColorOptions(): { id: string | null; label: string }[] {
+        const owned = BOUTIQUE_CATALOG.filter((item) => item.type === 'nameColor' && this.wallet.isOwned(item.id));
+        return [{ id: null, label: 'account.nameColorDefault' }, ...owned.map((item) => ({ id: item.id, label: item.name }))];
+    }
+
+    async selectNameColor(nameColor: string | null): Promise<void> {
+        // Same guard as selectTheme: Enter on the success modal re-clicks this button.
+        if ((this.currentUser?.nameColor ?? null) === nameColor) return;
+
+        if (await this.equipment.setNameColor(nameColor)) this.successMessage = AuthMessages.ProfileUpdateSuccess;
+        else this.errorMessage = AuthMessages.ProfileUpdateError;
     }
 
     async saveAvatar(): Promise<void> {

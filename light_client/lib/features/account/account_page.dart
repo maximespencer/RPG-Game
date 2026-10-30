@@ -16,6 +16,13 @@ import '../auth/auth_visuals.dart';
 import '../auth/avatar_selection.dart';
 import '../auth/registration_rules.dart';
 import '../auth/user_profile.dart';
+import '../boutique/boutique_catalog.dart';
+import '../boutique/boutique_item.dart';
+import '../boutique/name_effect_text.dart';
+import '../tutorial/tutorial_controller.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
+import '../wallet/wallet_scope.dart';
 import 'delete_account_dialog.dart';
 import 'user_statistics_service.dart';
 
@@ -23,6 +30,26 @@ import 'user_statistics_service.dart';
 /// AccountTab: the username/avatar leads here on Profile, the settings gear
 /// on Preferences.
 enum AccountTab { profile, statistics, security, preferences, account }
+
+/// What the tutorial lights up on each tab: the whole of what it holds.
+TutorialSpot _tutorialSpotOf(AccountTab tab) => switch (tab) {
+  AccountTab.profile => TutorialSpot.accountProfile,
+  AccountTab.statistics => TutorialSpot.accountStatistics,
+  AccountTab.security => TutorialSpot.accountSecurity,
+  AccountTab.preferences => TutorialSpot.accountPreferences,
+  AccountTab.account => TutorialSpot.accountManagement,
+};
+
+/// The tab the tutorial's [spot] is on, or null for one off this page.
+AccountTab? _tabOfTutorialSpot(TutorialSpot? spot) => switch (spot) {
+  TutorialSpot.accountProfile => AccountTab.profile,
+  TutorialSpot.accountStatistics => AccountTab.statistics,
+  TutorialSpot.accountSecurity => AccountTab.security,
+  TutorialSpot.accountPreferences ||
+  TutorialSpot.tutorialRestart => AccountTab.preferences,
+  TutorialSpot.accountManagement => AccountTab.account,
+  _ => null,
+};
 
 /// Why the username field's inline message is showing, resolved to actual
 /// text only at render time (see [_ProfileTab]) - like heavy's `usernameError`
@@ -90,6 +117,12 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The tutorial walks through the tabs on this one page, one per step.
+    final tutorialSpot = TutorialScope.maybeOf(context)?.step?.spot;
+    if (_tabOfTutorialSpot(tutorialSpot) case final tab?
+        when tab != _activeTab) {
+      _selectTab(tab);
+    }
     if (!_prefilled) {
       _prefilled = true;
       final user = AuthScope.of(context).user;
@@ -326,6 +359,7 @@ class _AccountPageState extends State<AccountPage> {
                           setState(() => _pendingAvatar = value),
                       isAvatarSaveDisabled: _isAvatarSaveDisabled,
                       onSaveAvatar: _saveAvatar,
+                      onShowResult: _showResult,
                     ),
                     AccountTab.statistics => _StatisticsTab(
                       statistics: _statistics,
@@ -411,12 +445,15 @@ class _TabStrip extends StatelessWidget {
                 for (var index = 0; index < tabs.length; index++) ...[
                   SizedBox(
                     width: tabWidth,
-                    child: _TabButton(
-                      key: ValueKey('account-tab-${tabs[index].$1.name}'),
-                      label: tabs[index].$2,
-                      selected: tabs[index].$1 == active,
-                      palette: palette,
-                      onTap: () => onSelected(tabs[index].$1),
+                    child: TutorialTarget(
+                      spot: _tutorialSpotOf(tabs[index].$1),
+                      child: _TabButton(
+                        key: ValueKey('account-tab-${tabs[index].$1.name}'),
+                        label: tabs[index].$2,
+                        selected: tabs[index].$1 == active,
+                        palette: palette,
+                        onTap: () => onSelected(tabs[index].$1),
+                      ),
                     ),
                   ),
                   if (index < tabs.length - 1) const SizedBox(width: gap),
@@ -561,6 +598,7 @@ class _ProfileTab extends StatelessWidget {
     required this.onAvatarChanged,
     required this.isAvatarSaveDisabled,
     required this.onSaveAvatar,
+    required this.onShowResult,
   });
 
   final TextEditingController usernameController;
@@ -577,11 +615,13 @@ class _ProfileTab extends StatelessWidget {
   final ValueChanged<AvatarSelection> onAvatarChanged;
   final bool isAvatarSaveDisabled;
   final VoidCallback onSaveAvatar;
+  final Future<void> Function(bool success) onShowResult;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
+    final wallet = WalletScope.maybeOf(context);
     // AuthVisuals.input is hardcoded white, for the auth pages' always-dark
     // card. This page follows the account's own light/dark choice, so its
     // fields need theme-aware text instead (white-on-white in light mode).
@@ -708,6 +748,8 @@ class _ProfileTab extends StatelessWidget {
                 value: pendingAvatar ?? _currentAvatarSelection(auth.user),
                 enabled: true,
                 onChanged: onAvatarChanged,
+                // The boutique's exclusive avatars, once bought.
+                canUse: (path) => wallet?.canUseProfileAvatar(path) ?? true,
               ),
               const SizedBox(height: 12),
               _SaveButton(
@@ -718,7 +760,57 @@ class _ProfileTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        _nameColorSection(context),
       ],
+    );
+  }
+
+  // The default color and each color bought in the boutique.
+  Widget _nameColorSection(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final auth = AuthScope.of(context);
+    final wallet = WalletScope.maybeOf(context);
+    final current = auth.user?.nameColor;
+    final owned = boutiqueCatalog.where(
+      (item) =>
+          item.type == BoutiqueItemType.nameColor &&
+          (wallet?.isOwned(item.id) ?? false),
+    );
+
+    Future<void> select(String? nameColor) async {
+      // Same guard as the theme: Enter on the result alert re-taps the tile.
+      if (nameColor == current) return;
+      final ok = await auth.updateNameColor(nameColor);
+      if (context.mounted) await onShowResult(ok);
+    }
+
+    return _AccountSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionLabel(l10n.nameColorSectionLabel),
+          _OptionTile(
+            key: const ValueKey('name-color-option-default'),
+            label: l10n.nameColorDefault,
+            selected: current == null,
+            onSelected: () => select(null),
+          ),
+          for (final item in owned)
+            _OptionTile(
+              key: ValueKey('name-color-option-${item.id}'),
+              label: item.name,
+              nameColorId: item.id,
+              selected: current == item.id,
+              onSelected: () => select(item.id),
+            ),
+          if (owned.isEmpty)
+            Text(
+              l10n.nameColorHint,
+              style: TextStyle(color: AppPalette.of(context).onBackgroundMuted),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1133,7 +1225,55 @@ class _PreferencesTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        const _TutorialSection(),
       ],
+    );
+  }
+}
+
+/// Resume / restart the light client tutorial (SRS 3.10.1.15-16).
+class _TutorialSection extends StatelessWidget {
+  const _TutorialSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final user = AuthScope.of(context).user;
+    // An unknown id (a step since removed) resumes at the first step.
+    final resumeAt =
+        TutorialStep.fromId(user?.tutorialStep) ?? TutorialStep.welcome;
+
+    // The tutorial takes over from here: it leaves this page for the step's
+    // own screen.
+    void open(TutorialStep step) => TutorialScope.read(context)?.start(step);
+
+    return _AccountSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionLabel(l10n.tutorialSectionLabel),
+          if (user?.tutorialCompleted != true) ...[
+            _RetroButton(
+              buttonKey: const ValueKey('tutorial-resume'),
+              label: l10n.tutorialResume(
+                resumeAt.index + 1,
+                TutorialStep.values.length,
+              ),
+              color: AppTheme.midBlue,
+              onPressed: () => open(resumeAt),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _RetroButton(
+            buttonKey: const ValueKey('tutorial-restart'),
+            label: l10n.tutorialRestart,
+            color: AppTheme.purple,
+            spot: TutorialSpot.tutorialRestart,
+            onPressed: () => open(TutorialStep.welcome),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1144,11 +1284,15 @@ class _OptionTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.nameColorId,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onSelected;
+
+  /// Shows a name-color item as itself; null keeps the usual text color.
+  final String? nameColorId;
 
   @override
   Widget build(BuildContext context) {
@@ -1180,8 +1324,9 @@ class _OptionTile extends StatelessWidget {
                       : palette.onBackgroundMuted,
                 ),
                 const SizedBox(width: 12),
-                Text(
+                NameEffectText(
                   label,
+                  itemId: nameColorId,
                   style: TextStyle(
                     color: palette.onBackground,
                     fontWeight: FontWeight.bold,
@@ -1271,6 +1416,7 @@ class _RetroButton extends StatelessWidget {
     required this.onPressed,
     required this.label,
     required this.color,
+    this.spot,
   });
 
   final Key buttonKey;
@@ -1278,39 +1424,47 @@ class _RetroButton extends StatelessWidget {
   final String label;
   final Color color;
 
+  /// What the tutorial calls this button, when it points at it. Inside the
+  /// centering, so the spotlight hugs the button and not its whole line.
+  final TutorialSpot? spot;
+
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    return Center(
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
-          ),
-          child: ElevatedButton(
-            key: buttonKey,
-            onPressed: onPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: color,
-              disabledForegroundColor: Colors.white,
-              elevation: 0,
-              minimumSize: const Size(0, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: const RoundedRectangleBorder(
-                side: BorderSide(color: Colors.black, width: 3),
-              ),
-              textStyle: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
+    final button = Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+        ),
+        child: ElevatedButton(
+          key: buttonKey,
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: color,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: color,
+            disabledForegroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size(0, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            shape: const RoundedRectangleBorder(
+              side: BorderSide(color: Colors.black, width: 3),
             ),
-            child: Text(label),
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
+          child: Text(label),
         ),
       ),
+    );
+    return Center(
+      child: switch (spot) {
+        final spot? => TutorialTarget(spot: spot, child: button),
+        null => button,
+      },
     );
   }
 }

@@ -32,6 +32,42 @@ Future<bool> showPixelConfirmation(
       false;
 }
 
+/// Presents a required choice using the same square pixel dialog as the
+/// waiting-room exit confirmation.
+Future<T?> showPixelChoice<T>(
+  BuildContext context, {
+  required String message,
+  required Map<String, T> choices,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final entries = choices.entries.toList(growable: false);
+  return showDialog<T>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => PopScope(
+      canPop: false,
+      child: _PixelDialog(
+        message: message,
+        backgroundColor: AppTheme.lightBlue,
+        textColor: Colors.black,
+        backAction: _DialogAction(
+          label: l10n.backButton,
+          color: Colors.white,
+          result: null,
+        ),
+        actions: [
+          for (var index = 0; index < entries.length; index++)
+            _DialogAction(
+              label: entries[index].key,
+              color: index == 0 ? Colors.white : AppTheme.midBlue,
+              result: entries[index].value,
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Same four variants as the heavy client's alert modal.
 enum PixelAlertType {
   error(Color(0xFFFFD6D6), Color(0xFF7A0000), Color(0xFFFF4D4D), Colors.white),
@@ -125,6 +161,7 @@ class _PixelDialog extends StatelessWidget {
     required this.textColor,
     required this.actions,
     this.rounded = false,
+    this.backAction,
   });
 
   final String message;
@@ -132,6 +169,7 @@ class _PixelDialog extends StatelessWidget {
   final Color textColor;
   final List<_DialogAction> actions;
   final bool rounded;
+  final _DialogAction? backAction;
 
   @override
   Widget build(BuildContext context) {
@@ -140,12 +178,15 @@ class _PixelDialog extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           // The heavy alert modal / destructive dialog sizes.
-          minWidth: rounded ? 300 : 350,
-          maxWidth: 500,
-          minHeight: rounded ? 0 : 200,
+          minWidth: backAction != null ? 440 : (rounded ? 300 : 350),
+          maxWidth: backAction != null ? 440 : 500,
+          minHeight: rounded || backAction != null ? 0 : 200,
         ),
         child: Container(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: backAction != null ? 48 : 24,
+          ),
           decoration: BoxDecoration(
             color: backgroundColor,
             border: Border.all(color: Colors.black, width: 3),
@@ -159,36 +200,89 @@ class _PixelDialog extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: Stack(
             children: [
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: _fontStyle(fontSize: rounded ? 19.2 : 22)
-                    .copyWith(color: textColor, height: rounded ? 1.4 : null),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: backAction == null
+                    ? MainAxisAlignment.spaceBetween
+                    : MainAxisAlignment.start,
+                children: [
+                  if (backAction != null) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black,
+                              offset: Offset(3, 3),
+                            ),
+                          ],
+                        ),
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              Navigator.of(context).pop(backAction!.result),
+                          icon: const Icon(Icons.arrow_back_ios, size: 16),
+                          label: Text(
+                            backAction!.label,
+                            style: GoogleFonts.spaceMono(),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.white,
+                            side: const BorderSide(
+                              color: Colors.black,
+                              width: 3,
+                            ),
+                            backgroundColor: AppTheme.purple,
+                            shape: const RoundedRectangleBorder(),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                  ],
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: _fontStyle(fontSize: rounded ? 19.2 : 22).copyWith(
+                      color: textColor,
+                      height: rounded || backAction != null ? 1.4 : null,
+                    ),
+                  ),
+                  SizedBox(height: backAction == null ? 34 : 32),
+                  if (rounded)
+                    // The alert modal's buttons: as wide as their label, centred.
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 16,
+                      runSpacing: 16,
+                      children: [
+                        for (final action in actions)
+                          _alertButton(context, action),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < actions.length;
+                          index++
+                        ) ...[
+                          if (index > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: _actionButton(context, actions[index]),
+                          ),
+                        ],
+                      ],
+                    ),
+                ],
               ),
-              const SizedBox(height: 34),
-              if (rounded)
-                // The alert modal's buttons: as wide as their label, centred.
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: [
-                    for (final action in actions) _alertButton(context, action),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    for (var index = 0; index < actions.length; index++) ...[
-                      if (index > 0) const SizedBox(width: 10),
-                      Expanded(child: _actionButton(context, actions[index])),
-                    ],
-                  ],
-                ),
             ],
           ),
         ),
@@ -217,6 +311,12 @@ class _PixelDialog extends StatelessWidget {
           borderRadius: rounded ? BorderRadius.circular(6) : BorderRadius.zero,
         ),
         minimumSize: const Size.fromHeight(44),
+        padding: backAction != null
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
+            : null,
+        tapTargetSize: backAction != null
+            ? MaterialTapTargetSize.shrinkWrap
+            : null,
         textStyle: _fontStyle(fontSize: 16),
       ),
       child: Text(action.label),

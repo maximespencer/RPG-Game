@@ -5,11 +5,15 @@ import 'avatar_selection.dart';
 
 /// Mirrors the heavy client's signup form, without trimming submitted values.
 abstract final class RegistrationRules {
+  /// Profile avatars 13 to 16 are sold in the boutique (see
+  /// `exclusiveProfileAvatars`).
+  static const avatarCount = 16;
+
   /// Account avatars (3.4.1.1), never a playable character (3.4.1.2). Same
   /// values as `ProfileAvatarEnum` in `common/`, and bundled under that path.
   static final avatars = List<String>.unmodifiable(
     List.generate(
-      12,
+      avatarCount,
       (index) => 'assets/profile-avatars/profile${index + 1}.webp',
     ),
   );

@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { ModalDirective } from '@app/directives/modal/modal.directive';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
@@ -14,7 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 export class AlertModalComponent implements OnChanges {
     @Input() message: string | null = null;
     @Input() type: AlertType = AlertType.Info;
-    @Input() buttons: { label: string; action: string | SanctuaryMode }[] = [{ label: 'OK', action: 'close' }];
+    @Input() buttons: { label: string; action: string }[] = [{ label: 'OK', action: 'close' }];
 
     @Input() buttonsAlign: 'center' | 'right' = 'center';
 
@@ -40,7 +39,7 @@ export class AlertModalComponent implements OnChanges {
     @HostListener('document:keydown.enter')
     onEnter(): void {
         if (this.message && this.buttons.length === 1) {
-            this.handleButtonClick(this.buttons[0].action.toString());
+            this.handleButtonClick(this.buttons[0].action);
         }
     }
 

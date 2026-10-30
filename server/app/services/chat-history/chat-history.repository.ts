@@ -24,6 +24,7 @@ interface ChatSenderProfile {
     username: string;
     avatar: string;
     custom_avatar_path: string | null;
+    name_color: string | null;
 }
 
 interface UserChannelRow {
@@ -62,7 +63,7 @@ export class ChatHistoryRepository {
     async getPage(roomId: string, beforeId?: number): Promise<ChatHistoryPage> {
         let query = this.supabaseAdmin.client
             .from('chat_messages')
-            .select('id, sender_id, content, created_at, profiles:sender_id(username, avatar, custom_avatar_path)')
+            .select('id, sender_id, content, created_at, profiles:sender_id(username, avatar, custom_avatar_path, name_color)')
             .eq('channel_id', roomId)
             .order('id', { ascending: false })
             .limit(HISTORY_PAGE_SIZE + 1);
@@ -233,7 +234,7 @@ export class ChatHistoryRepository {
     private async getIdentity(userId: string): Promise<ChatSenderProfile> {
         const { data, error } = await this.supabaseAdmin.client
             .from('profiles')
-            .select('username, avatar, custom_avatar_path')
+            .select('username, avatar, custom_avatar_path, name_color')
             .eq('id', userId)
             .maybeSingle();
         if (error || !data) throw new InternalServerErrorException('Profil introuvable');
@@ -248,6 +249,9 @@ export class ChatHistoryRepository {
             sender: senderExists ? senderProfile.username : DELETED_SENDER_NAME,
             senderId: row.sender_id ?? undefined,
             senderAvatar: senderExists ? this.avatarUrl(senderProfile) : null,
+            senderNameColor: senderExists
+                ? (senderProfile.name_color ?? null)
+                : null,
             content: row.content,
             createdAt,
             time: createdAt,

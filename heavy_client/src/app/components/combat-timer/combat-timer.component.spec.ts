@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CombatTimerComponent } from './combat-timer.component';
 import { CombatSocketService } from '@app/services/combat-sockets/combat-socket.service';
 import { Subject } from 'rxjs';
+import { provideFrenchTranslations } from 'src/test-utils/french-translations.test-utils';
 
 describe('CombatTimerComponent', () => {
   let component: CombatTimerComponent;
@@ -19,7 +20,7 @@ describe('CombatTimerComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [CombatTimerComponent],
-      providers: [{ provide: CombatSocketService, useValue: mockCombatSocketService }],
+      providers: [provideFrenchTranslations(), { provide: CombatSocketService, useValue: mockCombatSocketService }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CombatTimerComponent);

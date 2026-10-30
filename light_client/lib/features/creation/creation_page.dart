@@ -4,14 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
+import '../../shared/game_access.dart';
 import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
 import '../character/character_form_page.dart';
 import 'map_state_badge.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 
 class CreationPage extends StatefulWidget {
   const CreationPage({super.key, this.mapsService, this.appSocket});
@@ -158,7 +162,12 @@ class _VisibleMapsGrid extends StatelessWidget {
         mainAxisSpacing: 25,
       ),
       itemCount: maps.length,
-      itemBuilder: (context, index) => _MapCard(map: maps[index]),
+      // The tutorial lights up the first card: the mode and badge it talks
+      // about are on every one.
+      itemBuilder: (context, index) => TutorialTarget(
+        spot: TutorialSpot.creationMapCard,
+        child: _MapCard(map: maps[index]),
+      ),
     );
   }
 }
@@ -167,6 +176,24 @@ class _MapCard extends StatelessWidget {
   const _MapCard({required this.map});
 
   final VisibleMap map;
+
+  Future<void> _chooseAccess(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final access = await showPixelChoice<GameAccess>(
+      context,
+      message: l10n.gameAccessLabel,
+      choices: {
+        l10n.gameAccessPublic: GameAccess.publicGame,
+        l10n.gameAccessFriendsOnly: GameAccess.friendsOnly,
+      },
+    );
+    if (access == null || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CharacterFormPage(mapId: map.id, access: access),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -184,11 +211,7 @@ class _MapCard extends StatelessWidget {
       child: Material(
         color: AppTheme.midBlue,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CharacterFormPage(mapId: map.id),
-            ),
-          ),
+          onTap: () => _chooseAccess(context),
           child: Column(
             children: [
               _CardHeader(size: map.size, state: map.state),

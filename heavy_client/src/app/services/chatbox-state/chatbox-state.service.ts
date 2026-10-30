@@ -58,17 +58,24 @@ export class ChatboxStateService {
 
     // Every channel this session kept, including ones only in sessionStorage (3.3.1.13).
     anonymizeSender(userId: string): void {
+        this.rewriteSender(userId, (message) => ({ ...message, sender: DELETED_SENDER_NAME, senderAvatar: null }));
+    }
+
+    // Past messages show the username effect their sender wears now, not the one worn when sent.
+    recolorSender(userId: string, nameColor: string | null): void {
+        this.rewriteSender(userId, (message) => ({ ...message, senderNameColor: nameColor }));
+    }
+
+    private rewriteSender(userId: string, rewrite: (message: ChatMessage) => ChatMessage): void {
         for (const key of Object.keys(sessionStorage)) {
             const roomId = key.slice('chat-'.length);
             if (key.startsWith('chat-') && key !== ACCOUNT_KEY && !this.messagesMap.has(roomId)) this.loadMessages(roomId);
         }
         for (const [roomId, messages] of this.messagesMap) {
             if (!messages.some((message) => message.senderId === userId)) continue;
-            const anonymized = messages.map((message) =>
-                message.senderId === userId ? { ...message, sender: DELETED_SENDER_NAME, senderAvatar: null } : message,
-            );
-            this.messagesMap.set(roomId, anonymized);
-            sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(anonymized));
+            const rewritten = messages.map((message) => (message.senderId === userId ? rewrite(message) : message));
+            this.messagesMap.set(roomId, rewritten);
+            sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(rewritten));
         }
     }
 

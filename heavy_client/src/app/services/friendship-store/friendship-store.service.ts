@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { computed, Injectable, signal } from '@angular/core';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -12,7 +12,7 @@ import { firstValueFrom, Subscription } from 'rxjs';
 
 export const FRIEND_SEARCH_DEBOUNCE_MS = 275;
 
-type MutationKind = 'send' | 'accept' | 'reject' | 'remove';
+type MutationKind = 'send' | 'accept' | 'reject' | 'cancel' | 'remove';
 
 export type FriendsToastKind = 'requestReceived' | 'friendOnline';
 
@@ -99,6 +99,10 @@ export class FriendshipStoreService {
 
     async rejectRequest(requestId: string): Promise<void> {
         await this.runMutation('reject', requestId, () => firstValueFrom(this.api.rejectRequest(requestId)));
+    }
+
+    async cancelRequest(requestId: string): Promise<void> {
+        await this.runMutation('cancel', requestId, () => firstValueFrom(this.api.cancelRequest(requestId)));
     }
 
     async removeFriend(friendId: string): Promise<void> {
@@ -217,7 +221,13 @@ export class FriendshipStoreService {
             if (this.searchActive()) await this.rerunCurrentSearch();
         } catch (error) {
             this.mutationErrorKey.set(this.errorKey(error));
-            if ((error as HttpErrorResponse)?.error?.code === FriendshipErrorCode.RequestAlreadyReceived) await this.refreshSnapshot();
+            if (
+                (error as HttpErrorResponse)?.status === HttpStatusCode.NotFound ||
+                (error as HttpErrorResponse)?.error?.code === FriendshipErrorCode.RequestAlreadyReceived
+            ) {
+                await this.refreshSnapshot();
+                if (this.searchActive()) await this.rerunCurrentSearch();
+            }
         } finally {
             this.setMutationPending(key, false);
         }

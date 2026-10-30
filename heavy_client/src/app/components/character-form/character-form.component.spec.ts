@@ -1,4 +1,5 @@
 /* eslint-disable max-lines */
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
@@ -18,6 +19,7 @@ import { CharacterFormComponent } from './character-form.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
 describe('CharacterFormComponent', () => {
+    let mockWalletStore: { canUseAvatar: jasmine.Spy; balance: jasmine.Spy };
     let component: CharacterFormComponent;
     let fixture: ComponentFixture<CharacterFormComponent>;
     let routerSpy: jasmine.SpyObj<Router>;
@@ -35,6 +37,10 @@ describe('CharacterFormComponent', () => {
     });
 
     beforeEach(async () => {
+        mockWalletStore = {
+            canUseAvatar: jasmine.createSpy('canUseAvatar').and.returnValue(true),
+            balance: jasmine.createSpy('balance').and.returnValue(100),
+        };
         routerSpy = jasmine.createSpyObj('Router', ['navigate']);
         formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
             'loadCharacter',
@@ -44,6 +50,8 @@ describe('CharacterFormComponent', () => {
             'updateAvatars',
             'handleGameLocked',
             'setUpAvatars',
+            'setGameAccess',
+            'setEntryFee',
         ]);
         socketSpy = jasmine.createSpyObj('CharacterFormSocketService', ['initialize', 'onAllEvents', 'emitAvatars', 'onDropInAccepted', 'onError']);
         coordinatorSpy = jasmine.createSpyObj('GameCoordinatorService', ['enterGameInProgress']);
@@ -62,6 +70,7 @@ describe('CharacterFormComponent', () => {
         await TestBed.configureTestingModule({
             imports: [CharacterFormComponent],
             providers: [
+                { provide: WalletStoreService, useValue: mockWalletStore },
                 provideTranslateService(),
                 { provide: Router, useValue: routerSpy },
                 { provide: ActivatedRoute, useValue: routeStub },
@@ -101,6 +110,18 @@ describe('CharacterFormComponent', () => {
         component.avatars = [{ avatar: AvatarEnum.Avatar1, isTaken: false }];
         component.generateRandomCharacter();
         expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.avatars, component.character);
+    });
+
+    it('should only offer the exclusive avatars the account bought', () => {
+        component.avatars = [
+            { avatar: AvatarEnum.Avatar1, isTaken: false },
+            { avatar: AvatarEnum.Avatar10, isTaken: false },
+        ];
+        mockWalletStore.canUseAvatar.and.callFake((avatar: AvatarEnum) => avatar !== AvatarEnum.Avatar10);
+
+        expect(component.selectableAvatars).toEqual([{ avatar: AvatarEnum.Avatar1, isTaken: false }]);
+        component.generateRandomCharacter();
+        expect(formServiceSpy.generateRandomCharacter).toHaveBeenCalledWith(component.selectableAvatars, component.character);
     });
 
     it('should not submit character when submitClickCount is higher than 0', () => {
@@ -209,6 +230,47 @@ describe('CharacterFormComponent', () => {
             (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
 
             expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/creation']);
+        });
+    });
+
+    describe('entry fee', () => {
+        beforeEach(() => {
+            component['isJoinMode'] = false;
+            component.character = completeCharacter();
+        });
+
+        it('should accept a price from 0 up to the organizer balance', () => {
+            component.entryFee = 0;
+            expect(component.missingField).toBeNull();
+            component.entryFee = 100;
+            expect(component.missingField).toBeNull();
+        });
+
+        it('should refuse a price above the organizer balance', () => {
+            component.entryFee = 101;
+            expect(component.missingField).toBe(CharacterFormMessages.EntryFeeTooHigh);
+        });
+
+        it('should refuse a negative or fractional price', () => {
+            component.entryFee = -1;
+            expect(component.missingField).toBe(CharacterFormMessages.EntryFeeInvalid);
+            component.entryFee = 2.5;
+            expect(component.missingField).toBe(CharacterFormMessages.EntryFeeInvalid);
+        });
+
+        it('should not ask a joining player for a price', () => {
+            component['isJoinMode'] = true;
+            component.entryFee = 9999;
+            expect(component.missingField).toBeNull();
+        });
+
+        it('should send the price with the new game', () => {
+            formServiceSpy.submitCharacter.and.returnValue(of(null));
+            component.entryFee = 40;
+
+            component.submit();
+
+            expect(formServiceSpy.setEntryFee).toHaveBeenCalledWith(40);
         });
     });
 

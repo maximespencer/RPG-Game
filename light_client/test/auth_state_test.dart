@@ -220,6 +220,45 @@ void main() {
     expect(service.updateThemeCalls, 0);
   });
 
+  test('updateTutorialProgress applies locally first, then persists', () async {
+    await login();
+    final pending = Completer<void>();
+    service.onUpdateTutorialProgress = (_, _) => pending.future;
+    final operation = auth.updateTutorialProgress(
+      step: 'shop',
+      completed: false,
+    );
+    expect(auth.user?.tutorialStep, 'shop');
+    pending.complete();
+    expect(await operation, isTrue);
+    expect(service.lastTutorialStep, 'shop');
+    expect(service.lastTutorialCompleted, isFalse);
+  });
+
+  test(
+    'updateTutorialProgress keeps the local step when the write fails',
+    () async {
+      await login();
+      service.onUpdateTutorialProgress = (_, _) async =>
+          throw const AuthServiceException(AuthErrorCode.networkError);
+      expect(
+        await auth.updateTutorialProgress(step: 'chat', completed: false),
+        isFalse,
+      );
+      // Unlike theme, no revert: the tutorial keeps the player on their step
+      // and the next save carries it again.
+      expect(auth.user?.tutorialStep, 'chat');
+    },
+  );
+
+  test('updateTutorialProgress is a no-op while signed out', () async {
+    expect(
+      await auth.updateTutorialProgress(step: 'home', completed: false),
+      isFalse,
+    );
+    expect(service.updateTutorialProgressCalls, 0);
+  });
+
   test(
     'updateUsername applies locally first, then persists on the account',
     () async {

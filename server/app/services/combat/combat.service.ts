@@ -172,7 +172,6 @@ export class CombatService {
             score += 2;
 
         if (player.isOnIce) score -= 2;
-        score += this.gameService.getPlayerCombatBonus(game, player);
 
         return { score: Math.max(score, 0), roll };
     }

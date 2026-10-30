@@ -39,6 +39,7 @@ class AuthState extends ChangeNotifier {
   final AppSocket _socket;
   late final StreamSubscription<void> _subscription;
   late final StreamSubscription<AuthErrorCode> _interruptions;
+  final _nameColorSaved = StreamController<String?>.broadcast(sync: true);
   AuthStatus _status = AuthStatus.unauthenticated;
   UserProfile? _user;
   AuthServiceException? _error;
@@ -53,6 +54,10 @@ class AuthState extends ChangeNotifier {
   int _sessionRevision = 0;
 
   AuthStatus get status => _status;
+
+  /// The username effect, each time one is saved on the account (null for
+  /// none). [user] changes before the save; this only once it succeeded.
+  Stream<String?> get nameColorSaved => _nameColorSaved.stream;
   UserProfile? get user => _user;
   String? get accessToken => isAuthenticated ? _service.accessToken : null;
   AuthServiceException? get error => _error;
@@ -115,6 +120,48 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
     try {
       await _service.updateLanguage(language);
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        _user = previous;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  /// Applies the tutorial progress locally right away, then persists it on the
+  /// account. Unlike theme/language it does not revert on failure: while the
+  /// tutorial is open the local step is the truth, and the next save carries
+  /// it again.
+  Future<bool> updateTutorialProgress({
+    required String step,
+    required bool completed,
+  }) async {
+    if (_disposed || !isAuthenticated) return false;
+    _user = _user?.copyWith(tutorialStep: step, tutorialCompleted: completed);
+    notifyListeners();
+    try {
+      await _service.updateTutorialProgress(step: step, completed: completed);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Applies the username color locally right away, then persists it on the
+  /// account. Reverts on failure (e.g. a color the account does not own).
+  Future<bool> updateNameColor(String? nameColor) async {
+    if (_disposed || !isAuthenticated) return false;
+    final previous = _user;
+    _user = _user?.copyWith(
+      nameColor: nameColor,
+      clearNameColor: nameColor == null,
+    );
+    notifyListeners();
+    try {
+      await _service.updateNameColor(nameColor);
+      if (!_disposed) _nameColorSaved.add(nameColor);
       return true;
     } catch (_) {
       if (!_disposed) {
@@ -361,6 +408,7 @@ class AuthState extends ChangeNotifier {
     _attempt++;
     _subscription.cancel();
     _interruptions.cancel();
+    _nameColorSaved.close();
     super.dispose();
   }
 }

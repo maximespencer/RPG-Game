@@ -176,16 +176,4 @@ export class PlayerStateService {
     const newTeams = [teamA, teamB];
     this.setTeams(newTeams);
   }
-
-  updatePlayerAfterSanctuary(updatedPlayer: Player): void {
-    this.updatePlayer(updatedPlayer);
-
-    if (this.myPlayer.playerId === updatedPlayer.playerId) {
-      this.myPlayerData = structuredClone(updatedPlayer);
-    }
-
-    if (this.currentPlayer?.playerId === updatedPlayer.playerId) {
-      this.currentPlayer = structuredClone(updatedPlayer);
-    }
-  }
 }

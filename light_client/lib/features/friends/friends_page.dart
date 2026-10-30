@@ -4,11 +4,14 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'friend_avatar.dart';
 import 'friends_api.dart';
 import 'friends_models.dart';
 import 'friends_scope.dart';
 import 'friends_state.dart';
+import '../boutique/name_effect_text.dart';
 
 enum FriendsSection { friends, requests, search }
 
@@ -231,6 +234,7 @@ class _FriendsPageState extends State<FriendsPage> {
       username == null
           ? l10n.friendsNoticeRequestRejected
           : l10n.friendsNoticeRequestRejectedBy(username),
+    FriendsChangeKind.requestCancelled => l10n.friendsNoticeRequestCancelled,
     FriendsChangeKind.friendRemoved => l10n.friendsNoticeFriendRemoved,
   };
 
@@ -263,27 +267,30 @@ class _SectionTabs extends StatelessWidget {
       label: l10n.friendsNavigationLabel,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            _TabButton(
-              label: l10n.friendsTabFriends,
-              selected: selected == FriendsSection.friends,
-              onPressed: () => onSelected(FriendsSection.friends),
-            ),
-            const SizedBox(width: 10),
-            _TabButton(
-              label: l10n.friendsTabRequests,
-              selected: selected == FriendsSection.requests,
-              badge: pendingCount,
-              onPressed: () => onSelected(FriendsSection.requests),
-            ),
-            const SizedBox(width: 10),
-            _TabButton(
-              label: l10n.friendsTabSearch,
-              selected: selected == FriendsSection.search,
-              onPressed: () => onSelected(FriendsSection.search),
-            ),
-          ],
+        child: TutorialTarget(
+          spot: TutorialSpot.friendsTabs,
+          child: Row(
+            children: [
+              _TabButton(
+                label: l10n.friendsTabFriends,
+                selected: selected == FriendsSection.friends,
+                onPressed: () => onSelected(FriendsSection.friends),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabRequests,
+                selected: selected == FriendsSection.requests,
+                badge: pendingCount,
+                onPressed: () => onSelected(FriendsSection.requests),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabSearch,
+                selected: selected == FriendsSection.search,
+                onPressed: () => onSelected(FriendsSection.search),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -497,11 +504,17 @@ class _RequestsList extends StatelessWidget {
             (request) => _ProfileCard(
               profile: request.profile,
               showPresence: false,
-              trailing: Text(
-                l10n.friendsPending,
-                style: const TextStyle(
-                  color: AppTheme.lightBlue,
-                  fontWeight: FontWeight.bold,
+              trailing: Semantics(
+                button: true,
+                label: l10n.friendsCancelSemantic(request.profile.username),
+                child: ExcludeSemantics(
+                  child: OutlinedButton(
+                    onPressed: store.isMutationPending('cancel', request.id)
+                        ? null
+                        : () => store.cancelRequest(request.id),
+                    style: _secondaryActionStyle(context),
+                    child: Text(l10n.friendsCancelRequest),
+                  ),
                 ),
               ),
             ),
@@ -777,10 +790,12 @@ class _ProfileCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                NameEffectText(
                   profile.username,
+                  itemId: profile.nameColor,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: DefaultTextStyle.of(context).style
+                      .copyWith(fontWeight: FontWeight.bold),
                 ),
                 if (showPresence) ...[
                   const SizedBox(height: 5),

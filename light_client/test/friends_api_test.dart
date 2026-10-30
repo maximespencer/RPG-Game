@@ -46,6 +46,27 @@ void main() {
     },
   );
 
+  test(
+    'cancels a request with an authenticated DELETE and no response body',
+    () async {
+      late http.Request request;
+      final api = FriendsApi(
+        client: AuthenticatedApiClient(
+          client: MockClient((incoming) async {
+            request = incoming;
+            return http.Response('', 204);
+          }),
+          accessToken: () => 'session-token',
+          baseUrl: 'https://server.test',
+        ),
+      );
+      await api.cancelRequest('request-1');
+      expect(request.method, 'DELETE');
+      expect(request.url.path, '/api/friends/requests/request-1');
+      expect(request.headers['authorization'], 'Bearer session-token');
+    },
+  );
+
   test('preserves the reverse-request conflict code', () async {
     final api = FriendsApi(
       client: AuthenticatedApiClient(

@@ -1,11 +1,23 @@
-<div class="dialog-backdrop" (click)="onCancel()">
-    <div class="dialog-box" appModal (modalEscape)="showCancelButton && onCancel()" (click)="$event.stopPropagation()">
-        <p>{{ message | translate }}</p>
+<div class="dialog-backdrop" (click)="dismissible && onCancel()">
+    <div
+        class="dialog-box"
+        [class.has-back-button]="backLabel"
+        appModal
+        (modalEscape)="dismissible && showCancelButton && onCancel()"
+        (click)="$event.stopPropagation()"
+    >
+        @if (backLabel) {
+        <button type="button" class="dialog-back return-button" (click)="backClicked.emit()">
+            <mat-icon>arrow_back_ios</mat-icon>
+            {{ backLabel | translate }}
+        </button>
+        }
+        <p>{{ message | translate: messageParams }}</p>
         <div class="dialog-actions">
             @if (showCancelButton) {
-            <button (click)="onCancel()">{{ 'common.cancel' | translate }}</button>
+            <button (click)="onCancel()">{{ cancelLabel | translate }}</button>
             }
-            <button (click)="onOk()" [disabled]="confirmDisabled">{{ 'common.confirm' | translate }}</button>
+            <button (click)="onOk()" [disabled]="confirmDisabled">{{ confirmLabel | translate }}</button>
         </div>
     </div>
 </div>

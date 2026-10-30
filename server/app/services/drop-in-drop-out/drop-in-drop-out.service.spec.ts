@@ -1,3 +1,4 @@
+import { AccountIdentity } from '@app/services/auth/auth.service';
 import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
@@ -18,6 +19,8 @@ import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DropInDropOutService } from './drop-in-drop-out.service';
+
+const IDENTITY: AccountIdentity = { username: 'Carl', avatar: 'assets/profile-avatars/profile1.webp', nameColor: 'name-color-gold' };
 
 const AVATARS = Object.values(AvatarEnum);
 
@@ -72,7 +75,7 @@ describe('DropInDropOutService', () => {
             const incoming = makePlayer('p3', 'Carl', AVATARS[2], { nWins: 4, nLifePoints: 1 });
             incoming.character.bonusPlus2 = AttributeEnum.Life;
 
-            const { player, isReturning, error } = service.dropIn(game, incoming, 'socket-new', 'user3');
+            const { player, isReturning, error } = service.dropIn(game, incoming, 'socket-new', 'user3', IDENTITY);
 
             expect(error).toBeUndefined();
             expect(isReturning).toBe(false);
@@ -92,7 +95,7 @@ describe('DropInDropOutService', () => {
         it('should keep the starting point but use the nearest free tile when someone stands on it', () => {
             game.freeStartingPoints = [{ x: 9, y: 9 }];
 
-            const { player } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { player } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
 
             expect(player.initPosition).toEqual({ x: 9, y: 9 });
             expect(player.position).not.toEqual({ x: 9, y: 9 });
@@ -107,7 +110,7 @@ describe('DropInDropOutService', () => {
             service.dropOut(game, other, 'user2');
             other.isActive = false;
 
-            const { player, isReturning } = service.dropIn(game, makePlayer('fresh-id', 'Bobby', AVATARS[3]), 'socket-back', 'user2');
+            const { player, isReturning } = service.dropIn(game, makePlayer('fresh-id', 'Bobby', AVATARS[3]), 'socket-back', 'user2', IDENTITY);
 
             expect(isReturning).toBe(true);
             expect(player).toBe(other);
@@ -126,14 +129,14 @@ describe('DropInDropOutService', () => {
             other.isActive = false;
             roomsService.recordDeparture(game.roomId, 'user2', other.playerId);
 
-            const { player, needsCharacter } = service.dropIn(game, null, 'socket-back', 'user2');
+            const { player, needsCharacter } = service.dropIn(game, null, 'socket-back', 'user2', IDENTITY);
 
             expect(needsCharacter).toBeUndefined();
             expect(player).toBe(other);
         });
 
         it('should ask a newcomer for a character first, without spending anything', () => {
-            const { player, needsCharacter } = service.dropIn(game, null, 'socket-new', 'user3');
+            const { player, needsCharacter } = service.dropIn(game, null, 'socket-new', 'user3', IDENTITY);
 
             expect(needsCharacter).toBe(true);
             expect(player).toBeUndefined();
@@ -144,11 +147,11 @@ describe('DropInDropOutService', () => {
         it('should let a returning player drop out and back in again', () => {
             service.dropOut(game, other, 'user2');
             other.isActive = false;
-            service.dropIn(game, null, 'socket-back', 'user2');
+            service.dropIn(game, null, 'socket-back', 'user2', IDENTITY);
 
             service.dropOut(game, other, 'user2');
             other.isActive = false;
-            const { player } = service.dropIn(game, null, 'socket-again', 'user2');
+            const { player } = service.dropIn(game, null, 'socket-again', 'user2', IDENTITY);
 
             expect(player).toBe(other);
             expect(player.socketId).toBe('socket-again');
@@ -159,16 +162,16 @@ describe('DropInDropOutService', () => {
             service.dropOut(game, other, 'user2');
             other.isActive = false;
 
-            const { player, error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { player, error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
 
             expect(error).toBeUndefined();
             expect(player.character.characterName).toBe('Carl');
-            expect(service.dropIn(game, null, 'socket-back', 'user2').error?.code).toBe(SocketErrorCode.GAME_LOCKED);
+            expect(service.dropIn(game, null, 'socket-back', 'user2', IDENTITY).error?.code).toBe(SocketErrorCode.GAME_LOCKED);
             expect(roomsService.takeDeparture(game.roomId, 'user2')).toBe('p2');
         });
 
-        it('should rename a newcomer whose name is taken', () => {
-            const { player } = service.dropIn(game, makePlayer('p3', 'Alice', AVATARS[2]), 'socket-new', 'user3');
+        it('should rename a newcomer whose account name is taken', () => {
+            const { player } = service.dropIn(game, makePlayer('p3', 'Alice', AVATARS[2]), 'socket-new', 'user3', { ...IDENTITY, username: 'Alice' });
             expect(player.character.characterName).toBe('Alice-2');
         });
 
@@ -180,7 +183,7 @@ describe('DropInDropOutService', () => {
             ];
             other.isActive = false;
 
-            const { player } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { player } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
 
             expect(game.teams[1].members).toContain(player);
             expect(game.teams[0].members).not.toContain(player);
@@ -188,28 +191,28 @@ describe('DropInDropOutService', () => {
 
         it('should refuse when the option is off', () => {
             game.isDropInDropOut = false;
-            const { error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
             expect(error).toEqual({ code: SocketErrorCode.GAME_LOCKED, message: Messages.DropInUnavailable });
         });
 
         it('should refuse when every seat is taken', () => {
             game.maxPlayers = 2;
-            const { error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
             expect(error).toEqual({ code: SocketErrorCode.GAME_LOCKED, message: Messages.GameLocked });
         });
 
         it('should refuse a taken avatar', () => {
-            const { error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[0]), 'socket-new', 'user3');
+            const { error } = service.dropIn(game, makePlayer('p3', 'Carl', AVATARS[0]), 'socket-new', 'user3', IDENTITY);
             expect(error?.message).toBe(Messages.AvatarNotFound);
         });
 
         it('should refuse a playerId already in the game', () => {
-            const { error } = service.dropIn(game, makePlayer('p2', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { error } = service.dropIn(game, makePlayer('p2', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
             expect(error?.message).toBe(Messages.DuplicatePlayer);
         });
 
         it('should refuse a player without an id', () => {
-            const { error } = service.dropIn(game, makePlayer('  ', 'Carl', AVATARS[2]), 'socket-new', 'user3');
+            const { error } = service.dropIn(game, makePlayer('  ', 'Carl', AVATARS[2]), 'socket-new', 'user3', IDENTITY);
             expect(error?.code).toBe(SocketErrorCode.INVALID_DATA);
         });
     });

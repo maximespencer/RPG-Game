@@ -1,3 +1,4 @@
+import { AuthService } from '@app/services/auth/auth.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
@@ -11,7 +12,12 @@ import { ChatboxGateway } from './chatbox.gateway';
 // What the server relays: the client's message, plus who sent it as the server knows it.
 const relayed = (broadcast: ChatBroadcast, senderId?: string) => ({
     roomId: broadcast.roomId,
-    message: { ...broadcast.message, senderId, senderAvatar: broadcast.message.senderAvatar ?? null },
+    message: {
+        ...broadcast.message,
+        senderId,
+        senderAvatar: broadcast.message.senderAvatar ?? null,
+        senderNameColor: broadcast.message.senderNameColor ?? null,
+    },
 });
 
 // Message relay and what joining the general channel does with the presence verdict. Session
@@ -26,6 +32,7 @@ describe('ChatboxGateway', () => {
         joinUserChannel: jest.Mock; leaveUserChannel: jest.Mock; deleteUserChannel: jest.Mock;
         getChatIdentity: jest.Mock;
     };
+    let authService: { getAccountIdentity: jest.Mock };
     let mockClient: Partial<Socket>;
     let mockServer: Partial<Server>;
     let mockServerTo: { emit: jest.Mock };
@@ -66,6 +73,7 @@ describe('ChatboxGateway', () => {
             deleteUserChannel: jest.fn(),
             getChatIdentity: jest.fn(),
         };
+        authService = { getAccountIdentity: jest.fn() };
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
@@ -73,6 +81,7 @@ describe('ChatboxGateway', () => {
                 { provide: SessionPresenceService, useValue: presence },
                 { provide: RoomsService, useValue: roomsService },
                 { provide: ChatHistoryRepository, useValue: history },
+                { provide: AuthService, useValue: authService },
             ],
         }).compile();
 
@@ -97,7 +106,7 @@ describe('ChatboxGateway', () => {
 
             expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, {
                 roomId: 'room1',
-                message: { content: 'hi', sender: 'alice', time: 't', senderId: 'user-1', senderAvatar: 'profile2.webp' },
+                message: { content: 'hi', sender: 'alice', time: 't', senderId: 'user-1', senderAvatar: 'profile2.webp', senderNameColor: null },
             });
         });
 
@@ -110,12 +119,55 @@ describe('ChatboxGateway', () => {
             expect(mockServerTo.emit.mock.calls[0][1].message.senderAvatar).toBeNull();
         });
 
+        it('should relay a username color the boutique sells, and drop any other', async () => {
+            (mockClient.rooms as Set<string>).add('room1');
+            const message = (senderNameColor: string) => ({ content: 'hi', sender: 'alice', time: 't', senderNameColor });
+
+            await gateway.handleMessage(mockClient as Socket, { roomId: 'room1', message: message('name-color-gold') });
+            await gateway.handleMessage(mockClient as Socket, { roomId: 'room1', message: message('red; font-size: 99px') });
+
+            expect(mockServerTo.emit.mock.calls[0][1].message.senderNameColor).toBe('name-color-gold');
+            expect(mockServerTo.emit.mock.calls[1][1].message.senderNameColor).toBeNull();
+        });
+
         it('should tell every client when an account is deleted (3.3.1.13)', async () => {
             mockServer.emit = jest.fn();
 
             await gateway.handleAccountDeleted('user-1');
 
             expect(mockServer.emit).toHaveBeenCalledWith(ChatEvents.SenderDeleted, { userId: 'user-1' });
+        });
+    });
+
+    describe('handleNameColorChanged', () => {
+        beforeEach(() => {
+            mockServer.emit = jest.fn();
+        });
+
+        it("should tell every client the account's new effect, as its profile has it", async () => {
+            mockClient.data = { userId: 'user-1' };
+            authService.getAccountIdentity.mockResolvedValue({ username: 'alice', avatar: 'a.webp', nameColor: 'name-color-mint' });
+
+            await gateway.handleNameColorChanged(mockClient as Socket);
+
+            expect(authService.getAccountIdentity).toHaveBeenCalledWith('user-1');
+            expect(mockServer.emit).toHaveBeenCalledWith(ChatEvents.SenderNameColorChanged, { userId: 'user-1', nameColor: 'name-color-mint' });
+        });
+
+        it('should tell nothing for a socket that has not identified', async () => {
+            await gateway.handleNameColorChanged(mockClient as Socket);
+
+            expect(authService.getAccountIdentity).not.toHaveBeenCalled();
+            expect(mockServer.emit).not.toHaveBeenCalled();
+        });
+
+        it('should tell nothing when the profile cannot be read', async () => {
+            mockClient.data = { userId: 'user-1' };
+            authService.getAccountIdentity.mockRejectedValue(new Error('down'));
+
+            await gateway.handleNameColorChanged(mockClient as Socket);
+
+            expect(mockServer.emit).not.toHaveBeenCalled();
         });
     });
 

@@ -204,9 +204,7 @@ export class MovementGateway {
         if (
             !tile ||
             tile.player ||
-            tile.items.some(
-                (item) => item.type === ObjectType.FightSanctuary || item.type === ObjectType.HealingSanctuary || item.type === ObjectType.Shuttle,
-            )
+            tile.items.some((item) => item.type === ObjectType.Shuttle)
         )
             return false;
         return tile.type !== TileType.Wall && tile.type !== TileType.ClosedDoor;

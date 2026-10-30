@@ -8,6 +8,7 @@ import { SessionStorageService } from '@app/services/session-storage/session-sto
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
@@ -20,6 +21,8 @@ import { v4 as uuidv4 } from 'uuid';
 })
 export class CharacterFormService {
     private isCreatingGame = false;
+    private gameAccess = GameAccess.Public;
+    private entryFee = 0;
     private readonly avatars: Avatar[] = Object.values(AvatarEnum).map((avatar) => ({
         avatar,
         isTaken: false,
@@ -43,6 +46,19 @@ export class CharacterFormService {
     // A player plays under its account's username (3.5.1.9): there is no name to fill in.
     get username(): string {
         return this.authState.currentUser$.value?.username ?? '';
+    }
+
+    // The account's equipped username color (a name-color item id), shown next to the username.
+    get nameColor(): string | null {
+        return this.authState.currentUser$.value?.nameColor ?? null;
+    }
+    setGameAccess(access: GameAccess): void {
+        this.gameAccess = access;
+    }
+
+    // What every player, the organizer included, pays to enter the game being created.
+    setEntryFee(entryFee: number): void {
+        this.entryFee = entryFee;
     }
 
     validate(character: Character): CharacterFormMessages | null {
@@ -85,8 +101,7 @@ export class CharacterFormService {
             return of(null);
         }
         if (isJoinMode) {
-            this.characterFormSocket.emitJoinGame(roomId, player);
-            return of(null);
+            return this.characterFormSocket.joinGame(roomId, player);
         }
         this.isCreatingGame = true;
         return this.createGameAndSyncName(mapId, player, character).pipe(
@@ -158,7 +173,7 @@ export class CharacterFormService {
     }
 
     private createGameAndSyncName(mapId: string | null, player: Player, character: Character): Observable<Game> {
-        return this.characterFormSocket.createGame(mapId, player).pipe(
+        return this.characterFormSocket.createGame(mapId, player, this.gameAccess, this.entryFee).pipe(
             tap((game) => {
                 const updatedPlayer = game.players.find(
                     (updatePlayer) =>

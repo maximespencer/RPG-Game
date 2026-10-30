@@ -1,5 +1,5 @@
 <app-page-header
-    [title]="'STATISTIQUES DE LA PARTIE'"
+    [title]="'stats.title'"
     [buttonMessage]="''"
     [showUserBadge]="true"
 >
@@ -18,7 +18,7 @@
               @for (col of gameStatsColumns; track col.key) {
                 <ng-container [matColumnDef]="col.key">
                    <th mat-header-cell *matHeaderCellDef>
-                          {{ col.label }}
+                          {{ col.label | translate }}
                    </th>
                    <td mat-cell *matCellDef="let element">
                     {{ element[col.key] }}
@@ -44,17 +44,17 @@
                     <ng-container [matColumnDef]="col.key">
                       @if (col.key === 'player') {
                         <th mat-header-cell *matHeaderCellDef>
-                            {{ col.label }}
+                            {{ col.label | translate }}
                         </th>
                       } @else {
                       <th mat-header-cell *matHeaderCellDef mat-sort-header>
-                          {{ col.label }}
+                          {{ col.label | translate }}
                       </th>
                       }
                       <td mat-cell *matCellDef="let element">
                         @if (col.key === 'player') {
                           <div class="player-cell">
-                            <div class="avatar-name"> {{ element.player.characterName }}</div>
+                            <div class="avatar-name" [class]="element.nameColor | nameColor"> {{ element.player.characterName }}</div>
                             <img 
                               class="avatar-image"
                               [src]="element.player.avatarSelected.avatar"
@@ -76,17 +76,26 @@
                     mat-row
                     *matRowDef="let row; columns: displayedPlayersStatsCol"
                     [class.left-game]="row.hasLeft"
-                    [attr.title]="row.hasLeft ? 'A quitté la partie' : null"
+                    [attr.title]="row.hasLeft ? ('stats.leftGame' | translate) : null"
                 ></tr>
             </table>
           </div>
         </div>
         <div class="box-footer"> 
+            @if (wallet.rewardFor(roomId); as reward) {
+              <p class="reward-banner" role="status">
+                <mat-icon aria-hidden="true">toll</mat-icon>
+                {{ (reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward') | translate: { amount: reward.amount } }}
+                @if (reward.entryFeeShare) {
+                {{ 'wallet.entryFeeShare' | translate: { amount: reward.entryFeeShare } }}
+                }
+              </p>
+            }
             <button
                 class="button"
                 (click)="goHome()"
             >
-                Retourner à l'accueil
+                {{ 'stats.returnHome' | translate }}
             </button>
         </div>
     </div>

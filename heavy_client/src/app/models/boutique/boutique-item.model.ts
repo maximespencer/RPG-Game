@@ -7,6 +7,6 @@ export interface BoutiqueItem {
     price: number;
     /** Game/profile avatar items: the image to preview and equip. */
     previewAsset?: string;
-    /** Name-color items: the color applied to the username display. */
-    colorValue?: string;
+    /** Name-effect items: the class (styles.scss) that draws the effect on the username display. */
+    effectClass?: string;
 }

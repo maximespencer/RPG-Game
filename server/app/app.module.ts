@@ -12,6 +12,7 @@ import { TimerModule } from '@app/modules/timer/timer.module';
 import { TurnModule } from '@app/modules/turn/turn.module';
 import { UserStatisticsModule } from '@app/modules/user-statistics/user-statistics.module';
 import { WaitingRoomModule } from '@app/modules/waiting-room/waiting-room.module';
+import { WalletModule } from '@app/modules/wallet/wallet.module';
 import { Logger, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -46,6 +47,7 @@ import { StatsModule } from './modules/stats/stats.module';
         FlagTransferModule,
         StatsModule,
         UserStatisticsModule,
+        WalletModule,
     ],
     providers: [
         Logger,

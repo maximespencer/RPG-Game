@@ -3,7 +3,7 @@
     <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
 
     <div class="bars-wrapper">
-      <p class="name">{{ player.character.characterName }}</p>
+      <p class="name" [class]="player.accountNameColor | nameColor">{{ player.character.characterName }}</p>
 
         <div class="stats-bar">
           <div class="health-bar-fill" [style.width.%]="( playerHp / playerMaxHP) * 100"></div>
@@ -34,6 +34,6 @@
 </div>
 
 <div class="combat-stats">
-  <span>🏆 Victoires : {{ playerWins }}</span>
-  <span>⚡ Actions restantes : {{ nActions }}</span>
+  <span>{{ 'character.wins' | translate: { count: playerWins } }}</span>
+  <span>{{ 'character.remainingActions' | translate: { count: nActions } }}</span>
 </div>

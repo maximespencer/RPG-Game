@@ -53,7 +53,7 @@ vers le profil supprimé.
 ## Canaux utilisateur
 
 Les canaux `user` réutilisent `chat_messages`, `getChatHistory` et la pagination existante. La
-migration `0012_user_chat_channels.sql` relie propriétaires et membres aux profils et ajoute les
+migration `0017_user_chat_channels.sql` relie propriétaires et membres aux profils et ajoute les
 index de recherche. Le créateur est membre automatiquement; les adhésions sont restaurées après
 authentification. Seul le créateur peut supprimer le canal, avec suppression en cascade de ses
 membres et messages.
@@ -64,7 +64,7 @@ membres et messages.
 
 ## Base de données
 
-La migration `0011_chat_history.sql` crée `chat_channels`, `chat_channel_members` et
+La migration `0016_chat_history.sql` crée `chat_channels`, `chat_channel_members` et
 `chat_messages`, ainsi que l'index `(channel_id, id desc)`. Les politiques RLS sont activées et
 les clients `anon` et `authenticated` n'ont aucun accès direct; seul le serveur utilise la clé de
 service. Le canal système `general` est créé par la migration.

@@ -1,6 +1,8 @@
 import { GameParticipantIdentity } from '@app/interfaces/game-participant-identity.interface';
 import { UserGameModeStatisticsDto, UserStatisticsGameMode } from '@app/model/dto/user-statistics/user-statistics.dto';
 import { UserStatisticsRepository } from '@app/services/user-statistics/user-statistics.repository';
+import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
+import { WalletService } from '@app/services/wallet/wallet.service';
 import { GameType } from '@common/enums/game-type.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
@@ -25,8 +27,14 @@ export class UserStatisticsService {
     private readonly startedParticipants = new Map<string, Map<string, GameParticipantIdentity>>();
     private readonly startedAt = new Map<string, Date>();
     private readonly inFlightCompletions = new Map<string, Promise<void>>();
+    // Rooms already paid: retrying a failed save of the statistics must not pay anyone twice.
+    private readonly rewardedRooms = new Set<string>();
 
-    constructor(private readonly repository: UserStatisticsRepository) {}
+    constructor(
+        private readonly repository: UserStatisticsRepository,
+        private readonly walletService: WalletService,
+        private readonly entryFeeService: EntryFeeService,
+    ) {}
 
     registerParticipant(roomId: string, userId: string, playerId: string, socketId: string): void {
         const participants = this.participantRegistry.get(roomId) ?? new Map<string, GameParticipantIdentity>();
@@ -177,9 +185,22 @@ export class UserStatisticsService {
 
         const winnerPlayerIdSet = new Set(winnerPlayerIds);
         const participantUserIds = [...participants.keys()];
-        const winnerUserIds = [...participants.values()]
-            .filter((participant) => !participant.hasAbandoned && winnerPlayerIdSet.has(participant.playerId))
+        const presentParticipants = [...participants.values()].filter((participant) => !participant.hasAbandoned);
+        const winnerUserIds = presentParticipants
+            .filter((participant) => winnerPlayerIdSet.has(participant.playerId))
             .map((participant) => participant.userId);
+
+        // Paid before the game-over events go out, so every player already knows what they earned.
+        if (!this.rewardedRooms.has(game.roomId)) {
+            this.rewardedRooms.add(game.roomId);
+            await this.walletService.grantGameRewards({
+                roomId: game.roomId,
+                gameMode: game.gameMode,
+                presentUserIds: presentParticipants.map((participant) => participant.userId),
+                winnerUserIds: new Set(winnerUserIds),
+                entryFeePot: this.entryFeeService.getPot(game.roomId),
+            });
+        }
 
         try {
             await this.repository.recordCompletedGame(
@@ -202,5 +223,7 @@ export class UserStatisticsService {
         this.participantRegistry.delete(roomId);
         this.startedParticipants.delete(roomId);
         this.startedAt.delete(roomId);
+        this.rewardedRooms.delete(roomId);
+        this.entryFeeService.clear(roomId);
     }
 }

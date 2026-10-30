@@ -14,8 +14,8 @@ describe('CharacterFormService', () => {
   let service: CharacterFormService;
   let roomsService: jest.Mocked<RoomsService>;
   const mapService = { getMap: jest.fn() };
-  const mockClient = { id: 'socket123' } as Socket;
-  const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp' };
+  const mockClient = { id: 'socket123', data: { userId: 'user-1' } } as unknown as Socket;
+  const identity = { username: 'alice', avatar: 'assets/profile-avatars/profile1.webp', nameColor: 'name-color-gold' };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -61,7 +61,7 @@ describe('CharacterFormService', () => {
     const result = service.createGame(mockClient, mockMap, mockPlayer, identity);
 
     expect(result.game).toBe(mockGame);
-    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer);
+    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer, 'user-1', 'public');
     expect(roomsService.updateAvatarStatus).not.toHaveBeenCalled();
     expect(mockPlayer.socketId).toBe('socket123');
   });
@@ -81,7 +81,7 @@ describe('CharacterFormService', () => {
     const result = service.createGame(mockClient, mockMap, mockPlayer, identity);
 
     expect(result.game).toBe(mockGame);
-    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer);
+    expect(roomsService.createGame).toHaveBeenCalledWith(mockMap, mockPlayer, 'user-1', 'public');
     expect(roomsService.updateAvatarStatus).toHaveBeenCalledWith(mockGame, 'Avatar1', true);
     expect(mockPlayer.socketId).toBe('socket123');
   });
@@ -93,6 +93,15 @@ describe('CharacterFormService', () => {
     service.createGame(mockClient, {} as Map, player, identity);
 
     expect(player.isOrganizer).toBe(true);
+  });
+
+  it('should show the player with the account username color', () => {
+    const player = { playerId: 'p1', character: {} } as unknown as Player;
+    roomsService.createGame.mockReturnValue({ roomId: 'r1' } as Game);
+
+    service.createGame(mockClient, {} as Map, player, identity);
+
+    expect(player.accountNameColor).toBe('name-color-gold');
   });
 
   it('should never let a joining player claim to be the organizer', () => {

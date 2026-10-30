@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-/// Either one of the 12 built-in avatars, or a photo captured on-device.
+/// Either one of the built-in avatars, or a photo captured on-device.
 /// Registration submission (`AuthService.register`) still only accepts the
 /// predefined case for now — uploading a [CapturedAvatar] to Supabase
 /// Storage is wired in separately.

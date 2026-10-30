@@ -55,11 +55,8 @@ describe('GameOpsHandlerService', () => {
 
     tileServiceSpy = jasmine.createSpyObj('TileService', [
       'isDoorTile',
-      'findNeighboringTiles',
-      'hasSanctuary',
-      'getSanctuaryId'
+      'findNeighboringTiles'
     ]);
-
 
     TestBed.configureTestingModule({
       providers: [
@@ -451,32 +448,6 @@ describe('GameOpsHandlerService', () => {
       expect(service.isWaiting).toBeFalse();
     });
 
-  });
-
-  it('should set isSanctuaryAction to false if clearSanctuaryAction is called', () => {
-    mockActionService.isSanctuaryAction = true;
-    service.clearSanctuaryAction();
-
-    expect(service.isSanctuaryAction).toBeFalse();
-
-  });
-
-  it('should not decide sanctuary state locally before the server response', () => {
-    const sanctuaryTile = { items: {}, type: TileType.Moon } as GameTile;
-
-    tileServiceSpy.hasSanctuary.and.returnValue(true);
-
-    Object.defineProperty(mockGameState, 'isMyTurn', { get: () => true });
-    Object.defineProperty(mockGameState, 'isActionMode', { get: () => true });
-    Object.defineProperty(mockGameState, 'nActionsRemaining', { get: () => 1 });
-    Object.defineProperty(mockGameState, 'currentPlayer', { get: () => mockPlayer1 });
-    Object.defineProperty(mockGameState, 'roomId', { get: () => '123' });
-    Object.defineProperty(mockGameState, 'currentBoard', { get: () => mockBoard });
-
-    const previousSanctuaryState = service.isSanctuaryAction;
-    service.handleActionOnTile(sanctuaryTile);
-
-    expect(service.isSanctuaryAction).toBe(previousSanctuaryState);
   });
 
   it('should always use the accessible tiles confirmed by the server', () => {

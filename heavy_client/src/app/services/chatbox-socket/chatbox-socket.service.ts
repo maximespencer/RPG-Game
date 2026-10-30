@@ -114,6 +114,15 @@ export class ChatboxSocketService {
         return this.socketClientService.onObservable<ChatIdentity>(ChatEvents.IdentityUpdated);
     }
 
+    // After equipping another username effect: the server repaints this account's messages everywhere.
+    notifyNameColorChanged(): void {
+        this.socketClientService.send(ChatEvents.NameColorChanged);
+    }
+
+    onSenderNameColorChanged(): Observable<{ userId: string; nameColor: string | null }> {
+        return this.socketClientService.onObservable<{ userId: string; nameColor: string | null }>(ChatEvents.SenderNameColorChanged);
+    }
+
     joinGeneralChannel(accessToken: string): void {
         this.socketClientService.send(ChatEvents.JoinGeneralChannel, { accessToken });
     }

@@ -7,7 +7,8 @@ import 'auth_service_exception.dart';
 
 abstract interface class SessionPresence {
   /// Why a registered session ended: [AuthErrorCode.sessionRevoked] when the
-  /// server handed the account to another device, else sessionInterrupted.
+  /// server handed the account to another device, [AuthErrorCode.sessionExpired]
+  /// when its lease lapsed with nobody else involved, else sessionInterrupted.
   Stream<AuthErrorCode> get interruptions;
   bool get connected;
   Future<void> start(String accessToken);
@@ -41,7 +42,7 @@ class SocketSessionPresence implements SessionPresence {
   io.Socket? _socket;
   Completer<void>? _pending;
   bool _registered = false;
-  bool _revoked = false;
+  AuthErrorCode? _endReason;
 
   @override
   Stream<AuthErrorCode> get interruptions => _interruptions.stream;
@@ -55,7 +56,7 @@ class SocketSessionPresence implements SessionPresence {
     final pending = Completer<void>();
     _socket = socket;
     _pending = pending;
-    _revoked = false;
+    _endReason = null;
     void fail() {
       if (!identical(_socket, socket)) return;
       final wasRegistered = _registered;
@@ -65,11 +66,7 @@ class SocketSessionPresence implements SessionPresence {
           const AuthServiceException(AuthErrorCode.networkError),
         );
       } else if (wasRegistered) {
-        _interruptions.add(
-          _revoked
-              ? AuthErrorCode.sessionRevoked
-              : AuthErrorCode.sessionInterrupted,
-        );
+        _interruptions.add(_endReason ?? AuthErrorCode.sessionInterrupted);
       }
     }
 
@@ -91,10 +88,15 @@ class SocketSessionPresence implements SessionPresence {
           },
         );
       })
-      // The server emits this just before closing the socket itself.
-      ..on('sessionRevoked', (_) {
-        if (identical(_socket, socket)) _revoked = true;
-      })
+      // The server emits one of these just before closing the socket itself.
+      ..on(
+        'sessionRevoked',
+        (_) => _endWith(socket, AuthErrorCode.sessionRevoked),
+      )
+      ..on(
+        'sessionExpired',
+        (_) => _endWith(socket, AuthErrorCode.sessionExpired),
+      )
       ..onConnectError((_) => fail())
       ..onDisconnect((_) => fail())
       ..connect();
@@ -106,6 +108,10 @@ class SocketSessionPresence implements SessionPresence {
     } finally {
       if (identical(_pending, pending)) _pending = null;
     }
+  }
+
+  void _endWith(io.Socket socket, AuthErrorCode reason) {
+    if (identical(_socket, socket)) _endReason = reason;
   }
 
   @override

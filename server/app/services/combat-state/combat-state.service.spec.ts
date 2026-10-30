@@ -164,8 +164,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -208,8 +207,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -240,8 +238,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -284,8 +281,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -316,8 +312,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -359,8 +354,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -382,8 +376,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -411,8 +404,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -434,8 +426,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 
@@ -456,8 +447,7 @@ describe('CombatStateService', () => {
             isLocked: false,
             boardSize: BoardSize.Small,
             isDebug: false,
-            gameMode: GameType.Classic,
-            sanctuaryStates: {}
+            gameMode: GameType.Classic
 
         };
 

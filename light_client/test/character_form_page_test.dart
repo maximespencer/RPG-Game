@@ -3,12 +3,15 @@ import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/character/character_form_page.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
+import 'package:flutter_application_1/features/wallet/wallet_scope.dart';
+import 'package:flutter_application_1/features/wallet/wallet_state.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'helpers/fake_app_socket.dart';
 import 'helpers/fake_auth_service.dart';
+import 'helpers/fake_wallet.dart';
 
 // Each modal must match the heavy character form's: same text, same buttons.
 void main() {
@@ -32,33 +35,35 @@ void main() {
     WidgetTester tester, {
     String? mapId,
     String? roomId,
+    WalletState? wallet,
   }) async {
     tester.view.physicalSize = const Size(2560, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final app = MaterialApp(
+      locale: const Locale('fr'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CharacterFormPage(
+                mapId: mapId,
+                roomId: roomId,
+                maxPlayers: 2,
+                gameService: CharacterGameService(appSocket: socket),
+              ),
+            ),
+          ),
+          child: const Text('liste'),
+        ),
+      ),
+    );
     await tester.pumpWidget(
       AuthScope(
         state: auth,
-        child: MaterialApp(
-          locale: const Locale('fr'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CharacterFormPage(
-                    mapId: mapId,
-                    roomId: roomId,
-                    maxPlayers: 2,
-                    gameService: CharacterGameService(appSocket: socket),
-                  ),
-                ),
-              ),
-              child: const Text('liste'),
-            ),
-          ),
-        ),
+        child: wallet == null ? app : WalletScope(state: wallet, child: app),
       ),
     );
     await tester.tap(find.text('liste'));
@@ -99,6 +104,34 @@ void main() {
         ),
       )
       .enabled;
+
+  testWidgets('only offers the exclusive avatars the account bought', (
+    tester,
+  ) async {
+    final api = FakeWalletApi()..owned.add('game-avatar-nebula');
+    final wallet = WalletState(auth: auth, api: api, socket: socket);
+    addTearDown(wallet.dispose);
+    await tester.runAsync(() async {
+      await auth.login(identifier: 'testName', password: 'password');
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    await openForm(tester, mapId: 'map-1', wallet: wallet);
+
+    Finder avatar(int index) => find.byWidgetPredicate(
+      (widget) =>
+          widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName ==
+              'assets/avatars/avatar$index.webp',
+    );
+    expect(avatar(1), findsWidgets);
+    expect(avatar(12), findsWidgets);
+    expect(avatar(13), findsWidgets);
+    expect(avatar(14), findsNothing);
+    expect(avatar(15), findsNothing);
+    expect(avatar(16), findsNothing);
+  });
 
   testWidgets('a locked game offers Réessayer and Quitter', (tester) async {
     await openForm(tester, roomId: 'room1');
@@ -193,7 +226,9 @@ void main() {
 
     expect(saveEnabled(tester), isFalse);
     // No name to fill in: the account username is shown instead (3.5.1.9).
-    expect(find.byType(TextField), findsNothing);
+    // The only field is the organizer's entry price.
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byKey(const ValueKey('entry-fee-field')), findsOneWidget);
     expect(
       find.text('Vous jouez en tant que testName', findRichText: true),
       findsOneWidget,
@@ -205,6 +240,42 @@ void main() {
     expect(saveEnabled(tester), isTrue);
     expect(find.text('Veuillez choisir les attributs'), findsNothing);
     expect(find.text('OK'), findsNothing);
+  });
+
+  testWidgets('the entry price cannot go above the organizer balance', (
+    tester,
+  ) async {
+    await auth.login(identifier: 'testName', password: 'password');
+    final api = FakeWalletApi()..balance = 50;
+    final wallet = WalletState(auth: auth, api: api, socket: socket);
+    addTearDown(wallet.dispose);
+    await openForm(tester, mapId: 'map1', wallet: wallet);
+    await tester.tap(find.text('Aléatoire'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('entry-fee-field')), '80');
+    await tester.pump();
+    expect(
+      find.text("Le prix d'entrée ne peut pas dépasser votre solde"),
+      findsOneWidget,
+    );
+    expect(saveEnabled(tester), isFalse);
+
+    await tester.enterText(find.byKey(const ValueKey('entry-fee-field')), '-3');
+    await tester.pump();
+    expect(
+      find.text("Le prix d'entrée doit être un nombre entier positif ou nul"),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(const ValueKey('entry-fee-field')), '50');
+    await tester.pump();
+    expect(saveEnabled(tester), isTrue);
+  });
+
+  testWidgets('a joining player is not asked for a price', (tester) async {
+    await openForm(tester, roomId: 'room1');
+    expect(find.byKey(const ValueKey('entry-fee-field')), findsNothing);
   });
 
   testWidgets('an avatar taken in the meantime disables Enregistrer', (

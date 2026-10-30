@@ -10,7 +10,11 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
+import '../boutique/name_effect_text.dart';
 import '../home/home_page.dart';
+import '../wallet/wallet_api.dart';
+import '../wallet/wallet_balance.dart';
+import '../wallet/wallet_scope.dart';
 
 const _pink = Color(0xFFEC258D);
 const _purple = Color(0xFF7900BF);
@@ -159,26 +163,67 @@ class _StatsPageState extends State<StatsPage> {
         SizedBox(
           height: 76,
           child: Center(
-            child: SizedBox(
-              width: 250,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _goHome,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _purple,
-                  foregroundColor: Colors.white,
-                  shape: const RoundedRectangleBorder(),
-                  side: const BorderSide(color: Colors.black, width: 3),
-                  textStyle: _pixel(context, 17, color: Colors.white),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_reward() case final reward?) ...[
+                  _rewardBanner(reward),
+                  const SizedBox(width: 16),
+                ],
+                SizedBox(
+                  width: 250,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _goHome,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _purple,
+                      foregroundColor: Colors.white,
+                      shape: const RoundedRectangleBorder(),
+                      side: const BorderSide(color: Colors.black, width: 3),
+                      textStyle: _pixel(context, 17, color: Colors.white),
+                    ),
+                    child: Text(AppLocalizations.of(context).statsReturnHome),
+                  ),
                 ),
-                child: Text(AppLocalizations.of(context).statsReturnHome),
-              ),
+              ],
             ),
           ),
         ),
       ],
     );
   }
+
+  // The coins this game paid, sent by the server as the game ended.
+  GameReward? _reward() =>
+      WalletScope.maybeOf(context)?.rewardFor(widget.roomId);
+
+  Widget _rewardBanner(GameReward reward) => Flexible(
+    child: Container(
+      key: const ValueKey('stats-reward'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
+        border: Border.all(color: _blue, width: 2),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.toll, color: Color(0xFFFFD60A)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              rewardMessage(AppLocalizations.of(context), reward),
+              style: TextStyle(
+                color: AppPalette.of(context).onBackground,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _horizontalTable(double minWidth, Widget child) => LayoutBuilder(
     builder: (context, constraints) => SingleChildScrollView(
@@ -200,10 +245,9 @@ class _StatsPageState extends State<StatsPage> {
         l10n.statsTeleportationCount,
         l10n.statsTilesVisitedAtLeastOnce,
         l10n.statsDoorsUsed,
-        l10n.statsSanctuariesUsed,
         l10n.statsFlagHolderCount,
       ],
-      flexes: const [10, 11, 18, 18, 15, 17, 17],
+      flexes: const [10, 11, 18, 18, 15, 17],
       rows: [data.gameValues],
     );
   }
@@ -224,6 +268,7 @@ class _StatsPageState extends State<StatsPage> {
       flexes: const [27, 13, 13, 13, 13, 13, 18],
       rows: data.playerRows,
       avatars: data.avatars,
+      nameColorIds: data.nameColorIds,
     );
   }
 
@@ -263,6 +308,7 @@ class _StatsTable extends StatelessWidget {
     required this.flexes,
     required this.rows,
     this.avatars = const [],
+    this.nameColorIds = const [],
   });
 
   final Gradient headerGradient;
@@ -270,6 +316,9 @@ class _StatsTable extends StatelessWidget {
   final List<int> flexes;
   final List<List<String>> rows;
   final List<String?> avatars;
+
+  /// Each player's equipped name-color item, for the first column.
+  final List<String?> nameColorIds;
 
   @override
   Widget build(BuildContext context) {
@@ -290,6 +339,9 @@ class _StatsTable extends StatelessWidget {
                 context,
                 entry.$2,
                 avatar: entry.$1 < avatars.length ? avatars[entry.$1] : null,
+                nameColorId: entry.$1 < nameColorIds.length
+                    ? nameColorIds[entry.$1]
+                    : null,
               ),
             ),
           ),
@@ -303,6 +355,7 @@ class _StatsTable extends StatelessWidget {
     List<String> values, {
     bool header = false,
     String? avatar,
+    String? nameColorId,
   }) => Row(
     children: List.generate(values.length, (index) {
       final content = index == 0 && avatar != null && !header
@@ -310,7 +363,11 @@ class _StatsTable extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Flexible(
-                  child: Text(values[index], overflow: TextOverflow.ellipsis),
+                  child: NameEffectText(
+                    values[index],
+                    itemId: nameColorId,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 _avatar(context, avatar),
@@ -350,6 +407,7 @@ class _StatsViewData {
     required this.gameValues,
     required this.playerRows,
     required this.avatars,
+    required this.nameColorIds,
   });
 
   factory _StatsViewData.from(
@@ -370,16 +428,9 @@ class _StatsViewData {
       final type = _map(tile)['type'];
       return type == 'ClosedDoor' || type == 'OpenedDoor';
     }).length;
-    final sanctuaryTiles = tiles.where((tile) {
-      final items = _map(tile)['items'];
-      return items is List &&
-          items.any((item) {
-            final type = _map(item)['type'];
-            return type == 'FightSanctuary' || type == 'HealingSanctuary';
-          });
-    }).length;
     final rows = <List<String>>[];
     final avatars = <String?>[];
+    final nameColorIds = <String?>[];
     for (final entry in players) {
       final pair = entry is List ? entry : const [];
       final stat = pair.length > 1 ? _map(pair[1]) : <String, dynamic>{};
@@ -394,8 +445,8 @@ class _StatsViewData {
         _percent(_listLength(stat['visitedTiles']), tiles.length),
       ]);
       avatars.add(_lightAvatarPath(_map(player['avatarSelected'])['avatar']));
+      nameColorIds.add(stat['nameColor'] as String?);
     }
-    final totalSanctuaries = sanctuaryTiles ~/ 4;
     return _StatsViewData(
       gameValues: [
         duration == null ? 'N/A' : _formatDuration(duration),
@@ -403,17 +454,18 @@ class _StatsViewData {
         _optionalCount(stats['nTeleportations']),
         _percent(_listLength(stats['visitedTiles']), tiles.length),
         _percent(_listLength(stats['usedDoors']), totalDoors),
-        _percent(_listLength(stats['visitedSanctuaries']), totalSanctuaries),
         _optionalListCount(stats['flagHolders']),
       ],
       playerRows: rows,
       avatars: avatars,
+      nameColorIds: nameColorIds,
     );
   }
 
   final List<String> gameValues;
   final List<List<String>> playerRows;
   final List<String?> avatars;
+  final List<String?> nameColorIds;
 }
 
 int _number(dynamic value) => value is num ? value.toInt() : 0;

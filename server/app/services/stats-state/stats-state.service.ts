@@ -37,7 +37,6 @@ export class StatsStateService {
             nTurns: 0,
             visitedTiles: new Set<string>(),
             usedDoors: new Set<string>(),
-            visitedSanctuaries: new Set<string>(),
         };
 
         const numTeleportationTiles: number = getNumTileType(TileType.Teleportation, game.board.tiles);
@@ -111,6 +110,7 @@ export class StatsStateService {
                 characterName: character.characterName,
                 avatarSelected: structuredClone(character.avatarSelected),
             },
+            nameColor: player.accountNameColor ?? null,
             playerId: player.playerId,
             nCombats: 0,
             nVictories: 0,

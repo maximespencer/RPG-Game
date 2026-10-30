@@ -47,6 +47,39 @@ void main() {
     },
   );
 
+  test(
+    'a saved username effect asks the server to repaint past messages',
+    () async {
+      await login();
+      await auth.updateNameColor('name-color-mint');
+      expect(
+        socket.sent.where(
+          (sent) => sent.event == SocketEvents.nameColorChanged,
+        ),
+        isEmpty,
+      );
+
+      socket.receive(SocketEvents.generalChannelJoined);
+      await auth.updateNameColor('name-color-gold');
+      expect(socket.sent.last.event, SocketEvents.nameColorChanged);
+
+      service.onUpdateNameColor = (_) async => throw Exception('refused');
+      final sentBefore = socket.sent.length;
+      await auth.updateNameColor(null);
+      expect(socket.sent.skip(sentBefore).map((s) => s.event), isEmpty);
+    },
+  );
+
+  test('a rename is used by the next message, on the same session', () async {
+    await login();
+    final session = chat.chat;
+    socket.receive(SocketEvents.generalChannelJoined);
+    await auth.updateUsername('renamed');
+    expect(chat.username, 'renamed');
+    expect(chat.chat, same(session));
+    expect(chat.canSend, isTrue);
+  });
+
   test('rejection disables sends and retry uses the latest token', () async {
     await login();
     socket.receive(SocketEvents.generalChannelJoinRejected);
@@ -100,6 +133,7 @@ void main() {
         username: 'secondTestName',
         avatar: 'assets/images/avatar2.webp',
         isOnline: true,
+        tutorialCompleted: true,
       );
       service.accessToken = 'second-token';
       await login();

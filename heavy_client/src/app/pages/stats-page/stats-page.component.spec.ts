@@ -1,3 +1,4 @@
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
@@ -15,9 +16,10 @@ import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { StatsPageComponent } from './stats-page.component';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 describe('StatsPageComponent', () => {
+  let mockWalletStore: { rewardFor: jasmine.Spy };
   let component: StatsPageComponent;
   let fixture: ComponentFixture<StatsPageComponent>;
   let mockStatsService: jasmine.SpyObj<StatsService>;
@@ -47,6 +49,7 @@ describe('StatsPageComponent', () => {
   }
 
   beforeEach(async () => {
+    mockWalletStore = { rewardFor: jasmine.createSpy('rewardFor').and.returnValue(null) };
     mockStatsService = jasmine.createSpyObj('StatsService', [
       'transformGameStats',
       'getNumDefeats',
@@ -57,7 +60,6 @@ describe('StatsPageComponent', () => {
 
     onGetStatsSubject = new Subject();
     mockStatsService.onGetStats.and.returnValue(onGetStatsSubject.asObservable());
-
 
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
 
@@ -72,6 +74,7 @@ describe('StatsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [StatsPageComponent],
       providers: [
+        { provide: WalletStoreService, useValue: mockWalletStore },
         provideTranslateService(),
         { provide: StatsService, useValue: mockStatsService },
         { provide: Router, useValue: routerSpy },
@@ -87,6 +90,27 @@ describe('StatsPageComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should show the coins this game paid', () => {
+    mockWalletStore.rewardFor.and.returnValue({ roomId: '123', amount: 50, isWinner: true });
+    fixture.detectChanges();
+
+    expect(mockWalletStore.rewardFor).toHaveBeenCalledWith('123');
+    expect(fixture.nativeElement.querySelector('.reward-banner')).not.toBeNull();
+  });
+
+  it('should show no reward when the game paid nothing', () => {
+    expect(fixture.nativeElement.querySelector('.reward-banner')).toBeNull();
+  });
+
+  it('should show the page in the active language', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { stats: { returnHome: 'Return home' } });
+    translate.use('en');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.box-footer button').textContent.trim()).toBe('Return home');
   });
 
   describe('ngOnInit', () => {
@@ -109,7 +133,7 @@ describe('StatsPageComponent', () => {
     beforeEach(() => {
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      component2 = new StatsPageComponent(null as any, null as any, null as any); // to test only the typescript class without TestBed and Angular's DI system
+      component2 = new StatsPageComponent(null as any, null as any, null as any, null as any); // to test only the typescript class without TestBed and Angular's DI system
 
       component2['playerStatsData'] = new MatTableDataSource<PlayerStats>([]);
       /** Eslint no empty function disabled for the next lines because we don't actually need to know the 
@@ -444,7 +468,6 @@ const MOCK_GAME_STATS: GameStats = {
   nTurns: 10,
   visitedTiles: new Set(['0,3', '6,2']),
   usedDoors: new Set(['0,1', '1,2']),
-  visitedSanctuaries: new Set(['sanctuary1']),
   nTeleportations: 3,
   flagHolders: new Set(['1', '3'])
 };

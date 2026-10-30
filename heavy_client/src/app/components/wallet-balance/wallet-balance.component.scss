@@ -1,0 +1,27 @@
+.wallet-balance {
+    display: inline-flex;
+    height: 56px;
+    min-width: 56px;
+    padding: 0 18px 0 14px;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 8px;
+    border: 2px solid var(--mid-blue);
+    border-radius: 28px;
+    color: #ffd60a;
+    background: rgba(var(--glass-base-rgb), calc(0.8 * var(--glass-alpha-mult)));
+    box-shadow:
+        0 0 6px var(--mid-blue),
+        0 0 14px rgba(67, 97, 238, 0.7);
+}
+
+.wallet-balance mat-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 28px;
+}
+
+.amount {
+    font: 700 1.25rem 'Space Mono', monospace;
+    color: var(--on-background);
+}

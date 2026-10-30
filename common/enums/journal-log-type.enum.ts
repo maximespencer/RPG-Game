@@ -16,12 +16,6 @@ export enum LogType {
     DoorClosed = 'DoorClosed',
     SpaceshipEmbark = 'BoatEmbark',
     SpaceshipDisembark = 'BoatDisembark',
-    HealthSanctuaryUsed = 'HealthSanctuaryUsed',
-    HealthSanctuaryGambleSuccess = 'HealthSanctuaryGambleSuccess',
-    HealthSanctuaryGambleFail = 'HealthSanctuaryGamble',
-    CombatSanctuaryUsed = 'CombatSanctuaryUsed',
-    CombatSanctuaryGambleSuccess = 'CombatSanctuaryGambleSuccess',
-    CombatSanctuaryGambleFail = 'CombatSanctuaryGambleFail',
     Teleportation = 'Teleportation',
 
     CombatLog = 'Combatlog',

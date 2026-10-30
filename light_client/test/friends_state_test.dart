@@ -180,16 +180,57 @@ void main() {
     expect(profileChanges.startCalls, 1);
   });
 
+  test('refreshes the snapshot when a friend\'s profile changes, even with no active search', () async {
+    await login();
+    final callsBeforeChange = api.snapshotCalls;
+
+    profileChanges.onChange!();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(api.snapshotCalls, callsBeforeChange + 1);
+  });
+
   test(
-    'refreshes the snapshot when a friend\'s profile changes, even with no active search',
+    'cancels outgoing requests and reconciles stale cancellations',
     () async {
+      api.snapshot = FriendsSnapshot(
+        friends: const [],
+        incomingRequests: const [],
+        outgoingRequests: [aliceRequest],
+      );
       await login();
-      final callsBeforeChange = api.snapshotCalls;
+      await state.cancelRequest(aliceRequest.id);
+      expect(api.cancelCalls, 1);
+      expect(api.lastCancelledRequest, aliceRequest.id);
+      expect(state.snapshot!.outgoingRequests, isEmpty);
+      expect(state.isMutationPending('cancel', aliceRequest.id), isFalse);
+      final calls = api.snapshotCalls;
+      api.mutationError = const FriendsApiException(FriendsErrorCode.notFound);
+      await state.cancelRequest(aliceRequest.id);
+      expect(state.mutationError, FriendsErrorCode.notFound);
+      expect(api.snapshotCalls, calls + 1);
+    },
+  );
 
-      profileChanges.onChange!();
+  test(
+    'refreshes incoming requests and badge after sender cancellation',
+    () async {
+      api.snapshot = FriendsSnapshot(
+        friends: const [],
+        incomingRequests: [aliceRequest],
+        outgoingRequests: const [],
+      );
+      await login();
+      expect(state.pendingIncomingCount, 1);
+      api.snapshot = FriendsSnapshot.empty;
+      socket.receive(SocketEvents.friendsChanged, {
+        'kind': 'requestCancelled',
+        'requestId': aliceRequest.id,
+      });
       await Future<void>.delayed(Duration.zero);
-
-      expect(api.snapshotCalls, callsBeforeChange + 1);
+      expect(state.pendingIncomingCount, 0);
+      expect(state.changeNotice, FriendsChangeKind.requestCancelled);
+      expect(state.toastNotifications, isEmpty);
     },
   );
 

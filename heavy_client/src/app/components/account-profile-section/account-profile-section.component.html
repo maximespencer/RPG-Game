@@ -53,3 +53,25 @@
         {{ 'common.save' | translate }}
     </button>
 </section>
+
+<section class="account-section">
+    <h2>{{ 'account.nameColorSection' | translate }}</h2>
+    <div class="name-color-list" role="radiogroup" [attr.aria-label]="'account.nameColorSection' | translate">
+        @for (option of nameColorOptions; track option.id) {
+        <button
+            type="button"
+            role="radio"
+            class="name-color-option"
+            [class.selected]="currentNameColor === option.id"
+            [attr.aria-checked]="currentNameColor === option.id"
+            (click)="nameColorSelected.emit(option.id)"
+        >
+            <span class="radio-dot" aria-hidden="true"></span>
+            <span [class]="option.id | nameColor">{{ option.label | translate }}</span>
+        </button>
+        }
+    </div>
+    @if (nameColorOptions.length <= 1) {
+    <p class="hint">{{ 'account.nameColorHint' | translate }}</p>
+    }
+</section>

@@ -7,11 +7,14 @@ import 'package:flutter_application_1/features/auth/avatar_selection.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/auth/registration_result.dart';
 
+// These accounts have already seen the tutorial, so login lands on home;
+// tutorial_auto_show_test.dart covers first logins.
 const testProfile = UserProfile(
   id: 'test-user-id',
   username: 'testName',
   avatar: 'assets/profile-avatars/profile1.webp',
   isOnline: true,
+  tutorialCompleted: true,
 );
 
 /// State/navigation fake. Real SDK behavior is covered by auth_service_test.
@@ -28,6 +31,8 @@ class FakeAuthService implements AuthService {
   Future<bool> Function(String)? onUsernameCheck;
   Future<void> Function(String)? onUpdateTheme;
   Future<void> Function(String)? onUpdateLanguage;
+  Future<void> Function(String step, bool completed)? onUpdateTutorialProgress;
+  Future<void> Function(String?)? onUpdateNameColor;
   Future<void> Function(String)? onUpdateUsername;
   Future<AvatarUpdateResult> Function(String)? onUpdateAvatarPredefined;
   Future<AvatarUpdateResult> Function(Uint8List)? onUpdateAvatarUploaded;
@@ -42,6 +47,9 @@ class FakeAuthService implements AuthService {
   int logoutCalls = 0;
   int updateThemeCalls = 0;
   int updateLanguageCalls = 0;
+  int updateTutorialProgressCalls = 0;
+  int updateNameColorCalls = 0;
+  String? lastNameColor;
   int updateUsernameCalls = 0;
   int updateAvatarCalls = 0;
   int updatePasswordCalls = 0;
@@ -51,6 +59,8 @@ class FakeAuthService implements AuthService {
   String? lastPassword;
   String? lastTheme;
   String? lastLanguage;
+  String? lastTutorialStep;
+  bool? lastTutorialCompleted;
   String? lastUsername;
   String? lastNewPassword;
   String? lastNewEmail;
@@ -129,6 +139,26 @@ class FakeAuthService implements AuthService {
     updateLanguageCalls++;
     lastLanguage = language;
     if (onUpdateLanguage != null) await onUpdateLanguage!(language);
+  }
+
+  @override
+  Future<void> updateTutorialProgress({
+    required String step,
+    required bool completed,
+  }) async {
+    updateTutorialProgressCalls++;
+    lastTutorialStep = step;
+    lastTutorialCompleted = completed;
+    if (onUpdateTutorialProgress != null) {
+      await onUpdateTutorialProgress!(step, completed);
+    }
+  }
+
+  @override
+  Future<void> updateNameColor(String? nameColor) async {
+    updateNameColorCalls++;
+    lastNameColor = nameColor;
+    if (onUpdateNameColor != null) await onUpdateNameColor!(nameColor);
   }
 
   @override

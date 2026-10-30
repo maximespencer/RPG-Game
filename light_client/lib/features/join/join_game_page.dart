@@ -11,6 +11,7 @@ import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_form_page.dart';
 import '../character/character_game_service.dart';
 import '../game/game_in_progress_route.dart';
+import '../wallet/wallet_scope.dart';
 import 'data/available_game.dart';
 import 'data/available_games_service.dart';
 
@@ -74,8 +75,27 @@ class _JoinGamePageState extends State<JoinGamePage> {
     );
   }
 
-  void _join(AvailableGame game) =>
-      game.hasStarted ? _dropIn(game) : _openCharacterForm(game);
+  Future<void> _join(AvailableGame game) async {
+    if (game.hasStarted) return _dropIn(game);
+    if (await _acceptEntryFee(game)) _openCharacterForm(game);
+  }
+
+  /// Shows the price before anything is paid: the server debits it once the
+  /// character is sent. Free games go straight through.
+  Future<bool> _acceptEntryFee(AvailableGame game) async {
+    if (game.entryFee <= 0) return true;
+    final l10n = AppLocalizations.of(context);
+    final balance = WalletScope.maybeOf(context)?.balance;
+    if (balance != null && balance < game.entryFee) {
+      await showPixelError(context, message: l10n.entryFeeInsufficientFunds);
+      return false;
+    }
+    return mounted &&
+        await showPixelConfirmation(
+          context,
+          message: l10n.entryFeeConfirm(game.entryFee),
+        );
+  }
 
   void _openCharacterForm(AvailableGame game, {bool inProgress = false}) {
     Navigator.of(context).push(
@@ -102,7 +122,9 @@ class _JoinGamePageState extends State<JoinGamePage> {
       if (!mounted) return;
       final seat = outcome.seat;
       if (seat == null) {
-        _openCharacterForm(game, inProgress: true);
+        if (await _acceptEntryFee(game) && mounted) {
+          _openCharacterForm(game, inProgress: true);
+        }
       } else {
         Navigator.of(context).push(gameInProgressRoute(seat));
       }
@@ -172,6 +194,8 @@ class _GameCard extends StatelessWidget {
               Expanded(child: _GameBody(game: game)),
               _GameMode(mode: game.mode),
               if (game.isDropInDropOut) const _DropInBadge(),
+              if (game.isFriendsOnly) const _FriendsOnlyBadge(),
+              if (game.entryFee > 0) _EntryFeeBadge(entryFee: game.entryFee),
               _GameFooter(onJoin: onJoin),
             ],
           ),
@@ -344,6 +368,58 @@ class _DropInBadge extends StatelessWidget {
         AppLocalizations.of(context).dropInDropOutLabel,
         style: GoogleFonts.spaceMono(
           color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
+class _FriendsOnlyBadge extends StatelessWidget {
+  const _FriendsOnlyBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('friends-only-badge'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: AppTheme.purple,
+        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      ),
+      child: Text(
+        AppLocalizations.of(context).gameAccessFriendsOnly,
+        style: GoogleFonts.spaceMono(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
+class _EntryFeeBadge extends StatelessWidget {
+  const _EntryFeeBadge({required this.entryFee});
+
+  final int entryFee;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('entry-fee-badge'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFD60A),
+        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      ),
+      child: Text(
+        AppLocalizations.of(context).entryFeeBadge(entryFee),
+        style: GoogleFonts.spaceMono(
+          color: Colors.black,
           fontWeight: FontWeight.bold,
         ),
       ),

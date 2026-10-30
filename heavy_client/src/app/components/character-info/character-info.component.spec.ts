@@ -8,6 +8,7 @@ import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { mockPlayers } from '@common/mocks/player-mocks';
+import { provideTranslateService } from '@ngx-translate/core';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { gameTile } from 'src/test-utils/tile-no-item-generator.function.test-utils';
 import { CharacterInfoComponent } from './character-info.component';
@@ -66,6 +67,7 @@ describe('CharacterInfoComponent', () => {
                 { provide: AttributeService, useValue: attributeServiceSpy },
                 { provide: GameCoordinatorService, useValue: gameCoordinatorSpy },
                 { provide: TileService, useValue: tileServiceSpy },
+                provideTranslateService(),
             ],
         }).compileComponents();
 

@@ -66,7 +66,7 @@
     @if (activeTab === accountTab.Profile) {
     <div role="tabpanel" class="tab-panel">
         <app-account-profile-section
-            [avatars]="avatars"
+            [avatars]="selectableAvatars"
             [editUsername]="editUsername"
             [usernameError]="usernameError"
             [isUsernameSaveDisabled]="isUsernameSaveDisabled"
@@ -76,6 +76,8 @@
             [editAvatar]="editAvatar"
             [avatarPreviewUrl]="avatarPreviewUrl"
             [isAvatarSaveDisabled]="isAvatarSaveDisabled"
+            [nameColorOptions]="nameColorOptions"
+            [currentNameColor]="currentUser?.nameColor ?? null"
             (usernameChanged)="editUsername = $event; onUsernameInput()"
             (usernameBlurred)="onUsernameBlur()"
             (usernameSaveRequested)="saveUsername()"
@@ -85,6 +87,7 @@
             (avatarSelected)="selectAvatar($event)"
             (avatarFileSelected)="onAvatarFileSelected($event)"
             (avatarSaveRequested)="saveAvatar()"
+            (nameColorSelected)="selectNameColor($event)"
         ></app-account-profile-section>
     </div>
     } @if (activeTab === accountTab.Statistics) {

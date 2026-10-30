@@ -51,18 +51,8 @@ describe('TileComponent', () => {
     });
 
     describe('getItemImage', () => {
-        it('should return imagePathSanctuary if tile.item.imagePathSanctuary exists', () => {
-            const sanctuaryPath = OBJECT_IMAGES_PATHS.HealingSanctuary;
-            component.tile.item = {
-                type: ObjectType.HealingSanctuary,
-                imagePathSanctuary: sanctuaryPath,
-            };
 
-            const result = component.getItemImage();
-            expect(result).toBe(sanctuaryPath);
-        });
-
-        it('should call getObjectImage from objectItemService if tile has an item without imagePathSanctuary', () => {
+        it('should call getObjectImage from objectItemService if tile has an item', () => {
             component.tile.item = { type: ObjectType.Flag };
             objectItemServiceSpy.getObjectImage.and.returnValue(OBJECT_IMAGES_PATHS.Flag);
 

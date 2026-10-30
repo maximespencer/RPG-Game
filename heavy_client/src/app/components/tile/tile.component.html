@@ -1,9 +1,7 @@
 <div class="tile" [style.backgroundImage]="'url(' + getTileImage() + ')'" [ngClass]="{ 'active-tile': isActive }">
     @if (tile.item) {
-    <div cdkDrag [cdkDragData]="tile" [cdkDragPreviewContainer]="'global'" (cdkDragStarted)="dragStart.emit(tile)" (cdkDragEnded)="dragEnd.emit()">
-        @if (!hideItem) {
+    <div cdkDrag [cdkDragData]="tile" [cdkDragPreviewContainer]="'global'">
         <img class="tile-item" [src]="getItemImage()" cdkDragHandle [matTooltip]="getItemDescription() | translate" matTooltipPosition="below" />
-        }
 
         <ng-template cdkDragPreview>
             <img class="drag-preview" [src]="getDragItemImage()" />

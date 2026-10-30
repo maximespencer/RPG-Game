@@ -32,6 +32,7 @@ export class ChatSessionService implements OnDestroy {
   private latestUserChannelRequestId = 0;
   private userId: string | null = null;
   private avatar: string | null = null;
+  private nameColor: string | null = null;
   private readonly supabase = inject(SupabaseService);
   private contextRoomId: string | null = null;
 
@@ -89,7 +90,8 @@ export class ChatSessionService implements OnDestroy {
     if (!roomId) return;
     this.socket.sendMessage(roomId, {
       sender: action.channel === 'party' ? state.playerName : state.username as string,
-      content: action.text.trim(), time: new Date().toLocaleTimeString('en-GB', { hour12: false }), senderAvatar: this.avatar,
+      content: action.text.trim(), time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
+      senderAvatar: this.avatar, senderNameColor: this.nameColor,
     });
     this.state$.next(applyChatEdit(state, action));
   }
@@ -102,7 +104,7 @@ export class ChatSessionService implements OnDestroy {
   }
 
   private setUser(user: UserProfile | null): void {
-    this.setAvatar(user);
+    this.setSenderLook(user);
     if (user?.id === this.userId) {
       this.update({ username: user.username });
       return;
@@ -118,6 +120,7 @@ export class ChatSessionService implements OnDestroy {
     this.latestUserChannelRequestId = 0;
     this.userId = user?.id ?? null;
     const state = emptyChatState();
+    state.userId = this.userId;
     state.username = user?.username ?? null;
     if (user) {
       this.storage.loadMessages(GENERAL_CHANNEL_ID);
@@ -125,6 +128,11 @@ export class ChatSessionService implements OnDestroy {
     }
     this.state$.next(state);
     if (!user) return;
+    this.listenToAccount();
+    this.setRoom(this.contextRoomId);
+  }
+
+  private listenToAccount(): void {
     this.accountSubscriptions.add(this.socket.onMessage(GENERAL_CHANNEL_ID).subscribe((message) => {
       this.storage.addMessage(GENERAL_CHANNEL_ID, message);
       this.update({
@@ -143,6 +151,10 @@ export class ChatSessionService implements OnDestroy {
     this.accountSubscriptions.add(this.socket.onUserChannelChanged().subscribe(() => this.requestUserChannels()));
     this.accountSubscriptions.add(this.socket.onUserChannelDeleted().subscribe((channelId) => this.removeUserChannel(channelId)));
     this.accountSubscriptions.add(this.socket.onUserChannelRejected().subscribe(({ error }) => this.update({ userChannelError: error })));
+    this.accountSubscriptions.add(this.socket.onSenderNameColorChanged().subscribe(({ userId, nameColor }) => {
+      this.storage.recolorSender(userId, nameColor);
+      this.refreshMessages();
+    }));
     this.accountSubscriptions.add(this.socket.onPartyAccessLost().subscribe(() => {
       this.contextRoomId = null;
       this.setRoom(null);
@@ -185,8 +197,13 @@ export class ChatSessionService implements OnDestroy {
     this.socket.requestHistory(roomId);
   }
 
-  private setAvatar(user: UserProfile | null): void {
+  // How this account's messages show it. Equipping another username effect while signed in also
+  // repaints its past messages on every client.
+  private setSenderLook(user: UserProfile | null): void {
     this.avatar = user ? this.supabase.getProfileAvatarUrl(user) : null;
+    const nameColor = user?.nameColor ?? null;
+    if (user && user.id === this.userId && nameColor !== this.nameColor) this.socket.notifyNameColorChanged();
+    this.nameColor = nameColor;
   }
 
   private requestGeneralHistoryIfJoined(): void {
@@ -195,10 +212,19 @@ export class ChatSessionService implements OnDestroy {
 
   private anonymizeSender(userId: string): void {
     this.storage.anonymizeSender(userId);
-    const { general, party, partyRoomId } = this.state$.value;
+    this.refreshMessages();
+  }
+
+  // After the storage rewrote past messages: shows every channel's messages as stored.
+  private refreshMessages(): void {
+    const { general, party, partyRoomId, user } = this.state$.value;
+    const refreshedUser = Object.fromEntries(Object.entries(user).map(([id, channel]) => [
+      id, { ...channel, messages: [...this.storage.getMessages(id)] },
+    ]));
     this.update({
       general: { ...general, messages: [...this.storage.getMessages(GENERAL_CHANNEL_ID)] },
       party: { ...party, messages: partyRoomId ? [...this.storage.getMessages(partyRoomId)] : party.messages },
+      user: refreshedUser,
     });
   }
 

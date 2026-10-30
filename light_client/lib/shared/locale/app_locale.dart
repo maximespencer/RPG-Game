@@ -47,16 +47,8 @@ class AppLocale extends ChangeNotifier {
       _injectedPreferences ?? (_ownedPreferences ??= SharedPreferencesAsync());
   AppLanguageOption _option = AppLanguageOption.french;
 
-  // Set by setOption (an explicit, interactive user choice) and cleared by
-  // markSynced once that choice has been reconciled with an account — either
-  // pushed to it on login, or consumed in place of the account's own value.
-  // Without this, logging in right after picking a language pre-auth would
-  // get silently overwritten by the account's still-default value.
-  bool _hasUnsyncedChoice = false;
-
   AppLanguageOption get option => _option;
   Locale get locale => _option.locale;
-  bool get hasUnsyncedChoice => _hasUnsyncedChoice;
 
   /// Reads the device's last choice, if any. Call once at startup, before
   /// runApp — the French default would otherwise flash briefly for a user
@@ -70,19 +62,14 @@ class AppLocale extends ChangeNotifier {
   /// also syncing to the account when one is signed in
   /// (AuthState.updateLanguage) — this class has no notion of auth.
   Future<void> setOption(AppLanguageOption option) async {
-    _hasUnsyncedChoice = true;
     await _apply(option);
   }
 
-  /// Adopts a value loaded from the signed-in account, as opposed to a fresh
-  /// interactive pick — does not mark the choice as unsynced.
+  /// Adopts the signed-in account's language, which always wins over a
+  /// choice made pre-auth.
   Future<void> adoptAccountOption(AppLanguageOption option) async {
     await _apply(option);
   }
-
-  /// Call once an unsynced choice has been reconciled with the account
-  /// (pushed to it, or deliberately discarded in favor of its own value).
-  void markSynced() => _hasUnsyncedChoice = false;
 
   Future<void> _apply(AppLanguageOption option) async {
     if (_option == option) return;

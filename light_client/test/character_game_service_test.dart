@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_application_1/features/character/character_draft.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
+import 'package:flutter_application_1/shared/game_access.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -242,10 +243,45 @@ void main() {
     },
   );
 
+  test('creating a game sends its entry price', () async {
+    final create = service.save(draft: draft(), mapId: 'map1', entryFee: 25);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect((socket.sent.last.data as Map)['entryFee'], 25);
+
+    socket.receive('newGameCreated', {'roomId': 'new-room', 'maxPlayers': 4});
+    await create;
+  });
+
+  test('an entry price above the balance fails the creation', () async {
+    final create = service.save(draft: draft(), mapId: 'map1', entryFee: 999);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    socket.receive('error', {
+      'code': 'INSUFFICIENT_FUNDS',
+      'message': 'Solde insuffisant',
+    });
+
+    await expectLater(
+      create,
+      throwsA(
+        isA<GameRequestException>().having(
+          (error) => error.code,
+          'code',
+          GameRequestErrorCode.insufficientFunds,
+        ),
+      ),
+    );
+  });
+
   test('creating a game still resolves on newGameCreated', () async {
-    final create = service.save(draft: draft(), mapId: 'map1');
+    final create = service.save(
+      draft: draft(),
+      mapId: 'map1',
+      access: GameAccess.friendsOnly,
+    );
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(socket.sent.last.event, 'createGame');
+    expect((socket.sent.last.data as Map)['access'], 'friendsOnly');
 
     socket.receive('newGameCreated', {'roomId': 'new-room', 'maxPlayers': 4});
 

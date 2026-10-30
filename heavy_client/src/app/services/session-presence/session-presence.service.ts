@@ -97,9 +97,15 @@ export class SessionPresenceService {
     this.socketEvents.add(
       this.socketClientService.onObservable<void>(ChatEvents.SessionRevoked).subscribe(() => {
         if (generation !== this.generation || !this.watchedUserId) return;
-        // Revoked while re-registering means the lease lapsed during the outage, not that another
-        // device took it: the gateway cannot tell the two apart, but this client can.
-        this.end(this.rewatching ? AuthMessages.ConnectionLost : AuthMessages.SessionRevoked);
+        // Only sent when another login of this account holds the lease, outage or not.
+        this.end(AuthMessages.SessionRevoked);
+      }),
+    );
+    this.socketEvents.add(
+      this.socketClientService.onObservable<void>(ChatEvents.SessionExpired).subscribe(() => {
+        if (generation !== this.generation || !this.watchedUserId) return;
+        // Expired while re-registering means the lease lapsed during the outage.
+        this.end(this.rewatching ? AuthMessages.ConnectionLost : AuthMessages.SessionExpired);
       }),
     );
   }

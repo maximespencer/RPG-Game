@@ -17,11 +17,12 @@ import { TurnPhase } from '@app/enums/turn-phases.enum';
 import { CombatService } from '@app/services/combat/combat.service';
 import { FlagTransferService } from '@app/services/flag-transfer/flag-transfer.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { GameType } from '@common/enums/game-type.enum';
-import { SanctuaryMode } from '@common/enums/sanctuary-mode';
 import { Team } from '@common/enums/team.enum';
 import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -37,7 +38,8 @@ import { Subscription } from 'rxjs';
     CombatComponent,
     CommonModule,
     AlertModalComponent,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    TranslatePipe
   ],
   templateUrl: './game-page.component.html',
   styleUrl: './game-page.component.scss'
@@ -45,7 +47,6 @@ import { Subscription } from 'rxjs';
 export class GamePageComponent implements OnInit, OnDestroy {
   protected gameType = GameType;
   protected alertType = AlertType;
-  protected sanctuaryMode = SanctuaryMode;
 
   protected gameOverWinner: string | null = null;
   protected message: string | null = null;
@@ -66,6 +67,8 @@ export class GamePageComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly gameCoordinator = inject(GameCoordinatorService);
   private readonly flagTransfer = inject(FlagTransferService);
+  private readonly walletStore = inject(WalletStoreService);
+  private readonly translate = inject(TranslateService);
 
   async ngOnInit(): Promise<void> {
     history.pushState(null, '', window.location.href);
@@ -89,13 +92,12 @@ export class GamePageComponent implements OnInit, OnDestroy {
   handleUnload(): void {
     this.abandonGame();
   }
-  protected get isSanctuaryAction() { return this.gameCoordinator.isSanctuaryAction; }
   protected get pendingTransfer() { return this.flagTransfer.pendingTransfer; }
   protected get flagTransferRequestMessage() { return this.flagTransfer.flagTransferRequestMessage; }
   protected get refuseFlagTransferMessage() { return this.flagTransfer.refuseMessage; }
   protected get isWaiting() { return this.gameCoordinator.isWaiting; }
   protected get timerLabel(): string {
-    return this.gameCoordinator.turnPhase === TurnPhase.Transition ? 'Prochain tour' : 'Temps';
+    return this.gameCoordinator.turnPhase === TurnPhase.Transition ? 'game.nextTurn' : 'game.time';
   }
 
   protected getTeamColor(player: Player): Team | null {
@@ -107,13 +109,17 @@ export class GamePageComponent implements OnInit, OnDestroy {
     else if (action === 'reject') this.refuseFlagRequest();
   }
 
-  protected handleSanctuaryAction(mode: string): void {
-    this.gameCoordinator.handleSanctuaryAction(mode);
-    this.gameCoordinator.clearSanctuaryAction();
-  }
-
   protected endTurn() {
     this.gameCoordinator.stopTurn();
+  }
+
+  // A game cut short sends its players home instead of to the stats: what it paid is told here.
+  protected get terminationMessage(): string | null {
+    if (!this.message) return null;
+    const reward = this.walletStore.rewardFor(this.gameCoordinator.roomId);
+    if (!reward) return this.message;
+    const rewardKey = reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward';
+    return `${this.message} ${this.translate.instant(rewardKey, { amount: reward.amount })}`;
   }
 
   protected onGameOver(event: { winner: string }) {
@@ -121,9 +127,9 @@ export class GamePageComponent implements OnInit, OnDestroy {
     const winnerName = event.winner;
 
     if (myName === winnerName) {
-      this.gameOverMessage = 'Tu as gagné la partie ! Félicitations !';
+      this.gameOverMessage = this.translate.instant('game.victorySelf');
     } else {
-      this.gameOverMessage = `Fin de la partie ! ${winnerName} a remporté la victoire.`;
+      this.gameOverMessage = this.translate.instant('game.victoryOther', { winner: winnerName });
     }
 
     this.gameOverWinner = winnerName;
@@ -174,25 +180,29 @@ export class GamePageComponent implements OnInit, OnDestroy {
 
     if (this.gameOverWinner) {
       return this.gameOverWinner === myName
-        ? 'Tu as remporté la partie !'
-        : `${this.gameOverWinner} a remporté la partie !`;
+        ? this.translate.instant('game.wonTitleSelf')
+        : this.translate.instant('game.wonTitleOther', { winner: this.gameOverWinner });
     }
 
-    const debugPrefix = isDebugMode ? 'DÉBOGAGE ' : '';
+    const debugPrefix = isDebugMode ? `${this.translate.instant('game.debug')} ` : '';
 
     if (this.isSpectatingCombat && this.combatPlayers) {
-      return `${debugPrefix}Combat en cours...:`;
+      return `${debugPrefix}${this.translate.instant('game.combatInProgress')}`;
     }
 
     switch (turnPhase) {
       case TurnPhase.Transition:
-        return `${debugPrefix}${isNextMe ? 'Tu es le prochain !' : `Prochain joueur : ${nextName}`}`;
+        return `${debugPrefix}${isNextMe
+          ? this.translate.instant('game.youAreNext')
+          : this.translate.instant('game.nextPlayer', { player: nextName })}`;
 
       case TurnPhase.Turn:
-        return `${debugPrefix}${isMyTurn ? "C'est ton tour !" : `Tour de : ${currName}`}`;
+        return `${debugPrefix}${isMyTurn
+          ? this.translate.instant('game.yourTurn')
+          : this.translate.instant('game.playerTurn', { player: currName })}`;
 
       default:
-        return `${debugPrefix}Jeu en cours...`;
+        return `${debugPrefix}${this.translate.instant('game.inProgress')}`;
     }
   }
 

@@ -11,7 +11,7 @@ import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admi
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { PostgrestError } from '@supabase/supabase-js';
 
-const PROFILE_COLUMNS = 'id, username, avatar, custom_avatar_path, is_online, is_deleted';
+const PROFILE_COLUMNS = 'id, username, avatar, custom_avatar_path, name_color, is_online, is_deleted';
 const RELATIONSHIP_COLUMNS = `
     id,
     requester_id,
@@ -32,6 +32,7 @@ interface ProfileRow {
     username: string;
     avatar: AvatarEnum;
     custom_avatar_path: string | null;
+    name_color?: string | null;
     is_online: boolean;
     is_deleted: boolean;
 }
@@ -56,6 +57,7 @@ export type CreateFriendRequestResult =
 
 export type AcceptFriendRequestResult = { kind: 'accepted'; friend: FriendProfileSummary } | { kind: 'notFound' };
 export type RejectFriendRequestResult = { kind: 'rejected'; requesterId: string } | { kind: 'notFound' };
+export type CancelFriendRequestResult = { kind: 'cancelled'; addresseeId: string } | { kind: 'notFound' };
 export type RemoveFriendResult = { kind: 'removed' } | { kind: 'notFound' };
 
 @Injectable()
@@ -204,6 +206,20 @@ export class FriendshipsRepository {
         return data ? { kind: 'rejected', requesterId: data.requester_id } : { kind: 'notFound' };
     }
 
+    async cancelRequest(requesterId: string, requestId: string): Promise<CancelFriendRequestResult> {
+        const { data, error } = await this.supabaseAdmin.client
+            .from('friendships')
+            .delete()
+            .eq('id', requestId)
+            .eq('requester_id', requesterId)
+            .eq('status', 'pending')
+            .select('addressee_id')
+            .maybeSingle();
+
+        this.throwOnError(error, 'Impossible d’annuler la demande d’amitié');
+        return data ? { kind: 'cancelled', addresseeId: data.addressee_id } : { kind: 'notFound' };
+    }
+
     async removeFriend(userId: string, friendId: string): Promise<RemoveFriendResult> {
         const { data, error } = await this.supabaseAdmin.client
             .from('friendships')
@@ -300,6 +316,7 @@ export class FriendshipsRepository {
             avatar: row.avatar,
             customAvatarPath: row.custom_avatar_path,
             isOnline: row.is_online,
+            nameColor: row.name_color ?? null,
         };
     }
 

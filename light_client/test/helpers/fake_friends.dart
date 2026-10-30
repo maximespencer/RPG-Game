@@ -33,6 +33,8 @@ class FakeFriendsApi implements FriendsRepository {
   int sendCalls = 0;
   int acceptCalls = 0;
   int rejectCalls = 0;
+  int cancelCalls = 0;
+  String? lastCancelledRequest;
   int removeCalls = 0;
   String? lastSearch;
 
@@ -72,6 +74,20 @@ class FakeFriendsApi implements FriendsRepository {
   Future<void> rejectRequest(String requestId) async {
     rejectCalls++;
     if (mutationError case final Object error) throw error;
+  }
+
+  @override
+  Future<void> cancelRequest(String requestId) async {
+    cancelCalls++;
+    lastCancelledRequest = requestId;
+    if (mutationError case final Object error) throw error;
+    snapshot = FriendsSnapshot(
+      friends: snapshot.friends,
+      incomingRequests: snapshot.incomingRequests,
+      outgoingRequests: snapshot.outgoingRequests
+          .where((request) => request.id != requestId)
+          .toList(),
+    );
   }
 
   @override

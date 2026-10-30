@@ -8,13 +8,14 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../auth/auth_scope.dart';
+import '../tutorial/tutorial_controller.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'active_room.dart';
 import 'chat_panel.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
 import 'general_chat_session.dart';
-import 'reactions.dart';
-import 'shake_detector.dart';
 import 'user_chat_channels.dart';
 
 enum _ChatChannel { general, party }
@@ -24,6 +25,9 @@ const _panelWidth = 520.0;
 const _channelSidebarWidth = 160.0;
 const _totalDrawerWidth = _tabSize + _panelWidth;
 const _closedBubbleInset = 14.0;
+
+/// How much of the screen the open drawer covers, toggle included.
+const chatDrawerWidth = _totalDrawerWidth;
 
 /// Global slide-out chat drawer, mirroring heavy_client's `ChatShellComponent`.
 /// Mounted once above the whole app (see `InvasionApp.builder`) so it stays
@@ -40,10 +44,6 @@ class ChatShell extends StatefulWidget {
 class _ChatShellState extends State<ChatShell> {
   bool _isExpanded = false;
   _ChatChannel _activeChannel = _ChatChannel.general;
-  String _selectedReaction = kReactions.first;
-  late final ShakeDetector _shakeDetector;
-  ChatPanelState? _partyChatState;
-  ChatPanelState? _userChatState;
   late final UserChatChannels _userChannels;
   final _channelFilter = TextEditingController();
   final _channelScroll = ScrollController();
@@ -56,17 +56,9 @@ class _ChatShellState extends State<ChatShell> {
   final _knownUserChannelIds = <String>{};
   String? _lastRoomId;
 
-  // Not a GlobalKey: the general panel is rebuilt under `ObjectKey(service)`
-  // on reconnect, which a GlobalKey doesn't survive. Tracked via
-  // ChatPanel.onMount/onUnmount instead — see that field's doc comment.
-  ChatPanelState? _generalChatState;
-
   @override
   void initState() {
     super.initState();
-    // Selectable and shake-able "à tout moment" per 2.4 — not gated on
-    // being in a partie, since Général is usable on its own too.
-    _shakeDetector = ShakeDetector()..start(_handleShake);
     _userChannels = UserChatChannels()..addListener(_reconcileSelectedChannel);
     _userMessageSubscription = _userChannels.liveMessages.listen(
       (event) => _onIncomingMessage(event.channelId, event.message),
@@ -75,7 +67,6 @@ class _ChatShellState extends State<ChatShell> {
 
   @override
   void dispose() {
-    _shakeDetector.stop();
     _channelFilter.dispose();
     _channelScroll.dispose();
     _newChannelName.dispose();
@@ -85,8 +76,6 @@ class _ChatShellState extends State<ChatShell> {
     _userChannels.dispose();
     super.dispose();
   }
-
-  void _onGeneralChatMount(ChatPanelState state) => _generalChatState = state;
 
   void _reconcileSelectedChannel() {
     final memberIds = _userChannels.channels
@@ -153,41 +142,6 @@ class _ChatShellState extends State<ChatShell> {
   int get _unreadTotal =>
       _unread.values.fold(0, (total, count) => total + count);
 
-  void _onGeneralChatUnmount(ChatPanelState state) {
-    // Guards against dispose-after-recreate ordering: only clear the
-    // reference if it's still pointing at the instance being torn down,
-    // never a newer instance that already replaced it.
-    if (identical(_generalChatState, state)) _generalChatState = null;
-  }
-
-  void _onPartyChatMount(ChatPanelState state) => _partyChatState = state;
-
-  void _onPartyChatUnmount(ChatPanelState state) {
-    if (identical(_partyChatState, state)) _partyChatState = null;
-  }
-
-  void _onUserChatMount(ChatPanelState state) => _userChatState = state;
-
-  void _onUserChatUnmount(ChatPanelState state) {
-    if (identical(_userChatState, state)) _userChatState = null;
-  }
-
-  void _handleShake(ShakeDirection direction) {
-    final room = ActiveRoom.instance.current.value;
-    final activeChannel = room == null ? _ChatChannel.general : _activeChannel;
-    final chat = _selectedUserChannelId != null
-        ? _userChatState
-        : activeChannel == _ChatChannel.party
-        ? _partyChatState
-        : _generalChatState;
-    if (chat == null) return;
-    if (direction == ShakeDirection.vertical) {
-      chat.sendReaction(_selectedReaction);
-    } else {
-      chat.resendLastMessage();
-    }
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.session,
@@ -221,9 +175,15 @@ class _ChatShellState extends State<ChatShell> {
       (media.size.height * 0.58).clamp(280.0, 520.0),
       math.max(160.0, visibleHeight),
     );
-    const closedFraction =
-        (_panelWidth - _closedBubbleInset) / _totalDrawerWidth;
+    final panelWidth = math.min(_panelWidth, media.size.width - _tabSize);
+    final drawerWidth = _tabSize + panelWidth;
+    final closedFraction = (panelWidth - _closedBubbleInset) / drawerWidth;
     final palette = AppPalette.of(context);
+    // Held open while the tutorial shows it; the player's own choice is
+    // back as soon as it moves on.
+    final expanded =
+        _isExpanded ||
+        (TutorialScope.maybeOf(context)?.step?.opensChat ?? false);
 
     return Material(
       type: MaterialType.transparency,
@@ -238,18 +198,27 @@ class _ChatShellState extends State<ChatShell> {
           child: AnimatedSlide(
             duration: const Duration(milliseconds: 320),
             curve: const Cubic(0.22, 1, 0.36, 1),
-            offset: _isExpanded ? Offset.zero : const Offset(closedFraction, 0),
+            offset: expanded ? Offset.zero : Offset(closedFraction, 0),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _toggleTab(),
+                TutorialTarget(
+                  spot: TutorialSpot.chatToggle,
+                  child: _toggleTab(expanded),
+                ),
                 Visibility(
-                  visible: _isExpanded,
+                  visible: expanded,
                   maintainState: true,
                   maintainAnimation: true,
                   maintainSize: true,
-                  child: _panel(palette, panelHeight, room, activeChannel),
+                  child: _panel(
+                    palette,
+                    panelWidth,
+                    panelHeight,
+                    room,
+                    activeChannel,
+                  ),
                 ),
               ],
             ),
@@ -259,7 +228,7 @@ class _ChatShellState extends State<ChatShell> {
     );
   }
 
-  Widget _toggleTab() => GestureDetector(
+  Widget _toggleTab(bool expanded) => GestureDetector(
     key: const ValueKey('chat-toggle'),
     onTap: () => setState(() {
       _isExpanded = !_isExpanded;
@@ -272,7 +241,7 @@ class _ChatShellState extends State<ChatShell> {
       height: _tabSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: _isExpanded ? AppTheme.darkBlue : AppTheme.purple,
+        color: expanded ? AppTheme.darkBlue : AppTheme.purple,
         border: Border.all(color: Colors.black, width: 3),
         boxShadow: const [
           BoxShadow(color: Colors.black, offset: Offset(-3, 3)),
@@ -283,7 +252,7 @@ class _ChatShellState extends State<ChatShell> {
         alignment: Alignment.center,
         children: [
           Icon(
-            _isExpanded ? Icons.chevron_right : Icons.forum,
+            expanded ? Icons.chevron_right : Icons.forum,
             color: Colors.white,
           ),
           if (!_isExpanded && _unreadTotal > 0)
@@ -302,11 +271,12 @@ class _ChatShellState extends State<ChatShell> {
 
   Widget _panel(
     AppPalette palette,
+    double panelWidth,
     double height,
     ActiveRoomInfo? room,
     _ChatChannel activeChannel,
   ) => Container(
-    width: _panelWidth,
+    width: panelWidth,
     height: height,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
@@ -335,7 +305,6 @@ class _ChatShellState extends State<ChatShell> {
             child: Column(
               children: [
                 _header(palette, room, activeChannel),
-                _reactionPicker(),
                 Expanded(child: _channelView(room, activeChannel)),
               ],
             ),
@@ -877,11 +846,11 @@ class _ChatShellState extends State<ChatShell> {
                       key: ObjectKey(service),
                       roomId: generalChannelId,
                       playerName: widget.session.username ?? '',
+                      userId: AuthScope.of(context).user?.id,
                       playerAvatar: AuthScope.of(context).user?.displayAvatar,
+                      playerNameColor: AuthScope.of(context).user?.nameColor,
                       service: service,
                       enabled: widget.session.canSend,
-                      onMount: _onGeneralChatMount,
-                      onUnmount: _onGeneralChatUnmount,
                     ),
                   ),
               ],
@@ -898,11 +867,11 @@ class _ChatShellState extends State<ChatShell> {
                 key: ValueKey('party:${room.roomId}'),
                 roomId: room.roomId,
                 playerName: room.playerName,
+                userId: AuthScope.of(context).user?.id,
                 playerAvatar: AuthScope.of(context).user?.displayAvatar,
-                onMount: _onPartyChatMount,
-                onUnmount: _onPartyChatUnmount,
                 onLiveMessage: (message) =>
                     _onIncomingMessage(room.roomId, message),
+                playerNameColor: AuthScope.of(context).user?.nameColor,
               ),
             ),
           ),
@@ -912,45 +881,13 @@ class _ChatShellState extends State<ChatShell> {
               key: ValueKey(_selectedUserChannelId),
               roomId: _selectedUserChannelId!,
               playerName: widget.session.username ?? '',
+              userId: AuthScope.of(context).user?.id,
               playerAvatar: AuthScope.of(context).user?.displayAvatar,
+              playerNameColor: AuthScope.of(context).user?.nameColor,
               service: selectedUserChat,
-              onMount: _onUserChatMount,
-              onUnmount: _onUserChatUnmount,
             ),
           ),
       ],
-    );
-  }
-
-  Widget _reactionPicker() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: Colors.white10)),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [for (final emoji in kReactions) _reactionButton(emoji)],
-    ),
-  );
-
-  Widget _reactionButton(String emoji) {
-    final selected = emoji == _selectedReaction;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedReaction = emoji),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: selected
-              ? AppTheme.midBlue.withValues(alpha: 0.4)
-              : Colors.transparent,
-          border: Border.all(
-            color: selected ? AppTheme.accentCool : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Text(emoji, style: const TextStyle(fontSize: 20)),
-      ),
     );
   }
 }

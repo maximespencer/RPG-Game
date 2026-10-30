@@ -5,6 +5,5 @@ export enum GameStatsColumns {
     NumTeleportations = 'nTeleportations',
     VisitedTilesPercent = 'visitedTiles',
     UsedDoors = 'usedDoors',
-    UsedSanctuaries = 'usedSanctuaries',
     NumFlagHolders = 'nFlagHolders',
 }

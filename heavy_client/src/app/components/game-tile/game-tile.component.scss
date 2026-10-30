@@ -114,8 +114,3 @@
       drop-shadow(0 0 18px rgba(255, 230, 60, 0.85));
   }
 }
-.tile-item.disabled {
-  filter: grayscale(100%);
-  opacity: 0.5;           
-  cursor: not-allowed;   
-}

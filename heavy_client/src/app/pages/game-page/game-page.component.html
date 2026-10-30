@@ -1,6 +1,6 @@
 @if(message) {
     <app-alert-modal
-        [message]="message"
+        [message]="terminationMessage"
         [type]="alertType.Error"
         [buttons]="[{ label: 'OK', action: 'close' }]"
         (action)="goToHome()">
@@ -23,7 +23,7 @@
   <div class="waiting-overlay">
     <div class="waiting-box">
       <p class="waiting-text">
-        En attente de la réponse du joueur...
+        {{ 'game.awaitingPlayerResponse' | translate }}
       </p>
       <mat-spinner diameter="60"></mat-spinner>
     </div>
@@ -45,33 +45,19 @@
     [message]="flagTransferRequestMessage"
     [type]="alertType.Info"
     [buttons]="[
-        {label:'Refuser', action:'reject'},
-        {label:'Accepter',action:'accept'}
+        {label:'game.refuseButton', action:'reject'},
+        {label:'game.acceptButton',action:'accept'}
     ]"
     (action)="handleFlagTransferAction($event)"
     >
     </app-alert-modal>
 }
-@if(isSanctuaryAction){
-    <app-alert-modal
-    message="Veuillez choisir entre le mode normal ou double ou rien"
-    [type]="alertType.Info"
-    [buttons]="[
-        {label:'Normal', action: sanctuaryMode.Normal},
-        {label:'Double ou rien', action: sanctuaryMode.Gamble}
-    ]"
-    (action)="handleSanctuaryAction($event)"
-    >
-    </app-alert-modal>
-
-}
-
 <div class="header-wrapper">
     <app-page-header
         [title]="createCustomMessage()"
         [returnPath]="'/home'"
-        [buttonMessage]="'Abandonner la partie'"
-        [warnMessage]="'Êtes-vous sûr de vouloir abandonner la partie en cours ? Vous ne pourrez pas revenir en arrière.'"
+        [buttonMessage]="'game.abandonButton'"
+        [warnMessage]="'game.abandonConfirmation'"
         [returnFn]="abandonGame.bind(this)"
         [rightSideContent]="getBoardSize()">
     </app-page-header>
@@ -85,7 +71,7 @@
                 class="button"
                 (click)="endTurn()"
                 [ngClass]="{ 'deactivated': !isMyTurn() }">
-                Fin du tour
+                {{ 'game.endTurn' | translate }}
             </button>
         </div>
         <div class="box-bottom">
@@ -98,7 +84,7 @@
                     'deactivated': !isActionAllowed() || !isMyTurn(),
                     'active-mode': isActionMode()
                 }">
-                {{ isActionMode() ? 'Annuler action' : 'Effectuer une action' }}
+                {{ (isActionMode() ? 'game.cancelAction' : 'game.performAction') | translate }}
             </button>
         </div>
     </div>

@@ -22,7 +22,7 @@ describe('ObjectItemComponent', () => {
         fixture = TestBed.createComponent(ObjectItemComponent);
         component = fixture.componentInstance;
 
-        component.objectItem = { type: ObjectType.HealingSanctuary };
+        component.objectItem = { type: ObjectType.StartingPoint };
 
         fixture.detectChanges();
     });

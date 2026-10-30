@@ -4,6 +4,7 @@ enum FriendsChangeKind {
   requestReceived,
   requestAccepted,
   requestRejected,
+  requestCancelled,
   friendRemoved,
 }
 
@@ -14,6 +15,7 @@ class FriendProfile {
     required this.avatar,
     required this.isOnline,
     this.customAvatarPath,
+    this.nameColor,
   });
 
   final String id;
@@ -21,6 +23,9 @@ class FriendProfile {
   final String avatar;
   final String? customAvatarPath;
   final bool isOnline;
+
+  /// The equipped username color: a name-color item id, null for the default.
+  final String? nameColor;
 
   factory FriendProfile.fromJson(Map<String, dynamic> json) {
     if (json case {
@@ -35,6 +40,7 @@ class FriendProfile {
         avatar: avatar,
         customAvatarPath: json['customAvatarPath'] as String?,
         isOnline: isOnline,
+        nameColor: json['nameColor'] as String?,
       );
     }
     throw const FormatException('Invalid friend profile');

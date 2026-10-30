@@ -1,5 +1,9 @@
 import 'dart:math';
 
+/// Game avatars 13 to 16 are sold in the boutique (see
+/// `exclusiveGameAvatars`).
+const characterAvatarCount = 16;
+
 enum AttributeBonus { life, speed }
 
 enum CombatBonus { attack, defense }
@@ -30,7 +34,9 @@ class CharacterDraft {
 
   void randomize({List<int>? availableAvatars}) {
     final random = Random();
-    final choices = availableAvatars ?? List.generate(12, (index) => index + 1);
+    final choices =
+        availableAvatars ??
+        List.generate(characterAvatarCount, (index) => index + 1);
     avatar = choices.isEmpty ? null : choices[random.nextInt(choices.length)];
     bonus = AttributeBonus.values[random.nextInt(2)];
     combat = CombatBonus.values[random.nextInt(2)];

@@ -1,14 +1,17 @@
 import { DestroyRef, EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CharacterFormSocketService } from './character-form-socket.service';
+import { CharacterFormSocketService, GameRequestRefusedError } from './character-form-socket.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { AvatarEnum } from '@common/enums/avatar.enum';
+import { GameAccess } from '@common/enums/game-access.enum';
+import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
 import { Player } from '@common/interfaces/player.interface';
+import { SocketError } from '@common/interfaces/socket-error.interface';
 import { Observable, of, Subject, throwError } from 'rxjs';
 
 describe('CharacterFormSocketService', () => {
@@ -87,17 +90,39 @@ describe('CharacterFormSocketService', () => {
     const mockGame = { roomId: 'r1', players: [player] } as Game;
     socketClientSpy.onObservable.and.returnValue(of(mockGame));
 
-    (service as unknown as { emitCreateGame: (map: Map, player: Player) => ReturnType<CharacterFormSocketService['emitCreateGame']> })
-      .emitCreateGame(map as Map, player)
+    (service as unknown as {
+      emitCreateGame: (map: Map, player: Player, access: GameAccess, entryFee: number) => ReturnType<CharacterFormSocketService['emitCreateGame']>;
+    })
+      .emitCreateGame(map as Map, player, GameAccess.FriendsOnly, 25)
       .subscribe((result: Game) => {
-
-        expect(socketClientSpy.send).toHaveBeenCalledWith(WaitingRoomEvents.CreateGame, {
-          selectedMap: map,
-          player,
-        });
+        expect(socketClientSpy.onObservable).toHaveBeenCalledWith(WaitingRoomEvents.NewGameCreated);
         expect(result).toEqual(mockGame);
         done();
       });
+    expect(socketClientSpy.send).toHaveBeenCalledWith(WaitingRoomEvents.CreateGame, {
+      selectedMap: map,
+      player,
+      access: GameAccess.FriendsOnly,
+      entryFee: 25,
+    });
+  });
+
+  it('should fail a creation the server refuses for want of coins', (done) => {
+    const errors = new Subject<SocketError>();
+    (socketClientSpy.onObservable as jasmine.Spy).and.callFake((event: string) =>
+      event === WaitingRoomEvents.Error ? errors.asObservable() : new Subject().asObservable(),
+    );
+
+    (service as unknown as { emitCreateGame: (map: Map, player: Player, access: GameAccess, entryFee: number) => Observable<Game> })
+      .emitCreateGame({ _id: 'map1' } as Map, {} as Player, GameAccess.Public, 500)
+      .subscribe({
+        error: (err: Error) => {
+          expect(err).toBeInstanceOf(GameRequestRefusedError);
+          expect(err.message).toBe('join.insufficientFunds');
+          done();
+        },
+      });
+    errors.next({ code: SocketErrorCode.INSUFFICIENT_FUNDS, message: 'Solde insuffisant' });
   });
 
   describe('createGame', () => {
@@ -108,7 +133,9 @@ describe('CharacterFormSocketService', () => {
       const mockGame = { roomId: 'r1', players: [{ socketId: 'socket123' }] } as Game;
 
       visibleMapsServiceSpy.fetchPlayableMaps.and.returnValue(of([map]));
-      spyOn(service as unknown as { emitCreateGame: (map: Map, player: Player) => ReturnType<CharacterFormSocketService['emitCreateGame']> },
+      spyOn(service as unknown as {
+        emitCreateGame: (map: Map, player: Player, access: GameAccess) => ReturnType<CharacterFormSocketService['emitCreateGame']>;
+      },
         'emitCreateGame')
         .and.returnValue(of(mockGame));
 

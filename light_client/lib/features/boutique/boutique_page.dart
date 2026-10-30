@@ -5,13 +5,21 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../auth/auth_scope.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
+import '../wallet/wallet_api.dart';
+import '../wallet/wallet_balance.dart';
+import '../wallet/wallet_scope.dart';
 import 'boutique_item.dart';
 import 'boutique_state.dart';
+import 'name_effect_text.dart';
 
 class BoutiquePage extends StatefulWidget {
   const BoutiquePage({this.boutiqueState, super.key});
 
-  /// An injected state belongs to its caller; production owns a single state.
+  /// An injected state belongs to its caller; production builds one on the
+  /// app's wallet.
   final BoutiqueState? boutiqueState;
 
   @override
@@ -19,31 +27,60 @@ class BoutiquePage extends StatefulWidget {
 }
 
 class _BoutiquePageState extends State<BoutiquePage> {
-  late final BoutiqueState _boutique;
+  BoutiqueState? _ownedBoutique;
   BoutiqueItemType _activeSection = BoutiqueItemType.gameAvatar;
 
-  @override
-  void initState() {
-    super.initState();
-    _boutique = widget.boutiqueState ?? BoutiqueState();
-  }
+  BoutiqueState get _boutique =>
+      widget.boutiqueState ??
+      (_ownedBoutique ??= BoutiqueState(
+        wallet: WalletScope.of(context),
+        auth: AuthScope.of(context),
+      ));
 
   @override
   void dispose() {
-    if (widget.boutiqueState == null) _boutique.dispose();
+    _ownedBoutique?.dispose();
     super.dispose();
   }
 
+  // Refused on the spot when the balance is visibly too low; the server
+  // checks it again anyway.
   Future<void> _requestPurchase(BoutiqueItem item) async {
     final l10n = AppLocalizations.of(context);
+    if (_boutique.isPurchasing) return;
+    if (!_boutique.canAfford(item)) {
+      await showPixelAlert<void>(
+        context,
+        message: l10n.boutiqueErrorInsufficientFunds,
+      );
+      return;
+    }
     final confirmed = await showPixelAlert<bool>(
       context,
       message: l10n.boutiqueConfirmPurchase(item.name, item.price),
       type: PixelAlertType.info,
       buttons: {l10n.cancelButton: false, l10n.confirmButton: true},
     );
-    if (confirmed == true) _boutique.buy(item);
+    if (confirmed != true) return;
+    final error = await _boutique.buy(item);
+    if (error == null || !mounted) return;
+    await showPixelAlert<void>(context, message: _purchaseError(l10n, error));
   }
+
+  Future<void> _equip(Future<bool> Function() operation) async {
+    final l10n = AppLocalizations.of(context);
+    if (await operation() || !mounted) return;
+    await showPixelAlert<void>(context, message: l10n.boutiqueErrorEquipFailed);
+  }
+
+  String _purchaseError(AppLocalizations l10n, WalletErrorCode error) =>
+      switch (error) {
+        WalletErrorCode.insufficientFunds =>
+          l10n.boutiqueErrorInsufficientFunds,
+        WalletErrorCode.itemAlreadyOwned => l10n.boutiqueErrorAlreadyOwned,
+        WalletErrorCode.unknownItem => l10n.boutiqueErrorUnknownItem,
+        WalletErrorCode.failed => l10n.boutiqueErrorFailed,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -60,18 +97,23 @@ class _BoutiquePageState extends State<BoutiquePage> {
               child: _BoutiqueBox(
                 child: Column(
                   children: [
-                    _Notice(text: l10n.boutiqueComingSoonNotice),
+                    _BalanceRow(label: l10n.boutiqueBalanceHeading),
                     const SizedBox(height: 16),
-                    _SectionTabs(
-                      active: _activeSection,
-                      onSelected: (section) =>
-                          setState(() => _activeSection = section),
+                    TutorialTarget(
+                      spot: TutorialSpot.boutiqueTabs,
+                      child: _SectionTabs(
+                        active: _activeSection,
+                        onSelected: (section) =>
+                            setState(() => _activeSection = section),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _ItemGrid(
                       items: _boutique.itemsByType(_activeSection),
-                      isOwned: _boutique.isOwned,
+                      boutique: _boutique,
                       onBuy: _requestPurchase,
+                      onEquip: (item) => _equip(() => _boutique.equip(item)),
+                      onUnequip: () => _equip(_boutique.unequipNameColor),
                     ),
                   ],
                 ),
@@ -113,26 +155,27 @@ class _BoutiqueBox extends StatelessWidget {
   }
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text});
+/// Mirrors heavy's `.balance-row`: the heading next to the coin pill.
+class _BalanceRow extends StatelessWidget {
+  const _BalanceRow({required this.label});
 
-  final String text;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        border: Border.all(color: palette.glassBorder.withValues(alpha: 0.7)),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: palette.onBackgroundMuted, fontSize: 13),
-      ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AppPalette.of(context).onBackgroundMuted,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(width: 14),
+        const WalletBalance(),
+      ],
     );
   }
 }
@@ -217,13 +260,17 @@ class _TabButton extends StatelessWidget {
 class _ItemGrid extends StatelessWidget {
   const _ItemGrid({
     required this.items,
-    required this.isOwned,
+    required this.boutique,
     required this.onBuy,
+    required this.onEquip,
+    required this.onUnequip,
   });
 
   final List<BoutiqueItem> items;
-  final bool Function(String itemId) isOwned;
+  final BoutiqueState boutique;
   final ValueChanged<BoutiqueItem> onBuy;
+  final ValueChanged<BoutiqueItem> onEquip;
+  final VoidCallback onUnequip;
 
   // Mirrors heavy's `repeat(auto-fill, minmax(190px, 1fr))`: as many equal,
   // flexible columns as fit at >=190px each, instead of fixed-width cards
@@ -236,8 +283,7 @@ class _ItemGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final rawCount =
-            ((constraints.maxWidth + _spacing) /
-                    (_minColumnWidth + _spacing))
+            ((constraints.maxWidth + _spacing) / (_minColumnWidth + _spacing))
                 .floor();
         final crossAxisCount = rawCount.clamp(1, items.length.clamp(1, 999));
         return GridView.builder(
@@ -254,8 +300,13 @@ class _ItemGrid extends StatelessWidget {
             final item = items[index];
             return _ItemCard(
               item: item,
-              owned: isOwned(item.id),
+              owned: boutique.isOwned(item.id),
+              equipped: boutique.isEquipped(item),
+              canEquip: boutique.canEquip(item),
+              busy: boutique.isEquipping,
               onBuy: onBuy,
+              onEquip: onEquip,
+              onUnequip: onUnequip,
             );
           },
         );
@@ -268,12 +319,22 @@ class _ItemCard extends StatelessWidget {
   const _ItemCard({
     required this.item,
     required this.owned,
+    required this.equipped,
+    required this.canEquip,
+    required this.busy,
     required this.onBuy,
+    required this.onEquip,
+    required this.onUnequip,
   });
 
   final BoutiqueItem item;
   final bool owned;
+  final bool equipped;
+  final bool canEquip;
+  final bool busy;
   final ValueChanged<BoutiqueItem> onBuy;
+  final ValueChanged<BoutiqueItem> onEquip;
+  final VoidCallback onUnequip;
 
   static const _gold = Color(0xFFFFD60A);
   static const _bought = Color(0xFF43EEB2);
@@ -309,13 +370,40 @@ class _ItemCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          if (owned)
+          if (owned && equipped) ...[
+            _Badge(
+              key: ValueKey('boutique-equipped-${item.id}'),
+              label: l10n.boutiqueEquipped,
+              color: _gold,
+              textColor: const Color(0xFF1A1A2E),
+            ),
+            if (item.type == BoutiqueItemType.nameColor) ...[
+              const SizedBox(height: 6),
+              TextButton(
+                key: ValueKey('boutique-unequip-${item.id}'),
+                onPressed: busy ? null : onUnequip,
+                child: Text(l10n.boutiqueUnequip),
+              ),
+            ],
+          ] else if (owned && canEquip)
+            ElevatedButton(
+              key: ValueKey('boutique-equip-${item.id}'),
+              onPressed: busy ? null : () => onEquip(item),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CC9F0),
+                foregroundColor: AppTheme.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              child: Text(l10n.boutiqueEquip),
+            )
+          else if (owned)
             Container(
               key: ValueKey('boutique-bought-${item.id}'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: _bought,
                 borderRadius: BorderRadius.circular(8),
@@ -394,14 +482,41 @@ class _Preview extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
+      child: NameEffectText(
         'Aa',
-        style: TextStyle(
-          color: item.colorValue,
+        itemId: item.id,
+        style: const TextStyle(
+          color: Colors.white,
           fontWeight: FontWeight.bold,
           fontSize: 22,
         ),
       ),
     );
   }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({
+    required this.label,
+    required this.color,
+    required this.textColor,
+    super.key,
+  });
+
+  final String label;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+    ),
+  );
 }

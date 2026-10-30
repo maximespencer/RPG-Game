@@ -1,3 +1,4 @@
+import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,7 +9,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-player-card',
-    imports: [MatIconModule, CommonModule, TranslatePipe],
+    imports: [MatIconModule, CommonModule, TranslatePipe, NameColorPipe],
     templateUrl: './player-card.component.html',
     styleUrls: ['./player-card.component.scss'],
 })

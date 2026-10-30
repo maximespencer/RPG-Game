@@ -44,7 +44,6 @@ class GameSessionController extends ChangeNotifier {
   final _handlers = <String, void Function(dynamic)>{};
   final _gameTerminations = StreamController<GameNotice>.broadcast();
   final _gameAbandons = StreamController<void>.broadcast();
-  final _sanctuaryChoices = StreamController<Position>.broadcast();
   final _flagTransferRequests =
       StreamController<Map<String, dynamic>>.broadcast();
   final _flagTransferErrors = StreamController<GameNotice>.broadcast();
@@ -84,7 +83,6 @@ class GameSessionController extends ChangeNotifier {
   String? get protocolError => _protocolError;
   Stream<GameNotice> get gameTerminations => _gameTerminations.stream;
   Stream<void> get gameAbandons => _gameAbandons.stream;
-  Stream<Position> get sanctuaryChoices => _sanctuaryChoices.stream;
   Stream<Map<String, dynamic>> get flagTransferRequests =>
       _flagTransferRequests.stream;
   Stream<GameNotice> get flagTransferErrors => _flagTransferErrors.stream;
@@ -122,7 +120,6 @@ class GameSessionController extends ChangeNotifier {
     _listen(SocketEvents.doorToggled, _applyActionBoard);
     _listen(SocketEvents.boardedSpaceship, _applyActionBoard);
     _listen(SocketEvents.unboardedSpaceship, _applyActionBoard);
-    _listen(SocketEvents.acceptSanctuaryAction, _applySanctuary);
     _listen(SocketEvents.requestedFlagTransfer, _handleFlagTransferRequest);
     _listen(SocketEvents.acceptFlagTransfer, (_) => _actionPending = false);
     _listen(SocketEvents.refuseFlagTransfer, _handleFlagTransferError);
@@ -168,14 +165,9 @@ class GameSessionController extends ChangeNotifier {
 
   void requestDebugJump(GameTile tile) {
     if (!isDebug || !isMyTurn || _movePending) return;
-    final hasSanctuary = tile.items.any(
-      (item) =>
-          item.type == 'FightSanctuary' || item.type == 'HealingSanctuary',
-    );
     if (tile.player != null ||
         tile.type == TileType.wall ||
-        tile.type == TileType.closedDoor ||
-        hasSanctuary) {
+        tile.type == TileType.closedDoor) {
       return;
     }
     _movePending = true;
@@ -209,7 +201,7 @@ class GameSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void requestInteraction(GameTile tile, {String? sanctuaryMode}) {
+  void requestInteraction(GameTile tile) {
     if (!isMyTurn || !_actionMode || _actionPending || _actionsRemaining <= 0) {
       return;
     }
@@ -218,7 +210,6 @@ class GameSessionController extends ChangeNotifier {
     _socket.emit(SocketEvents.interactionIntent, {
       'roomId': roomId,
       'targetPosition': {'x': tile.position.x, 'y': tile.position.y},
-      'sanctuaryMode': ?sanctuaryMode,
     });
     notifyListeners();
   }
@@ -369,14 +360,6 @@ class GameSessionController extends ChangeNotifier {
     if (payload is! Map) {
       return _handleInteractionRejected('invalidInteractionResponse');
     }
-    final kind = payload['kind']?.toString();
-    if (kind == 'sanctuaryChoice') {
-      final position = payload['targetPosition'];
-      if (position != null) _sanctuaryChoices.add(Position.fromJson(position));
-      _actionPending = false;
-      notifyListeners();
-      return;
-    }
     final remaining = payload['actionsRemaining'];
     _actionsRemaining = remaining is num
         ? remaining.toInt()
@@ -437,16 +420,6 @@ class GameSessionController extends ChangeNotifier {
           .toList(growable: false);
       _replacePlayerReferences();
     }
-    notifyListeners();
-  }
-
-  void _applySanctuary(dynamic payload) {
-    if (payload is! Map || payload['currPlayer'] == null) return;
-    final updated = GamePlayer.fromJson(payload['currPlayer']);
-    _players = _players
-        .map((player) => player.playerId == updated.playerId ? updated : player)
-        .toList();
-    _replacePlayerReferences();
     notifyListeners();
   }
 
@@ -538,7 +511,6 @@ class GameSessionController extends ChangeNotifier {
     _handlers.clear();
     _gameTerminations.close();
     _gameAbandons.close();
-    _sanctuaryChoices.close();
     _flagTransferRequests.close();
     _flagTransferErrors.close();
     _combatEvents.close();

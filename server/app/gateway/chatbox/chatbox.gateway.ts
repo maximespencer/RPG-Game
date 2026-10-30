@@ -1,7 +1,9 @@
 import { AuthEvents } from '@app/constants/auth-events';
+import { AuthService } from '@app/services/auth/auth.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
+import { NAME_COLOR_ITEM_IDS } from '@common/constants/boutique.const';
 import { GENERAL_CHANNEL_ID, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
@@ -22,6 +24,7 @@ export class ChatboxGateway implements OnGatewayConnection {
         private readonly presence: SessionPresenceService,
         private readonly roomsService: RoomsService,
         private readonly history: ChatHistoryRepository,
+        private readonly authService: AuthService,
     ) {}
 
     handleConnection(client: Socket): void {
@@ -41,13 +44,16 @@ export class ChatboxGateway implements OnGatewayConnection {
             return;
         }
 
-        const { sender, content, time, senderAvatar } = data.message;
+        const { sender, content, time, senderAvatar, senderNameColor } = data.message;
         const message = await this.history.save(data.roomId, client.data.userId, {
             sender,
             content,
             time,
             senderId: client.data.userId,
             senderAvatar: typeof senderAvatar === 'string' ? senderAvatar : null,
+            // The repository reads the durable identity; accepting only known values also protects
+            // clients while a profile-color update and its broadcast are crossing in flight.
+            senderNameColor: NAME_COLOR_ITEM_IDS.includes(senderNameColor) ? senderNameColor : null,
         });
         this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
     }
@@ -96,6 +102,21 @@ export class ChatboxGateway implements OnGatewayConnection {
             this.server.to(GENERAL_CHANNEL_ID).emit(ChatEvents.IdentityUpdated, identity);
         } catch {
             // The settings save already succeeded; a transient refresh failure must not disconnect chat.
+        }
+    }
+
+    // The client equips a username effect by writing its profile itself, then asks here for its past
+    // messages to be repainted on every client. The effect is read back from the profile, never taken
+    // from the client, and only for a socket that identified as that account.
+    @SubscribeMessage(ChatEvents.NameColorChanged)
+    async handleNameColorChanged(@ConnectedSocket() client: Socket) {
+        const userId = client.data?.userId as string | undefined;
+        if (!userId) return;
+        try {
+            const { nameColor } = await this.authService.getAccountIdentity(userId);
+            this.server.emit(ChatEvents.SenderNameColorChanged, { userId, nameColor });
+        } catch {
+            // The profile could not be read: past messages keep their effect until the next change.
         }
     }
 
