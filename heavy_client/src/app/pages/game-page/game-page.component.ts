@@ -24,6 +24,7 @@ import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
+import { serverMessageKey } from '@app/pipes/server-message.pipe';
 
 @Component({
   selector: 'app-game-page',
@@ -116,10 +117,12 @@ export class GamePageComponent implements OnInit, OnDestroy {
   // A game cut short sends its players home instead of to the stats: what it paid is told here.
   protected get terminationMessage(): string | null {
     if (!this.message) return null;
+    // The server's sentence, in the user's language (3.8.1.6).
+    const message = this.translate.instant(serverMessageKey(this.message));
     const reward = this.walletStore.rewardFor(this.gameCoordinator.roomId);
-    if (!reward) return this.message;
+    if (!reward) return message;
     const rewardKey = reward.isWinner ? 'wallet.victoryReward' : 'wallet.consolationReward';
-    return `${this.message} ${this.translate.instant(rewardKey, { amount: reward.amount })}`;
+    return `${message} ${this.translate.instant(rewardKey, { amount: reward.amount })}`;
   }
 
   protected onGameOver(event: { winner: string }) {

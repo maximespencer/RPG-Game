@@ -8,6 +8,8 @@ import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { Subject, Subscription } from 'rxjs';
 import { FlagTransferService } from './flag-transfer.service';
+import { FlagTransferRefusal, FlagTransferRefusalReason } from '@common/interfaces/flag-transfer-refusal.interface';
+import { TranslateService } from '@ngx-translate/core';
 
 describe('FlagTransferService', () => {
   let service: FlagTransferService;
@@ -20,7 +22,7 @@ describe('FlagTransferService', () => {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let reqSubject: Subject<any>;
-  let refuseSubject: Subject<string>;
+  let refuseSubject: Subject<FlagTransferRefusal>;
   let acceptSubject: Subject<string>;
   let timerSubject: Subject<void>;
   let invalidFlagSubject: Subject<void>;
@@ -61,7 +63,9 @@ describe('FlagTransferService', () => {
         { provide: ActionSocketService, useValue: mockActionSocket },
         { provide: GameCoordinatorService, useValue: mockCoordinator },
         { provide: TurnSocketService, useValue: mockTurnSocket },
-        { provide: ActionService, useValue: mockActionService }
+        { provide: ActionService, useValue: mockActionService },
+        // Shows which key and name a text was written with.
+        { provide: TranslateService, useValue: { instant: (key: string, params?: { name?: string }) => `${key}:${params?.name}` } },
       ],
     });
 
@@ -134,10 +138,10 @@ describe('FlagTransferService', () => {
       currPlayerName: 'A',
       targetPlayerName: 'B',
       isGiving: true,
-      message: 'Player A wants to give the flag',
     });
 
-    expect(service.flagTransferRequestMessage).toBe('Player A wants to give the flag');
+    // Written in the user's language from the facts the server sends (3.8.1.6).
+    expect(service.flagTransferRequestMessage).toBe('game.flagTransferGiveRequest:A');
     expect(service.pendingTransfer).toEqual({
       currPlayerName: 'A',
       targetPlayerName: 'B',
@@ -162,9 +166,22 @@ describe('FlagTransferService', () => {
     const subs = new Subscription();
     service.initListeners(subs);
 
-    refuseSubject.next('refused');
+    refuseSubject.next({ reason: FlagTransferRefusalReason.Refused, playerName: 'B' });
 
-    expect(service.refuseMessage).toBe('refused');
+    expect(service.refuseMessage).toBe('game.flagTransferRefused:B');
+  });
+
+  it('initListeners() should word a request for the flag and each refusal reason', () => {
+    service.initListeners(new Subscription());
+
+    reqSubject.next({ currPlayerName: 'A', targetPlayerName: 'B', isGiving: false });
+    expect(service.flagTransferRequestMessage).toBe('game.flagTransferTakeRequest:A');
+
+    refuseSubject.next({ reason: FlagTransferRefusalReason.Abandoned, playerName: 'B' });
+    expect(service.refuseMessage).toBe('game.flagTransferAbandoned:B');
+
+    refuseSubject.next({ reason: FlagTransferRefusalReason.TimedOut, playerName: 'B' });
+    expect(service.refuseMessage).toBe('game.flagTransferTimedOut:B');
   });
 
   it('clearRefuseMessage() should set message to null', () => {

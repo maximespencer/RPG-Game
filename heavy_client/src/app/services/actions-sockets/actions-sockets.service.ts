@@ -5,6 +5,7 @@ import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Vec2 } from '@common/interfaces/vec2';
+import { FlagTransferRefusal } from '@common/interfaces/flag-transfer-refusal.interface';
 
 @Injectable({
     providedIn: 'root',
@@ -58,7 +59,7 @@ export class ActionSocketService {
     }
 
     onRequestFlagTransfer() {
-        return this.socketClientService.onObservable<{ message: string, currPlayerName: string, targetPlayerName: string, isGiving: true }>
+        return this.socketClientService.onObservable<{ currPlayerName: string, targetPlayerName: string, isGiving: boolean }>
             (ActionEvents.RequestedFlagTransfer);
     }
 
@@ -67,7 +68,7 @@ export class ActionSocketService {
     }
 
     onRefuseFlagRequest() {
-        return this.socketClientService.onObservable<string>(ActionEvents.RefuseFlagTransfer);
+        return this.socketClientService.onObservable<FlagTransferRefusal>(ActionEvents.RefuseFlagTransfer);
     }
 
     sendBoardSpaceship(roomId: string, newPosition: Vec2, moveType: MoveType) {

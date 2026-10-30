@@ -1,6 +1,6 @@
 @if (message) {
 <div class="alert" [ngClass]="type">
-    <span>{{ message | translate }}</span>
+    <span>{{ message | serverMessage | translate }}</span>
     <button class="close-btn" (click)="onClose()">×</button>
 </div>
 }
