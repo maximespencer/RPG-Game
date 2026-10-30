@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/map_preview_image.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_form_page.dart';
 import '../character/character_game_service.dart';
@@ -155,7 +156,7 @@ class AvailableGamesList extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 330,
-        mainAxisExtent: 350,
+        mainAxisExtent: 550,
         crossAxisSpacing: 25,
         mainAxisSpacing: 25,
       ),
@@ -191,6 +192,7 @@ class _GameCard extends StatelessWidget {
           child: Column(
             children: [
               _GameHeader(game: game),
+              _GameMapPreview(image: game.mapImage),
               Expanded(child: _GameBody(game: game)),
               _GameMode(mode: game.mode),
               if (game.isDropInDropOut) const _DropInBadge(),
@@ -255,6 +257,36 @@ class _GameHeader extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The map being played (SRS 3.5.1.3). Keeps its height without an image, so
+/// every card lines up.
+class _GameMapPreview extends StatelessWidget {
+  const _GameMapPreview({required this.image});
+
+  final String? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = this.image;
+    return Container(
+      key: const ValueKey('game-map-preview'),
+      height: 200,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppTheme.darkBlue,
+        border: Border(bottom: BorderSide(color: Colors.black, width: 3)),
+      ),
+      child: image == null
+          ? null
+          : Semantics(
+              label: AppLocalizations.of(context).joinMapPreviewLabel,
+              image: true,
+              // The whole map, not a crop of it.
+              child: MapPreviewImage(image: image, fit: BoxFit.contain),
+            ),
     );
   }
 }

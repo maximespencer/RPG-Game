@@ -197,6 +197,7 @@
   "joinTitle": "JOIN A GAME",
   "noGamesAvailable": "No games available",
   "gamesFetchError": "Couldn’t retrieve games.",
+  "joinMapPreviewLabel": "Preview of the map being played",
   "organizerLabel": "Organizer",
   "playersCountLabel": "Players: {count} / {max}",
   "joinButton": "Join",

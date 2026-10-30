@@ -45,4 +45,30 @@ void main() {
 
     expect(game.entryFee, 25);
   });
+
+  test('reads the map preview sent with the game (3.5.1.3)', () {
+    final game = AvailableGame.fromJson({
+      'roomId': 'room-1',
+      'boardSize': 10,
+      'maxPlayers': 2,
+      'players': const [],
+      'mapImage': 'data:image/jpeg;base64,AAAA',
+    });
+
+    expect(game.mapImage, 'data:image/jpeg;base64,AAAA');
+  });
+
+  test('has no map preview when the server sends none', () {
+    for (final mapImage in [null, '']) {
+      final game = AvailableGame.fromJson({
+        'roomId': 'room-1',
+        'boardSize': 10,
+        'maxPlayers': 2,
+        'players': const [],
+        'mapImage': mapImage,
+      });
+
+      expect(game.mapImage, isNull);
+    }
+  });
 }

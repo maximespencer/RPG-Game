@@ -12,6 +12,7 @@ class AvailableGame {
     this.isDropInDropOut = false,
     this.isFriendsOnly = false,
     this.entryFee = 0,
+    this.mapImage,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
@@ -51,6 +52,10 @@ class AvailableGame {
       isDropInDropOut: json['isDropInDropOut'] == true,
       isFriendsOnly: json['access'] == 'friendsOnly',
       entryFee: (json['entryFee'] as num?)?.toInt() ?? 0,
+      mapImage: switch (json['mapImage']) {
+        final String image when image.isNotEmpty => image,
+        _ => null,
+      },
     );
   }
 
@@ -68,6 +73,10 @@ class AvailableGame {
 
   /// Coins every player pays to enter, the organizer included; 0 when free.
   final int entryFee;
+
+  /// The map's preview (a base64 data URL), null when the map had none
+  /// (SRS 3.5.1.3).
+  final String? mapImage;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;
