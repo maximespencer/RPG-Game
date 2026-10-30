@@ -40,4 +40,86 @@ void main() {
     expect(received.single.time, isNot('heure-expediteur'));
     expect([_hms(before), _hms(after)], contains(received.single.time));
   });
+
+  test(
+    'history pages are requested until complete and keep server ids',
+    () async {
+      final socket = FakeAppSocket()..connected = true;
+      final chat = ChatService(appSocket: socket)..start('room');
+      addTearDown(chat.dispose);
+      final received = <ChatMessage>[];
+      final sub = chat.messages.listen(received.add);
+      addTearDown(sub.cancel);
+
+      expect(socket.sent.first.event, SocketEvents.getChatHistory);
+      socket.receive(SocketEvents.chatHistoryPage, {
+        'roomId': 'room',
+        'messages': [
+          {
+            'id': 2,
+            'sender': 'Joueur',
+            'content': 'ancien',
+            'time': '',
+            'createdAt': '2026-01-01T12:00:00Z',
+          },
+        ],
+        'hasMore': true,
+        'nextBeforeId': 2,
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect(received.single.id, 2);
+      expect(socket.sent.last.event, SocketEvents.getChatHistory);
+      expect(socket.sent.last.data, {'roomId': 'room', 'beforeId': 2});
+    },
+  );
+
+  test(
+    'history is retried when the first request precedes the room join',
+    () async {
+      final socket = FakeAppSocket()..connected = true;
+      final chat = ChatService(appSocket: socket)..start('room');
+      addTearDown(chat.dispose);
+
+      socket.receive(SocketEvents.chatHistoryRejected, {'roomId': 'room'});
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(
+        socket.sent.where(
+          (event) => event.event == SocketEvents.getChatHistory,
+        ),
+        hasLength(2),
+      );
+    },
+  );
+
+  test('updates every loaded message when a sender changes identity', () async {
+    final socket = FakeAppSocket()..connected = true;
+    final chat = ChatService(appSocket: socket)..start('room');
+    addTearDown(chat.dispose);
+    socket.receive(SocketEvents.chatHistoryPage, {
+      'roomId': 'room',
+      'messages': [
+        {
+          'id': 1,
+          'senderId': 'user-1',
+          'sender': 'Ancien',
+          'senderAvatar': 'old.png',
+          'content': 'message',
+          'time': '',
+        },
+      ],
+      'hasMore': false,
+    });
+
+    socket.receive(SocketEvents.identityUpdated, {
+      'userId': 'user-1',
+      'username': 'Nouveau',
+      'avatar': 'new.png',
+    });
+    await Future<void>.delayed(Duration.zero);
+
+    expect(chat.currentMessages.single.sender, 'Nouveau');
+    expect(chat.currentMessages.single.senderAvatar, 'new.png');
+  });
 }

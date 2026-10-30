@@ -4,6 +4,8 @@ class ChatMessage {
     required this.sender,
     required this.content,
     required this.time,
+    this.id,
+    this.createdAt,
     this.senderId,
     this.senderAvatar,
     this.senderNameColor,
@@ -15,6 +17,8 @@ class ChatMessage {
   final String sender;
   final String content;
   final String time;
+  final int? id;
+  final DateTime? createdAt;
 
   /// Set by the server from the sender's session, never by a client.
   final String? senderId;
@@ -30,6 +34,8 @@ class ChatMessage {
     sender: json['sender']?.toString() ?? '',
     content: json['content']?.toString() ?? '',
     time: json['time']?.toString() ?? '',
+    id: json['id'] is num ? (json['id'] as num).toInt() : null,
+    createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     senderId: json['senderId'] as String?,
     senderAvatar: json['senderAvatar'] as String?,
     senderNameColor: json['senderNameColor'] as String?,
@@ -47,6 +53,19 @@ class ChatMessage {
     sender: sender,
     content: content,
     time: time,
+    id: id,
+    createdAt: createdAt,
+    senderId: senderId,
+    senderAvatar: senderAvatar,
+    senderNameColor: senderNameColor,
+  );
+
+  ChatMessage withIdentity(String sender, String? senderAvatar) => ChatMessage(
+    sender: sender,
+    content: content,
+    time: time,
+    id: id,
+    createdAt: createdAt,
     senderId: senderId,
     senderAvatar: senderAvatar,
     senderNameColor: senderNameColor,
@@ -58,6 +77,8 @@ class ChatMessage {
     sender: sender,
     content: content,
     time: time,
+    id: id,
+    createdAt: createdAt,
     senderId: senderId,
     senderAvatar: senderAvatar,
     senderNameColor: nameColor,
@@ -68,6 +89,8 @@ class ChatMessage {
     sender: deletedSenderName,
     content: content,
     time: time,
+    id: id,
+    createdAt: createdAt,
     senderId: senderId,
   );
 }

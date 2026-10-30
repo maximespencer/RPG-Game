@@ -100,6 +100,16 @@ void main() {
     expect(chat.canSend, isTrue);
   });
 
+  test('uses a renamed profile immediately without reconnecting', () async {
+    await login();
+    socket.receive(SocketEvents.generalChannelJoined);
+
+    expect(await auth.updateUsername('NouveauNom'), isTrue);
+
+    expect(chat.username, 'NouveauNom');
+    expect(chat.canSend, isTrue);
+  });
+
   test(
     'logout closes the socket and ignores callbacks from the old account',
     () async {

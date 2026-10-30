@@ -40,8 +40,14 @@ export class ChatboxStateService {
 
     addMessage(roomId: string, message: ChatMessage): void {
         const messages = this.getMessages(roomId);
-        messages.push(message);
+        const duplicate = message.id !== undefined && messages.some((current) => current.id === message.id);
+        if (!duplicate) messages.push(message);
         this.messagesMap.set(roomId, messages);
+        sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(messages));
+    }
+
+    setMessages(roomId: string, messages: ChatMessage[]): void {
+        this.messagesMap.set(roomId, [...messages]);
         sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(messages));
     }
 
@@ -70,6 +76,20 @@ export class ChatboxStateService {
             const rewritten = messages.map((message) => (message.senderId === userId ? rewrite(message) : message));
             this.messagesMap.set(roomId, rewritten);
             sessionStorage.setItem(`chat-${roomId}`, JSON.stringify(rewritten));
+        }
+    }
+
+    updateSenderIdentity(userId: string, username: string, avatar: string | null): void {
+        for (const key of Object.keys(sessionStorage)) {
+            const roomId = key.slice('chat-'.length);
+            if (key.startsWith('chat-') && key !== ACCOUNT_KEY && !this.messagesMap.has(roomId)) this.loadMessages(roomId);
+        }
+        for (const [roomId, messages] of this.messagesMap) {
+            if (!messages.some((message) => message.senderId === userId)) continue;
+            const updated = messages.map((message) =>
+                message.senderId === userId ? { ...message, sender: username, senderAvatar: avatar } : message,
+            );
+            this.setMessages(roomId, updated);
         }
     }
 
