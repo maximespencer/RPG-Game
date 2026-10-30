@@ -160,6 +160,15 @@ describe('StatsService', () => {
       } as GameStats;
     });
 
+    it('should show 0 teleportations as a count, and N/A only without teleportation tiles', () => {
+      mockTileService.getNumTileTypeInArray.and.returnValue(0);
+
+      expect(service.transformGameStats({ ...mockGameStats, nTeleportations: 0 })).toEqual(jasmine.objectContaining({ nTeleportations: '0' }));
+      expect(service.transformGameStats({ ...mockGameStats, nTeleportations: undefined })).toEqual(
+        jasmine.objectContaining({ nTeleportations: 'N/A' }),
+      );
+    });
+
     it('should transform game stats values correctly', () => {
       const nTotalDoors = 5;
       mockTileService.getNumTileTypeInArray.and.returnValue(nTotalDoors); // total 10 doors

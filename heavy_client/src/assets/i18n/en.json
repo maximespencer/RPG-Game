@@ -426,6 +426,7 @@
         "defeatCount": "Number\nof defeats",
         "totalLivesLost": "Total life\npoints lost",
         "totalLivesTaken": "Total life\npoints taken",
+        "flagPickups": "Flag\npickups",
         "tilesVisited": "Tiles visited (%)",
         "leftGame": "Left the game",
         "returnHome": "Return home"

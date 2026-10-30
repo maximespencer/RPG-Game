@@ -38,7 +38,8 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
     key: foundKey,
     label: PLAYER_STATS_LABELS[foundKey as PlayerStatsColumns]
   }));
-  protected readonly displayedPlayersStatsCol = this.playerStatsColumns.map(column => column.key);
+  // The flag pickups column only shows for a CTF game (3.5.5.13).
+  protected displayedPlayersStatsCol = this.playerStatsColumns.map(column => column.key);
   protected playerStatsData: MatTableDataSource<PlayerStats>;
 
   @ViewChild('playerSort') protected playerSort!: MatSort;
@@ -131,6 +132,10 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.gameStatsData = new MatTableDataSource([this.statsService.transformGameStats(this.gameStats)]);
     this.playerStatsData = new MatTableDataSource(Array.from(this.gameStats.playersStats.values()));
+    const isCtf = !!this.gameStats.flagHolders;
+    this.displayedPlayersStatsCol = this.playerStatsColumns
+      .map(column => column.key)
+      .filter(key => isCtf || key !== PlayerStatsColumns.NumFlagPickups);
 
     if (this.playerSort) {
       this.sortPlayerStats();

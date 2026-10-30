@@ -9,4 +9,5 @@ export const PLAYER_STATS_LABELS: Record<PlayerStatsColumns, string> = {
     [PlayerStatsColumns.NumTotalLostHP]: 'stats.totalLivesLost',
     [PlayerStatsColumns.NumTotalTakenHP]: 'stats.totalLivesTaken',
     [PlayerStatsColumns.VisitedTilesPercent]: 'stats.tilesVisited',
+    [PlayerStatsColumns.NumFlagPickups]: 'stats.flagPickups',
 };
