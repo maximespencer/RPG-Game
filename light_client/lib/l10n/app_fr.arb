@@ -350,6 +350,14 @@
   "@gameCombatVictoryOther": { "placeholders": { "winner": {"type": "String"} } },
   "gameAwaitingPlayerResponse": "En attente de la réponse du joueur...",
   "gameWaitingOpponent": "En attente de l'adversaire...",
+  "gameFlagTransferGiveRequest": "{name} souhaite te donner le drapeau. Acceptes-tu ?",
+  "@gameFlagTransferGiveRequest": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "gameFlagTransferTakeRequest": "{name} te demande le drapeau. Acceptes-tu ?",
+  "@gameFlagTransferTakeRequest": {
+    "placeholders": { "name": {"type": "String"} }
+  },
   "gameRefuseButton": "Refuser",
   "gameAcceptButton": "Accepter",
   "gameNextTurnTimer": "Prochain tour : {seconds}s",
