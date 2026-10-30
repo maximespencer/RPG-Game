@@ -3,33 +3,33 @@
     @if (detached || canDetach) { <button type="button" class="window-button" (click)="changeMode.emit()"><mat-icon>{{ detached ? 'close_fullscreen' : 'open_in_new' }}</mat-icon><span>{{ (detached ? 'chat.attach' : 'chat.detach') | translate }}</span></button> }
 </div>
 <div class="chat-workspace">
-    <aside class="channel-sidebar" aria-label="Canaux de discussion">
-        @if (!detached) { <div class="channel-search"><mat-icon>search</mat-icon><input [(ngModel)]="channelFilter" placeholder="Rechercher un canal" (ngModelChange)="manage.emit({ action: 'list', value: $event })" /></div> }
+    <aside class="channel-sidebar" [attr.aria-label]="'chat.channelsAria' | translate">
+        @if (!detached) { <div class="channel-search"><mat-icon>search</mat-icon><input [(ngModel)]="channelFilter" [placeholder]="'chat.searchChannels' | translate" (ngModelChange)="manage.emit({ action: 'list', value: $event })" /></div> }
         <div class="channel-list">
             <button type="button" class="channel-item general-tab" [class.active]="state.activeChannel === 'general'" (click)="select('general')"><mat-icon>public</mat-icon><span>{{ 'chat.general' | translate }}</span></button>
             @if (state.partyRoomId) { <button type="button" class="channel-item party-tab" [class.active]="state.activeChannel === 'party'" (click)="select('party')"><mat-icon>groups</mat-icon><span>{{ 'chat.party' | translate }}</span></button> }
-            @if (hasMemberChannels) { <div class="section-label">Mes canaux</div> }
+            @if (hasMemberChannels) { <div class="section-label">{{ 'chat.myChannels' | translate }}</div> }
             @for (channel of state.userChannels; track channel.id) { @if (channel.isMember) {
             <div class="channel-row" [class.active]="state.activeChannel === channel.id">
                 <button type="button" class="channel-item" (click)="select(channel.id)"><mat-icon>tag</mat-icon><span>{{ channel.name }}</span></button>
                 @if (!detached) {
-                <button type="button" class="icon-action" title="Quitter" (click)="manage.emit({ action: 'leave', value: channel.id })"><mat-icon>logout</mat-icon></button>
-                @if (channel.isOwner) { <button type="button" class="icon-action danger" title="Supprimer" (click)="manage.emit({ action: 'delete', value: channel.id })"><mat-icon>delete</mat-icon></button> }
+                <button type="button" class="icon-action" [title]="'chat.leaveChannel' | translate" (click)="manage.emit({ action: 'leave', value: channel.id })"><mat-icon>logout</mat-icon></button>
+                @if (channel.isOwner) { <button type="button" class="icon-action danger" [title]="'chat.deleteChannel' | translate" (click)="manage.emit({ action: 'delete', value: channel.id })"><mat-icon>delete</mat-icon></button> }
                 }
             </div>
             } }
             @if (!detached) {
-            @if (hasAvailableChannels) { <div class="section-label">Canaux disponibles</div> }
+            @if (hasAvailableChannels) { <div class="section-label">{{ 'chat.availableChannels' | translate }}</div> }
             @for (channel of state.userChannels; track channel.id) { @if (!channel.isMember) {
-            <div class="channel-row"><span class="available-name"><mat-icon>tag</mat-icon>{{ channel.name }}</span><button type="button" class="icon-action" title="Rejoindre" (click)="manage.emit({ action: 'join', value: channel.id })"><mat-icon>add</mat-icon></button></div>
+            <div class="channel-row"><span class="available-name"><mat-icon>tag</mat-icon>{{ channel.name }}</span><button type="button" class="icon-action" [title]="'chat.joinChannel' | translate" (click)="manage.emit({ action: 'join', value: channel.id })"><mat-icon>add</mat-icon></button></div>
             } }
             }
         </div>
         @if (!detached) {
         <div class="create-channel">
-            <div class="create-label">Créer un canal</div>
-            <input [(ngModel)]="newChannelName" maxlength="50" placeholder="Nom du canal" (keyup.enter)="createChannel()" />
-            <button type="button" [disabled]="!newChannelName.trim()" (click)="createChannel()"><mat-icon>add</mat-icon><span>Créer</span></button>
+            <div class="create-label">{{ 'chat.createChannel' | translate }}</div>
+            <input [(ngModel)]="newChannelName" maxlength="50" [placeholder]="'chat.channelName' | translate" (keyup.enter)="createChannel()" />
+            <button type="button" [disabled]="!newChannelName.trim()" (click)="createChannel()"><mat-icon>add</mat-icon><span>{{ 'chat.create' | translate }}</span></button>
         </div>
         }
     </aside>

@@ -263,8 +263,8 @@ class _ChatShellState extends State<ChatShell> {
             child: TextField(
               controller: _channelFilter,
               style: const TextStyle(fontSize: 12),
-              decoration: const InputDecoration(
-                hintText: 'Rechercher un canal',
+              decoration: InputDecoration(
+                hintText: AppLocalizations.of(context).chatSearchChannels,
                 prefixIcon: Icon(Icons.search, size: 17),
                 prefixIconConstraints: BoxConstraints(minWidth: 34),
                 contentPadding: EdgeInsets.symmetric(horizontal: 8),
@@ -306,7 +306,7 @@ class _ChatShellState extends State<ChatShell> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
                   child: Text(
-                    'MES CANAUX',
+                    AppLocalizations.of(context).chatMyChannels,
                     style: GoogleFonts.spaceMono(
                       fontSize: 10,
                       color: palette.onBackgroundMuted,
@@ -326,7 +326,7 @@ class _ChatShellState extends State<ChatShell> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
                   child: Text(
-                    'CANAUX DISPONIBLES',
+                    AppLocalizations.of(context).chatAvailableChannels,
                     style: GoogleFonts.spaceMono(
                       fontSize: 10,
                       color: palette.onBackgroundMuted,
@@ -345,7 +345,7 @@ class _ChatShellState extends State<ChatShell> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Text(
-              'Erreur: ${_userChannels.lastError}',
+              AppLocalizations.of(context).chatChannelManagementError,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.redAccent, fontSize: 10),
@@ -358,7 +358,7 @@ class _ChatShellState extends State<ChatShell> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'CRÉER UN CANAL',
+                AppLocalizations.of(context).chatCreateChannel,
                 style: GoogleFonts.spaceMono(
                   fontSize: 10,
                   color: palette.onBackgroundMuted,
@@ -372,8 +372,8 @@ class _ChatShellState extends State<ChatShell> {
                   controller: _newChannelName,
                   maxLength: 50,
                   style: const TextStyle(fontSize: 12),
-                  decoration: const InputDecoration(
-                    hintText: 'Nom du canal',
+                  decoration: InputDecoration(
+                    hintText: AppLocalizations.of(context).chatChannelName,
                     counterText: '',
                     filled: true,
                     fillColor: Color(0x1A000000),
@@ -407,7 +407,7 @@ class _ChatShellState extends State<ChatShell> {
                   ),
                 ),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Créer'),
+                label: Text(AppLocalizations.of(context).chatCreateButton),
                 onPressed: _newChannelName.text.trim().isEmpty
                     ? null
                     : _createChannel,
@@ -443,10 +443,15 @@ class _ChatShellState extends State<ChatShell> {
             setState(() => _selectedUserChannelId = channel.id);
           }),
         ),
-        _channelAction(Icons.logout, () => _userChannels.leave(channel.id)),
+        _channelAction(
+          Icons.logout,
+          AppLocalizations.of(context).chatLeaveChannel,
+          () => _userChannels.leave(channel.id),
+        ),
         if (channel.isOwner)
           _channelAction(
             Icons.delete,
+            AppLocalizations.of(context).chatDeleteChannel,
             () => _userChannels.delete(channel.id),
             danger: true,
           ),
@@ -478,15 +483,21 @@ class _ChatShellState extends State<ChatShell> {
               ),
             ),
           ),
-          _channelAction(Icons.add, () => _userChannels.join(channel.id)),
+          _channelAction(
+            Icons.add,
+            AppLocalizations.of(context).chatJoinChannel,
+            () => _userChannels.join(channel.id),
+          ),
         ],
       );
 
   Widget _channelAction(
     IconData icon,
+    String tooltip,
     VoidCallback action, {
     bool danger = false,
   }) => IconButton(
+    tooltip: tooltip,
     visualDensity: VisualDensity.compact,
     padding: const EdgeInsets.all(4),
     constraints: const BoxConstraints.tightFor(width: 28, height: 28),

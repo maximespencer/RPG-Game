@@ -1,5 +1,5 @@
-import { TranslatePipe } from '@ngx-translate/core';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { FormsModule } from '@angular/forms';
 import { ChatBoxComponent } from '@app/components/chatbox/chatbox.component';
@@ -12,6 +12,7 @@ import { ChatAction, ChatChannel, ChatState } from '@app/interfaces/chat/chat-st
     styleUrl: './chat-panel.component.scss',
 })
 export class ChatPanelComponent {
+    private readonly translate = inject(TranslateService);
     @Input({ required: true }) state: ChatState;
     @Input() canDetach = false;
     @Input() detached = false;
@@ -43,9 +44,10 @@ export class ChatPanelComponent {
     }
 
     protected get activeChannelName(): string {
-        if (this.state.activeChannel === 'general') return 'Général';
-        if (this.state.activeChannel === 'party') return 'Partie';
-        return this.state.userChannels.find((channel) => channel.id === this.state.activeChannel)?.name ?? 'Canal';
+        if (this.state.activeChannel === 'general') return this.translate.instant('chat.general');
+        if (this.state.activeChannel === 'party') return this.translate.instant('chat.party');
+        return this.state.userChannels.find((channel) => channel.id === this.state.activeChannel)?.name
+            ?? this.translate.instant('chat.channel');
     }
 
     protected get hasMemberChannels(): boolean {
