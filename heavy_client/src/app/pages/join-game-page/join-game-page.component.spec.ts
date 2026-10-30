@@ -115,6 +115,36 @@ describe('JoinGamePageComponent', () => {
         expect(names).toEqual(['Host', '', '', '']);
     });
 
+    it('should show whether each game is waiting or in progress (3.5.1.4)', () => {
+        const games = [
+            { roomId: 'waiting', players: [], maxPlayers: 4, boardSize: 15, mapImage: null },
+            { roomId: 'live', players: [], maxPlayers: 4, boardSize: 15, mapImage: null, hasStarted: true, isDropInDropOut: true },
+        ] as unknown as JoinableGame[];
+        mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
+
+        fixture.detectChanges();
+
+        const cards = fixture.nativeElement.querySelectorAll('.game-card');
+        const status = (card: Element) => card.querySelector('.game-status') as HTMLElement;
+        expect(status(cards[0]).textContent?.trim()).toBe('join.waiting');
+        expect(status(cards[0]).classList).not.toContain('in-progress');
+        expect(status(cards[1]).textContent?.trim()).toBe('join.inProgress');
+        expect(status(cards[1]).classList).toContain('in-progress');
+        // A game in progress still says it takes drop-ins.
+        expect(cards[1].querySelector('.game-header')?.textContent).toContain('join.dropInDropOut');
+    });
+
+    it('should name the flagged organizer, not the first player in turn order', () => {
+        const bot = { character: { characterName: 'Solarion', avatarSelected: { avatar: '' } }, playerId: 'bot', isOrganizer: false, isActive: true };
+        const host = { character: { characterName: 'Host', avatarSelected: { avatar: '' } }, playerId: 'p1', isOrganizer: true, isActive: true };
+        const games = [{ roomId: 'live', players: [bot, host], maxPlayers: 4, boardSize: 15, hasStarted: true, mapImage: null }] as unknown as JoinableGame[];
+        mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
+
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.game-card .title').textContent.trim()).toBe('Host');
+    });
+
     it('should handle empty games list', () => {
         mockJoinGameSocketService.getUnlockedGames.and.returnValue(of([]));
         component.ngOnInit();

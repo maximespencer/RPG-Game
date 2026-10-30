@@ -197,6 +197,8 @@
   "joinTitle": "JOIN A GAME",
   "noGamesAvailable": "No games available",
   "gamesFetchError": "Couldn’t retrieve games.",
+  "joinStatusWaiting": "Waiting",
+  "joinStatusInProgress": "In progress",
   "joinMapPreviewLabel": "Preview of the map being played",
   "organizerLabel": "Organizer",
   "joinPlayersLabel": "Players",

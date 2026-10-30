@@ -72,4 +72,25 @@ void main() {
       expect(game.mapImage, isNull);
     }
   });
+
+  test('names the flagged organizer, not the first player in turn order', () {
+    Map<String, dynamic> player(String name, {bool organizer = false}) => {
+      'isOrganizer': organizer,
+      'isActive': true,
+      'character': {
+        'characterName': name,
+        'avatarSelected': {'avatar': 'assets/images/avatar1.webp'},
+      },
+    };
+    final game = AvailableGame.fromJson({
+      'roomId': 'room-1',
+      'boardSize': 15,
+      'maxPlayers': 4,
+      'hasStarted': true,
+      // A started game lists its players by turn: a virtual player first.
+      'players': [player('Solarion'), player('Host', organizer: true)],
+    });
+
+    expect(game.organizer, 'Host');
+  });
 }
