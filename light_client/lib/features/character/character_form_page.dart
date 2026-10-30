@@ -12,6 +12,8 @@ import '../../shared/widgets/pixel_dialog.dart';
 import '../wallet/wallet_scope.dart';
 import '../game/game_in_progress_route.dart';
 import '../auth/auth_scope.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import '../waiting/waiting_room_page.dart';
 import 'character_draft.dart';
 import 'character_game_service.dart';
@@ -295,7 +297,10 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 800;
             final gallery = _panel(palette, _gallery(), decorate: !wide);
-            final editor = _panel(palette, _editor(palette), decorate: !wide);
+            final editor = TutorialTarget(
+              spot: TutorialSpot.characterEditor,
+              child: _panel(palette, _editor(palette), decorate: !wide),
+            );
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: wide
