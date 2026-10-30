@@ -229,6 +229,8 @@
   "gamesFetchError": "Impossible de récupérer les parties.",
   "joinStatusWaiting": "En attente",
   "joinStatusInProgress": "En cours",
+  "joinOpenLabel": "Ouverte",
+  "joinFullLabel": "Complète",
   "joinMapPreviewLabel": "Aperçu de la carte de la partie",
   "organizerLabel": "Organisateur",
   "joinPlayersLabel": "Joueurs",

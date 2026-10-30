@@ -163,6 +163,8 @@
         "joinButton": "Joindre",
         "inProgress": "En cours",
         "waiting": "En attente",
+        "open": "Ouverte",
+        "full": "Complète",
         "dropInDropOut": "Drop-in / Drop-out",
         "friendsOnly": "Amis seulement",
         "friendsOnlyDenied": "Cette partie est réservée aux amis de son organisateur.",

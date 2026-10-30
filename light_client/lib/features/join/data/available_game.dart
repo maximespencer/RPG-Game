@@ -14,6 +14,7 @@ class AvailableGame {
     this.isFriendsOnly = false,
     this.entryFee = 0,
     this.mapImage,
+    this.isFull = false,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
@@ -57,6 +58,7 @@ class AvailableGame {
       maxPlayers: int.parse(json['maxPlayers'].toString()),
       avatarImages: [for (final player in seated) player.avatar],
       playerNames: [for (final player in seated) player.name],
+      isFull: json['isFull'] == true,
       mode: json['gameMode'] as String? ?? '',
       hasStarted: hasStarted,
       isDropInDropOut: json['isDropInDropOut'] == true,
@@ -90,6 +92,9 @@ class AvailableGame {
   /// The map's preview (a base64 data URL), null when the map had none
   /// (SRS 3.5.1.3).
   final String? mapImage;
+
+  /// No seat left (SRS 3.5.1.5): still listed, but cannot be joined.
+  final bool isFull;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;

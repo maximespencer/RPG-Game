@@ -163,6 +163,8 @@
         "joinButton": "Join",
         "inProgress": "In progress",
         "waiting": "Waiting",
+        "open": "Open",
+        "full": "Full",
         "dropInDropOut": "Drop-in / Drop-out",
         "friendsOnly": "Friends only",
         "friendsOnlyDenied": "This game is only available to friends of its organizer.",

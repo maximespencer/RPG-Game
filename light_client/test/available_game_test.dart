@@ -93,4 +93,18 @@ void main() {
 
     expect(game.organizer, 'Host');
   });
+
+  test('reads whether the game is full (3.5.1.5)', () {
+    AvailableGame parse(Object? isFull) => AvailableGame.fromJson({
+      'roomId': 'room-1',
+      'boardSize': 10,
+      'maxPlayers': 2,
+      'players': const [],
+      'isFull': isFull,
+    });
+
+    expect(parse(true).isFull, isTrue);
+    expect(parse(false).isFull, isFalse);
+    expect(parse(null).isFull, isFalse);
+  });
 }

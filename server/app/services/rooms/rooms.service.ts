@@ -29,9 +29,16 @@ export class RoomsService {
     // lists listen here, so a game never outlives its card (3.5.1.10).
     readonly deletedRooms: Observable<string> = this.deleted.asObservable();
 
-    // Waiting rooms with a free seat, plus started drop-in/drop-out games with a free seat.
-    sendUnlockedGames() {
-        return this.games.filter((game) => (game.hasStarted ? this.canDropIn(game) : !game.isLocked));
+    // What the game lists show: every waiting room, plus every started drop-in/drop-out game. A full
+    // one stays listed, marked full (3.5.1.5), instead of disappearing.
+    listedGames() {
+        return this.games.filter((game) => !game.hasStarted || !!game.isDropInDropOut);
+    }
+
+    // No seat left: in a waiting room every player holds one, in a started game only the active ones.
+    isFull(game: Game): boolean {
+        const seated = game.hasStarted ? this.countActivePlayers(game) : game.players.length;
+        return seated >= game.maxPlayers;
     }
 
     canDropIn(game: Game): boolean {

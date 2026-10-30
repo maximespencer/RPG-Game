@@ -4,7 +4,7 @@
 <div class="join-wrapper">
     <div class="games-scroll">
         @for (game of availableGames; track game.roomId) {
-        <div class="game-card" (click)="joinRoom(game)">
+        <div class="game-card" [class.full]="game.isFull" (click)="joinRoom(game)">
             <div class="game-header">
                 <div class="header-left">
                     <h3 class="title">{{ organizerName(game) }}</h3>
@@ -62,9 +62,18 @@
                 {{ modeLabel(game.gameMode) | translate }}
             </div>
 
-            <div class="game-footer">
-                <button class="join-btn" (click)="joinRoom(game)">{{ 'join.joinButton' | translate }}</button>
+            <!-- 3.5.1.5: the join bar says whether the game is open or full. -->
+            @if (game.isFull) {
+            <div class="game-footer full-bar">
+                <mat-icon>lock</mat-icon>
+                <span>{{ 'join.full' | translate }}</span>
             </div>
+            } @else {
+            <div class="game-footer">
+                <span class="open-label">{{ 'join.open' | translate }}</span>
+                <button class="join-btn" (click)="joinRoom(game); $event.stopPropagation()">{{ 'join.joinButton' | translate }}</button>
+            </div>
+            }
         </div>
         }
     </div>
