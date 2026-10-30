@@ -108,7 +108,7 @@ export class MovementGateway {
         this.eventEmitter.emit(GameStatsEvents.TileVisited, game.roomId, newPosition, game.currPlayer.playerId);
         if (moveType === MoveType.Teleportation) {
             const startPosition = this.findTeleportationPairCoords(game.board, newPosition);
-            this.eventEmitter.emit(GameStatsEvents.FlagHolder, game.roomId, game.currPlayer.playerId);
+            this.eventEmitter.emit(GameStatsEvents.Teleportation, game.roomId);
             this.server.to(game.roomId).emit(ChatEvents.SendLog, {
                 mentionedPlayers: [game.currPlayer.character.characterName],
                 type: LogType.Teleportation,
@@ -292,6 +292,8 @@ export class MovementGateway {
                 winningTeam.members.map((player) => player.playerId),
             );
 
+            // The end-of-game duration (3.5.5.2) runs until now.
+            this.eventEmitter.emit(GameStatsEvents.GameEndedTime, game.roomId, new Date());
             this.server.to(game.roomId).emit(GameEvents.GameOverCTF, game.currPlayer);
             this.roomsService.deleteGame(game.roomId);
 

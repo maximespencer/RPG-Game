@@ -226,6 +226,57 @@ describe('StatsHandlerService', () => {
     });
   });
 
+  describe('handleFlagHolder', () => {
+    const playerStats = (): PlayerStats => ({
+      player: {}, playerId: 'p1', nCombats: 0, nVictories: 0, nTotalLostHP: 0, nTotalTakenHP: 0, nFlagPickups: 0, visitedTiles: new Set<string>(),
+    });
+
+    it('should count every pickup for the player, and list the holder once (3.5.5.13)', () => {
+      const stats: GameStats = { ...structuredClone(MOCK_GAME_STATS), flagHolders: new Set<string>() };
+      const holder = playerStats();
+      mockStatsState.findStatsWithRoomId.mockReturnValue(stats);
+      mockStatsState.findPlayerWithId.mockReturnValue(holder);
+
+      service.handleFlagHolder('room', 'p1');
+      service.handleFlagHolder('room', 'p1');
+
+      expect(holder.nFlagPickups).toBe(2);
+      expect(Array.from(stats.flagHolders)).toEqual(['p1']);
+    });
+
+    it('should count nothing outside a CTF game', () => {
+      const stats: GameStats = { ...structuredClone(MOCK_GAME_STATS), flagHolders: undefined };
+      const holder = playerStats();
+      mockStatsState.findStatsWithRoomId.mockReturnValue(stats);
+      mockStatsState.findPlayerWithId.mockReturnValue(holder);
+
+      service.handleFlagHolder('room', 'p1');
+
+      expect(holder.nFlagPickups).toBe(0);
+    });
+  });
+
+  describe('handleTeleportation', () => {
+    it('should count each teleportation (3.5.5.5)', () => {
+      const stats: GameStats = { ...structuredClone(MOCK_GAME_STATS), nTeleportations: 0 };
+      mockStatsState.findStatsWithRoomId.mockReturnValue(stats);
+
+      service.handleTeleportation('room');
+      service.handleTeleportation('room');
+
+      expect(stats.nTeleportations).toBe(2);
+    });
+
+    it('should count nothing on a map without teleportation tiles', () => {
+      const stats: GameStats = { ...structuredClone(MOCK_GAME_STATS), nTeleportations: undefined };
+      mockStatsState.findStatsWithRoomId.mockReturnValue(stats);
+
+      service.handleTeleportation('room');
+
+      expect(stats.nTeleportations).toBeUndefined();
+    });
+  });
+
   describe('handleEndTime', () => {
     it('should set the end time for the game', () => {
       const roomId = 'room';
