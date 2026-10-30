@@ -158,6 +158,7 @@
         "title": "JOINDRE UNE PARTIE",
         "organizer": "Organisateur",
         "players": "Joueurs :",
+        "mapPreviewAlt": "Aperçu de la carte de la partie",
         "joinButton": "Joindre",
         "inProgress": "En cours",
         "dropInDropOut": "Drop-in / Drop-out",

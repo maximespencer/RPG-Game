@@ -158,6 +158,7 @@
         "title": "JOIN A GAME",
         "organizer": "Organizer",
         "players": "Players:",
+        "mapPreviewAlt": "Preview of the map being played",
         "joinButton": "Join",
         "inProgress": "In progress",
         "dropInDropOut": "Drop-in / Drop-out",

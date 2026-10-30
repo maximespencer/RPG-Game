@@ -26,6 +26,12 @@
                 </div>
             </div>
 
+            <div class="map-preview">
+                @if (game.mapImage) {
+                <img [src]="game.mapImage" [alt]="'join.mapPreviewAlt' | translate" />
+                }
+            </div>
+
             <div class="game-body">
                 <p>
                     <strong>{{ 'join.players' | translate }}</strong> {{ activePlayers(game).length }} / {{ game.maxPlayers }}

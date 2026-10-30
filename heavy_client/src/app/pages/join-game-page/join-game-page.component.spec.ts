@@ -6,7 +6,7 @@ import { GameCoordinatorService } from '@app/services/game-coordinator/game-coor
 import { DropInOutcome, JoinGameSocketService } from '@app/services/join-game-socket/join-game-socket.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
-import { Game } from '@common/interfaces/game.interface';
+import { JoinableGame } from '@common/interfaces/joinable-game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { BehaviorSubject, Observer, of, Subject } from 'rxjs';
 import { JoinGamePageComponent } from './join-game-page.component';
@@ -20,9 +20,9 @@ describe('JoinGamePageComponent', () => {
     let mockCoordinator: jasmine.SpyObj<GameCoordinatorService>;
     const balance = signal<number | null>(100);
 
-    const mockGames: Game[] = [
-        { roomId: 'r1', mapId: 'm1', players: [], isLocked: false, maxPlayers: 4 } as unknown as Game,
-        { roomId: 'r2', mapId: 'm2', players: [], isLocked: true, maxPlayers: 4 } as unknown as Game,
+    const mockGames: JoinableGame[] = [
+        { roomId: 'r1', mapId: 'm1', players: [], isLocked: false, maxPlayers: 4 } as unknown as JoinableGame,
+        { roomId: 'r2', mapId: 'm2', players: [], isLocked: true, maxPlayers: 4 } as unknown as JoinableGame,
     ];
 
     beforeEach(async () => {
@@ -64,7 +64,7 @@ describe('JoinGamePageComponent', () => {
 
     it('should navigate to join form when joinRoom is called', () => {
         const maxPlayers = 4;
-        const game = { roomId: 'room123', maxPlayers } as Game;
+        const game = { roomId: 'room123', maxPlayers } as JoinableGame;
         component.joinRoom(game);
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/join/form', 'room123', maxPlayers], { queryParams: {} });
     });
@@ -74,13 +74,29 @@ describe('JoinGamePageComponent', () => {
         const games = [
             { roomId: 'empty', players: [], maxPlayers: 4, boardSize: 15 },
             { roomId: 'r2', players: [host], maxPlayers: 4, boardSize: 15 },
-        ] as unknown as Game[];
+        ] as unknown as JoinableGame[];
         mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
 
         expect(() => fixture.detectChanges()).not.toThrow();
 
         const titles = Array.from(fixture.nativeElement.querySelectorAll('.game-card .title')).map((el) => (el as HTMLElement).textContent?.trim());
         expect(titles).toEqual(['', 'Host']);
+    });
+
+    it('should show each game\'s map preview (3.5.1.3)', () => {
+        const games = [
+            { roomId: 'with', players: [], maxPlayers: 4, boardSize: 15, mapImage: 'data:image/jpeg;base64,AAAA' },
+            { roomId: 'without', players: [], maxPlayers: 4, boardSize: 15, mapImage: null },
+        ] as unknown as JoinableGame[];
+        mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
+
+        fixture.detectChanges();
+
+        const previews = fixture.nativeElement.querySelectorAll('.game-card .map-preview');
+        expect(previews.length).toBe(2);
+        expect((previews[0].querySelector('img') as HTMLImageElement).getAttribute('src')).toBe('data:image/jpeg;base64,AAAA');
+        // No image: the frame stays, empty, so the cards still line up.
+        expect(previews[1].querySelector('img')).toBeNull();
     });
 
     it('should handle empty games list', () => {
@@ -90,7 +106,7 @@ describe('JoinGamePageComponent', () => {
     });
 
     it('should unsubscribe automatically when component is destroyed', () => {
-        const subject$ = new Subject<Game[]>();
+        const subject$ = new Subject<JoinableGame[]>();
         mockJoinGameSocketService.getUnlockedGames.and.returnValue(subject$.asObservable());
 
         component.ngOnInit();
@@ -108,7 +124,7 @@ describe('JoinGamePageComponent', () => {
         spyOn(window, 'alert');
         mockJoinGameSocketService.getUnlockedGames.and.returnValue({
             pipe: () => ({
-                subscribe: (observer: Partial<Observer<Game[]>>) => observer.error?.(mockError),
+                subscribe: (observer: Partial<Observer<JoinableGame[]>>) => observer.error?.(mockError),
             }),
         } as unknown as ReturnType<JoinGameSocketService['getUnlockedGames']>);
 
@@ -117,7 +133,7 @@ describe('JoinGamePageComponent', () => {
 
     describe('entry fee', () => {
         const maxPlayers = 4;
-        const paying = { roomId: 'paying', maxPlayers, entryFee: 30, players: [] } as unknown as Game;
+        const paying = { roomId: 'paying', maxPlayers, entryFee: 30, players: [] } as unknown as JoinableGame;
 
         it('should show the price and wait for a confirmation before opening the form', () => {
             component.joinRoom(paying);
@@ -150,7 +166,7 @@ describe('JoinGamePageComponent', () => {
 
         it('should ask a newcomer to a game in progress to confirm the price too', () => {
             mockJoinGameSocketService.requestDropIn.and.returnValue(of<DropInOutcome>({ type: 'needsCharacter' }));
-            const live = { ...paying, hasStarted: true } as Game;
+            const live = { ...paying, hasStarted: true } as JoinableGame;
 
             component.joinRoom(live);
             component['confirmEntry']();
@@ -161,10 +177,10 @@ describe('JoinGamePageComponent', () => {
 
     describe('game in progress', () => {
         const maxPlayers = 4;
-        const live = { roomId: 'live', maxPlayers, hasStarted: true, players: [] } as unknown as Game;
+        const live = { roomId: 'live', maxPlayers, hasStarted: true, players: [] } as unknown as JoinableGame;
 
         it('should put a returning player straight back into the game', () => {
-            const game = { roomId: 'live', mapId: 'map1' } as Game;
+            const game = { roomId: 'live', mapId: 'map1' } as JoinableGame;
             const player = { playerId: 'old' } as Player;
             const outcome: DropInOutcome = { type: 'accepted', game, player, isTurnStarting: false };
             mockJoinGameSocketService.requestDropIn.and.returnValue(of(outcome));
@@ -204,8 +220,8 @@ describe('JoinGamePageComponent', () => {
 
     it('should only count the players still in a game in progress', () => {
         const players = [{ isActive: true }, { isActive: false }] as Player[];
-        expect(component['activePlayers']({ hasStarted: true, players } as unknown as Game).length).toBe(1);
-        expect(component['activePlayers']({ hasStarted: false, players } as unknown as Game).length).toBe(2);
+        expect(component['activePlayers']({ hasStarted: true, players } as unknown as JoinableGame).length).toBe(1);
+        expect(component['activePlayers']({ hasStarted: false, players } as unknown as JoinableGame).length).toBe(2);
     });
 
 });

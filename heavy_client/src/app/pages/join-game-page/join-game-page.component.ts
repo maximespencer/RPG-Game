@@ -13,6 +13,7 @@ import { DropInOutcome, JoinGameSocketService } from '@app/services/join-game-so
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { Game } from '@common/interfaces/game.interface';
+import { JoinableGame } from '@common/interfaces/joinable-game.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
@@ -22,7 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     styleUrl: './join-game-page.component.scss',
 })
 export class JoinGamePageComponent implements OnInit {
-    availableGames: Game[] = [];
+    availableGames: JoinableGame[] = [];
     private destroyRef = inject(DestroyRef);
     private readonly gameCoordinator = inject(GameCoordinatorService);
     private readonly walletStore = inject(WalletStoreService);
