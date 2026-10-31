@@ -7,7 +7,10 @@ import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { ChatBroadcast } from '@common/interfaces/chat-broadcast.interface';
+import { ChatHistoryPage } from '@common/interfaces/chat-history.interface';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
+import { UserChatChannel, UserChatChannelRejected, UserChatChannelsResult } from '@common/interfaces/user-chat-channel.interface';
+import { ChatIdentity } from '@common/interfaces/chat-identity.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
 import { JournalLog } from '@common/interfaces/journal-log.interface';
 import { merge, Observable } from 'rxjs';
@@ -34,12 +37,81 @@ export class ChatboxSocketService {
     onMessage(roomId: string): Observable<ChatMessage> {
         return this.socketClientService.onObservable<ChatBroadcast>(ChatEvents.ReceiveMessage).pipe(
             filter((broadcast) => broadcast.roomId === roomId),
-            map((broadcast) => ({ ...broadcast.message, time: ChatboxSocketService.localTime() }))
+            map((broadcast) => ChatboxSocketService.withLocalTime(broadcast.message))
         );
+    }
+
+    requestHistory(roomId: string, beforeId?: number): void {
+        this.socketClientService.send(ChatEvents.GetHistory, { roomId, ...(beforeId === undefined ? {} : { beforeId }) });
+    }
+
+    leaveGameChannel(roomId: string): void {
+        this.socketClientService.send(ChatEvents.LeaveGameChannel, roomId);
+    }
+
+    listUserChannels(nameFilter = '', requestId?: number): void {
+        this.socketClientService.send(ChatEvents.ListUserChannels, {
+            filter: nameFilter,
+            ...(requestId === undefined ? {} : { requestId }),
+        });
+    }
+
+    createUserChannel(name: string): void {
+        this.socketClientService.send(ChatEvents.CreateUserChannel, { name });
+    }
+
+    joinUserChannel(channelId: string): void {
+        this.socketClientService.send(ChatEvents.JoinUserChannel, channelId);
+    }
+
+    leaveUserChannel(channelId: string): void {
+        this.socketClientService.send(ChatEvents.LeaveUserChannel, channelId);
+    }
+
+    deleteUserChannel(channelId: string): void {
+        this.socketClientService.send(ChatEvents.DeleteUserChannel, channelId);
+    }
+
+    onUserChannels(): Observable<UserChatChannelsResult> {
+        return this.socketClientService.onObservable<UserChatChannelsResult>(ChatEvents.UserChannels);
+    }
+
+    onUserChannelChanged(): Observable<UserChatChannel | { channelId: string; isMember?: boolean; deleted?: boolean }> {
+        return this.socketClientService.onObservable(ChatEvents.UserChannelChanged);
+    }
+
+    onUserChannelDeleted(): Observable<string> {
+        return this.socketClientService
+            .onObservable<{ channelId: string }>(ChatEvents.UserChannelDeleted)
+            .pipe(map(({ channelId }) => channelId));
+    }
+
+    onUserChannelRejected(): Observable<UserChatChannelRejected> {
+        return this.socketClientService.onObservable<UserChatChannelRejected>(ChatEvents.UserChannelRejected);
+    }
+
+    onHistoryPage(): Observable<ChatHistoryPage> {
+        return this.socketClientService.onObservable<ChatHistoryPage>(ChatEvents.HistoryPage).pipe(
+            map((page) => ({ ...page, messages: page.messages.map((message) => ChatboxSocketService.withLocalTime(message)) })),
+        );
+    }
+
+    onHistoryRejected(): Observable<string> {
+        return this.socketClientService
+            .onObservable<{ roomId?: string }>(ChatEvents.HistoryRejected)
+            .pipe(map(({ roomId }) => roomId ?? ''));
     }
 
     onSenderDeleted(): Observable<string> {
         return this.socketClientService.onObservable<{ userId: string }>(ChatEvents.SenderDeleted).pipe(map(({ userId }) => userId));
+    }
+
+    notifyProfileIdentityChanged(): void {
+        this.socketClientService.send(ChatEvents.ProfileIdentityChanged);
+    }
+
+    onIdentityUpdated(): Observable<ChatIdentity> {
+        return this.socketClientService.onObservable<ChatIdentity>(ChatEvents.IdentityUpdated);
     }
 
     // After equipping another username effect: the server repaints this account's messages everywhere.
@@ -139,5 +211,15 @@ export class ChatboxSocketService {
 
     private static localTime(): string {
         return new Date().toLocaleTimeString('en-GB', { hour12: false });
+    }
+
+    private static withLocalTime(message: ChatMessage): ChatMessage {
+        const created = message.createdAt ? new Date(message.createdAt) : null;
+        return {
+            ...message,
+            time: created && !Number.isNaN(created.getTime())
+                ? created.toLocaleTimeString('en-GB', { hour12: false })
+                : ChatboxSocketService.localTime(),
+        };
     }
 }

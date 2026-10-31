@@ -1,4 +1,4 @@
--- Run manually in the Supabase SQL editor, after 0012_equipped_cosmetics.sql.
+-- Run manually in the Supabase SQL editor, after 0013_equipped_cosmetics.sql.
 --
 -- Entry fees of the games with an entry price. The server debits every player (organizer included)
 -- before they reach the waiting room, refunds those who leave it before the start and shares the

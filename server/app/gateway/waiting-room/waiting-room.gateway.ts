@@ -1,5 +1,6 @@
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
 import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
@@ -28,6 +29,7 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
   @Inject(UserStatisticsService) private readonly userStatisticsService: UserStatisticsService;
   @Inject(AuthService) private readonly authService: AuthService;
+  @Inject(ChatHistoryRepository) private readonly chatHistory: ChatHistoryRepository;
   @Inject(WalletService) private readonly walletService: WalletService;
   @Inject(GameAccessService) private readonly gameAccessService: GameAccessService;
   @Inject(EntryFeeService) private readonly entryFeeService: EntryFeeService;
@@ -263,6 +265,9 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const socketId = client.id;
     const hasStarted = !!this.roomsService.findGameByRoomId(data.roomId)?.hasStarted;
     this.waitingRoomService.organizerQuit(data.roomId, socketId);
+    // Cancelling a waiting room has no statistics page: its persistent chat has reached the end
+    // of its lifecycle and can be removed immediately.
+    void this.chatHistory.deleteGameChannel(data.roomId).catch(() => undefined);
     // A game cancelled before its start gives everyone their entry fee back, the organizer included.
     if (!hasStarted) void this.entryFeeService.refundRoom(data.roomId);
     this.userStatisticsService.cancelGame(data.roomId);

@@ -1,4 +1,4 @@
--- Run manually in the Supabase SQL editor, after 0010_record_completed_game_skip_deleted_accounts.sql.
+-- Run manually in the Supabase SQL editor, after 0011_session_status.sql.
 --
 -- Virtual currency and boutique purchases, kept on the account so every client sees the same balance
 -- and items. The amounts (starting balance, item prices, game rewards) are owned by the server

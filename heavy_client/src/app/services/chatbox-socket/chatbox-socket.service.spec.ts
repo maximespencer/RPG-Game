@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 import { ChatboxSocketService } from './chatbox-socket.service';
 
 describe('ChatboxSocketService', () => {
+    const historyCursor = 42;
     let service: ChatboxSocketService;
     let socketClientSpy: jasmine.SpyObj<SocketClientService>;
 
@@ -87,6 +88,46 @@ describe('ChatboxSocketService', () => {
 
             expect(socketClientSpy.send).toHaveBeenCalledWith(ChatEvents.JoinGeneralChannel, { accessToken: 'token-123' });
         });
+    });
+
+    describe('history', () => {
+        it('requests the first and subsequent pages with a cursor', () => {
+            service.requestHistory('room1');
+            service.requestHistory('room1', historyCursor);
+
+            expect(socketClientSpy.send).toHaveBeenCalledWith(ChatEvents.GetHistory, { roomId: 'room1' });
+            expect(socketClientSpy.send).toHaveBeenCalledWith(ChatEvents.GetHistory, { roomId: 'room1', beforeId: historyCursor });
+        });
+
+        it('converts persisted timestamps to a local display time', (done) => {
+            socketClientSpy.onObservable.and.returnValue(of({
+                roomId: 'room1',
+                messages: [{ id: 1, sender: 'A', content: 'x', time: '', createdAt: '2026-01-01T12:00:00Z' }],
+                isFirstPage: true,
+                hasMore: false,
+            }));
+
+            service.onHistoryPage().subscribe((page) => {
+                expect(page.messages[0].time).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+                done();
+            });
+        });
+
+        it('exposes the room whose history request was rejected', (done) => {
+            socketClientSpy.onObservable.and.returnValue(of({ roomId: 'room1' }));
+
+            service.onHistoryRejected().subscribe((roomId) => {
+                expect(roomId).toBe('room1');
+                expect(socketClientSpy.onObservable).toHaveBeenCalledWith(ChatEvents.HistoryRejected);
+                done();
+            });
+        });
+    });
+
+    it('leaves a game chat channel when its results page closes', () => {
+        service.leaveGameChannel('room1');
+
+        expect(socketClientSpy.send).toHaveBeenCalledWith(ChatEvents.LeaveGameChannel, 'room1');
     });
 
     describe('onGeneralChannelJoined', () => {

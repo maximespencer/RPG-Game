@@ -7,6 +7,7 @@ import '../auth/auth_state.dart';
 import '../boutique/boutique_page.dart';
 import '../creation/creation_page.dart';
 import '../friends/friends_page.dart';
+import 'tutorial_demo_pages.dart';
 import 'tutorial_step.dart';
 
 /// The page each screen pushes over home; null stays on home.
@@ -18,6 +19,8 @@ Widget? defaultTutorialPage(TutorialScreen screen) => switch (screen) {
   TutorialScreen.friends => const FriendsPage(),
   TutorialScreen.boutique => const BoutiquePage(),
   TutorialScreen.creation => const CreationPage(),
+  TutorialScreen.character => tutorialCharacterForm(),
+  TutorialScreen.waitingRoom => const TutorialWaitingRoom(),
 };
 
 /// Runs the light client tutorial (SRS 3.10.1) over the real app: each step

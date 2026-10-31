@@ -73,7 +73,7 @@
     overflow-y: auto;
     color: var(--on-background-muted);
     scrollbar-width: thin;
-    scrollbar-color: rgba(var(--on-background-rgb), 0.2) transparent;
+    scrollbar-color: var(--on-background-muted) transparent;
 }
 
 .messages::-webkit-scrollbar,
@@ -82,7 +82,7 @@
 }
 .messages::-webkit-scrollbar-thumb,
 .console-output::-webkit-scrollbar-thumb {
-    background-color: rgba(var(--on-background-rgb), 0.2);
+    background-color: var(--on-background-muted);
     border-radius: 10px;
 }
 
@@ -209,7 +209,7 @@
     background: rgba(0, 0, 0, 0.2);
     white-space: pre-line;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    scrollbar-color: var(--on-background-muted) transparent;
 }
 
 .GameLog {
