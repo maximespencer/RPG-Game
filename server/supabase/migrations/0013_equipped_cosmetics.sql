@@ -1,4 +1,4 @@
--- Run manually in the Supabase SQL editor, after 0011_wallet_and_purchases.sql.
+-- Run manually in the Supabase SQL editor, after 0012_wallet_and_purchases.sql.
 --
 -- Equipping boutique items. Like the theme and the language, the clients write the profile row
 -- themselves: the predefined avatar (avatar) and the username color (name_color, the id of a

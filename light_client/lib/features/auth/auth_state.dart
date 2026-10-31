@@ -7,12 +7,15 @@ import 'auth_service_exception.dart';
 import 'avatar_selection.dart';
 import 'user_profile.dart';
 import 'registration_result.dart';
+import '../../shared/network/app_socket.dart';
+import '../../shared/network/socket_events.dart';
 
 enum AuthStatus { unauthenticated, authenticating, authenticated }
 
 /// Application access depends on a completed login, not just a Supabase token.
 class AuthState extends ChangeNotifier {
-  AuthState({required this._service}) {
+  AuthState({required this._service, AppSocket? socket})
+    : _socket = socket ?? AppSocket.instance {
     _subscription = _service.signedOut.listen(
       (_) {
         // deleteAccount()'s own signOut (inside AuthService.deleteAccount)
@@ -33,6 +36,7 @@ class AuthState extends ChangeNotifier {
   }
 
   final AuthService _service;
+  final AppSocket _socket;
   late final StreamSubscription<void> _subscription;
   late final StreamSubscription<AuthErrorCode> _interruptions;
   final _nameColorSaved = StreamController<String?>.broadcast(sync: true);
@@ -177,6 +181,7 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
     try {
       await _service.updateUsername(username);
+      _socket.emit(SocketEvents.profileIdentityChanged);
       return true;
     } catch (_) {
       if (!_disposed) {
@@ -234,6 +239,7 @@ class AuthState extends ChangeNotifier {
         clearCustomAvatar: result.avatar != null,
       );
       notifyListeners();
+      _socket.emit(SocketEvents.profileIdentityChanged);
       return true;
     } catch (_) {
       return false;

@@ -20,6 +20,7 @@ class ChatPanel extends StatefulWidget {
     this.playerNameColor,
     this.service,
     this.enabled = true,
+    this.onLiveMessage,
     super.key,
   });
 
@@ -38,6 +39,7 @@ class ChatPanel extends StatefulWidget {
   final ChatService? service;
   final bool enabled;
 
+  final void Function(ChatMessage message)? onLiveMessage;
   @override
   State<ChatPanel> createState() => ChatPanelState();
 }
@@ -50,6 +52,7 @@ class ChatPanelState extends State<ChatPanel> {
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
   StreamSubscription<String>? _deletedSubscription;
+  StreamSubscription<ChatMessage>? _liveSubscription;
   StreamSubscription<({String userId, String? nameColor})>?
   _recoloredSubscription;
 
@@ -59,9 +62,12 @@ class ChatPanelState extends State<ChatPanel> {
     _service = widget.service ?? ChatService();
     _subscription = _service.messages.listen((message) {
       if (!mounted) return;
-      setState(() => _messages.add(message));
+      setState(() => _mergeMessage(message));
       _scrollToBottom();
     });
+    for (final message in _service.currentMessages) {
+      _mergeMessage(message);
+    }
     _deletedSubscription = _service.deletedSenders.listen((userId) {
       if (!mounted) return;
       setState(() {
@@ -72,6 +78,9 @@ class ChatPanelState extends State<ChatPanel> {
         }
       });
     });
+    _liveSubscription = _service.liveMessages.listen(
+      (message) => widget.onLiveMessage?.call(message),
+    );
     _recoloredSubscription = _service.recoloredSenders.listen((change) {
       if (!mounted) return;
       setState(() {
@@ -85,10 +94,25 @@ class ChatPanelState extends State<ChatPanel> {
     if (widget.service == null) _service.start(widget.roomId);
   }
 
+  void _mergeMessage(ChatMessage message) {
+    if (message.id != null) {
+      final index = _messages.indexWhere((current) => current.id == message.id);
+      if (index >= 0) {
+        _messages[index] = message;
+      } else {
+        _messages.add(message);
+      }
+      _messages.sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
+    } else {
+      _messages.add(message);
+    }
+  }
+
   @override
   void dispose() {
     _subscription?.cancel();
     _deletedSubscription?.cancel();
+    _liveSubscription?.cancel();
     _recoloredSubscription?.cancel();
     if (widget.service == null) _service.dispose();
     _controller.dispose();
@@ -147,11 +171,29 @@ class ChatPanelState extends State<ChatPanel> {
         ),
       );
     }
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      itemCount: _messages.length,
-      itemBuilder: (context, index) => _messageBubble(_messages[index]),
+    return ScrollbarTheme(
+      data: ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(palette.onBackgroundMuted),
+        trackColor: WidgetStatePropertyAll(
+          palette.onBackground.withValues(alpha: 0.08),
+        ),
+        trackBorderColor: WidgetStatePropertyAll(
+          palette.glassBorder.withValues(alpha: 0.18),
+        ),
+      ),
+      child: RawScrollbar(
+        controller: _scrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        thickness: 6,
+        radius: const Radius.circular(8),
+        child: ListView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+          itemCount: _messages.length,
+          itemBuilder: (context, index) => _messageBubble(_messages[index]),
+        ),
+      ),
     );
   }
 

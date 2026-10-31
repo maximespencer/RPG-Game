@@ -2,7 +2,15 @@ import '../../l10n/generated/app_localizations.dart';
 
 /// The real screens the tutorial walks the player through. [home] is the
 /// app's first route; every other one is pushed over it.
-enum TutorialScreen { home, account, friends, boutique, creation }
+enum TutorialScreen {
+  home,
+  account,
+  friends,
+  boutique,
+  creation,
+  character,
+  waitingRoom,
+}
 
 /// What a step's line is about, wrapped in the app by a `TutorialTarget` so
 /// the guide can light it up on the real screen.
@@ -17,12 +25,16 @@ enum TutorialSpot {
   chatToggle,
   boutiqueTabs,
   creationMapCard,
+  characterEditor,
+  waitingPlayers,
+  waitingControls,
   tutorialRestart,
 }
 
 /// The light client tutorial's steps, in the order they are shown
-/// (SRS 3.10.1). It tours the app's menus, not a game: how to play is left
-/// to the game itself. Progress is saved on the account by [id], never by
+/// (SRS 3.10.1). It tours the app's menus, then the steps up to a game's
+/// start (character, waiting room, launch); the game itself is not shown.
+/// Progress is saved on the account by [id], never by
 /// index, so adding or removing steps never resumes a player on the wrong one.
 enum TutorialStep {
   welcome('welcome', TutorialScreen.home, null),
@@ -62,6 +74,22 @@ enum TutorialStep {
     TutorialScreen.creation,
     TutorialSpot.creationMapCard,
   ),
+  gameModes(
+    'game-modes',
+    TutorialScreen.creation,
+    TutorialSpot.creationMapCard,
+  ),
+  character(
+    'character',
+    TutorialScreen.character,
+    TutorialSpot.characterEditor,
+  ),
+  waitingRoom(
+    'waiting-room',
+    TutorialScreen.waitingRoom,
+    TutorialSpot.waitingPlayers,
+  ),
+  launch('launch', TutorialScreen.waitingRoom, TutorialSpot.waitingControls),
   done('done', TutorialScreen.account, TutorialSpot.tutorialRestart);
 
   const TutorialStep(this.id, this.screen, this.spot, {this.opensChat = false});
@@ -101,6 +129,10 @@ String tutorialStepTitle(AppLocalizations l10n, TutorialStep step) =>
       TutorialStep.chat => l10n.tutorialChatTitle,
       TutorialStep.shop => l10n.tutorialShopTitle,
       TutorialStep.createMap => l10n.tutorialCreateMapTitle,
+      TutorialStep.gameModes => l10n.tutorialGameModesTitle,
+      TutorialStep.character => l10n.tutorialCharacterTitle,
+      TutorialStep.waitingRoom => l10n.tutorialWaitingRoomTitle,
+      TutorialStep.launch => l10n.tutorialLaunchTitle,
       TutorialStep.done => l10n.tutorialDoneTitle,
     };
 
@@ -117,5 +149,9 @@ String tutorialStepBody(AppLocalizations l10n, TutorialStep step) =>
       TutorialStep.chat => l10n.tutorialChatBody,
       TutorialStep.shop => l10n.tutorialShopBody,
       TutorialStep.createMap => l10n.tutorialCreateMapBody,
+      TutorialStep.gameModes => l10n.tutorialGameModesBody,
+      TutorialStep.character => l10n.tutorialCharacterBody,
+      TutorialStep.waitingRoom => l10n.tutorialWaitingRoomBody,
+      TutorialStep.launch => l10n.tutorialLaunchBody,
       TutorialStep.done => l10n.tutorialDoneBody,
     };
