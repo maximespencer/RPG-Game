@@ -8,6 +8,7 @@ import { AccountTab } from '@app/enums/account/account-tab.enum';
 import { AuthMessages } from '@app/enums/auth/auth-messages.enum';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
 import { EquipmentService } from '@app/services/equipment/equipment.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
@@ -27,6 +28,7 @@ describe('AccountPageComponent', () => {
     let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
     let authStateSpy: jasmine.SpyObj<AuthStateService>;
     let userStatisticsServiceSpy: jasmine.SpyObj<UserStatisticsService>;
+    let chatSessionSpy: jasmine.SpyObj<ChatSessionService>;
     let currentUser$: BehaviorSubject<UserProfile | null>;
 
     const mockProfile: UserProfile = {
@@ -75,6 +77,7 @@ describe('AccountPageComponent', () => {
         authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser', 'logOut'], { currentUser$ });
         authStateSpy.logOut.and.resolveTo();
         userStatisticsServiceSpy = jasmine.createSpyObj('UserStatisticsService', ['getStatistics']);
+        chatSessionSpy = jasmine.createSpyObj('ChatSessionService', ['notifyProfileIdentityChanged']);
         userStatisticsServiceSpy.getStatistics.and.returnValue(
             of([
                 { mode: 'classic', gamesPlayed: 4, gamesWon: 2, averageGameLengthSeconds: 125 },
@@ -89,6 +92,7 @@ describe('AccountPageComponent', () => {
                 { provide: SupabaseService, useValue: supabaseServiceSpy },
                 { provide: AuthStateService, useValue: authStateSpy },
                 { provide: UserStatisticsService, useValue: userStatisticsServiceSpy },
+                { provide: ChatSessionService, useValue: chatSessionSpy },
                 { provide: WalletStoreService, useValue: walletStub },
                 { provide: EquipmentService, useValue: equipmentSpy },
                 provideTranslateService(),

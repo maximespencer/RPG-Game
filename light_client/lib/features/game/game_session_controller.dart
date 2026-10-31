@@ -360,7 +360,6 @@ class GameSessionController extends ChangeNotifier {
     if (payload is! Map) {
       return _handleInteractionRejected('invalidInteractionResponse');
     }
-    final kind = payload['kind']?.toString();
     final remaining = payload['actionsRemaining'];
     _actionsRemaining = remaining is num
         ? remaining.toInt()

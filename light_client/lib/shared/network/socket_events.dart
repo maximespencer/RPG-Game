@@ -98,8 +98,23 @@ abstract final class SocketEvents {
   // Chat
   static const sendMessage = 'sendMessage';
   static const receiveMessage = 'receiveMessage';
+  static const getChatHistory = 'getChatHistory';
+  static const chatHistoryPage = 'chatHistoryPage';
+  static const chatHistoryRejected = 'chatHistoryRejected';
+  static const leaveGameChatChannel = 'leaveGameChatChannel';
+  static const listUserChatChannels = 'listUserChatChannels';
+  static const userChatChannels = 'userChatChannels';
+  static const createUserChatChannel = 'createUserChatChannel';
+  static const joinUserChatChannel = 'joinUserChatChannel';
+  static const leaveUserChatChannel = 'leaveUserChatChannel';
+  static const deleteUserChatChannel = 'deleteUserChatChannel';
+  static const userChatChannelChanged = 'userChatChannelChanged';
+  static const userChatChannelDeleted = 'userChatChannelDeleted';
+  static const userChatChannelRejected = 'userChatChannelRejected';
   // {userId}: rename that account's messages to "[supprimé]" (3.3.1.13).
   static const senderDeleted = 'chatSenderDeleted';
+  static const profileIdentityChanged = 'chatProfileIdentityChanged';
+  static const identityUpdated = 'chatIdentityUpdated';
   // After equipping another username effect: the server repaints this
   // account's messages everywhere.
   static const nameColorChanged = 'chatNameColorChanged';

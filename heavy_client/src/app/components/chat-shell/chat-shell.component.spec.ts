@@ -22,7 +22,7 @@ describe('ChatShellComponent', () => {
             imports: [ChatShellComponent],
             providers: [
                 provideTranslateService({ lang: 'fr' }),
-                { provide: ChatSessionService, useValue: { state$, dispatch } },
+                { provide: ChatSessionService, useValue: { state$, dispatch, markRead: jasmine.createSpy('markRead'), listUserChannels: jasmine.createSpy('listUserChannels') } },
                 { provide: ChatWindowService, useValue: windowService },
             ],
         }).compileComponents();
@@ -65,6 +65,28 @@ describe('ChatShellComponent', () => {
         state$.next({ ...state$.value, partyRoomId: null, activeChannel: 'general' });
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.party-tab')).toBeNull();
+    });
+
+    it('filters member and available channels by a case-insensitive substring', async () => {
+        state$.next({
+            ...state$.value,
+            userChannels: [
+                { id: 'user-channel:1', name: 'ppOpt', createdBy: '1', createdAt: '', isMember: true, isOwner: true },
+                { id: 'user-channel:2', name: 'Open', createdBy: '2', createdAt: '', isMember: false, isOwner: false },
+                { id: 'user-channel:3', name: 'Amis', createdBy: '3', createdAt: '', isMember: true, isOwner: false },
+            ],
+        });
+        fixture.detectChanges();
+        const input = fixture.nativeElement.querySelector('.channel-search input') as HTMLInputElement;
+        input.value = 'op';
+        input.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const sidebar = fixture.nativeElement.querySelector('.channel-list').textContent;
+        expect(sidebar).toContain('ppOpt');
+        expect(sidebar).toContain('Open');
+        expect(sidebar).not.toContain('Amis');
     });
 
     it('renders nothing when signed out', () => {

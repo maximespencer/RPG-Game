@@ -19,6 +19,7 @@ import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { EquipmentService } from '@app/services/equipment/equipment.service';
 import { LanguageService } from '@app/services/language/language.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
+import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
 import { ThemeService } from '@app/services/theme/theme.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
@@ -115,6 +116,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
         private readonly themeService: ThemeService,
         protected readonly languageService: LanguageService,
         private readonly router: Router,
+        private readonly chatSession: ChatSessionService,
     ) {
         // Only valid during construction - getCurrentNavigation() returns null afterwards, same as
         // WelcomePageComponent's toast state.
@@ -190,6 +192,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
             const username = normalizeUsername(this.editUsername);
             await this.supabaseService.updateProfile(this.currentUser.id, { username });
             this.authStateService.setCurrentUser({ ...this.currentUser, username });
+            this.chatSession.notifyProfileIdentityChanged();
             this.successMessage = AuthMessages.ProfileUpdateSuccess;
         } catch (err) {
             this.errorMessage = (err as Error).message;
@@ -348,6 +351,7 @@ export class AccountPageComponent implements OnInit, OnDestroy {
             if (this.avatarPreviewUrl) URL.revokeObjectURL(this.avatarPreviewUrl);
             this.avatarPreviewUrl = changes.customAvatarPath ? this.supabaseService.getAvatarPublicUrl(changes.customAvatarPath) : null;
             this.authStateService.setCurrentUser({ ...this.currentUser, ...changes });
+            this.chatSession.notifyProfileIdentityChanged();
             this.successMessage = AuthMessages.ProfileUpdateSuccess;
         } catch (err) {
             this.errorMessage = (err as Error).message;

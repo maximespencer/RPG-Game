@@ -1,5 +1,5 @@
 :host {
-    --drawer-panel-width: 380px;
+    --drawer-panel-width: min(620px, calc(100vw - 66px));
     // The panel tucks this far under the tab (see .chat-panel margin-left).
     --drawer-panel-overlap: 10px;
     display: contents;
@@ -36,8 +36,8 @@
 .chat-tab {
     pointer-events: auto;
     flex-shrink: 0;
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     border: 3px solid var(--black);
     background: var(--purple);
@@ -57,12 +57,30 @@
     background: var(--dark-blue);
 }
 
+.unread-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 2px solid var(--black);
+    border-radius: 11px;
+    background: #f02849;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
 .chat-panel {
     pointer-events: auto;
     flex-shrink: 0;
     width: var(--drawer-panel-width);
-    height: 65vh;
-    max-height: 620px;
+    height: 58vh;
+    max-height: 520px;
     margin-left: calc(-1 * var(--drawer-panel-overlap));
     display: flex;
     flex-direction: column;

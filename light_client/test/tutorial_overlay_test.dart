@@ -82,7 +82,7 @@ void main() {
     }
   }
 
-  test('the tour covers the menus, not how to play', () {
+  test('the tour covers the menus, then the steps up to a game start', () {
     expect(TutorialStep.values.map((step) => step.id), [
       'welcome',
       'home',
@@ -95,6 +95,10 @@ void main() {
       'chat',
       'shop',
       'create-map',
+      'game-modes',
+      'character',
+      'waiting-room',
+      'launch',
       'done',
     ]);
     // Progress saved on a step since removed resumes at the start.
@@ -118,7 +122,7 @@ void main() {
     await openTutorial(tester);
 
     expect(counter, findsOneWidget);
-    expect(counterText(tester), endsWith('1 / 12'));
+    expect(counterText(tester), endsWith('1 / 16'));
     expect(find.byType(HomePage), findsOneWidget);
     expect(service.lastTutorialStep, 'welcome');
   });
@@ -164,7 +168,7 @@ void main() {
     await tester.tap(key('friends-button'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 12'));
+    expect(counterText(tester), endsWith('2 / 16'));
     expect(find.text('screen-friends'), findsNothing);
   });
 
@@ -232,7 +236,7 @@ void main() {
     await tester.tap(key('tutorial-back'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 12'));
+    expect(counterText(tester), endsWith('2 / 16'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialStep, 'home');
   });
@@ -245,7 +249,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Back on the account's last tab.
-    expect(counterText(tester), endsWith('7 / 12'));
+    expect(counterText(tester), endsWith('7 / 16'));
     expect(find.byType(AccountPage), findsOneWidget);
     expect(key('account-logout-button'), findsOneWidget);
   });
@@ -276,7 +280,7 @@ void main() {
   ) async {
     await openTutorial(tester);
     await next(tester, TutorialStep.values.length - 1);
-    expect(counterText(tester), endsWith('12 / 12'));
+    expect(counterText(tester), endsWith('16 / 16'));
     expect(key('tutorial-restart'), findsOneWidget);
 
     await next(tester);
@@ -302,7 +306,7 @@ void main() {
     await tester.tap(key('tutorial-restart'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('1 / 12'));
+    expect(counterText(tester), endsWith('1 / 16'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialCompleted, isFalse);
   });
@@ -316,7 +320,7 @@ void main() {
 
     await next(tester);
 
-    expect(counterText(tester), endsWith('2 / 12'));
+    expect(counterText(tester), endsWith('2 / 16'));
     expect(find.byType(SnackBar), findsNothing);
   });
 

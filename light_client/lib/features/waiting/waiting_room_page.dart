@@ -17,16 +17,27 @@ import '../game/data/game_models.dart';
 import '../game/game_page.dart';
 import '../game/game_session_controller.dart';
 import '../home/home_page.dart';
+import '../tutorial/tutorial_step.dart';
+import '../tutorial/tutorial_target.dart';
 import 'virtual_player_dialog.dart';
 import 'waiting_player.dart';
 import 'waiting_room_service.dart';
 import '../boutique/name_effect_text.dart';
 
 class WaitingRoomPage extends StatefulWidget {
-  const WaitingRoomPage({required this.session, this.service, super.key});
+  const WaitingRoomPage({
+    required this.session,
+    this.service,
+    this.preview = false,
+    super.key,
+  });
 
   final GameSession session;
   final WaitingRoomService? service;
+
+  /// The tutorial's look at the page (SRS 3.10.1.8): no room channel in the
+  /// chat, and the back button is left to the tutorial.
+  final bool preview;
 
   @override
   State<WaitingRoomPage> createState() => _WaitingRoomPageState();
@@ -54,7 +65,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     // channel unmounted (and its messages lost) until something else
     // rebuilt the drawer.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ActiveRoom.instance.current.value = _room;
+      if (mounted && !widget.preview) ActiveRoom.instance.current.value = _room;
     });
     _subscriptions.add(
       _service.players.listen((players) {
@@ -133,8 +144,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).waitingTitle,
       alertMessage: _alert,
-      onBack: _leave,
-      confirmBack: _confirmExit,
+      onBack: widget.preview ? null : _leave,
+      confirmBack: widget.preview ? null : _confirmExit,
       popToRootOnBack: true,
       onOpenProfile: () => _openAccount(AccountTab.profile),
       onOpenSettings: () => _openAccount(AccountTab.preferences),
@@ -258,48 +269,60 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     return Column(
       children: [
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(10),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 5.5,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
+          child: TutorialTarget(
+            spot: TutorialSpot.waitingPlayers,
+            child: GridView.builder(
+              padding: const EdgeInsets.all(10),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 5.5,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
+              itemCount: widget.session.maxPlayers,
+              itemBuilder: (context, index) => index < _players.length
+                  ? _playerCard(_players[index])
+                  : _emptyCard(palette),
             ),
-            itemCount: widget.session.maxPlayers,
-            itemBuilder: (context, index) => index < _players.length
-                ? _playerCard(_players[index])
-                : _emptyCard(palette),
           ),
         ),
-        _dropInDropOutRow(),
-        if (widget.session.isOrganizer)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                OutlinedButton.icon(
-                  key: const ValueKey('start-game'),
-                  onPressed: _canStart ? _startGame : null,
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(l10n.startGameButton),
-                  style: _actionStyle(),
+        // Lit by the tutorial's launch step: everything the organizer
+        // sets before the start, then the start itself.
+        TutorialTarget(
+          spot: TutorialSpot.waitingControls,
+          child: Column(
+            children: [
+              _dropInDropOutRow(),
+              if (widget.session.isOrganizer)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const ValueKey('start-game'),
+                        onPressed: _canStart ? _startGame : null,
+                        icon: const Icon(Icons.play_arrow),
+                        label: Text(l10n.startGameButton),
+                        style: _actionStyle(),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('add-bot'),
+                        onPressed: _players.length < widget.session.maxPlayers
+                            ? _addBot
+                            : null,
+                        icon: const Icon(Icons.smart_toy),
+                        label: Text(l10n.addVirtualPlayerButton),
+                        style: _actionStyle(),
+                      ),
+                    ],
+                  ),
                 ),
-                OutlinedButton.icon(
-                  key: const ValueKey('add-bot'),
-                  onPressed: _players.length < widget.session.maxPlayers
-                      ? _addBot
-                      : null,
-                  icon: const Icon(Icons.smart_toy),
-                  label: Text(l10n.addVirtualPlayerButton),
-                  style: _actionStyle(),
-                ),
-              ],
-            ),
+            ],
           ),
+        ),
       ],
     );
   }

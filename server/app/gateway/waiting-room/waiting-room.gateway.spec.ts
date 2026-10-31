@@ -1,6 +1,7 @@
 /* eslint-disable max-lines */
 import { AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
+import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
 import { EntryFeeService } from '@app/services/entry-fee/entry-fee.service';
 import { GameAccessService } from '@app/services/game-access/game-access.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
@@ -54,6 +55,11 @@ describe('WaitingRoomGateway', () => {
   };
 
   const deletedRooms = new Subject<string>();
+
+  const mockChatHistory = {
+    deleteGameChannel: jest.fn().mockResolvedValue(undefined),
+  };
+
   const mockRoomsService = {
     deletedRooms,
     findGameByRoomId: jest.fn(),
@@ -105,6 +111,7 @@ describe('WaitingRoomGateway', () => {
         { provide: VirtualPlayerService, useValue: mockVirtualPlayerService },
         { provide: UserStatisticsService, useValue: mockUserStatisticsService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: ChatHistoryRepository, useValue: mockChatHistory },
         { provide: WalletService, useValue: mockWalletService },
         { provide: GameAccessService, useValue: mockGameAccessService },
         { provide: EntryFeeService, useValue: mockEntryFeeService },
@@ -672,6 +679,7 @@ describe('WaitingRoomGateway', () => {
     gateway['organizerQuit'](mockSocket, { roomId });
 
     expect(mockWaitingRoomService.organizerQuit).toHaveBeenCalledWith(roomId, mockSocket.id);
+    expect(mockChatHistory.deleteGameChannel).toHaveBeenCalledWith(roomId);
     expect(mockUserStatisticsService.cancelGame).toHaveBeenCalledWith(roomId);
     // The organizer is the one leaving: telling it "the organizer left" flashed an error on its own screen.
     expect(mockSocketManager.emitToRoomExcept).toHaveBeenCalledWith(

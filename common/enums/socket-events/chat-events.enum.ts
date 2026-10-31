@@ -1,6 +1,19 @@
 export enum ChatEvents {
     SendMessage = 'sendMessage',
     ReceiveMessage = 'receiveMessage',
+    GetHistory = 'getChatHistory',
+    HistoryPage = 'chatHistoryPage',
+    HistoryRejected = 'chatHistoryRejected',
+    LeaveGameChannel = 'leaveGameChatChannel',
+    ListUserChannels = 'listUserChatChannels',
+    UserChannels = 'userChatChannels',
+    CreateUserChannel = 'createUserChatChannel',
+    JoinUserChannel = 'joinUserChatChannel',
+    LeaveUserChannel = 'leaveUserChatChannel',
+    DeleteUserChannel = 'deleteUserChatChannel',
+    UserChannelChanged = 'userChatChannelChanged',
+    UserChannelDeleted = 'userChatChannelDeleted',
+    UserChannelRejected = 'userChatChannelRejected',
     SendLog = 'sendLog',
     JoinGeneralChannel = 'joinGeneralChannel',
     GeneralChannelJoined = 'generalChannelJoined',
@@ -9,6 +22,8 @@ export enum ChatEvents {
     SessionRevoked = 'sessionRevoked',
     SessionExpired = 'sessionExpired',
     SenderDeleted = 'chatSenderDeleted',
+    ProfileIdentityChanged = 'chatProfileIdentityChanged',
+    IdentityUpdated = 'chatIdentityUpdated',
     // Client to server: the account just equipped another username effect.
     NameColorChanged = 'chatNameColorChanged',
     // Server to everyone, {userId, nameColor}: repaint that account's messages with its new effect.
