@@ -1,3 +1,6 @@
+import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
+import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
+import { Messages } from '@common/enums/waiting-room-message.enum';
 import { FriendshipsService } from '@app/services/friendships/friendships.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { GameAccess } from '@common/enums/game-access.enum';
@@ -19,6 +22,36 @@ export class GameAccessService {
         private readonly blocks: BlocksService,
         private readonly statistics: UserStatisticsService,
     ) {}
+
+    // A selection check never joins a channel, reserves a seat or charges a fee.
+    async checkEntry(client: Socket, data: { roomId: string; blockWarningToken?: string }): Promise<void> {
+        if (!client.data?.userId) return this.denyEntry(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
+        const game = this.roomsService.findGameByRoomId(data?.roomId);
+        if (!game) return this.denyEntry(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+        if (!data.blockWarningToken) {
+            delete client.data.blockConsent;
+            delete client.data.blockChallenge;
+        }
+        try {
+            if (!(await this.canAccess(game, client.data.userId))) {
+                if (await this.blockedFrom(game, client.data.userId)) {
+                    return this.denyEntry(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages);
+                }
+                return this.denyEntry(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+            }
+            if (await this.warnBeforeEntry(client, game, WaitingRoomEvents.CheckGameEntry, data)) return;
+            if (this.roomsService.findGameByRoomId(data.roomId) !== game) {
+                return this.denyEntry(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
+            }
+            client.emit(WaitingRoomEvents.GameEntryChecked, { roomId: game.roomId });
+        } catch {
+            this.denyEntry(client, SocketErrorCode.SERVER_ERROR, 'alert.unknownError' as Messages);
+        }
+    }
+
+    private denyEntry(client: Socket, code: SocketErrorCode, message: string): void {
+        client.emit(WaitingRoomEvents.Error, { code, message });
+    }
 
     async canAccess(game: Game, userId: string): Promise<boolean> {
         if (!game || !userId) return false;

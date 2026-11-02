@@ -88,6 +88,12 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (game) this.handlePlayerQuit(client, { roomId: game.roomId });
   }
 
+  // Preflight does not join a channel, reserve a seat, or charge an entry fee.
+  @SubscribeMessage(WaitingRoomEvents.CheckGameEntry)
+  handleCheckGameEntry(client: Socket, data: { roomId: string; blockWarningToken?: string }): Promise<void> {
+    return this.gameAccessService.checkEntry(client, data);
+  }
+
   @SubscribeMessage(WaitingRoomEvents.JoinRoom)
   async handlePreJoinRoom(client: Socket, input: string | { roomId: string; blockWarningToken?: string }) {
     const data = typeof input === 'string' ? { roomId: input } : input;

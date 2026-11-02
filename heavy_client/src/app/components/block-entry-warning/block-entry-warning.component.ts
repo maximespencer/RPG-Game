@@ -3,7 +3,7 @@ import { NavigationStart, Router } from '@angular/router';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
-import { Subscription } from 'rxjs';
+import { distinctUntilChanged, map, Subscription } from 'rxjs';
 
 interface EntryWarning {
     event: string;
@@ -27,10 +27,25 @@ export class BlockEntryWarningComponent implements OnDestroy {
     private readonly socket = inject(SocketClientService);
     private readonly router = inject(Router);
     private readonly subscriptions = new Subscription();
+    private warningSubscription?: Subscription;
 
     constructor() {
-        this.subscriptions.add(this.socket.onObservable<EntryWarning>('blockedUsersWarning').subscribe((warning) => this.pending.set(warning)));
-        this.subscriptions.add(inject(AuthStateService).currentUser$.subscribe(() => this.pending.set(null)));
+        this.subscriptions.add(
+            inject(AuthStateService)
+                .currentUser$.pipe(
+                    map((user) => user?.id ?? null),
+                    distinctUntilChanged(),
+                )
+                .subscribe((userId) => {
+                    this.pending.set(null);
+                    this.warningSubscription?.unsubscribe();
+                    if (userId) {
+                        this.warningSubscription = this.socket
+                            .onObservable<EntryWarning>('blockedUsersWarning')
+                            .subscribe((warning) => this.pending.set(warning));
+                    }
+                }),
+        );
         this.subscriptions.add(
             this.router.events.subscribe((event) => {
                 if (event instanceof NavigationStart) this.pending.set(null);
@@ -50,6 +65,7 @@ export class BlockEntryWarningComponent implements OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.warningSubscription?.unsubscribe();
         this.subscriptions.unsubscribe();
     }
 }

@@ -115,6 +115,23 @@ class CharacterGameService {
     });
   }
 
+  Future<void> checkEntry(String roomId) async {
+    await _appSocket.connect();
+    await _exchange<bool>(
+      send: () =>
+          _appSocket.emit(SocketEvents.checkGameEntry, {'roomId': roomId}),
+      settledBy: {
+        SocketEvents.gameEntryChecked: (data) =>
+            data is Map && data['roomId'] == roomId ? true : null,
+      },
+      failedBy: const [
+        SocketEvents.error,
+        SocketEvents.gameInaccessible,
+        'disconnect',
+      ],
+    );
+  }
+
   Future<void> prepareJoin(String roomId) async {
     await _appSocket.connect();
     void onAvatars(dynamic data) {

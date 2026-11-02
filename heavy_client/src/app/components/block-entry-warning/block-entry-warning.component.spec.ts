@@ -10,6 +10,8 @@ describe('BlockEntryWarningComponent', () => {
     let warnings: Subject<{ event: string; data: { roomId: string; blockWarningToken: string } }>;
     let navigation: Subject<NavigationStart>;
     let send: jasmine.Spy;
+    let users: BehaviorSubject<{ id: string } | null>;
+    let onObservable: jasmine.Spy;
     let navigate: jasmine.Spy;
     const warning = { event: 'joinRoom', data: { roomId: 'room', blockWarningToken: 'server-token' } };
 
@@ -17,12 +19,14 @@ describe('BlockEntryWarningComponent', () => {
         warnings = new Subject();
         navigation = new Subject();
         send = jasmine.createSpy('send');
+        users = new BehaviorSubject<{ id: string } | null>({ id: 'account' });
+        onObservable = jasmine.createSpy('onObservable').and.returnValue(warnings);
         navigate = jasmine.createSpy('navigate').and.resolveTo(true);
         TestBed.configureTestingModule({
             providers: [
-                { provide: SocketClientService, useValue: { onObservable: () => warnings, send } },
+                { provide: SocketClientService, useValue: { onObservable, send } },
                 { provide: Router, useValue: { events: navigation, navigate } },
-                { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+                { provide: AuthStateService, useValue: { currentUser$: users } },
             ],
         });
         component = TestBed.runInInjectionContext(() => new BlockEntryWarningComponent());
@@ -50,5 +54,17 @@ describe('BlockEntryWarningComponent', () => {
         navigation.next(new NavigationStart(1, '/home'));
         component.respond(true);
         expect(send).not.toHaveBeenCalled();
+    });
+    it('reattaches the warning listener after logout and a fresh socket login', () => {
+        users.next(null);
+        warnings.next(warning);
+        expect(component.pending()).toBeNull();
+        const nextSocketWarnings = new Subject<typeof warning>();
+        onObservable.and.returnValue(nextSocketWarnings);
+        users.next({ id: 'next-account' });
+        warnings.next(warning);
+        expect(component.pending()).toBeNull();
+        nextSocketWarnings.next(warning);
+        expect(component.pending()).toEqual(warning);
     });
 });
