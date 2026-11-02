@@ -11,6 +11,7 @@ interface MockQuery {
     select: jest.Mock;
     or: jest.Mock;
     eq: jest.Mock;
+    is: jest.Mock;
     not: jest.Mock;
     ilike: jest.Mock;
     order: jest.Mock;
@@ -44,6 +45,7 @@ const makeQuery = (response: QueryResponse): MockQuery => {
     query.select = jest.fn(chain);
     query.or = jest.fn(chain);
     query.eq = jest.fn(chain);
+    query.is = jest.fn(chain);
     query.not = jest.fn(chain);
     query.ilike = jest.fn(chain);
     query.order = jest.fn(chain);
@@ -155,7 +157,7 @@ describe('FriendshipsRepository', () => {
         const exact = makeQuery({ data: [], error: null });
         const prefix = makeQuery({ data: [profile(OTHER_ID, 'Alice')], error: null });
         const partial = makeQuery({ data: [profile(OTHER_ID, 'Alice')], error: null });
-        from.mockReturnValueOnce(relationships).mockReturnValueOnce(exact).mockReturnValueOnce(prefix).mockReturnValueOnce(partial);
+        from.mockReturnValueOnce(relationships).mockReturnValueOnce(makeQuery({ data: [], error: null })).mockReturnValueOnce(exact).mockReturnValueOnce(prefix).mockReturnValueOnce(partial);
 
         await expect(repository.searchProfiles(USER_ID, '  ali  ')).resolves.toEqual([
             {

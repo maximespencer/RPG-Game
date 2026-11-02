@@ -186,7 +186,10 @@ export class GameGateway implements OnGatewayDisconnect {
     // Sent without a player first: someone coming back is seated as they were, anyone else is asked
     // for a character (DropInNeedsCharacter) and sends it with a second DropIn.
     @SubscribeMessage(GameEvents.DropIn)
-    async handleDropIn(@ConnectedSocket() client: Socket, @MessageBody() data: { roomId: string; player?: Player | null }) {
+    async handleDropIn(
+        @ConnectedSocket() client: Socket,
+        @MessageBody() data: { roomId: string; player?: Player | null; blockWarningToken?: string },
+    ) {
         const userId: string | undefined = client.data?.userId;
         if (!userId) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
@@ -198,9 +201,10 @@ export class GameGateway implements OnGatewayDisconnect {
         if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
 
         if (!(await this.gameAccessService.canAccess(game, userId))) {
-            return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+            return this.emitAccessDenied(client, game);
         }
 
+        if (await this.gameAccessService.warnBeforeEntry(client, game, GameEvents.DropIn, data)) return;
         const isAlreadyPlaying = this.roomsService.findWaitingGameBySocketId(client.id) || this.roomsService.findStartedGameBySocketId(client.id);
         if (isAlreadyPlaying) return this.emitError(client, SocketErrorCode.INVALID_DATA, Messages.AlreadyInGame);
 
@@ -234,12 +238,29 @@ export class GameGateway implements OnGatewayDisconnect {
      * character), someone coming back already did. The fee is given back when no seat was taken. Null
      * (the client already told why) when the player could not pay.
      */
+    private async emitAccessDenied(client: Socket, game: Game): Promise<void> {
+        if (await this.gameAccessService.blockedFrom(game, client.data.userId)) {
+            this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages);
+        } else {
+            this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+        }
+    }
+
     private async seatPayingPlayer(client: Socket, game: Game, incoming: Player | null | undefined, identity: AccountIdentity) {
         const userId: string = client.data.userId;
         const entryFee = incoming && !this.entryFeeService.hasPaid(game.roomId, userId) ? (game.entryFee ?? 0) : 0;
         const refusal = await this.entryFeeService.debit(userId, entryFee);
         if (refusal) return void this.emitError(client, refusal.code, refusal.message);
 
+        if (!(await this.gameAccessService.canAccess(game, userId))) {
+            await this.entryFeeService.refund(userId, entryFee);
+            this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages);
+            return null;
+        }
+        if (await this.gameAccessService.warnBeforeEntry(client, game, GameEvents.DropIn, { roomId: game.roomId, player: incoming })) {
+            await this.entryFeeService.refund(userId, entryFee);
+            return null;
+        }
         // Checked again: the game or this socket may have moved on during the debit.
         const isStale =
             this.roomsService.findGameByRoomId(game.roomId) !== game ||

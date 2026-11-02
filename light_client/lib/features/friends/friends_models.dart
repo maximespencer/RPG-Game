@@ -6,6 +6,7 @@ enum FriendsChangeKind {
   requestRejected,
   requestCancelled,
   friendRemoved,
+  blockingChanged,
 }
 
 class FriendProfile {

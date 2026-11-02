@@ -29,7 +29,7 @@ export interface FriendSearchResult extends FriendProfileSummary {
     requestId?: string;
 }
 
-export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'requestCancelled' | 'friendRemoved' | 'presenceChanged';
+export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'requestCancelled' | 'friendRemoved' | 'presenceChanged' | 'blockingChanged';
 
 export type FriendsChangedPayload =
     | { kind: 'requestReceived' | 'requestRejected' | 'requestCancelled'; requestId: string }

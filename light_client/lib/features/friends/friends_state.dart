@@ -42,6 +42,41 @@ class FriendsState extends ChangeNotifier {
   String? changeNoticeUsername;
   List<FriendsToastNotification> toastNotifications = const [];
 
+  List<FriendProfile> blockedUsers = const [];
+  bool blocksLoading = false;
+  bool blocksError = false;
+  bool _blocksActive = false;
+  int _blocksVersion = 0;
+
+  Future<void> loadBlockedUsers() async {
+    _blocksActive = true;
+    final generation = _generation;
+    final version = ++_blocksVersion;
+    blocksLoading = true;
+    blocksError = false;
+    _notify();
+    try {
+      final users = await _api.getBlockedUsers();
+      if (generation == _generation && version == _blocksVersion) {
+        blockedUsers = users;
+      }
+    } catch (_) {
+      if (generation == _generation && version == _blocksVersion) {
+        blocksError = true;
+      }
+    } finally {
+      if (generation == _generation && version == _blocksVersion) {
+        blocksLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<void> blockUser(String id) =>
+      _runMutation('block', id, () => _api.blockUser(id));
+  Future<void> unblockUser(String id) =>
+      _runMutation('unblock', id, () => _api.unblockUser(id));
+
   String searchTerm = '';
   List<FriendSearchResult> searchResults = const [];
   bool searchLoading = false;
@@ -199,7 +234,11 @@ class FriendsState extends ChangeNotifier {
     });
     _listen('connect', (_) {
       if (generation != _generation) return;
-      if (_hasConnected) unawaited(refreshSnapshot());
+      if (_hasConnected) {
+        unawaited(refreshSnapshot());
+        if (_blocksActive) unawaited(loadBlockedUsers());
+        if (searchActive) unawaited(_rerunCurrentSearch());
+      }
       _hasConnected = true;
     });
     unawaited(refreshSnapshot());
@@ -254,6 +293,7 @@ class FriendsState extends ChangeNotifier {
       'requestRejected' => FriendsChangeKind.requestRejected,
       'requestCancelled' => FriendsChangeKind.requestCancelled,
       'friendRemoved' => FriendsChangeKind.friendRemoved,
+      'blockingChanged' => FriendsChangeKind.blockingChanged,
       _ => null,
     };
     if (kind == null) return null;
@@ -274,6 +314,10 @@ class FriendsState extends ChangeNotifier {
   ) async {
     final refreshed = await refreshSnapshot();
     if (generation != _generation) return;
+    if (kind == FriendsChangeKind.blockingChanged) {
+      toastNotifications = const [];
+      if (_blocksActive) await loadBlockedUsers();
+    }
     if (kind == FriendsChangeKind.requestReceived) {
       final request = refreshed?.incomingRequests
           .where((candidate) => candidate.id == requestId)
@@ -306,6 +350,7 @@ class FriendsState extends ChangeNotifier {
     _notify();
     try {
       await operation();
+      if (_blocksActive) await loadBlockedUsers();
       await refreshSnapshot();
       if (searchActive) await _rerunCurrentSearch();
     } on FriendsApiException catch (error) {
@@ -373,6 +418,11 @@ class FriendsState extends ChangeNotifier {
     _searchTimer?.cancel();
     _searchTimer = null;
     _activeUserId = null;
+    _blocksVersion++;
+    _blocksActive = false;
+    blockedUsers = const [];
+    blocksLoading = false;
+    blocksError = false;
     snapshot = null;
     snapshotLoading = false;
     snapshotError = false;

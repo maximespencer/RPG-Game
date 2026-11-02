@@ -54,6 +54,8 @@ String localizedGameRequestError(
   GameRequestErrorCode.timeout => l10n.serverNotResponding,
   GameRequestErrorCode.avatarTaken => l10n.avatarAlreadyChosen,
   GameRequestErrorCode.playerNotFound => l10n.gamePlayerNotFound,
+  GameRequestErrorCode.blockedDenied => l10n.friendsBlockedDenied,
+  GameRequestErrorCode.entryCancelled => l10n.friendsEntryCancelled,
   GameRequestErrorCode.accessDenied => l10n.gameFriendsOnlyDenied,
   GameRequestErrorCode.insufficientFunds => l10n.entryFeeInsufficientFunds,
   GameRequestErrorCode.server => l10n.serverErrorMessage,

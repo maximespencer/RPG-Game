@@ -13,7 +13,7 @@ import 'friends_scope.dart';
 import 'friends_state.dart';
 import '../boutique/name_effect_text.dart';
 
-enum FriendsSection { friends, requests, search }
+enum FriendsSection { friends, requests, search, blocked }
 
 const _warningPink = Color(0xFFF72585);
 const _lightGray = Color(0xFFADADAD);
@@ -84,12 +84,14 @@ class _FriendsPageState extends State<FriendsPage> {
     final store = _store!;
     if (_section == section) {
       if (section == FriendsSection.search) store.activateSearch();
+      if (section == FriendsSection.blocked) store.loadBlockedUsers();
       return;
     }
     if (_section == FriendsSection.search) store.deactivateSearch();
     store.clearMessages();
     setState(() => _section = section);
     if (section == FriendsSection.search) store.activateSearch();
+    if (section == FriendsSection.blocked) store.loadBlockedUsers();
   }
 
   @override
@@ -214,6 +216,7 @@ class _FriendsPageState extends State<FriendsPage> {
             outgoing: snapshot.outgoingRequests,
             store: store,
           ),
+          FriendsSection.blocked => _BlockedList(store: store),
           FriendsSection.search => _SearchView(
             store: store,
             onOpenRequests: () => _select(FriendsSection.requests),
@@ -236,6 +239,7 @@ class _FriendsPageState extends State<FriendsPage> {
           : l10n.friendsNoticeRequestRejectedBy(username),
     FriendsChangeKind.requestCancelled => l10n.friendsNoticeRequestCancelled,
     FriendsChangeKind.friendRemoved => l10n.friendsNoticeFriendRemoved,
+    FriendsChangeKind.blockingChanged => l10n.friendsBlockingChanged,
   };
 
   String _errorText(AppLocalizations l10n, FriendsErrorCode code) =>
@@ -288,6 +292,12 @@ class _SectionTabs extends StatelessWidget {
                 label: l10n.friendsTabSearch,
                 selected: selected == FriendsSection.search,
                 onPressed: () => onSelected(FriendsSection.search),
+              ),
+              const SizedBox(width: 10),
+              _TabButton(
+                label: l10n.friendsTabBlocked,
+                selected: selected == FriendsSection.blocked,
+                onPressed: () => onSelected(FriendsSection.blocked),
               ),
             ],
           ),
@@ -423,22 +433,26 @@ class _FriendsList extends StatelessWidget {
           .map(
             (friend) => _ProfileCard(
               profile: friend,
-              trailing: Semantics(
-                button: true,
-                label: l10n.friendsRemoveSemantic(friend.username),
-                child: ExcludeSemantics(
-                  child: OutlinedButton(
-                    onPressed: store.isMutationPending('remove', friend.id)
-                        ? null
-                        : () => _confirmRemoval(context, friend),
-                    style: _dangerActionStyle(context),
-                    child: Text(
-                      store.isMutationPending('remove', friend.id)
-                          ? l10n.friendsRemoving
-                          : l10n.friendsRemove,
-                    ),
+              trailing: PopupMenuButton<String>(
+                tooltip: l10n.friendsActionsSemantic(friend.username),
+                enabled:
+                    !store.isMutationPending('remove', friend.id) &&
+                    !store.isMutationPending('block', friend.id),
+                icon: const Icon(Icons.more_vert),
+                onSelected: (action) {
+                  if (action == 'remove') {
+                    _confirmRemoval(context, friend);
+                  } else {
+                    _confirmBlock(context, store, friend);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(l10n.friendsRemove),
                   ),
-                ),
+                  PopupMenuItem(value: 'block', child: Text(l10n.friendsBlock)),
+                ],
               ),
             ),
           )
@@ -694,7 +708,22 @@ class _SearchViewState extends State<_SearchView> {
         ),
       ),
     };
-    return _ProfileCard(profile: result, trailing: trailing);
+    return _ProfileCard(
+      profile: result,
+      trailing: Wrap(
+        spacing: 8,
+        children: [
+          trailing,
+          OutlinedButton(
+            style: _dangerActionStyle(context),
+            onPressed: store.isMutationPending('block', result.id)
+                ? null
+                : () => _confirmBlock(context, store, result),
+            child: Text(l10n.friendsBlock),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -850,4 +879,72 @@ class _CenteredState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(child: child);
+}
+
+Future<void> _confirmBlock(
+  BuildContext context,
+  FriendsState store,
+  FriendProfile user,
+) async {
+  final l10n = AppLocalizations.of(context);
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.friendsBlock),
+      content: Text(l10n.friendsConfirmBlock(user.username)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancelButton),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.friendsBlock),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) await store.blockUser(user.id);
+}
+
+class _BlockedList extends StatelessWidget {
+  const _BlockedList({required this.store});
+  final FriendsState store;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (store.blocksLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (store.blocksError) {
+      return Column(
+        children: [
+          Text(l10n.friendsLoadError),
+          TextButton(
+            onPressed: store.loadBlockedUsers,
+            child: Text(l10n.retryButton),
+          ),
+        ],
+      );
+    }
+    return _SectionScroll(
+      title: l10n.friendsTabBlocked,
+      emptyMessage: store.blockedUsers.isEmpty ? l10n.friendsNoBlocked : null,
+      children: store.blockedUsers
+          .map(
+            (user) => _ProfileCard(
+              profile: user,
+              showPresence: false,
+              trailing: OutlinedButton(
+                onPressed: store.isMutationPending('unblock', user.id)
+                    ? null
+                    : () => store.unblockUser(user.id),
+                child: Text(l10n.friendsUnblock),
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
 }

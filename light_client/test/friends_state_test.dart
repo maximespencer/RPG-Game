@@ -256,4 +256,33 @@ void main() {
       expect(state.isMutationPending('send', 'alice-id'), isFalse);
     },
   );
+  test(
+    'blocking clears relationships and unblocking never restores them',
+    () async {
+      api.snapshot = FriendsSnapshot(
+        friends: const [alice],
+        incomingRequests: [aliceRequest],
+        outgoingRequests: const [],
+      );
+      await login();
+      await state.loadBlockedUsers();
+      await state.blockUser(alice.id);
+      expect(state.snapshot!.friends, isEmpty);
+      expect(state.snapshot!.incomingRequests, isEmpty);
+      expect(state.blockedUsers.single.id, alice.id);
+      await state.unblockUser(alice.id);
+      expect(state.blockedUsers, isEmpty);
+      expect(state.snapshot!.friends, isEmpty);
+      expect(api.sendCalls, 0);
+    },
+  );
+
+  test('blocking invalidation refreshes an active blocked list and clears stale toasts', () async {
+    await login();
+    await state.loadBlockedUsers();
+    api.blockedUsers = const [alice];
+    socket.receive(SocketEvents.friendsChanged, {'kind': 'blockingChanged'});
+    await Future<void>.delayed(Duration.zero);
+    expect(state.blockedUsers.single.id, alice.id);
+  });
 }

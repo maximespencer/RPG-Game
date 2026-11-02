@@ -48,7 +48,13 @@ describe('FriendshipStoreService', () => {
             'rejectRequest',
             'cancelRequest',
             'removeFriend',
+            'getBlockedUsers',
+            'blockUser',
+            'unblockUser',
         ]);
+        api.getBlockedUsers.and.returnValue(of([]));
+        api.blockUser.and.returnValue(of(undefined));
+        api.unblockUser.and.returnValue(of(undefined));
         api.getSnapshot.and.returnValue(of(emptySnapshot));
         api.search.and.returnValue(of([]));
         api.sendRequest.and.returnValue(
@@ -306,5 +312,34 @@ describe('FriendshipStoreService', () => {
         tick();
         expect(store.isMutationPending('send', 'target-id')).toBeFalse();
         expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+    }));
+    it('refreshes friendship state after blocking and reloads the blocked list after unblocking', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        void store.loadBlockedUsers();
+        tick();
+        api.getSnapshot.calls.reset();
+        void store.blockUser('target-id');
+        tick();
+        expect(api.blockUser).toHaveBeenCalledWith('target-id');
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        void store.unblockUser('target-id');
+        tick();
+        expect(api.unblockUser).toHaveBeenCalledWith('target-id');
+        expect(api.sendRequest).not.toHaveBeenCalled();
+    }));
+
+    it('ignores an old blocked-list response after logout', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        const response = new Subject<import('@common/interfaces/friends/friends.interface').FriendProfileSummary[]>();
+        api.getBlockedUsers.and.returnValue(response);
+        void store.loadBlockedUsers();
+        currentUser$.next(null);
+        response.next([{ id: 'target', username: 'Alice', avatar: AvatarEnum.Avatar1, isOnline: false }]);
+        response.complete();
+        tick();
+        expect(store.blockedUsers()).toEqual([]);
+        expect(store.blocksLoading()).toBeFalse();
     }));
 });

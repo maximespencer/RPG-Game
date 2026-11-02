@@ -33,6 +33,10 @@ class AuthenticatedApiClient {
       .post(_uri(apiPath), headers: _jsonHeaders(), body: body)
       .timeout(const Duration(seconds: 10));
 
+  Future<http.Response> put(String apiPath) => _client
+      .put(_uri(apiPath), headers: _jsonHeaders())
+      .timeout(const Duration(seconds: 10));
+
   Future<http.Response> patch(String apiPath, {Object? body}) => _client
       .patch(_uri(apiPath), headers: _jsonHeaders(), body: body)
       .timeout(const Duration(seconds: 10));

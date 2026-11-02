@@ -41,7 +41,8 @@
         "tabs": {
             "friends": "Friends",
             "requests": "Requests",
-            "search": "Search"
+            "search": "Search",
+            "blocked": "Blocked users"
         },
         "pendingCount": "{{count}} pending friend requests",
         "loading": "Loading your friends…",
@@ -82,7 +83,8 @@
             "requestAlreadySent": "You already sent this user a friend request.",
             "requestAlreadyReceived": "This user has already sent you a friend request. Accept or reject it from Requests.",
             "alreadyFriends": "This user is already your friend.",
-            "actionFailed": "The friendship action could not be completed. Please try again."
+            "actionFailed": "The friendship action could not be completed. Please try again.",
+            "userBlocked": "This friendship is unavailable."
         },
         "notices": {
             "requestReceived": "You received a new friend request.",
@@ -90,12 +92,19 @@
             "requestCancelled": "A friend request was cancelled.",
             "requestRejected": "A friend request was rejected.",
             "requestRejectedBy": "{{username}} rejected your friend request.",
-            "friendRemoved": "A friendship was removed."
+            "friendRemoved": "A friendship was removed.",
+            "blockingChanged": "Blocking settings updated."
         },
         "notifications": {
             "requestReceived": "{{username}} sent you a friend request.",
             "friendOnline": "{{username}} is now online."
-        }
+        },
+        "block": "Block",
+        "unblock": "Unblock",
+        "noBlocked": "You have no blocked users.",
+        "actionsAria": "Actions for {{username}}",
+        "blockAria": "Block {{username}}",
+        "confirmBlock": "Block {{username}}? Your friendship and pending requests will be removed. After unblocking, a new friend request is required."
     },
     "boutique": {
         "title": "Shop",
@@ -171,7 +180,11 @@
         "entryFeeBadge": "Entry: {{price}} coins",
         "confirmEntryFee": "This game costs {{price}} coins to enter. It is charged before the waiting room and refunded if you leave it before the game starts.",
         "payAndJoin": "Pay and join",
-        "insufficientFunds": "Your balance is too low to pay this game's entry fee."
+        "insufficientFunds": "Your balance is too low to pay this game's entry fee.",
+        "blockedWarning": "Someone you blocked is in this room. Do you want to enter anyway?",
+        "enterAnyway": "Enter anyway",
+        "blockedDenied": "You cannot enter this game because a participant has blocked you.",
+        "entryCancelled": "Entry cancelled."
     },
     "gameMode": {
         "classic": "Classic",

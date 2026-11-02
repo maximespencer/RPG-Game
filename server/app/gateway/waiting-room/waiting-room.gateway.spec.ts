@@ -69,6 +69,8 @@ describe('WaitingRoomGateway', () => {
 
   const mockGameAccessService = {
     canAccess: jest.fn().mockResolvedValue(true),
+    warnBeforeEntry: jest.fn().mockResolvedValue(false),
+    blockedFrom: jest.fn().mockResolvedValue(false),
     getVisibleJoinableGames: jest.fn(),
   };
 

@@ -1,3 +1,4 @@
+import { BlocksService } from '@app/services/blocks/blocks.service';
 import { AuthEvents } from '@app/constants/auth-events';
 import { AuthService } from '@app/services/auth/auth.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
@@ -25,6 +26,7 @@ export class ChatboxGateway implements OnGatewayConnection {
         private readonly roomsService: RoomsService,
         private readonly history: ChatHistoryRepository,
         private readonly authService: AuthService,
+        private readonly blocks: BlocksService,
     ) {}
 
     handleConnection(client: Socket): void {
@@ -40,7 +42,7 @@ export class ChatboxGateway implements OnGatewayConnection {
 
     @SubscribeMessage(ChatEvents.SendMessage)
     async handleMessage(@ConnectedSocket() client: Socket, @MessageBody() data: ChatBroadcast) {
-        if (!this.canPostIn(client, data?.roomId) || !ChatboxGateway.isValidContent(data.message?.content)) {
+        if (!client.data?.userId || !this.canPostIn(client, data?.roomId) || !ChatboxGateway.isValidContent(data.message?.content)) {
             return;
         }
 
@@ -55,17 +57,27 @@ export class ChatboxGateway implements OnGatewayConnection {
             // clients while a profile-color update and its broadcast are crossing in flight.
             senderNameColor: NAME_COLOR_ITEM_IDS.includes(senderNameColor) ? senderNameColor : null,
         });
-        this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
+        const hiddenPeers = await this.blocks.hiddenMessagePeers(client.data.userId, message.createdAt);
+        if (hiddenPeers.size === 0) {
+            this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
+            return;
+        }
+        const recipients = await this.server.in(data.roomId).fetchSockets();
+        for (const recipient of recipients) {
+            if (recipient.data?.userId && !hiddenPeers.has(recipient.data.userId)) {
+                recipient.emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
+            }
+        }
     }
 
     @SubscribeMessage(ChatEvents.GetHistory)
     async handleGetHistory(@ConnectedSocket() client: Socket, @MessageBody() data: ChatHistoryRequest) {
-        if (!this.canPostIn(client, data?.roomId)) {
+        if (!client.data?.userId || !this.canPostIn(client, data?.roomId)) {
             client.emit(ChatEvents.HistoryRejected, { roomId: data?.roomId });
             return;
         }
         try {
-            client.emit(ChatEvents.HistoryPage, await this.history.getPage(data.roomId, data.beforeId));
+            client.emit(ChatEvents.HistoryPage, await this.history.getPage(data.roomId, data.beforeId, client.data.userId));
         } catch {
             client.emit(ChatEvents.HistoryRejected, { roomId: data.roomId });
         }

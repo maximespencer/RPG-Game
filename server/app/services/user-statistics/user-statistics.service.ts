@@ -57,6 +57,12 @@ export class UserStatisticsService {
         this.participantRegistry.set(roomId, participants);
     }
 
+    currentParticipantUserIds(game: Game): string[] {
+        const players = new Set(game.players.filter((p) => !p.isVirtual).map((p) => p.playerId));
+        return [...(this.participantRegistry.get(game.roomId)?.values() ?? [])]
+            .filter((p) => players.has(p.playerId) && !p.hasAbandoned).map((p) => p.userId);
+    }
+
     hasParticipant(roomId: string, userId: string): boolean {
         return this.participantRegistry.get(roomId)?.has(userId) ?? false;
     }

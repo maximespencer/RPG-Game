@@ -31,6 +31,9 @@ abstract interface class FriendsRepository {
   Future<void> rejectRequest(String requestId);
   Future<void> cancelRequest(String requestId);
   Future<void> removeFriend(String friendId);
+  Future<List<FriendProfile>> getBlockedUsers();
+  Future<void> blockUser(String userId);
+  Future<void> unblockUser(String userId);
 }
 
 class FriendsApi implements FriendsRepository {
@@ -106,6 +109,31 @@ class FriendsApi implements FriendsRepository {
       () => _client.delete('/api/friends/$friendId'),
     );
     _expect(response, 204);
+  }
+
+  @override
+  Future<List<FriendProfile>> getBlockedUsers() async {
+    final response = await _request(() => _client.get('/api/friends/blocks'));
+    _expect(response, 200);
+    return (jsonDecode(response.body) as List)
+        .map((p) => FriendProfile.fromJson((p as Map).cast<String, dynamic>()))
+        .toList();
+  }
+
+  @override
+  Future<void> blockUser(String userId) async {
+    _expect(
+      await _request(() => _client.put('/api/friends/blocks/$userId')),
+      204,
+    );
+  }
+
+  @override
+  Future<void> unblockUser(String userId) async {
+    _expect(
+      await _request(() => _client.delete('/api/friends/blocks/$userId')),
+      204,
+    );
   }
 
   Future<http.Response> _request(

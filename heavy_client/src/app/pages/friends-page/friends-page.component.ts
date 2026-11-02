@@ -1,3 +1,4 @@
+import { MatMenuModule } from '@angular/material/menu';
 import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
@@ -7,11 +8,11 @@ import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { FriendProfileSummary } from '@common/interfaces/friends/friends.interface';
 import { TranslatePipe } from '@ngx-translate/core';
 
-type FriendsSection = 'friends' | 'requests' | 'search';
+type FriendsSection = 'friends' | 'requests' | 'search' | 'blocked';
 
 @Component({
     selector: 'app-friends-page',
-    imports: [DestructiveDialogComponent, PageHeaderComponent, TranslatePipe, NameColorPipe],
+    imports: [MatMenuModule, DestructiveDialogComponent, PageHeaderComponent, TranslatePipe, NameColorPipe],
     templateUrl: './friends-page.component.html',
     styleUrl: './friends-page.component.scss',
 })
@@ -20,6 +21,7 @@ export class FriendsPageComponent implements OnDestroy {
     private readonly supabase = inject(SupabaseService);
 
     activeSection: FriendsSection = 'friends';
+    userToBlock: FriendProfileSummary | null = null;
     friendToRemove: FriendProfileSummary | null = null;
 
     ngOnDestroy(): void {
@@ -35,6 +37,7 @@ export class FriendsPageComponent implements OnDestroy {
         this.activeSection = section;
         this.store.clearMessages();
         if (section === 'search') this.store.activateSearch();
+        if (section === 'blocked') void this.store.loadBlockedUsers();
     }
 
     onSearchInput(event: Event): void {
@@ -43,6 +46,12 @@ export class FriendsPageComponent implements OnDestroy {
 
     avatarUrl(profile: FriendProfileSummary): string {
         return profile.customAvatarPath ? this.supabase.getAvatarPublicUrl(profile.customAvatarPath) : profile.avatar;
+    }
+
+    async confirmBlock(): Promise<void> {
+        const user = this.userToBlock;
+        this.userToBlock = null;
+        if (user) await this.store.blockUser(user.id);
     }
 
     requestRemoval(friend: FriendProfileSummary): void {

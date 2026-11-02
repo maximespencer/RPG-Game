@@ -130,6 +130,8 @@ describe('GameGateway', () => {
 
         mockGameAccessService = {
             canAccess: jest.fn().mockResolvedValue(true),
+    warnBeforeEntry: jest.fn().mockResolvedValue(false),
+    blockedFrom: jest.fn().mockResolvedValue(false),
         };
 
         mockServer = {

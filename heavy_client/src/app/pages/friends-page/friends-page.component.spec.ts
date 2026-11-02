@@ -42,6 +42,7 @@ describe('FriendsPageComponent', () => {
         rejectRequest: jasmine.Spy;
         cancelRequest: jasmine.Spy;
         removeFriend: jasmine.Spy;
+        blockUser: jasmine.Spy;
     };
 
     beforeEach(async () => {
@@ -68,6 +69,7 @@ describe('FriendsPageComponent', () => {
             rejectRequest: jasmine.createSpy('rejectRequest'),
             cancelRequest: jasmine.createSpy('cancelRequest'),
             removeFriend: jasmine.createSpy('removeFriend').and.resolveTo(),
+            blockUser: jasmine.createSpy('blockUser').and.resolveTo(),
         };
 
         await TestBed.configureTestingModule({
@@ -140,5 +142,24 @@ describe('FriendsPageComponent', () => {
 
     it('uses the public storage URL for a custom avatar', () => {
         expect(component.avatarUrl({ ...friend, customAvatarPath: 'friend-1/avatar.webp' })).toBe('https://avatars.test/friend-1/avatar.webp');
+    });
+    it('opens the three-dot menu with remove and block actions', async () => {
+        const menuButton: HTMLButtonElement = fixture.nativeElement.querySelector('.more-actions');
+        expect(menuButton).not.toBeNull();
+        menuButton.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const actions = Array.from(document.querySelectorAll('[mat-menu-item]')).map((item) => item.textContent?.trim());
+        expect(actions).toContain('friends.remove');
+        expect(actions).toContain('friends.block');
+    });
+
+    it('requires confirmation before blocking and never silently sends a friend request', async () => {
+        component.userToBlock = friend;
+        expect(store.blockUser).not.toHaveBeenCalled();
+        await component.confirmBlock();
+        expect(store.blockUser).toHaveBeenCalledWith(friend.id);
+        expect(component.userToBlock).toBeNull();
+        expect(store.sendRequest).not.toHaveBeenCalled();
     });
 });

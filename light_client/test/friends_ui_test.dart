@@ -343,4 +343,37 @@ void main() {
     expect(friends.changeNoticeUsername, 'Alice');
     expect(find.text('Alice a refusé votre demande d’amitié.'), findsOneWidget);
   });
+  testWidgets(
+    'blocks from the friend menu and unblocks without restoring friendship',
+    (tester) async {
+      await start(
+        tester,
+        const FriendsSnapshot(
+          friends: [alice],
+          incomingRequests: [],
+          outgoingRequests: [],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('friends-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('Retirer'), findsOneWidget);
+      await tester.tap(find.text('Bloquer'));
+      await tester.pumpAndSettle();
+      expect(api.blockCalls, 0);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bloquer'));
+      await tester.pumpAndSettle();
+      expect(api.blockCalls, 1);
+      expect(friends.snapshot!.friends, isEmpty);
+      await tester.tap(find.text('Utilisateurs bloqués'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice'), findsOneWidget);
+      await tester.tap(find.text('Débloquer'));
+      await tester.pumpAndSettle();
+      expect(api.unblockCalls, 1);
+      expect(friends.snapshot!.friends, isEmpty);
+      expect(api.sendCalls, 0);
+    },
+  );
 }

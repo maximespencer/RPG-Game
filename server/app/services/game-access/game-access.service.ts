@@ -3,21 +3,73 @@ import { RoomsService } from '@app/services/rooms/rooms.service';
 import { GameAccess } from '@common/enums/game-access.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { JoinableGame } from '@common/interfaces/joinable-game.interface';
+import { BlocksService } from '@app/services/blocks/blocks.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
+import { Socket } from 'socket.io';
+import { randomUUID } from 'crypto';
 import { Injectable } from '@nestjs/common';
+
+const BLOCK_CONSENT_TTL_MS = 300_000;
 
 @Injectable()
 export class GameAccessService {
     constructor(
         private readonly roomsService: RoomsService,
         private readonly friendshipsService: FriendshipsService,
+        private readonly blocks: BlocksService,
+        private readonly statistics: UserStatisticsService,
     ) {}
 
     async canAccess(game: Game, userId: string): Promise<boolean> {
         if (!game || !userId) return false;
+        const pairs = await this.blocks.pairs(userId);
+        const participants = this.statistics.currentParticipantUserIds(game);
+        if (participants.includes(userId)) return true;
+        if (pairs.some((p) => p.blockedId === userId && participants.includes(p.blockerId))) return false;
         if (game.access !== GameAccess.FriendsOnly) return true;
         if (!game.organizerUserId) return false;
         if (game.organizerUserId === userId) return true;
         return this.friendshipsService.areFriends(game.organizerUserId, userId);
+    }
+
+    async blockedFrom(game: Game, userId: string): Promise<boolean> {
+        const participants = this.statistics.currentParticipantUserIds(game);
+        return (await this.blocks.pairs(userId)).some((p) => p.blockedId === userId && participants.includes(p.blockerId));
+    }
+
+    // Consent is bound to this socket, room and exact block intervals. New blockers
+    // or participants invalidate it, even when a character form is already open.
+    async warnBeforeEntry(
+        client: Socket,
+        game: Game,
+        event: string,
+        data: { roomId: string; blockWarningToken?: string; [key: string]: unknown },
+    ): Promise<boolean> {
+        const pairs = await this.blocks.pairs(client.data.userId);
+        const participants = this.statistics.currentParticipantUserIds(game);
+        const fingerprint = pairs
+            .filter((p) => p.blockerId === client.data.userId && participants.includes(p.blockedId))
+            .map((p) => p.id)
+            .sort()
+            .join(',');
+        if (!fingerprint) return false;
+        const consent = client.data.blockConsent;
+        if (consent?.roomId === game.roomId && consent.fingerprint === fingerprint && consent.expires > Date.now()) return false;
+        const challenge = client.data.blockChallenge;
+        if (
+            challenge?.roomId === game.roomId &&
+            challenge.fingerprint === fingerprint &&
+            challenge.token === data.blockWarningToken &&
+            challenge.expires > Date.now()
+        ) {
+            client.data.blockConsent = challenge;
+            delete client.data.blockChallenge;
+            return false;
+        }
+        const token = randomUUID();
+        client.data.blockChallenge = { roomId: game.roomId, fingerprint, token, expires: Date.now() + BLOCK_CONSENT_TTL_MS };
+        client.emit('blockedUsersWarning', { event, data: { ...data, blockWarningToken: token } });
+        return true;
     }
 
     async getVisibleJoinableGames(userId: string): Promise<JoinableGame[]> {
