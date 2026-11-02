@@ -203,7 +203,9 @@ describe('MovementGateway', () => {
 
         gateway['applyAuthorizedMove'](mockGame, newPosition, moveType);
         expect(emitSpy).toHaveBeenCalledWith(GameStatsEvents.TileVisited, roomId, newPosition, mockPlayer.playerId);
-        expect(emitSpy).toHaveBeenCalledWith(GameStatsEvents.FlagHolder, roomId, mockGame.currPlayer.playerId);
+        expect(emitSpy).toHaveBeenCalledWith(GameStatsEvents.Teleportation, roomId);
+        // A teleport is no flag pickup (3.5.5.7 / 3.5.5.13).
+        expect(emitSpy).not.toHaveBeenCalledWith(GameStatsEvents.FlagHolder, roomId, mockGame.currPlayer.playerId);
     });
 
     it('should not emit if game is not found', () => {
@@ -461,6 +463,8 @@ describe('MovementGateway', () => {
 
         expect(mockServer.to).toHaveBeenCalledWith('room123');
         expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.GameOverCTF, mockPlayerOne);
+        // The end-of-game duration stops at the win (3.5.5.2).
+        expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.GameEndedTime, 'room123', expect.any(Date));
 
         expect(roomsService.deleteGame).toHaveBeenCalledWith('room123');
         expect(mockUserStatisticsService.completeGame.mock.invocationCallOrder[0]).toBeLessThan(roomsService.deleteGame.mock.invocationCallOrder[0]);

@@ -151,6 +151,8 @@ export class StatsHandlerService {
         } else this.statsState.addPlayerStats(roomId, player);
     }
 
+    // Every pickup counts for the player (3.5.5.13), picking it up again after it dropped too; the
+    // global count only lists each holder once (3.5.5.7).
     @OnEvent(GameStatsEvents.FlagHolder)
     handleFlagHolder(roomId: string, playerId: string) {
         const gameStats = this.statsState.findStatsWithRoomId(roomId);
@@ -159,6 +161,15 @@ export class StatsHandlerService {
         if (!this.isValueInStringSet(playerId, gameStats.flagHolders)) {
             gameStats.flagHolders.add(playerId);
         }
+        const playerStats = this.statsState.findPlayerWithId(playerId, gameStats.playersStats);
+        if (playerStats) playerStats.nFlagPickups = (playerStats.nFlagPickups ?? 0) + 1;
+    }
+
+    // Only counted on a map with teleportation tiles: nTeleportations is undefined otherwise (3.5.5.5).
+    @OnEvent(GameStatsEvents.Teleportation)
+    handleTeleportation(roomId: string) {
+        const gameStats = this.statsState.findStatsWithRoomId(roomId);
+        if (gameStats?.nTeleportations !== undefined) gameStats.nTeleportations++;
     }
 
     // ==== HELPER FUNCTIONS ==== //

@@ -376,6 +376,14 @@ describe('StatsPageComponent', () => {
       expect(component['playerStatsData'].data).toEqual(Array.from(MOCK_GAME_STATS.playersStats.values()));
     });
 
+    it('should show the flag pickups column in a CTF game only (3.5.5.13)', () => {
+      component['setUpStats']();
+      expect(component['displayedPlayersStatsCol']).toContain('nFlagPickups');
+      component['gameStats'] = { ...MOCK_GAME_STATS, flagHolders: undefined };
+      component['setUpStats']();
+      expect(component['displayedPlayersStatsCol']).not.toContain('nFlagPickups');
+    });
+
     it('should sort player data', () => {
       /** Any used to spy on private method */
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

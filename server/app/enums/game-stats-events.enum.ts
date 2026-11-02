@@ -11,5 +11,7 @@ export enum GameStatsEvents {
     GameWinner = 'statsGameWinnerDone',
     PlayerQuit = 'statsPlayerQuit',
     PlayerJoined = 'statsPlayerJoined',
+    // A player picked the flag up (CTF).
     FlagHolder = 'statsFlagHolder',
+    Teleportation = 'statsTeleportation',
 }

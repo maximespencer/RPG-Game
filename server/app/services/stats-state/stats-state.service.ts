@@ -116,6 +116,7 @@ export class StatsStateService {
             nVictories: 0,
             nTotalLostHP: 0,
             nTotalTakenHP: 0,
+            nFlagPickups: 0,
             visitedTiles: new Set<string>(),
         };
         return newStats;

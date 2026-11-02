@@ -8,5 +8,6 @@ export interface SerializedPlayerStats {
     nVictories: number;
     nTotalLostHP: number;
     nTotalTakenHP: number;
+    nFlagPickups?: number;
     visitedTiles: string[];
 }

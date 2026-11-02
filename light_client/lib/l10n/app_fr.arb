@@ -403,6 +403,7 @@
   "statsDefeatCount": "Nombre\nde défaites",
   "statsTotalLivesLost": "Total\nvies perdues",
   "statsTotalLivesTaken": "Total\nvies prises",
+  "statsFlagPickups": "Drapeaux\nramassés",
   "statsTilesVisited": "Tuiles visitées (%)",
   "statsReturnHome": "Retourner à l'accueil",
 

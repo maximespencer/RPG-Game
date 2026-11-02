@@ -64,6 +64,8 @@
                           {{ getNumDefeats(element) }}
                         } @else if (col.key === 'visitedPercent') {
                         {{ getPlayerVisitedTilePercent(element) }}
+                        } @else if (col.key === 'nFlagPickups') {
+                          {{ element.nFlagPickups ?? 0 }}
                         } @else {
                           {{ element[col.key] }}
                         }

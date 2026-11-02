@@ -286,6 +286,8 @@ export class VirtualPlayerGateway {
 
         await this.userStatisticsService.completeGame(game, winningTeam.members.map((player) => player.playerId));
 
+        // The end-of-game duration (3.5.5.2) runs until now.
+        this.eventEmitter.emit(GameStatsEvents.GameEndedTime, roomId, new Date());
         this.server.to(roomId).emit('gameOverCTF', virtualPlayer);
         this.roomsService.deleteGame(roomId);
         return true;

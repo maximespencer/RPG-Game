@@ -46,7 +46,8 @@ export class StatsService {
     const percentVisitedTile = this.getPercentVisitedTiles(gameStats.visitedTiles, totalTiles);
     const percentUsedDoors = this.getPercentUsedDoors(gameStats.usedDoors, gameStats.board.tiles);
     const duration = this.getGameDuration(gameStats.startTime, gameStats.endTime);
-    const nTeleportations = gameStats.nTeleportations ? `${gameStats.nTeleportations}` : 'N/A';
+    // N/A only on a map without teleportation tiles: 0 teleportations is a count like any other.
+    const nTeleportations = gameStats.nTeleportations !== undefined ? `${gameStats.nTeleportations}` : 'N/A';
     const nFlagHolders = gameStats.flagHolders ? `${gameStats.flagHolders.size}` : 'N/A';
 
     return {

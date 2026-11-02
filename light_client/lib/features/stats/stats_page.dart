@@ -33,17 +33,23 @@ final BoxDecoration _statsPanelDecoration = BoxDecoration(
 );
 
 class StatsPage extends StatefulWidget {
-  const StatsPage({required this.roomId, this.playerName = '', super.key});
+  const StatsPage({
+    required this.roomId,
+    this.playerName = '',
+    this.appSocket,
+    super.key,
+  });
 
   final String roomId;
   final String playerName;
+  final AppSocket? appSocket;
 
   @override
   State<StatsPage> createState() => _StatsPageState();
 }
 
 class _StatsPageState extends State<StatsPage> {
-  final _socket = AppSocket.instance;
+  late final _socket = widget.appSocket ?? AppSocket.instance;
   Map<String, dynamic>? _stats;
   String? _error;
   late final void Function(dynamic) _handler;
@@ -264,8 +270,10 @@ class _StatsPageState extends State<StatsPage> {
         l10n.statsTotalLivesLost,
         l10n.statsTotalLivesTaken,
         l10n.statsTilesVisited,
+        // CTF only (SRS 3.5.5.13).
+        if (data.isCtf) l10n.statsFlagPickups,
       ],
-      flexes: const [27, 13, 13, 13, 13, 13, 18],
+      flexes: [27, 13, 13, 13, 13, 13, 18, if (data.isCtf) 14],
       rows: data.playerRows,
       avatars: data.avatars,
       nameColorIds: data.nameColorIds,
@@ -408,6 +416,7 @@ class _StatsViewData {
     required this.playerRows,
     required this.avatars,
     required this.nameColorIds,
+    required this.isCtf,
   });
 
   factory _StatsViewData.from(
@@ -424,6 +433,8 @@ class _StatsViewData {
     final duration = start != null && end != null
         ? end.difference(start)
         : null;
+    // Only a CTF game tracks its flag holders.
+    final isCtf = stats['flagHolders'] is List;
     final totalDoors = tiles.where((tile) {
       final type = _map(tile)['type'];
       return type == 'ClosedDoor' || type == 'OpenedDoor';
@@ -443,6 +454,7 @@ class _StatsViewData {
         '${_number(stat['nTotalLostHP'])}',
         '${_number(stat['nTotalTakenHP'])}',
         _percent(_listLength(stat['visitedTiles']), tiles.length),
+        if (isCtf) '${_number(stat['nFlagPickups'])}',
       ]);
       avatars.add(_lightAvatarPath(_map(player['avatarSelected'])['avatar']));
       nameColorIds.add(stat['nameColor'] as String?);
@@ -459,6 +471,7 @@ class _StatsViewData {
       playerRows: rows,
       avatars: avatars,
       nameColorIds: nameColorIds,
+      isCtf: isCtf,
     );
   }
 
@@ -466,12 +479,14 @@ class _StatsViewData {
   final List<List<String>> playerRows;
   final List<String?> avatars;
   final List<String?> nameColorIds;
+  final bool isCtf;
 }
 
 int _number(dynamic value) => value is num ? value.toInt() : 0;
 int _listLength(dynamic value) => value is List ? value.length : 0;
+// N/A only when the stat does not apply (no teleportation tile): 0 is a count.
 String _optionalCount(dynamic value) =>
-    value == null || _number(value) == 0 ? 'N/A' : '${_number(value)}';
+    value == null ? 'N/A' : '${_number(value)}';
 String _optionalListCount(dynamic value) =>
     value is List ? '${value.length}' : 'N/A';
 String _percent(int amount, int total) =>

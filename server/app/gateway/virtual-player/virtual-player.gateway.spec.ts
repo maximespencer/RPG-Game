@@ -541,6 +541,8 @@ describe('VirtualPlayerGateway', () => {
             expect(gateway['userStatisticsService'].completeGame).toHaveBeenCalledWith(game, [virtualPlayer.playerId, game.players[0].playerId]);
             expect(mockServer.emit).toHaveBeenCalledWith('gameOverCTF', virtualPlayer);
             expect(roomsService.deleteGame).toHaveBeenCalledWith(mockRoomId);
+            // The end-of-game duration stops at the win (3.5.5.2).
+            expect(eventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.GameEndedTime, mockRoomId, expect.any(Date));
         });
     });
 
