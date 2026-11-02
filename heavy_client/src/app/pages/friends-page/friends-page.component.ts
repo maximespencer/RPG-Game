@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { MatMenuModule } from '@angular/material/menu';
 import { NameColorPipe } from '@app/pipes/name-color.pipe';
 import { Component, OnDestroy, inject } from '@angular/core';
@@ -12,7 +13,7 @@ type FriendsSection = 'friends' | 'requests' | 'search' | 'blocked';
 
 @Component({
     selector: 'app-friends-page',
-    imports: [MatMenuModule, DestructiveDialogComponent, PageHeaderComponent, TranslatePipe, NameColorPipe],
+    imports: [NgTemplateOutlet, MatMenuModule, DestructiveDialogComponent, PageHeaderComponent, TranslatePipe, NameColorPipe],
     templateUrl: './friends-page.component.html',
     styleUrl: './friends-page.component.scss',
 })

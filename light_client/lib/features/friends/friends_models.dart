@@ -108,10 +108,12 @@ class FriendSearchResult extends FriendProfile {
     required super.avatar,
     required super.isOnline,
     required this.pendingRelationship,
+    this.isFriend = false,
     super.customAvatarPath,
     this.requestId,
   });
 
+  final bool isFriend;
   final PendingRelationship pendingRelationship;
   final String? requestId;
 
@@ -129,6 +131,7 @@ class FriendSearchResult extends FriendProfile {
       avatar: profile.avatar,
       customAvatarPath: profile.customAvatarPath,
       isOnline: profile.isOnline,
+      isFriend: json['isFriend'] == true,
       pendingRelationship: relationship,
       requestId: json['requestId'] as String?,
     );

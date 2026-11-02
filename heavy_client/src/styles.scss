@@ -450,6 +450,10 @@ body {
         color: var(--warning-pink);
         font: 700 0.95rem var(--font-text);
 
+        &.friend-menu-remove {
+            color: var(--white);
+        }
+
         .mat-mdc-menu-item-text {
             font: inherit;
         }

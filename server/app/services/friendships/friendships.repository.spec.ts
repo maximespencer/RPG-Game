@@ -134,7 +134,7 @@ describe('FriendshipsRepository', () => {
         expect(query.or).toHaveBeenCalledWith(`requester_id.eq.${USER_ID},addressee_id.eq.${USER_ID}`);
     });
 
-    it('excludes accepted friends and maps incoming/outgoing pending search state', async () => {
+    it('includes accepted friends and maps incoming/outgoing pending search state', async () => {
         const relationships = makeQuery({
             data: [
                 {
@@ -167,11 +167,12 @@ describe('FriendshipsRepository', () => {
                 customAvatarPath: null,
                 isOnline: true,
                 nameColor: null,
+                isFriend: false,
                 pendingRelationship: 'incoming',
                 requestId: REQUEST_ID,
             },
         ]);
-        expect(prefix.not).toHaveBeenCalledWith('id', 'in', `(${USER_ID},${THIRD_ID})`);
+        expect(prefix.not).toHaveBeenCalledWith('id', 'in', `(${USER_ID})`);
         expect(exact.ilike).toHaveBeenCalledWith('username', 'ali');
         expect(prefix.ilike).toHaveBeenCalledWith('username', 'ali%');
         expect(partial.ilike).toHaveBeenCalledWith('username', '%ali%');
@@ -310,4 +311,16 @@ describe('FriendshipsRepository', () => {
 
         await expect(repository.getSnapshot(USER_ID)).rejects.toThrow(InternalServerErrorException);
     });
+    it('marks accepted search results as friends instead of offering another request', async () => {
+        const relationships = makeQuery({ data: [{ id: REQUEST_ID, requester_id: OTHER_ID, addressee_id: USER_ID, status: 'accepted' }], error: null });
+        const match = makeQuery({ data: [profile(OTHER_ID, 'Alice')], error: null });
+        from.mockReturnValueOnce(relationships)
+            .mockReturnValueOnce(makeQuery({ data: [], error: null }))
+            .mockReturnValueOnce(match).mockReturnValueOnce(match).mockReturnValueOnce(match);
+        const results = await repository.searchProfiles(USER_ID, 'Alice');
+        expect(results).toHaveLength(1);
+        expect(results[0]).toMatchObject({ id: OTHER_ID, isFriend: true, pendingRelationship: 'none' });
+        expect(match.not).toHaveBeenCalledWith('id', 'in', `(${USER_ID})`);
+    });
+
 });

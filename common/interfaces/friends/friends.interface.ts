@@ -25,6 +25,7 @@ export interface FriendsSnapshot {
 export type PendingRelationship = 'none' | 'incoming' | 'outgoing';
 
 export interface FriendSearchResult extends FriendProfileSummary {
+    isFriend?: boolean;
     pendingRelationship: PendingRelationship;
     requestId?: string;
 }

@@ -433,93 +433,11 @@ class _FriendsList extends StatelessWidget {
           .map(
             (friend) => _ProfileCard(
               profile: friend,
-              trailing: PopupMenuButton<String>(
-                tooltip: l10n.friendsActionsSemantic(friend.username),
-                enabled:
-                    !store.isMutationPending('remove', friend.id) &&
-                    !store.isMutationPending('block', friend.id),
-                icon: Icon(
-                  Icons.more_horiz,
-                  color: AppPalette.of(context).onBackground,
-                ),
-                color: AppPalette.of(context).glassBase.withValues(alpha: 0.96),
-                surfaceTintColor: Colors.transparent,
-                elevation: 8,
-                position: PopupMenuPosition.under,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: AppTheme.midBlue, width: 2),
-                ),
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(44, 44),
-                  backgroundColor: AppPalette.of(context).onBackground
-                      .withValues(alpha: 0.08),
-                  side: const BorderSide(color: AppTheme.midBlue, width: 2),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                onSelected: (action) {
-                  if (action == 'remove') {
-                    _confirmRemoval(context, friend);
-                  } else {
-                    _confirmBlock(context, store, friend);
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'remove',
-                    child: Text(
-                      l10n.friendsRemove,
-                      style: const TextStyle(
-                        color: _warningPink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'block',
-                    child: Text(
-                      l10n.friendsBlock,
-                      style: const TextStyle(
-                        color: _warningPink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              trailing: _FriendActionsMenu(friend: friend, store: store),
             ),
           )
           .toList(),
     );
-  }
-
-  Future<void> _confirmRemoval(
-    BuildContext context,
-    FriendProfile friend,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.friendsRemove),
-        content: Text(l10n.friendsConfirmRemove),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancelButton),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.confirmButton),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await store.removeFriend(friend.id);
   }
 }
 
@@ -714,6 +632,12 @@ class _SearchViewState extends State<_SearchView> {
   Widget _resultCard(BuildContext context, FriendSearchResult result) {
     final store = widget.store;
     final l10n = AppLocalizations.of(context);
+    if (result.isFriend) {
+      return _ProfileCard(
+        profile: result,
+        trailing: _FriendActionsMenu(friend: result, store: store),
+      );
+    }
     final trailing = switch (result.pendingRelationship) {
       PendingRelationship.incoming => OutlinedButton(
         onPressed: widget.onOpenRequests,
@@ -983,5 +907,98 @@ class _BlockedList extends StatelessWidget {
           )
           .toList(),
     );
+  }
+}
+
+class _FriendActionsMenu extends StatelessWidget {
+  const _FriendActionsMenu({required this.friend, required this.store});
+  final FriendProfile friend;
+  final FriendsState store;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopupMenuButton<String>(
+      tooltip: l10n.friendsActionsSemantic(friend.username),
+      enabled:
+          !store.isMutationPending('remove', friend.id) &&
+          !store.isMutationPending('block', friend.id),
+      icon: Icon(
+        Icons.more_horiz,
+        size: 18,
+        color: AppPalette.of(context).onBackground,
+      ),
+      color: AppPalette.of(context).glassBase.withValues(alpha: 0.96),
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: AppTheme.midBlue, width: 2),
+      ),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(36, 36),
+        padding: const EdgeInsets.all(6),
+        backgroundColor: Colors.transparent,
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      onSelected: (action) {
+        if (action == 'remove') {
+          _confirmRemoval(context, friend);
+        } else {
+          _confirmBlock(context, store, friend);
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'remove',
+          child: Text(
+            l10n.friendsRemove,
+            style: const TextStyle(
+              color: AppTheme.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'block',
+          child: Text(
+            l10n.friendsBlock,
+            style: const TextStyle(
+              color: _warningPink,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmRemoval(
+    BuildContext context,
+    FriendProfile friend,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.friendsRemove),
+        content: Text(l10n.friendsConfirmRemove),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.confirmButton),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await store.removeFriend(friend.id);
   }
 }

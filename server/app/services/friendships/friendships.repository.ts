@@ -106,7 +106,7 @@ export class FriendshipsRepository {
         const { data: blocks, error: blockError } = await this.supabaseAdmin.client.from('user_blocks')
             .select('blocker_id, blocked_id').is('ended_at', null).or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
         this.throwOnError(blockError, 'Impossible de récupérer les blocages');
-        const excludedIds = [userId, ...acceptedIds, ...(blocks ?? []).map((b) => b.blocker_id === userId ? b.blocked_id : b.blocker_id)];
+        const excludedIds = [userId, ...(blocks ?? []).map((b) => b.blocker_id === userId ? b.blocked_id : b.blocker_id)];
         const escapedTerm = this.escapeLikePattern(term);
 
         const [exactRows, prefixRows, partialRows] = await Promise.all([
@@ -133,6 +133,7 @@ export class FriendshipsRepository {
                 const pending = pendingByProfileId.get(row.id);
                 return {
                     ...this.toProfileSummary(row),
+                    isFriend: acceptedIds.includes(row.id),
                     pendingRelationship: pending?.direction ?? 'none',
                     ...(pending && { requestId: pending.requestId }),
                 };

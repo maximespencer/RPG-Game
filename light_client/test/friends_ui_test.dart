@@ -376,4 +376,49 @@ void main() {
       expect(api.sendCalls, 0);
     },
   );
+  testWidgets(
+    'existing friends found in search use the same remove and block menu',
+    (tester) async {
+      api.searchResults = [
+        FriendSearchResult.fromJson({
+          'id': alice.id,
+          'username': alice.username,
+          'avatar': alice.avatar,
+          'isOnline': true,
+          'pendingRelationship': 'none',
+          'isFriend': true,
+        }),
+      ];
+      await start(
+        tester,
+        const FriendsSnapshot(
+          friends: [alice],
+          incomingRequests: [],
+          outgoingRequests: [],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('friends-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recherche'));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const ValueKey('friend-search-field')),
+        'ali',
+      );
+      await tester.pump(friendSearchDebounce);
+      await tester.pump();
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.text('Ajouter'), findsNothing);
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      expect(find.text('Retirer'), findsOneWidget);
+      expect(find.text('Bloquer'), findsOneWidget);
+      await tester.tap(find.text('Retirer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirmer'));
+      await tester.pumpAndSettle();
+      expect(api.removeCalls, 1);
+      expect(api.sendCalls, 0);
+    },
+  );
 }
