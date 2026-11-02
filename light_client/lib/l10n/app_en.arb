@@ -104,7 +104,7 @@
   "friendsTabRequests": "Requests",
   "friendsTabSearch": "Search",
   "friendsPendingCount": "{count} pending friend requests",
-  "friendsLoading": "Loading your friends…",
+  "friendsLoading": "Loading users…",
   "friendsLoadError": "Unable to load your friends.",
   "friendsRefreshError": "Your friendship information could not be refreshed.",
   "friendsHeading": "Your friends",
@@ -472,7 +472,7 @@
       }
     }
   },
-  "friendsConfirmBlock": "Block {username}? Your friendship and pending requests will be removed. After unblocking, a new friend request is required.",
+  "friendsConfirmBlock": "Block {username}? Your friendship and pending requests will be removed.",
   "@friendsConfirmBlock": {
     "placeholders": {
       "username": {

@@ -213,7 +213,11 @@
                                         {{ (result.isOnline ? 'friends.online' : 'friends.offline') | translate }}
                                     </span>
                                 </div>
-                                @if (result.isFriend) {
+                                @if (result.isBlocked) {
+                                    <button class="action secondary" [disabled]="store.isMutationPending('unblock', result.id)" (click)="store.unblockUser(result.id)">
+                                        {{ 'friends.unblock' | translate }}
+                                    </button>
+                                } @else if (result.isFriend) {
                                     <ng-container [ngTemplateOutlet]="friendActions" [ngTemplateOutletContext]="{ $implicit: result }"></ng-container>
                                 } @else {
                                     <button class="action danger" [disabled]="store.isMutationPending('block', result.id)" (click)="userToBlock = result"

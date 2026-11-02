@@ -45,7 +45,7 @@
             "blocked": "Utilisateurs bloqués"
         },
         "pendingCount": "{{count}} demandes d’amitié en attente",
-        "loading": "Chargement de vos amis…",
+        "loading": "Chargement des utilisateurs…",
         "loadError": "Impossible de charger vos amis.",
         "refreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
         "friendsHeading": "Vos amis",
@@ -104,7 +104,7 @@
         "noBlocked": "Vous n’avez aucun utilisateur bloqué.",
         "actionsAria": "Actions pour {{username}}",
         "blockAria": "Bloquer {{username}}",
-        "confirmBlock": "Bloquer {{username}} ? Votre amitié et les demandes en attente seront supprimées. Après le déblocage, une nouvelle demande d’amitié sera nécessaire."
+        "confirmBlock": "Bloquer {{username}} ? Votre amitié et les demandes en attente seront supprimées."
     },
     "boutique": {
         "title": "Boutique",

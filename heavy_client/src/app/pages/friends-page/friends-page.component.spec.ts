@@ -43,6 +43,7 @@ describe('FriendsPageComponent', () => {
         cancelRequest: jasmine.Spy;
         removeFriend: jasmine.Spy;
         blockUser: jasmine.Spy;
+        unblockUser: jasmine.Spy;
     };
 
     beforeEach(async () => {
@@ -70,6 +71,7 @@ describe('FriendsPageComponent', () => {
             cancelRequest: jasmine.createSpy('cancelRequest'),
             removeFriend: jasmine.createSpy('removeFriend').and.resolveTo(),
             blockUser: jasmine.createSpy('blockUser').and.resolveTo(),
+            unblockUser: jasmine.createSpy('unblockUser').and.resolveTo(),
         };
 
         await TestBed.configureTestingModule({
@@ -178,6 +180,21 @@ describe('FriendsPageComponent', () => {
         fixture.detectChanges();
         expect(component.friendToRemove?.id).toBe(friend.id);
         expect(store.sendRequest).not.toHaveBeenCalled();
+    });
+
+    it('offers only Unblock for a blocked user found through search', () => {
+        store.searchTerm.set('Alice');
+        store.searchResults.set([{ ...friend, isBlocked: true, pendingRelationship: 'none' }]);
+        component.selectSection('search');
+        fixture.detectChanges();
+        const card: HTMLElement = fixture.nativeElement.querySelector('.search-results .profile-card');
+        const buttons = card.querySelectorAll('button');
+        expect(buttons.length).toBe(1);
+        expect(buttons[0].textContent).toContain('friends.unblock');
+        buttons[0].click();
+        expect(store.unblockUser).toHaveBeenCalledWith(friend.id);
+        expect(store.sendRequest).not.toHaveBeenCalled();
+        expect(store.blockUser).not.toHaveBeenCalled();
     });
 
 });

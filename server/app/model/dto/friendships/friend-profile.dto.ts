@@ -23,6 +23,9 @@ export class FriendSearchResultDto extends FriendProfileSummaryDto implements Fr
     @ApiPropertyOptional()
     isFriend?: boolean;
 
+    @ApiPropertyOptional()
+    isBlocked?: boolean;
+
     @ApiProperty({ enum: ['none', 'incoming', 'outgoing'] })
     pendingRelationship: PendingRelationship;
 

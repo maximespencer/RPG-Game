@@ -168,6 +168,7 @@ describe('FriendshipsRepository', () => {
                 isOnline: true,
                 nameColor: null,
                 isFriend: false,
+                isBlocked: false,
                 pendingRelationship: 'incoming',
                 requestId: REQUEST_ID,
             },
@@ -321,6 +322,19 @@ describe('FriendshipsRepository', () => {
         expect(results).toHaveLength(1);
         expect(results[0]).toMatchObject({ id: OTHER_ID, isFriend: true, pendingRelationship: 'none' });
         expect(match.not).toHaveBeenCalledWith('id', 'in', `(${USER_ID})`);
+    });
+
+    it('includes outgoing blocks with Unblock metadata but excludes incoming blockers', async () => {
+        const blocks = makeQuery({ data: [
+            { blocker_id: USER_ID, blocked_id: OTHER_ID },
+            { blocker_id: THIRD_ID, blocked_id: USER_ID },
+        ], error: null });
+        const match = makeQuery({ data: [profile(OTHER_ID, 'Alice')], error: null });
+        from.mockReturnValueOnce(makeQuery({ data: [], error: null }))
+            .mockReturnValueOnce(blocks).mockReturnValueOnce(match).mockReturnValueOnce(match).mockReturnValueOnce(match);
+        const results = await repository.searchProfiles(USER_ID, 'ali');
+        expect(results[0]).toMatchObject({ id: OTHER_ID, isBlocked: true, isFriend: false });
+        expect(match.not).toHaveBeenCalledWith('id', 'in', `(${USER_ID},${THIRD_ID})`);
     });
 
 });

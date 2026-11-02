@@ -632,6 +632,18 @@ class _SearchViewState extends State<_SearchView> {
   Widget _resultCard(BuildContext context, FriendSearchResult result) {
     final store = widget.store;
     final l10n = AppLocalizations.of(context);
+    if (result.isBlocked) {
+      return _ProfileCard(
+        profile: result,
+        trailing: OutlinedButton(
+          style: _secondaryActionStyle(context),
+          onPressed: store.isMutationPending('unblock', result.id)
+              ? null
+              : () => store.unblockUser(result.id),
+          child: Text(l10n.friendsUnblock),
+        ),
+      );
+    }
     if (result.isFriend) {
       return _ProfileCard(
         profile: result,
@@ -955,8 +967,8 @@ class _FriendActionsMenu extends StatelessWidget {
           value: 'remove',
           child: Text(
             l10n.friendsRemove,
-            style: const TextStyle(
-              color: AppTheme.white,
+            style: TextStyle(
+              color: AppPalette.of(context).onBackground,
               fontWeight: FontWeight.w700,
               fontSize: 15,
             ),

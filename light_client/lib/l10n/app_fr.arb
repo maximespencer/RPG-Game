@@ -110,7 +110,7 @@
   "@friendsPendingCount": {
     "placeholders": { "count": {"type": "int"} }
   },
-  "friendsLoading": "Chargement de vos amis…",
+  "friendsLoading": "Chargement des utilisateurs…",
   "friendsLoadError": "Impossible de charger vos amis.",
   "friendsRefreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
   "friendsHeading": "Vos amis",
@@ -573,7 +573,7 @@
       }
     }
   },
-  "friendsConfirmBlock": "Bloquer {username} ? Votre amitié et les demandes en attente seront supprimées. Après le déblocage, une nouvelle demande d’amitié sera nécessaire.",
+  "friendsConfirmBlock": "Bloquer {username} ? Votre amitié et les demandes en attente seront supprimées.",
   "@friendsConfirmBlock": {
     "placeholders": {
       "username": {

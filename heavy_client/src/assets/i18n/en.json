@@ -45,7 +45,7 @@
             "blocked": "Blocked users"
         },
         "pendingCount": "{{count}} pending friend requests",
-        "loading": "Loading your friends…",
+        "loading": "Loading users…",
         "loadError": "Unable to load your friends.",
         "refreshError": "Your friendship information could not be refreshed.",
         "friendsHeading": "Your friends",
@@ -104,7 +104,7 @@
         "noBlocked": "You have no blocked users.",
         "actionsAria": "Actions for {{username}}",
         "blockAria": "Block {{username}}",
-        "confirmBlock": "Block {{username}}? Your friendship and pending requests will be removed. After unblocking, a new friend request is required."
+        "confirmBlock": "Block {{username}}? Your friendship and pending requests will be removed."
     },
     "boutique": {
         "title": "Shop",

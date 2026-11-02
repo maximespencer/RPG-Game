@@ -26,6 +26,7 @@ export type PendingRelationship = 'none' | 'incoming' | 'outgoing';
 
 export interface FriendSearchResult extends FriendProfileSummary {
     isFriend?: boolean;
+    isBlocked?: boolean;
     pendingRelationship: PendingRelationship;
     requestId?: string;
 }
