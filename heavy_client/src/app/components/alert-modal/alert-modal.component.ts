@@ -3,10 +3,11 @@ import { Component, EventEmitter, HostListener, Input, OnChanges, Output, Simple
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { ModalDirective } from '@app/directives/modal/modal.directive';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ServerMessagePipe } from '@app/pipes/server-message.pipe';
 
 @Component({
     selector: 'app-alert-modal',
-    imports: [CommonModule, ModalDirective, TranslatePipe],
+    imports: [CommonModule, ModalDirective, TranslatePipe, ServerMessagePipe],
     templateUrl: './alert-modal.component.html',
     styleUrl: './alert-modal.component.scss',
 })

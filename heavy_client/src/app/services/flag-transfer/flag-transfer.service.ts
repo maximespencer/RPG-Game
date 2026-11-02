@@ -8,6 +8,14 @@ import { Player } from '@common/interfaces/player.interface';
 import { TeamInfo } from '@common/interfaces/team-info.interface';
 import { FlagTransferData } from '@common/interfaces/pending-transfer.interface';
 import { Subscription } from 'rxjs';
+import { FlagTransferRefusalReason } from '@common/interfaces/flag-transfer-refusal.interface';
+import { TranslateService } from '@ngx-translate/core';
+
+const FLAG_TRANSFER_REFUSAL_KEYS: Record<FlagTransferRefusalReason, string> = {
+  [FlagTransferRefusalReason.Refused]: 'game.flagTransferRefused',
+  [FlagTransferRefusalReason.Abandoned]: 'game.flagTransferAbandoned',
+  [FlagTransferRefusalReason.TimedOut]: 'game.flagTransferTimedOut',
+};
 
 @Injectable({
   providedIn: 'root'
@@ -22,7 +30,8 @@ export class FlagTransferService {
     private actionSocket: ActionSocketService,
     private gameCoordinator: GameCoordinatorService,
     private turnSocket: TurnSocketService,
-    private actionService: ActionService
+    private actionService: ActionService,
+    private translate: TranslateService
   ) {}
 
   accept() {
@@ -64,7 +73,11 @@ export class FlagTransferService {
   initListeners(subscriptions: Subscription) {
     subscriptions.add(
       this.actionSocket.onRequestFlagTransfer().subscribe((data) => {
-        this.flagTransferRequestMessage = data.message;
+        // The server sends the facts; the sentence is written in the user's language (3.8.1.6).
+        this.flagTransferRequestMessage = this.translate.instant(
+          data.isGiving ? 'game.flagTransferGiveRequest' : 'game.flagTransferTakeRequest',
+          { name: data.currPlayerName }
+        );
         this.pendingTransfer = {
           currPlayerName: data.currPlayerName,
           targetPlayerName: data.targetPlayerName,
@@ -89,10 +102,10 @@ export class FlagTransferService {
     );
 
     subscriptions.add(
-      this.actionSocket.onRefuseFlagRequest().subscribe((message) => {
+      this.actionSocket.onRefuseFlagRequest().subscribe((refusal) => {
         this.actionService.isFlagTransferAttempt = false;
         this.flagTransferRequestMessage = null;
-        this.refuseMessage = message;
+        this.refuseMessage = this.translate.instant(FLAG_TRANSFER_REFUSAL_KEYS[refusal.reason], { name: refusal.playerName });
         this.handleResponse();
       })
     );

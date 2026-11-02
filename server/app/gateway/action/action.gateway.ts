@@ -23,6 +23,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Inject } from '@nestjs/common';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { flagTransferRefusal, FlagTransferRefusalReason } from '@common/interfaces/flag-transfer-refusal.interface';
 import { v4 as uuidv4 } from 'uuid';
 @WebSocketGateway({ cors: true })
 export class ActionGateway {
@@ -268,8 +269,8 @@ export class ActionGateway {
             targetPlayer.character.characterName,
             isGiving,
         );
+        // No sentence: each client words the request in its own language (3.8.1.6).
         this.server.to(targetPlayer.socketId).emit(ActionEvents.RequestedFlagTransfer, {
-            message: this.actionService.buildFlagRequestMessage(currPlayer.character.characterName, isGiving),
             currPlayerName: currPlayer.character.characterName,
             targetPlayerName: targetPlayer.character.characterName,
             isGiving,
@@ -280,10 +281,9 @@ export class ActionGateway {
     }
 
     private handleRefusedTransfer(game: Game, currPlayer: Player, targetPlayer: Player) {
-        this.server.to(currPlayer.socketId).emit(
-            ActionEvents.RefuseFlagTransfer,
-            `${targetPlayer.character.characterName} a refusé ta demande de transfert de drapeau.`,
-        );
+        this.server
+            .to(currPlayer.socketId)
+            .emit(ActionEvents.RefuseFlagTransfer, flagTransferRefusal(FlagTransferRefusalReason.Refused, targetPlayer.character.characterName));
 
         currPlayer.isFrozen = false;
         this.flagTransferService.clearRequest(game.roomId);

@@ -2,10 +2,11 @@ import { CommonModule } from '@angular/common';
 import { Component, Input, OnInit } from '@angular/core';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ServerMessagePipe } from '@app/pipes/server-message.pipe';
 
 @Component({
     selector: 'app-alert',
-    imports: [CommonModule, TranslatePipe],
+    imports: [CommonModule, TranslatePipe, ServerMessagePipe],
     templateUrl: './alert.component.html',
     styleUrls: ['./alert.component.scss'],
 })

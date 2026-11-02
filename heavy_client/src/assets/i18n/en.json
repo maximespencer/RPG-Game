@@ -150,7 +150,7 @@
     "creation": {
         "title": "CREATE A GAME",
         "lastModified": "Modified on {{date}}",
-        "accessLabel": "Choose a game visibiliy",
+        "accessLabel": "Choose a game visibility",
         "public": "Public",
         "friendsOnly": "Friends only"
     },
@@ -437,6 +437,11 @@
         "returnHome": "Return home"
     },
     "game": {
+        "flagTransferGiveRequest": "{{name}} wants to give you the flag. Do you accept?",
+        "flagTransferTakeRequest": "{{name}} asks you for the flag. Do you accept?",
+        "flagTransferRefused": "{{name}} refused your flag transfer request.",
+        "flagTransferAbandoned": "{{name}} left the game. Request cancelled.",
+        "flagTransferTimedOut": "{{name}} did not answer in time. Request cancelled.",
         "abandonButton": "Abandon game",
         "abandonConfirmation": "Are you sure you want to abandon the current game? You won’t be able to return.",
         "awaitingPlayerResponse": "Waiting for the player’s response...",
@@ -479,5 +484,37 @@
         "combatDraw": "Draw!",
         "gameOverLogTitle": "=== GAME OVER ===",
         "classicWinnerLog": "{{winner}} won the game with 3 victories!"
+    },
+    "serverMessages": {
+        "serverError": "Internal error.",
+        "clientConnected": "Client connected.",
+        "clientDisconnected": "Client disconnected.",
+        "gameLocked": "The game is locked.",
+        "invalidData": "Invalid data.",
+        "gameNotFound": "Game not found.",
+        "notOrganizer": "Action not allowed (not the organizer).",
+        "playerKicked": "You were removed from the game.",
+        "organizerLeft": "The organizer left the room. The game is cancelled.",
+        "minPlayersRequired": "At least two players are needed to start.",
+        "avatarNotFound": "This avatar is not available.",
+        "avatarNotOwned": "This exclusive avatar must first be bought in the shop.",
+        "playerNotFound": "Player not found.",
+        "cannotKickOrganizer": "The organizer cannot be removed from their game.",
+        "gameStarted": "The game has started. You can no longer join this room.",
+        "abandonGame": "All the other players left. The game ended with no winner.",
+        "noBotAvatarOrNameAvailable": "No avatar or name is left for a virtual player.",
+        "notAuthenticated": "You must be logged in to access games.",
+        "friendsOnlyAccessDenied": "This game is only open to friends of its organizer.",
+        "alreadyInWaitingRoom": "You are already in a waiting room.",
+        "mapUnavailable": "This map is no longer available.",
+        "duplicatePlayer": "This player is already in the game.",
+        "dropInDropOutLocked": "Drop-in/Drop-out can no longer be changed once the game has started.",
+        "dropInUnavailable": "This game does not accept new players once started.",
+        "alreadyInGame": "You are already in a game.",
+        "lastPlayerRemaining": "All the other players left the game. You are the last player: the game is over.",
+        "profileUnavailable": "Could not load your profile. Please try again.",
+        "invalidEntryFee": "The entry fee must be a whole number, zero or more.",
+        "insufficientFundsForEntry": "Not enough coins to pay this game’s entry fee.",
+        "entryFeeFailed": "Could not charge the entry fee. Please try again."
     }
 }

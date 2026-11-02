@@ -1,7 +1,7 @@
 @if (message) {
 <div class="modal-overlay">
     <div class="modal-content" [ngClass]="type" appModal aria-live="assertive" (modalEscape)="handleEscape()">
-        <p>{{ message | translate }}</p>
+        <p>{{ message | serverMessage | translate }}</p>
 
         @if (buttons.length > 0) {
         <div class="modal-buttons" [class.align-right]="buttonsAlign === 'right'">

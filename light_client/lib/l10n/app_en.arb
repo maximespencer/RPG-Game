@@ -193,7 +193,7 @@
   "writeMessageHint": "Write a message...",
 
   "creationTitle": "CREATE A GAME",
-  "gameAccessLabel": "Choose a game visibiliy",
+  "gameAccessLabel": "Choose a game visibility",
   "gameAccessPublic": "Public",
   "gameAccessFriendsOnly": "Friends only",
   "noMapsAvailable": "No maps available.",
@@ -293,6 +293,14 @@
   "gameCombatVictoryOther": "{winner} won.",
   "gameAwaitingPlayerResponse": "Waiting for the player’s response...",
   "gameWaitingOpponent": "Waiting for the opponent...",
+  "gameFlagTransferGiveRequest": "{name} wants to give you the flag. Do you accept?",
+  "@gameFlagTransferGiveRequest": {
+    "placeholders": { "name": {"type": "String"} }
+  },
+  "gameFlagTransferTakeRequest": "{name} asks you for the flag. Do you accept?",
+  "@gameFlagTransferTakeRequest": {
+    "placeholders": { "name": {"type": "String"} }
+  },
   "gameRefuseButton": "Decline",
   "gameAcceptButton": "Accept",
   "gameNextTurnTimer": "Next turn: {seconds}s",

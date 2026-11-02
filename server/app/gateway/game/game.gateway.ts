@@ -36,6 +36,7 @@ import { Inject } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { ConnectedSocket, MessageBody, OnGatewayDisconnect, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { flagTransferRefusal, FlagTransferRefusalReason } from '@common/interfaces/flag-transfer-refusal.interface';
 
 @WebSocketGateway({ cors: true })
 export class GameGateway implements OnGatewayDisconnect {
@@ -133,11 +134,11 @@ export class GameGateway implements OnGatewayDisconnect {
             if (abandoningId === from) {
                 const receiver = this.roomsService.findPlayer(game, to);
                 if (receiver)
-                    this.server.to(receiver.socketId).emit(ActionEvents.RefuseFlagTransfer, `${from} a abandonné la partie. Demande annulée`);
+                    this.server.to(receiver.socketId).emit(ActionEvents.RefuseFlagTransfer, flagTransferRefusal(FlagTransferRefusalReason.Abandoned, from));
             } else if (abandoningId === to) {
                 const requester = this.roomsService.findPlayer(game, from);
                 if (requester)
-                    this.server.to(requester.socketId).emit(ActionEvents.RefuseFlagTransfer, `${to} a abandonné la partie. Demande annulée`);
+                    this.server.to(requester.socketId).emit(ActionEvents.RefuseFlagTransfer, flagTransferRefusal(FlagTransferRefusalReason.Abandoned, to));
             }
 
             this.flagTransferService.clearRequest(roomId);
@@ -458,7 +459,7 @@ export class GameGateway implements OnGatewayDisconnect {
 
         const requester = this.roomsService.findPlayer(game, from);
         if (requester) {
-            this.server.to(requester.socketId).emit(ActionEvents.RefuseFlagTransfer, `${to} n'a pas répondu à temps. Demande annulée.`);
+            this.server.to(requester.socketId).emit(ActionEvents.RefuseFlagTransfer, flagTransferRefusal(FlagTransferRefusalReason.TimedOut, to));
         }
 
         this.flagTransferService.clearRequest(roomId);

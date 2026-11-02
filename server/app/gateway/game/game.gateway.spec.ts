@@ -37,6 +37,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Server, Socket } from 'socket.io';
 import { GameGateway } from './game.gateway';
+import { FlagTransferRefusalReason } from '@common/interfaces/flag-transfer-refusal.interface';
 
 describe('GameGateway', () => {
     let gateway: GameGateway;
@@ -625,7 +626,10 @@ describe('GameGateway', () => {
             typedGateway.handlePendingFlagRequest('room1');
 
             expect(mockServer.to).toHaveBeenCalledWith('sockA');
-            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, "Bob n'a pas répondu à temps. Demande annulée.");
+            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, {
+                reason: FlagTransferRefusalReason.TimedOut,
+                playerName: 'Bob',
+            });
             expect(mockFlagService.clearRequest).toHaveBeenCalledWith('room1');
         });
     });
@@ -970,7 +974,10 @@ describe('GameGateway', () => {
             typedGateway.handlePendingFlagRequest('room1');
 
             expect(mockServer.to).toHaveBeenCalledWith('sock123');
-            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, "Bob n'a pas répondu à temps. Demande annulée.");
+            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, {
+                reason: FlagTransferRefusalReason.TimedOut,
+                playerName: 'Bob',
+            });
             expect(mockFlagService.clearRequest).toHaveBeenCalledWith('room1');
         });
     });
@@ -1000,7 +1007,10 @@ describe('GameGateway', () => {
             gateway.handlePlayerAbandon(client, { roomId });
 
             expect(mockServer.to).toHaveBeenCalledWith('req123');
-            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, 'Bob a abandonné la partie. Demande annulée');
+            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, {
+                reason: FlagTransferRefusalReason.Abandoned,
+                playerName: 'Bob',
+            });
 
             expect(mockFlagService.clearRequest).toHaveBeenCalledWith(roomId);
         });
@@ -1276,7 +1286,10 @@ describe('GameGateway', () => {
             typedGateway.handlePendingFlagRequest('room1');
 
             expect(mockServer.to).toHaveBeenCalledWith('sock123');
-            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, "Bob n'a pas répondu à temps. Demande annulée.");
+            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, {
+                reason: FlagTransferRefusalReason.TimedOut,
+                playerName: 'Bob',
+            });
             expect(mockFlagService.clearRequest).toHaveBeenCalledWith('room1');
         });
     });
@@ -1306,7 +1319,10 @@ describe('GameGateway', () => {
             gateway.handlePlayerAbandon(client, { roomId });
 
             expect(mockServer.to).toHaveBeenCalledWith('req123');
-            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, 'Bob a abandonné la partie. Demande annulée');
+            expect(mockServer.emit).toHaveBeenCalledWith(ActionEvents.RefuseFlagTransfer, {
+                reason: FlagTransferRefusalReason.Abandoned,
+                playerName: 'Bob',
+            });
 
             expect(mockFlagService.clearRequest).toHaveBeenCalledWith(roomId);
         });

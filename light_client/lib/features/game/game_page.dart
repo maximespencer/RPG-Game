@@ -795,8 +795,11 @@ class _GamePageState extends State<GamePage> {
 
   Future<void> _answerFlagTransfer(Map<String, dynamic> request) async {
     if (!mounted) return;
-    final message = request['message']?.toString();
-    if (message == null || message.isEmpty) return;
+    final message = flagTransferRequestMessage(
+      AppLocalizations.of(context),
+      request,
+    );
+    if (message == null) return;
     final accepted = await showPixelAlert<bool>(
       context,
       message: message,
@@ -1639,4 +1642,18 @@ String _localAvatar(String? serverPath) {
 Map<String, dynamic> _asMap(dynamic value) {
   if (value is! Map) return <String, dynamic>{};
   return value.map((key, item) => MapEntry(key.toString(), item));
+}
+
+/// A flag transfer request worded in the user's language: the server only
+/// sends who asks and whether they give or take the flag (SRS 3.8.1.6). Null
+/// for a request without a name.
+String? flagTransferRequestMessage(
+  AppLocalizations l10n,
+  Map<String, dynamic> request,
+) {
+  final name = request['currPlayerName']?.toString();
+  if (name == null || name.isEmpty) return null;
+  return request['isGiving'] == true
+      ? l10n.gameFlagTransferGiveRequest(name)
+      : l10n.gameFlagTransferTakeRequest(name);
 }
