@@ -315,6 +315,7 @@
 
   "gameAbandonButton": "Abandonner la partie",
   "gameAbandonConfirmation": "Êtes-vous sûr de vouloir abandonner la partie en cours ? Vous ne pourrez pas revenir en arrière.",
+  "gameAbandonConfirmationDropIn": "Êtes-vous sûr de vouloir abandonner la partie en cours ? Comme elle est en Drop-in / Drop-out, vous pourrez la rejoindre tant qu’une place est libre.",
   "gameCombatChallenge": "{attacker} défie {defender} en combat !",
   "@gameCombatChallenge": {
     "placeholders": { "attacker": {"type": "String"}, "defender": {"type": "String"} }

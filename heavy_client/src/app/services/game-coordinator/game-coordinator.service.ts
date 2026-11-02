@@ -46,6 +46,7 @@ export class GameCoordinatorService {
 
   get roomId(): string { return this.gameState.roomId; }
   get gameMode(): GameType { return this.gameState.gameMode; }
+  get isDropInDropOut(): boolean { return this.gameState.isDropInDropOut; }
   get myPlayer(): Player { return this.gameState.myPlayer; }
   get currPlayer(): Player | undefined { return this.gameState.currentPlayer; }
   get nextPlayer(): Player | undefined { return this.gameState.nextPlayer; }

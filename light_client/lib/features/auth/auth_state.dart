@@ -30,7 +30,9 @@ class AuthState extends ChangeNotifier {
       onError: (Object _) {},
     );
     _interruptions = _service.interruptions.listen((reason) {
-      if (_disposed || !isAuthenticated) return;
+      // Deleting the account ends its session lease on purpose: the server's
+      // report of it must not replace "account deleted".
+      if (_disposed || !isAuthenticated || _isDeletingAccount) return;
       unawaited(logout(interruption: reason));
     });
   }

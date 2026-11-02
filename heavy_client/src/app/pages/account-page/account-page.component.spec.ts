@@ -20,12 +20,14 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Session } from '@supabase/supabase-js';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AccountPageComponent } from './account-page.component';
+import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 
 describe('AccountPageComponent', () => {
     let component: AccountPageComponent;
     let fixture: ComponentFixture<AccountPageComponent>;
     let routerSpy: jasmine.SpyObj<Router>;
     let supabaseServiceSpy: jasmine.SpyObj<SupabaseService>;
+    let sessionPresenceSpy: jasmine.SpyObj<SessionPresenceService>;
     let authStateSpy: jasmine.SpyObj<AuthStateService>;
     let userStatisticsServiceSpy: jasmine.SpyObj<UserStatisticsService>;
     let chatSessionSpy: jasmine.SpyObj<ChatSessionService>;
@@ -85,6 +87,8 @@ describe('AccountPageComponent', () => {
             ]),
         );
 
+        sessionPresenceSpy = jasmine.createSpyObj('SessionPresenceService', ['stop']);
+
         await TestBed.configureTestingModule({
             imports: [AccountPageComponent],
             providers: [
@@ -95,6 +99,7 @@ describe('AccountPageComponent', () => {
                 { provide: ChatSessionService, useValue: chatSessionSpy },
                 { provide: WalletStoreService, useValue: walletStub },
                 { provide: EquipmentService, useValue: equipmentSpy },
+                { provide: SessionPresenceService, useValue: sessionPresenceSpy },
                 provideTranslateService(),
             ],
         }).compileComponents();
@@ -531,6 +536,8 @@ describe('AccountPageComponent', () => {
 
             expect(component.showDeleteDialog).toBeFalse();
             expect(supabaseServiceSpy.softDeleteOwnProfile).toHaveBeenCalled();
+            // Stopped first: the lease the deletion ends must not be reported expired or taken over (#122).
+            expect(sessionPresenceSpy.stop).toHaveBeenCalledBefore(supabaseServiceSpy.softDeleteOwnProfile);
             expect(supabaseServiceSpy.finalizeAccountDeletion).toHaveBeenCalledWith('token-123');
             expect(supabaseServiceSpy.signOut).toHaveBeenCalled();
             expect(authStateSpy.setCurrentUser).toHaveBeenCalledWith(null);

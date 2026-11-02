@@ -444,6 +444,7 @@
         "flagTransferTimedOut": "{{name}} did not answer in time. Request cancelled.",
         "abandonButton": "Abandon game",
         "abandonConfirmation": "Are you sure you want to abandon the current game? You won’t be able to return.",
+        "abandonConfirmationDropIn": "Are you sure you want to abandon the current game? Since it has Drop-in / Drop-out, you can rejoin it as long as a seat is free.",
         "awaitingPlayerResponse": "Waiting for the player’s response...",
         "refuseButton": "Decline",
         "acceptButton": "Accept",

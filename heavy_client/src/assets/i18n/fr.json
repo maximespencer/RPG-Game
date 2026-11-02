@@ -444,6 +444,7 @@
         "flagTransferTimedOut": "{{name}} n’a pas répondu à temps. Demande annulée.",
         "abandonButton": "Abandonner la partie",
         "abandonConfirmation": "Êtes-vous sûr de vouloir abandonner la partie en cours ? Vous ne pourrez pas revenir en arrière.",
+        "abandonConfirmationDropIn": "Êtes-vous sûr de vouloir abandonner la partie en cours ? Comme elle est en Drop-in / Drop-out, vous pourrez la rejoindre tant qu’une place est libre.",
         "awaitingPlayerResponse": "En attente de la réponse du joueur...",
         "refuseButton": "Refuser",
         "acceptButton": "Accepter",

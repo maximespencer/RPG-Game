@@ -401,6 +401,21 @@ void main() {
     expect(auth.error, isNull);
   });
 
+  test('deleteAccount still says "account deleted" when the ended lease is reported as revoked (#122)', () async {
+    addTearDown(service.interruptionEvents.close);
+    await login();
+    // Deleting the profile ends its session lease: the server reports it
+    // while the deletion is still running.
+    service.onDeleteAccount = () async =>
+        service.interruptionEvents.add(AuthErrorCode.sessionRevoked);
+
+    final result = await auth.deleteAccount();
+
+    expect(result, isTrue);
+    expect(auth.error, isNull);
+    expect(auth.hasAccountDeletedNotice, isTrue);
+  });
+
   test('deleteAccount surfaces the failure and keeps the session', () async {
     await login();
     service.onDeleteAccount = () async =>

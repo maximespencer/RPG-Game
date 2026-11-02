@@ -230,6 +230,7 @@ class GameStateSnapshot {
     required this.players,
     required this.teams,
     this.currentPlayer,
+    this.isDropInDropOut = false,
   });
 
   /// Parses the `game` object itself, not the `{ game: ... }` event envelope.
@@ -257,6 +258,7 @@ class GameStateSnapshot {
       currentPlayer: map['currPlayer'] == null
           ? null
           : GamePlayer.fromJson(map['currPlayer']),
+      isDropInDropOut: map['isDropInDropOut'] == true,
     );
   }
 
@@ -276,6 +278,10 @@ class GameStateSnapshot {
   final List<GamePlayer> players;
   final List<GameTeam> teams;
   final GamePlayer? currentPlayer;
+
+  /// Chosen in the waiting room, frozen once the game starts: a player who
+  /// leaves may come back while a seat is free.
+  final bool isDropInDropOut;
 
   GamePlayer? playerById(String playerId) {
     for (final player in players) {
