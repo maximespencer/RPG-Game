@@ -159,12 +159,14 @@ export class SupabaseService {
         const existing = await this.getSession();
         if (existing) {
             const profile = await this.getProfile(existing.user.id);
-            if (!profile) throw new Error(AuthMessages.ServiceUnavailable);
+            // No profile: the stored login is that of an account deleted since (from another device),
+            // simply cleared below - unless the server could not be asked.
+            if (!profile && !(await this.isAccountDeleted(existing.user.id))) throw new Error(AuthMessages.ServiceUnavailable);
             // The stored login still holds a live lease. Signing out locally here would throw away the
             // JWT that release_session() is fenced on, holding the account for a full TTL - so refuse,
             // with the same message claim_session() gives further down. The holder is often this very
             // machine, whose previous run was killed.
-            if (profile.isOnline) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
+            if (profile?.isOnline) throw new Error(AuthMessages.AlreadyConnectedElsewhere);
             // A stored JWT may outlive its presence. Clear only that local session, then retry login.
             const { error: signOutError } = await this.client.auth.signOut({ scope: 'local' });
             if (signOutError) throw new Error(AuthMessages.ServiceUnavailable);
@@ -220,6 +222,19 @@ export class SupabaseService {
             failure ??= error;
         }
         if (failure) throw failure;
+    }
+
+    // A login stored on this machine can outlive its account, deleted from another device: the profile
+    // row is gone. Throws when the server cannot be asked, so an outage is never taken for a deletion.
+    async isAccountDeleted(userId: string): Promise<boolean> {
+        const { data, error } = await this.client.from('profiles').select('id').eq('id', userId).maybeSingle();
+        if (error) throw new Error(AuthMessages.ServiceUnavailable);
+        return !data;
+    }
+
+    // Forgets the login stored on this machine only. Nothing to release: its account no longer exists.
+    async clearLocalSession(): Promise<void> {
+        await this.client.auth.signOut({ scope: 'local' });
     }
 
     async getProfile(userId: string): Promise<UserProfile | null> {

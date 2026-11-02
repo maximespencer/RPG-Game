@@ -110,6 +110,15 @@ export class AuthStateService {
       const profile = await this.supabaseService.getProfile(session.user.id);
       if (version !== this.refreshVersion) return;
       if (!profile) {
+        // The stored login's account was deleted from another device: forget it and say so, instead
+        // of an outage that would block every later login (#128).
+        if (await this.supabaseService.isAccountDeleted(session.user.id)) {
+          if (version !== this.refreshVersion) return;
+          // Told before clearing: the SIGNED_OUT that clearing fires starts a newer refresh.
+          this.rejectStoredSession(AuthMessages.AccountDeleted);
+          await this.supabaseService.clearLocalSession();
+          return;
+        }
         this.handleUnavailable(AuthMessages.ServiceUnavailable);
         return;
       }
