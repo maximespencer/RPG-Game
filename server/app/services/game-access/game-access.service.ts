@@ -21,10 +21,14 @@ export class GameAccessService {
     }
 
     async getVisibleJoinableGames(userId: string): Promise<JoinableGame[]> {
-        const candidates = this.roomsService.sendUnlockedGames();
+        const candidates = this.roomsService.listedGames();
         const visibility = await Promise.all(candidates.map((game) => this.canAccess(game, userId)));
         return candidates
             .filter((_, index) => visibility[index])
-            .map((game) => ({ ...game, mapImage: this.roomsService.mapImageOf(game.roomId) }));
+            .map((game) => ({
+                ...game,
+                mapImage: this.roomsService.mapImageOf(game.roomId),
+                isFull: this.roomsService.isFull(game),
+            }));
     }
 }

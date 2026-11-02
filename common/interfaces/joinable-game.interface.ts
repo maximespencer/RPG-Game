@@ -5,4 +5,6 @@ import { Game } from './game.interface';
 export interface JoinableGame extends Game {
     // The map's preview (a data URL) as it was when the game was created; null when the map had none.
     mapImage: string | null;
+    // No seat left (3.5.1.5): the game stays listed but cannot be joined.
+    isFull: boolean;
 }

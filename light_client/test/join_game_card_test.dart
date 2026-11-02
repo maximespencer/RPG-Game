@@ -17,6 +17,7 @@ AvailableGame _game(
   List<String> names = const [],
   int maxPlayers = 4,
   bool hasStarted = false,
+  bool isFull = false,
 }) => AvailableGame(
   roomId: roomId,
   mapId: 'map-$roomId',
@@ -29,13 +30,18 @@ AvailableGame _game(
   mode: 'Classique',
   mapImage: mapImage,
   hasStarted: hasStarted,
+  isFull: isFull,
 );
 
 // The game cards of "Join a game" show the map being played (SRS 3.5.1.3).
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  Future<void> pumpList(WidgetTester tester, List<AvailableGame> games) async {
+  Future<void> pumpList(
+    WidgetTester tester,
+    List<AvailableGame> games, {
+    ValueChanged<AvailableGame>? onJoin,
+  }) async {
     tester.view.physicalSize = const Size(2560, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -44,7 +50,9 @@ void main() {
         locale: const Locale('fr'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: AvailableGamesList(games: games)),
+        home: Scaffold(
+          body: AvailableGamesList(games: games, onJoin: onJoin),
+        ),
       ),
     );
     await tester.pump();
@@ -199,4 +207,36 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('an open game says so beside its join button', (tester) async {
+    final joined = <String>[];
+    await pumpList(tester, [
+      _game('open'),
+    ], onJoin: (game) => joined.add(game.roomId));
+
+    expect(find.byKey(const ValueKey('game-open')), findsOneWidget);
+    expect(find.text('OUVERTE'), findsOneWidget);
+    await tester.tap(find.text('Joindre'));
+    expect(joined, ['open']);
+  });
+
+  testWidgets(
+    'a full game shows a locked bar, is dimmed and cannot be joined',
+    (tester) async {
+      final joined = <String>[];
+      await pumpList(tester, [
+        _game('full', isFull: true),
+      ], onJoin: (game) => joined.add(game.roomId));
+
+      expect(find.byKey(const ValueKey('game-full')), findsOneWidget);
+      expect(find.text('COMPLÈTE'), findsOneWidget);
+      expect(find.text('Joindre'), findsNothing);
+      expect(find.byIcon(Icons.lock), findsOneWidget);
+      expect(find.byKey(const ValueKey('game-full-shade')), findsOneWidget);
+
+      await tester.tap(find.text('COMPLÈTE'), warnIfMissed: false);
+      await tester.tap(find.text('Host').first, warnIfMissed: false);
+      expect(joined, isEmpty);
+    },
+  );
 }

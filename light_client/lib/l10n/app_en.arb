@@ -210,6 +210,8 @@
   "gamesFetchError": "Couldn’t retrieve games.",
   "joinStatusWaiting": "Waiting",
   "joinStatusInProgress": "In progress",
+  "joinOpenLabel": "Open",
+  "joinFullLabel": "Full",
   "joinMapPreviewLabel": "Preview of the map being played",
   "organizerLabel": "Organizer",
   "joinPlayersLabel": "Players",

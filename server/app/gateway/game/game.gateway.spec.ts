@@ -62,7 +62,7 @@ describe('GameGateway', () => {
         mockRoomsService = {
             findGameByRoomId: jest.fn(),
             canStartGame: jest.fn(),
-            sendUnlockedGames: jest.fn(),
+            listedGames: jest.fn(),
             deleteGame: jest.fn(),
             findPlayer: jest.fn(),
             findWaitingGameBySocketId: jest.fn(),
@@ -211,7 +211,7 @@ describe('GameGateway', () => {
 
             (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
             (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(true);
-            (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue(['a', 'b']);
+            (mockRoomsService.listedGames as jest.Mock).mockReturnValue(['a', 'b']);
 
             const startSpy = jest
                 .spyOn(gateway as unknown as { startPlayerTurn: (roomId: string) => Promise<void> }, 'startPlayerTurn')
@@ -243,7 +243,7 @@ describe('GameGateway', () => {
 
             (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
             (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(true);
-            (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue([]);
+            (mockRoomsService.listedGames as jest.Mock).mockReturnValue([]);
 
             (mockGameService.dividePlayers as jest.Mock).mockReturnValue([[], []]);
 
@@ -1021,7 +1021,7 @@ describe('GameGateway', () => {
 
             (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
             (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(true);
-            (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue(['A']);
+            (mockRoomsService.listedGames as jest.Mock).mockReturnValue(['A']);
 
             await gateway.handleStartGame('room1', organizerClient);
 
@@ -1324,7 +1324,7 @@ describe('GameGateway', () => {
 
             (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
             (mockRoomsService.canStartGame as jest.Mock).mockReturnValue(true);
-            (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue(['A']);
+            (mockRoomsService.listedGames as jest.Mock).mockReturnValue(['A']);
 
             await gateway.handleStartGame('room1', organizerClient);
 
@@ -1364,7 +1364,7 @@ describe('GameGateway', () => {
             } as unknown as Game;
             game.currPlayer = game.players[0];
             (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
-            (mockRoomsService.sendUnlockedGames as jest.Mock).mockReturnValue([]);
+            (mockRoomsService.listedGames as jest.Mock).mockReturnValue([]);
             // As the real one does: the leaver no longer counts as active.
             (mockGameService.removePlayerFromBoard as jest.Mock).mockImplementation((player: Player) => (player.isActive = false));
         });

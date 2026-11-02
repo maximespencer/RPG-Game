@@ -145,6 +145,44 @@ describe('JoinGamePageComponent', () => {
         expect(fixture.nativeElement.querySelector('.game-card .title').textContent.trim()).toBe('Host');
     });
 
+    it('should mark each game open or full in its join bar (3.5.1.5)', () => {
+        const games = [
+            { roomId: 'open', players: [], maxPlayers: 4, boardSize: 15, mapImage: null, isFull: false },
+            { roomId: 'full', players: [], maxPlayers: 4, boardSize: 15, mapImage: null, isFull: true },
+        ] as unknown as JoinableGame[];
+        mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
+
+        fixture.detectChanges();
+
+        const [open, full] = Array.from(fixture.nativeElement.querySelectorAll('.game-card')) as HTMLElement[];
+        expect(open.querySelector('.open-label')?.textContent?.trim()).toBe('join.open');
+        expect(open.querySelector('.join-btn')).not.toBeNull();
+        expect(open.classList).not.toContain('full');
+        expect(full.querySelector('.full-bar')?.textContent).toContain('join.full');
+        expect(full.querySelector('.join-btn')).toBeNull();
+        expect(full.classList).toContain('full');
+    });
+
+    it('should not join a full game', () => {
+        const full = { roomId: 'full', maxPlayers: 4, players: [], isFull: true } as unknown as JoinableGame;
+
+        component.joinRoom(full);
+
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(component['pendingEntry']).toBeNull();
+    });
+
+    it('should join once when the join button is clicked', () => {
+        spyOn(component, 'joinRoom');
+        const games = [{ roomId: 'open', players: [], maxPlayers: 4, boardSize: 15, mapImage: null, isFull: false }] as unknown as JoinableGame[];
+        mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('.join-btn') as HTMLButtonElement).click();
+
+        expect(component.joinRoom).toHaveBeenCalledTimes(1);
+    });
+
     it('should handle empty games list', () => {
         mockJoinGameSocketService.getUnlockedGames.and.returnValue(of([]));
         component.ngOnInit();

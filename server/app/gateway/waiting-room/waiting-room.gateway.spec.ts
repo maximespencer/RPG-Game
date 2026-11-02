@@ -64,7 +64,7 @@ describe('WaitingRoomGateway', () => {
     deletedRooms,
     findGameByRoomId: jest.fn(),
     findWaitingGameBySocketId: jest.fn(),
-    sendUnlockedGames: jest.fn(),
+    listedGames: jest.fn(),
   };
 
   const mockGameAccessService = {

@@ -182,11 +182,14 @@ describe('RoomsService', () => {
     expect(service['games'].length).toBe(before);
   });
 
-  it('should return only unlocked games', () => {
-    const unlocked = { roomId: '1', isLocked: false } as Game;
-    const locked = { roomId: '2', isLocked: true } as Game;
-    service['games'] = [unlocked, locked];
-    expect(service.sendUnlockedGames()).toEqual([unlocked]);
+  it('should list waiting rooms whether open or full, and tell which (3.5.1.5)', () => {
+    const open = { roomId: '1', isLocked: false, maxPlayers: 2, players: [{}] } as Game;
+    const full = { roomId: '2', isLocked: true, maxPlayers: 2, players: [{}, {}] } as Game;
+    service['games'] = [open, full];
+
+    expect(service.listedGames()).toEqual([open, full]);
+    expect(service.isFull(open)).toBe(false);
+    expect(service.isFull(full)).toBe(true);
   });
 
   it('should handle name suffix increment properly', () => {
@@ -498,14 +501,23 @@ describe('RoomsService', () => {
       service['games'] = [service['games'][0], waiting, started];
     });
 
-    it('should list open waiting rooms and started drop-in games with a free seat', () => {
-      expect(service.sendUnlockedGames().map((game) => game.roomId)).toEqual(['waiting', 'started']);
+    it('should list every waiting room and every started drop-in game', () => {
+      expect(service.listedGames().map((game) => game.roomId)).toEqual(['3728', 'waiting', 'started']);
     });
 
     it('should not list a started game without the option', () => {
       started.isDropInDropOut = false;
       expect(service.canDropIn(started)).toBe(false);
-      expect(service.sendUnlockedGames().map((game) => game.roomId)).toEqual(['waiting']);
+      expect(service.listedGames().map((game) => game.roomId)).toEqual(['3728', 'waiting']);
+    });
+
+    it('should keep a full started drop-in game listed, marked full', () => {
+      started.maxPlayers = 2;
+      expect(service.listedGames().map((game) => game.roomId)).toContain('started');
+      // Only the active players hold a seat: the one who left does not count.
+      expect(service.isFull(started)).toBe(true);
+      started.maxPlayers = 3;
+      expect(service.isFull(started)).toBe(false);
     });
 
     it('should only count active players against the seats', () => {

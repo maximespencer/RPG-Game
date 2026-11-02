@@ -237,12 +237,49 @@
 
 .game-footer {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     align-items: center;
     height: 45px;
     background: var(--dark-blue);
     border-top: 3px solid var(--black);
-    padding: 5px 12px;
+    padding: 5px 14px;
+}
+
+.open-label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #7dd3c7;
+}
+
+// A full game: a locked bar where the join button was.
+.game-footer.full-bar {
+    justify-content: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--light-gray);
+}
+
+// Darkened, not see-through, and inert: still there to see, nothing to do with it.
+.game-card.full {
+    position: relative;
+    cursor: default;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+    }
+
+    &:hover {
+        transform: none;
+    }
 }
 
 .join-btn {

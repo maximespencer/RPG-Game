@@ -77,6 +77,7 @@ class _JoinGamePageState extends State<JoinGamePage> {
   }
 
   Future<void> _join(AvailableGame game) async {
+    if (game.isFull) return;
     if (game.hasStarted) return _dropIn(game);
     if (await _acceptEntryFee(game)) _openCharacterForm(game);
   }
@@ -178,7 +179,7 @@ class _GameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       decoration: BoxDecoration(
         color: AppTheme.midBlue,
         border: Border.all(color: Colors.black, width: 3),
@@ -189,7 +190,8 @@ class _GameCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onJoin,
+          // A full game cannot be joined (3.5.1.5).
+          onTap: game.isFull ? null : onJoin,
           child: Column(
             children: [
               _GameHeader(game: game),
@@ -199,11 +201,27 @@ class _GameCard extends StatelessWidget {
               if (game.isDropInDropOut) const _DropInBadge(),
               if (game.isFriendsOnly) const _FriendsOnlyBadge(),
               if (game.entryFee > 0) _EntryFeeBadge(entryFee: game.entryFee),
-              _GameFooter(onJoin: onJoin),
+              _GameFooter(onJoin: onJoin, isFull: game.isFull),
             ],
           ),
         ),
       ),
+    );
+    if (!game.isFull) return card;
+    // A full game is darkened, not see-through: still there to see, nothing
+    // to do with it.
+    return Stack(
+      children: [
+        card,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ColoredBox(
+              key: const ValueKey('game-full-shade'),
+              color: Colors.black.withValues(alpha: 0.45),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -698,34 +716,69 @@ class _EntryFeeBadge extends StatelessWidget {
   }
 }
 
+/// The join bar says whether the game is open or full (SRS 3.5.1.5): an open
+/// game shows "Ouverte" beside its join button, a full one a locked bar in its
+/// place.
 class _GameFooter extends StatelessWidget {
-  const _GameFooter({required this.onJoin});
+  const _GameFooter({required this.onJoin, required this.isFull});
 
   final VoidCallback onJoin;
+  final bool isFull;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Container(
       width: double.infinity,
       height: 55,
-      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: const BoxDecoration(
         color: AppTheme.darkBlue,
         border: Border(top: BorderSide(color: Colors.black, width: 3)),
       ),
-      child: OutlinedButton(
-        onPressed: onJoin,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppTheme.white,
-          backgroundColor: AppTheme.purple,
-          side: const BorderSide(color: Colors.black, width: 3),
-          shape: const RoundedRectangleBorder(),
-        ),
-        child: Text(
-          AppLocalizations.of(context).joinButton,
-          style: GoogleFonts.spaceMono(),
-        ),
-      ),
+      child: isFull
+          ? Row(
+              key: const ValueKey('game-full'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.lock, color: AppTheme.textMuted, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  l10n.joinFullLabel.toUpperCase(),
+                  style: GoogleFonts.spaceMono(
+                    color: AppTheme.textMuted,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 3,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              key: const ValueKey('game-open'),
+              children: [
+                Text(
+                  l10n.joinOpenLabel.toUpperCase(),
+                  style: GoogleFonts.spaceMono(
+                    color: AppTheme.accentCool,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const Spacer(),
+                OutlinedButton(
+                  onPressed: onJoin,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.white,
+                    backgroundColor: AppTheme.purple,
+                    side: const BorderSide(color: Colors.black, width: 3),
+                    shape: const RoundedRectangleBorder(),
+                  ),
+                  child: Text(l10n.joinButton, style: GoogleFonts.spaceMono()),
+                ),
+              ],
+            ),
     );
   }
 }

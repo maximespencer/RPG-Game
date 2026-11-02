@@ -64,7 +64,9 @@ export class JoinGamePageComponent implements OnInit {
 
     // A started game is joined straight into the game (drop-in), not through the waiting room. Someone
     // who dropped out of it goes back in as they were; anyone else makes a character first.
-    joinRoom(game: Game): void {
+    joinRoom(game: JoinableGame): void {
+        // A full game stays listed (3.5.1.5) but cannot be joined.
+        if (game.isFull) return;
         if (!game.hasStarted) {
             this.askToPay(game, false);
             return;
