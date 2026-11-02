@@ -23,13 +23,13 @@ un message présent à la fois dans une page d'historique et dans le flux direct
 
 ### `getChatHistory`
 
-Requête `{ roomId, beforeId? }`. Sans curseur, le serveur retourne la page la plus récente. Avec
+Requête `{ roomId, beforeId?, visibilityVersion? }`. Sans curseur, le serveur retourne la page la plus récente. Avec
 `beforeId`, il retourne la page antérieure. La taille serveur est de 100 messages. L'autorisation
 est vérifiée à chaque page.
 
 ### `chatHistoryPage`
 
-Réponse `{ roomId, messages, isFirstPage, hasMore, nextBeforeId? }`. Les messages de la page sont
+Réponse `{ roomId, messages, isFirstPage, hasMore, nextBeforeId?, visibilityVersion? }`. Les messages de la page sont
 en ordre chronologique. Lorsque `hasMore` vaut `true`, le client demande automatiquement la page
 `nextBeforeId`.
 
@@ -68,3 +68,18 @@ La migration `0016_chat_history.sql` crée `chat_channels`, `chat_channel_member
 `chat_messages`, ainsi que l'index `(channel_id, id desc)`. Les politiques RLS sont activées et
 les clients `anon` et `authenticated` n'ont aucun accès direct; seul le serveur utilise la clé de
 service. Le canal système `general` est créé par la migration.
+
+## Masquage et démasquage lors d’un blocage
+
+Appliquer `0019_current_block_chat_visibility.sql` après `0018_user_blocks.sql`.
+L’historique et le flux direct utilisent les blocages actuellement actifs, dans les deux sens.
+Un blocage masque tous les messages de l’autre compte, y compris les messages antérieurs au
+blocage. Le déblocage les rend visibles à nouveau, sauf si un blocage réciproque reste actif.
+Les messages restent enregistrés; aucune suppression n’est nécessaire pour les masquer.
+
+À réception de `friendsChanged` avec `kind: 'blockingChanged'`, les clients effacent leurs
+caches de messages et rechargent les canaux autorisés, sans effacer les brouillons. Le même
+rafraîchissement s’applique après une reconnexion authentifiée. Chaque chargement porte une
+`visibilityVersion`, recopiée par le serveur, pour ignorer les anciennes réponses qui pourraient
+réintroduire des messages masqués. La fenêtre Electron détachée reçoit le nouvel état du client
+principal.

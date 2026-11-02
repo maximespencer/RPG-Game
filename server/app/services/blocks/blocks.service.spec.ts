@@ -18,4 +18,12 @@ describe('BlocksService notices', () => {
         expect(presence.emitToUser).toHaveBeenCalledWith('actor', FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged', silent: false });
         expect(presence.emitToUser).toHaveBeenCalledWith('target', FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged', silent: true });
     });
+    it('uses active pairs rather than message timestamps for live visibility', async () => {
+        const service = new BlocksService({} as SupabaseAdminService, {} as SessionPresenceService, {} as EventEmitter2);
+        const pairs = jest.spyOn(service, 'pairs').mockResolvedValue([{ id: 'block', blockerId: 'actor', blockedId: 'target' }]);
+        await expect(service.hiddenMessagePeers('actor')).resolves.toEqual(new Set(['target']));
+        pairs.mockResolvedValue([]);
+        await expect(service.hiddenMessagePeers('actor')).resolves.toEqual(new Set());
+    });
+
 });

@@ -47,7 +47,7 @@ export class ChatSessionService implements OnDestroy {
     this.subscriptions.add(generalSession.isJoined$.subscribe((generalJoined) => {
       this.update({ generalJoined });
       if (generalJoined && this.userId) {
-        this.socket.requestHistory(GENERAL_CHANNEL_ID);
+        this.reloadChatHistory();
         this.requestUserChannels();
       }
     }));
@@ -115,6 +115,8 @@ export class ChatSessionService implements OnDestroy {
     this.accountSubscriptions = new Subscription();
     this.partySubscription?.unsubscribe();
     this.storage.setAccount(user?.id ?? null);
+    this.storage.clearMessageHistory();
+    this.socket.resetHistoryVisibility();
     this.historyRetries.clear();
     this.nextUserChannelRequestId = 0;
     this.latestUserChannelRequestId = 0;
@@ -132,7 +134,20 @@ export class ChatSessionService implements OnDestroy {
     this.setRoom(this.contextRoomId);
   }
 
+  private reloadChatHistory(): void {
+    this.socket.resetHistoryVisibility();
+    this.historyRetries.clear();
+    this.storage.clearMessageHistory();
+    this.refreshMessages();
+    this.update({ unread: {} });
+    const state = this.state$.value;
+    if (state.generalJoined) this.socket.requestHistory(GENERAL_CHANNEL_ID);
+    if (state.partyRoomId) this.socket.requestHistory(state.partyRoomId);
+    for (const id of Object.keys(state.user)) this.socket.requestHistory(id);
+  }
+
   private listenToAccount(): void {
+    this.accountSubscriptions.add(this.socket.onBlockingChanged().subscribe(() => this.reloadChatHistory()));
     this.accountSubscriptions.add(this.socket.onMessage(GENERAL_CHANNEL_ID).subscribe((message) => {
       this.storage.addMessage(GENERAL_CHANNEL_ID, message);
       this.update({

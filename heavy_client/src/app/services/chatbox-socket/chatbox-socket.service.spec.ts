@@ -4,7 +4,7 @@ import { LogType } from '@common/enums/journal-log-type.enum';
 import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { ChatboxSocketService } from './chatbox-socket.service';
 
 describe('ChatboxSocketService', () => {
@@ -289,4 +289,17 @@ describe('ChatboxSocketService', () => {
             });
         });
     });
+    it('drops history responses from before a block/unblock refresh', () => {
+        const pages = new Subject<import('@common/interfaces/chat-history.interface').ChatHistoryPage>();
+        socketClientSpy.onObservable.and.returnValue(pages);
+        const received: string[] = [];
+        service.onHistoryPage().subscribe((page) => received.push(page.roomId));
+        service.resetHistoryVisibility();
+        service.requestHistory('room');
+        expect(socketClientSpy.send).toHaveBeenCalledWith(ChatEvents.GetHistory, { roomId: 'room', visibilityVersion: 1 });
+        pages.next({ roomId: 'old', messages: [], isFirstPage: true, hasMore: false });
+        pages.next({ roomId: 'current', messages: [], isFirstPage: true, hasMore: false, visibilityVersion: 1 });
+        expect(received).toEqual(['current']);
+    });
+
 });

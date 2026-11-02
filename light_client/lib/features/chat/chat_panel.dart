@@ -51,6 +51,7 @@ class ChatPanelState extends State<ChatPanel> {
   final _scrollController = ScrollController();
   final _messages = <ChatMessage>[];
   StreamSubscription<ChatMessage>? _subscription;
+  StreamSubscription<void>? _historyResetSubscription;
   StreamSubscription<String>? _deletedSubscription;
   StreamSubscription<ChatMessage>? _liveSubscription;
   StreamSubscription<({String userId, String? nameColor})>?
@@ -60,10 +61,13 @@ class ChatPanelState extends State<ChatPanel> {
   void initState() {
     super.initState();
     _service = widget.service ?? ChatService();
-    _subscription = _service.messages.listen((message) {
+    _subscription = _service.messages.listen((_) {
       if (!mounted) return;
-      setState(() => _mergeMessage(message));
+      setState(_syncMessages);
       _scrollToBottom();
+    });
+    _historyResetSubscription = _service.historyResets.listen((_) {
+      if (mounted) setState(_syncMessages);
     });
     for (final message in _service.currentMessages) {
       _mergeMessage(message);
@@ -94,6 +98,12 @@ class ChatPanelState extends State<ChatPanel> {
     if (widget.service == null) _service.start(widget.roomId);
   }
 
+  void _syncMessages() {
+    _messages
+      ..clear()
+      ..addAll(_service.currentMessages);
+  }
+
   void _mergeMessage(ChatMessage message) {
     if (message.id != null) {
       final index = _messages.indexWhere((current) => current.id == message.id);
@@ -111,6 +121,7 @@ class ChatPanelState extends State<ChatPanel> {
   @override
   void dispose() {
     _subscription?.cancel();
+    _historyResetSubscription?.cancel();
     _deletedSubscription?.cancel();
     _liveSubscription?.cancel();
     _recoloredSubscription?.cancel();

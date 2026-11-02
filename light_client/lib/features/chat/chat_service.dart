@@ -15,6 +15,11 @@ class ChatService {
   final bool Function()? canSend;
   bool _disposed = false;
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _historyResets = StreamController<void>.broadcast();
+  static int _nextHistoryVersion = 0;
+  int _visibilityVersion = _nextHistoryVersion++;
+  late final void Function(dynamic) _visibilityHandler;
+  late final void Function(dynamic) _reconnectedHandler;
   final _liveMessages = StreamController<ChatMessage>.broadcast();
   final _messageHistory = <ChatMessage>[];
   final _deletedSenders = StreamController<String>.broadcast();
@@ -31,6 +36,8 @@ class ChatService {
   Timer? _historyRetryTimer;
   int _historyRetryCount = 0;
   static const _maxHistoryRetries = 4;
+
+  Stream<void> get historyResets => _historyResets.stream;
 
   Stream<ChatMessage> get messages => _messages.stream;
   Stream<ChatMessage> get liveMessages => _liveMessages.stream;
@@ -78,6 +85,13 @@ class ChatService {
       if (userId is! String || (nameColor != null && nameColor is! String)) {
         return;
       }
+      for (var i = 0; i < _messageHistory.length; i++) {
+        if (_messageHistory[i].senderId == userId) {
+          _messageHistory[i] = _messageHistory[i].withNameColor(
+            nameColor as String?,
+          );
+        }
+      }
       _recoloredSenders.add((userId: userId, nameColor: nameColor as String?));
     };
     _socket.on(SocketEvents.receiveMessage, _messageHandler);
@@ -96,7 +110,12 @@ class ChatService {
     };
     _socket.on(SocketEvents.identityUpdated, _identityHandler);
     _historyHandler = (dynamic data) {
-      if (_disposed || data is! Map || data['roomId'] != _roomId) return;
+      if (_disposed ||
+          data is! Map ||
+          data['roomId'] != _roomId ||
+          data['visibilityVersion'] != _visibilityVersion) {
+        return;
+      }
       _historyRetryCount = 0;
       _historyRetryTimer?.cancel();
       final rawMessages = data['messages'];
@@ -122,14 +141,35 @@ class ChatService {
     };
     _socket.on(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
     _socket.on(SocketEvents.senderNameColorChanged, _recoloredHandler);
+    _visibilityHandler = (data) {
+      if (!_disposed && data is Map && data['kind'] == 'blockingChanged') {
+        refreshHistory();
+      }
+    };
+    _reconnectedHandler = (_) {
+      if (!_disposed) refreshHistory();
+    };
+    _socket.on(SocketEvents.friendsChanged, _visibilityHandler);
+    _socket.on(SocketEvents.generalChannelJoined, _reconnectedHandler);
     _listening = true;
     if (_socket.connected && loadInitialHistory) loadHistory();
+  }
+
+  void refreshHistory() {
+    if (_disposed) return;
+    _visibilityVersion = _nextHistoryVersion++;
+    _historyRetryCount = 0;
+    _historyRetryTimer?.cancel();
+    _messageHistory.clear();
+    _historyResets.add(null);
+    loadHistory();
   }
 
   void loadHistory([int? beforeId]) {
     if (_disposed || !_socket.connected || _roomId == null) return;
     _socket.emit(SocketEvents.getChatHistory, {
       'roomId': _roomId,
+      'visibilityVersion': _visibilityVersion,
       'beforeId': ?beforeId,
     });
   }
@@ -197,6 +237,8 @@ class ChatService {
     _disposed = true;
     _historyRetryTimer?.cancel();
     if (_listening) {
+      _socket.off(SocketEvents.friendsChanged, _visibilityHandler);
+      _socket.off(SocketEvents.generalChannelJoined, _reconnectedHandler);
       _socket.off(SocketEvents.receiveMessage, _messageHandler);
       _socket.off(SocketEvents.senderDeleted, _deletedHandler);
       _socket.off(SocketEvents.identityUpdated, _identityHandler);
@@ -204,6 +246,7 @@ class ChatService {
       _socket.off(SocketEvents.chatHistoryRejected, _historyRejectedHandler);
       _socket.off(SocketEvents.senderNameColorChanged, _recoloredHandler);
     }
+    _historyResets.close();
     _messages.close();
     _liveMessages.close();
     _deletedSenders.close();

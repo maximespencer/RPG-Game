@@ -44,7 +44,7 @@ describe('ChatboxGateway', () => {
         mockServer = {
             to: jest.fn().mockReturnValue(mockServerTo),
             emit: jest.fn(),
-            in: jest.fn().mockReturnValue({ socketsLeave: jest.fn() }),
+            in: jest.fn().mockReturnValue({ socketsLeave: jest.fn(), fetchSockets: jest.fn().mockResolvedValue([]) }),
         };
         socketLifecycleCallbacks = new Map();
         mockClient = {
@@ -494,6 +494,29 @@ describe('ChatboxGateway', () => {
         expect(unrelated.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, expect.objectContaining({ roomId: GENERAL_CHANNEL_ID }));
         expect(sender.emit).toHaveBeenCalledTimes(1);
         expect(mockServerTo.emit).not.toHaveBeenCalled();
+    });
+
+    it('rechecks live visibility if a block commits while the peer query is in flight', async () => {
+        const hidden = { data: { userId: 'hidden' }, emit: jest.fn() };
+        const blocks = (gateway as unknown as { blocks: BlocksService }).blocks;
+        blocks.visibilityRevision = 0;
+        blocks.hiddenMessagePeers = jest.fn()
+            .mockImplementationOnce(async () => { blocks.visibilityRevision++; return new Set(); })
+            .mockResolvedValueOnce(new Set(['hidden']));
+        (mockServer.in as jest.Mock).mockReturnValue({ fetchSockets: jest.fn().mockResolvedValue([hidden]) });
+        mockClient.rooms.add(GENERAL_CHANNEL_ID);
+        await gateway.handleMessage(mockClient as Socket, { roomId: GENERAL_CHANNEL_ID, message: { sender: 'Alice', content: 'hello', time: 't' } });
+        expect(blocks.hiddenMessagePeers).toHaveBeenCalledTimes(2);
+        expect(hidden.emit).not.toHaveBeenCalled();
+        expect(mockServerTo.emit).not.toHaveBeenCalled();
+    });
+
+    it('echoes the history visibility version so clients can discard stale pages', async () => {
+        mockClient.rooms.add(GENERAL_CHANNEL_ID);
+        const page = { roomId: GENERAL_CHANNEL_ID, messages: [], isFirstPage: true, hasMore: false };
+        history.getPage.mockResolvedValue(page);
+        await gateway.handleGetHistory(mockClient as Socket, { roomId: GENERAL_CHANNEL_ID, visibilityVersion: 1 });
+        expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.HistoryPage, { ...page, visibilityVersion: 1 });
     });
 
 });

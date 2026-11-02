@@ -57,12 +57,17 @@ export class ChatboxGateway implements OnGatewayConnection {
             // clients while a profile-color update and its broadcast are crossing in flight.
             senderNameColor: NAME_COLOR_ITEM_IDS.includes(senderNameColor) ? senderNameColor : null,
         });
-        const hiddenPeers = await this.blocks.hiddenMessagePeers(client.data.userId, message.createdAt);
+        const recipients = await this.server.in(data.roomId).fetchSockets();
+        let revision: number;
+        let hiddenPeers: Set<string>;
+        do {
+            revision = this.blocks.visibilityRevision;
+            hiddenPeers = await this.blocks.hiddenMessagePeers(client.data.userId);
+        } while (revision !== this.blocks.visibilityRevision);
         if (hiddenPeers.size === 0) {
             this.server.to(data.roomId).emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
             return;
         }
-        const recipients = await this.server.in(data.roomId).fetchSockets();
         for (const recipient of recipients) {
             if (recipient.data?.userId && !hiddenPeers.has(recipient.data.userId)) {
                 recipient.emit(ChatEvents.ReceiveMessage, { roomId: data.roomId, message });
@@ -77,7 +82,11 @@ export class ChatboxGateway implements OnGatewayConnection {
             return;
         }
         try {
-            client.emit(ChatEvents.HistoryPage, await this.history.getPage(data.roomId, data.beforeId, client.data.userId));
+            const page = await this.history.getPage(data.roomId, data.beforeId, client.data.userId);
+            client.emit(ChatEvents.HistoryPage, {
+                ...page,
+                ...(Number.isSafeInteger(data.visibilityVersion) ? { visibilityVersion: data.visibilityVersion } : {}),
+            });
         } catch {
             client.emit(ChatEvents.HistoryRejected, { roomId: data.roomId });
         }

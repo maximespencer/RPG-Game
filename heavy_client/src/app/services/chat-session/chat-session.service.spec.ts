@@ -35,6 +35,7 @@ describe('ChatSessionService', () => {
     let recolored$: Subject<{ userId: string; nameColor: string | null }>;
     let messages: Map<string, Subject<ChatMessage>>;
     let history$: Subject<ChatHistoryPage>;
+    let blockingChanged$: Subject<import('@common/interfaces/friends/friends.interface').FriendsChangedPayload>;
     let historyRejected$: Subject<string>;
     let userChannels$: Subject<UserChatChannelsResult>;
     let userChannelChanged$: Subject<UserChatChannel | { channelId: string }>;
@@ -62,6 +63,7 @@ describe('ChatSessionService', () => {
         recolored$ = new Subject();
         messages = new Map();
         history$ = new Subject();
+        blockingChanged$ = new Subject();
         historyRejected$ = new Subject();
         userChannels$ = new Subject();
         userChannelChanged$ = new Subject();
@@ -69,6 +71,7 @@ describe('ChatSessionService', () => {
         userChannelRejected$ = new Subject();
         identityUpdated$ = new Subject();
         socket = jasmine.createSpyObj('ChatboxSocketService', [
+            'onBlockingChanged', 'resetHistoryVisibility',
             'onMessage', 'sendMessage', 'onPartyAccessLost', 'onSenderDeleted', 'onHistoryPage', 'requestHistory',
             'leaveGameChannel', 'onHistoryRejected', 'listUserChannels', 'createUserChannel', 'joinUserChannel',
             'leaveUserChannel', 'deleteUserChannel', 'onUserChannels', 'onUserChannelChanged', 'onUserChannelDeleted',
@@ -79,6 +82,7 @@ describe('ChatSessionService', () => {
         socket.onPartyAccessLost.and.returnValue(lost$);
         socket.onSenderDeleted.and.returnValue(deleted$);
         socket.onHistoryPage.and.returnValue(history$);
+        socket.onBlockingChanged.and.returnValue(blockingChanged$);
         socket.onHistoryRejected.and.returnValue(historyRejected$);
         socket.onUserChannels.and.returnValue(userChannels$);
         socket.onUserChannelChanged.and.returnValue(userChannelChanged$);
@@ -362,4 +366,38 @@ describe('ChatSessionService', () => {
         expect(socket.requestHistory).toHaveBeenCalledWith(GENERAL_CHANNEL_ID, 2);
         expect(service.state$.value.general.messages.map((message) => message.id)).toEqual([1, 2, newestMessageId]);
     });
+    it('masks loaded messages in every channel on block and restores history on unblock without losing drafts', () => {
+        auth$.next(user);
+        joined$.next(true);
+        room$.next('ROOM1');
+        const channel: UserChatChannel = {
+            id: 'user-channel:1', name: 'Amis', createdBy: user.id, createdAt: '2026-01-01', isMember: true, isOwner: true,
+        };
+        userChannels$.next({ channels: [channel], filter: '' });
+        const message = { id: 1, senderId: 'blocked', sender: 'Bob', content: 'past message', time: 't' };
+        for (const id of [GENERAL_CHANNEL_ID, 'ROOM1', channel.id]) channelMessages(id).next(message);
+        service.dispatch(edit('general', 'keep this draft'));
+        socket.requestHistory.calls.reset();
+        blockingChanged$.next({ kind: 'blockingChanged' });
+        expect(service.state$.value.general.messages).toEqual([]);
+        expect(service.state$.value.party.messages).toEqual([]);
+        expect(service.state$.value.user[channel.id].messages).toEqual([]);
+        expect(service.state$.value.general.draft).toBe('keep this draft');
+        expect(sessionStorage.getItem(`chat-${GENERAL_CHANNEL_ID}`)).toBeNull();
+        for (const id of [GENERAL_CHANNEL_ID, 'ROOM1', channel.id]) expect(socket.requestHistory).toHaveBeenCalledWith(id);
+        blockingChanged$.next({ kind: 'blockingChanged' });
+        history$.next({ roomId: GENERAL_CHANNEL_ID, messages: [message], isFirstPage: true, hasMore: false });
+        expect(service.state$.value.general.messages).toEqual([message]);
+    });
+
+    it('clears the old visibility snapshot before loading history after reconnect', () => {
+        auth$.next(user);
+        joined$.next(true);
+        channelMessages(GENERAL_CHANNEL_ID).next({ id: 1, sender: 'Bob', content: 'past', time: 't' });
+        joined$.next(false);
+        joined$.next(true);
+        expect(service.state$.value.general.messages).toEqual([]);
+        expect(socket.requestHistory).toHaveBeenCalledWith(GENERAL_CHANNEL_ID);
+    });
+
 });

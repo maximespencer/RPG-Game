@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory(prefix='blocking-pg-') as tmp:
         grant all on profiles, friendships, chat_messages to service_role;
         ''')
         sql((root/'server/supabase/migrations/0018_user_blocks.sql').read_text())
+        sql((root/'server/supabase/migrations/0019_current_block_chat_visibility.sql').read_text())
         sql(f"insert into profiles(id) values('{a}'),('{b}'),('{c}'); insert into friendships(requester_id,addressee_id,status) values('{a}','{b}','accepted'); select block_user('{a}','{b}');")
         assert sql('select count(*) from friendships;').strip()=='0','block failed to remove friendship'
         assert sql("select count(*) from user_blocks where ended_at is null;").strip()=='1'
@@ -29,14 +30,19 @@ with tempfile.TemporaryDirectory(prefix='blocking-pg-') as tmp:
             r=subprocess.run(cmd,input=f"insert into friendships(requester_id,addressee_id) values('{requester}','{addressee}');",text=True,capture_output=True)
             assert r.returncode and 'USER_BLOCKED' in r.stderr,'friendship bypassed block'
         sql(f"insert into chat_messages(channel_id,sender_id,content,created_at) values('general','{b}','before',now()-interval '1 hour'),('general','{b}','during',clock_timestamp()),('general','{a}','reverse',clock_timestamp()),('general','{c}','unrelated',clock_timestamp());")
-        assert sql(f"select string_agg(content,',') from visible_chat_messages('{a}','general');").strip()=='unrelated,reverse,before'
+        assert sql(f"select string_agg(content,',') from visible_chat_messages('{a}','general');").strip()=='unrelated,reverse'
+        assert sql(f"select count(*) from visible_chat_messages('{c}','general');").strip()=='4','block hid messages from an unrelated user'
         assert sql(f"select string_agg(content,',') from visible_chat_messages('{b}','general');").strip()=='unrelated,during,before'
         sql(f"select unblock_user('{a}','{b}'); insert into chat_messages(channel_id,sender_id,content) values('general','{b}','after');")
-        assert 'during' not in sql(f"select content from visible_chat_messages('{a}','general');"),'unblock revealed suppressed history'
+        assert 'during' in sql(f"select content from visible_chat_messages('{a}','general');"),'unblock did not restore suppressed history'
+        assert 'before' in sql(f"select content from visible_chat_messages('{a}','general');"),'unblock did not restore pre-block history'
         assert 'after' in sql(f"select content from visible_chat_messages('{a}','general');")
         assert sql('select count(*) from friendships;').strip()=='0','unblock restored friendship'
         sql(f"insert into friendships(requester_id,addressee_id) values('{b}','{a}'); select block_user('{b}','{a}');")
         assert sql('select count(*) from friendships;').strip()=='0','pending request not cleared'
+        sql(f"select unblock_user('{a}','{b}');")
+        assert 'during' not in sql(f"select content from visible_chat_messages('{a}','general');"),'reciprocal block was bypassed'
+
         for role in ['anon','authenticated']:
             assert sql(f"select has_table_privilege('{role}','user_blocks','select');").strip()=='f'
             assert sql(f"select has_function_privilege('{role}','block_user(uuid,uuid)','execute');").strip()=='f'
@@ -52,6 +58,6 @@ with tempfile.TemporaryDirectory(prefix='blocking-pg-') as tmp:
         assert first.returncode==0 and second.returncode and 'USER_BLOCKED' in second.stderr,'concurrent request bypassed block'
         sql(f"update profiles set is_deleted=true where id='{a}';")
         assert sql('select count(*) from user_blocks where ended_at is null;').strip()=='0','soft deletion left an active block'
-        print('PASS: migration, friendship/request cleanup, idempotency, bidirectional guards, chat intervals, unblock, grants, concurrent block/request, soft deletion')
+        print('PASS: migration, friendship/request cleanup, idempotency, bidirectional guards, current-block history masking/unmasking, unblock, grants, concurrent block/request, soft deletion')
     finally:
         subprocess.run([str(bindir/'pg_ctl'),'-D',str(data),'-m','immediate','-w','stop'],check=True,stdout=subprocess.DEVNULL)

@@ -15,6 +15,7 @@ export interface BlockPair {
 
 @Injectable()
 export class BlocksService {
+    visibilityRevision = 0;
     constructor(
         private readonly admin: SupabaseAdminService,
         private readonly presence: SessionPresenceService,
@@ -31,15 +32,8 @@ export class BlocksService {
         return (data ?? []).map((row) => ({ id: row.id, blockerId: row.blocker_id, blockedId: row.blocked_id }));
     }
 
-    async hiddenMessagePeers(userId: string, createdAt: string): Promise<Set<string>> {
-        const { data, error } = await this.admin.client
-            .from('user_blocks')
-            .select('blocker_id, blocked_id')
-            .or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`)
-            .lte('created_at', createdAt)
-            .or(`ended_at.is.null,ended_at.gt.${createdAt}`);
-        if (error) throw new InternalServerErrorException('Unable to check message visibility');
-        return new Set((data ?? []).map((p) => (p.blocker_id === userId ? p.blocked_id : p.blocker_id)));
+    async hiddenMessagePeers(userId: string): Promise<Set<string>> {
+        return new Set((await this.pairs(userId)).map((p) => p.blockerId === userId ? p.blockedId : p.blockerId));
     }
 
     async list(userId: string): Promise<FriendProfileSummary[]> {
@@ -83,6 +77,7 @@ export class BlocksService {
     }
 
     private notify(userId: string, targetId: string): void {
+        this.visibilityRevision++;
         this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged', silent: false });
         this.presence.emitToUser(targetId, FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged', silent: true });
         this.events.emit(BLOCKS_CHANGED_EVENT);
