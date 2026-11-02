@@ -238,6 +238,8 @@
   "joinTitle": "JOINDRE UNE PARTIE",
   "noGamesAvailable": "Aucune partie disponible",
   "gamesFetchError": "Impossible de récupérer les parties.",
+  "joinStatusWaiting": "En attente",
+  "joinStatusInProgress": "En cours",
   "joinMapPreviewLabel": "Aperçu de la carte de la partie",
   "organizerLabel": "Organisateur",
   "joinPlayersLabel": "Joueurs",

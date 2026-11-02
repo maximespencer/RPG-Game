@@ -292,6 +292,56 @@ class _GameMapPreview extends StatelessWidget {
   }
 }
 
+/// "En attente" or "En cours" (SRS 3.5.1.4): a game in progress is pink, as
+/// one only joins it in Drop-in.
+class _GameStatus extends StatelessWidget {
+  const _GameStatus({required this.hasStarted});
+
+  final bool hasStarted;
+
+  static const _inProgress = Color(0xFFF72585);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final background = hasStarted ? _inProgress : AppTheme.accentCool;
+    final foreground = hasStarted ? AppTheme.white : Colors.black;
+    return Container(
+      key: const ValueKey('game-status'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(color: Colors.black, width: 2),
+        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(2, 2))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: foreground,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            (hasStarted ? l10n.joinStatusInProgress : l10n.joinStatusWaiting)
+                .toUpperCase(),
+            style: GoogleFonts.spaceMono(
+              color: foreground,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Who is in the game and how many seats are left: a count, a fill bar and one
 /// slot per seat. A taken seat shows the player's character on its own; a free
 /// one is a dashed outline.
@@ -317,23 +367,37 @@ class _GameBody extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                l10n.joinPlayersLabel.toUpperCase(),
-                style: GoogleFonts.spaceMono(
-                  color: AppTheme.lightBlue,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '${game.playerCount} / ${game.maxPlayers}',
-                key: const ValueKey('game-player-count'),
-                style: GoogleFonts.spaceMono(
-                  color: AppTheme.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
+              _GameStatus(hasStarted: game.hasStarted),
+              const SizedBox(width: 8),
+              // Shrinks rather than overflow when the status is long
+              // ("IN PROGRESS").
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    children: [
+                      Text(
+                        l10n.joinPlayersLabel.toUpperCase(),
+                        style: GoogleFonts.spaceMono(
+                          color: AppTheme.lightBlue,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${game.playerCount} / ${game.maxPlayers}',
+                        key: const ValueKey('game-player-count'),
+                        style: GoogleFonts.spaceMono(
+                          color: AppTheme.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

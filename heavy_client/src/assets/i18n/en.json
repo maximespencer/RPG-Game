@@ -162,6 +162,7 @@
         "mapPreviewAlt": "Preview of the map being played",
         "joinButton": "Join",
         "inProgress": "In progress",
+        "waiting": "Waiting",
         "dropInDropOut": "Drop-in / Drop-out",
         "friendsOnly": "Friends only",
         "friendsOnlyDenied": "This game is only available to friends of its organizer.",

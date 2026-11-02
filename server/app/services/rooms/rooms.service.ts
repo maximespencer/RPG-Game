@@ -11,6 +11,7 @@ import { Map } from '@common/interfaces/map.interface';
 import { ObjectItem } from '@common/interfaces/object.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { Injectable } from '@nestjs/common';
+import { Observable, Subject } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -22,6 +23,11 @@ export class RoomsService {
     // roomId -> its map's preview image, taken when the game is created: the map may be edited or
     // deleted while the game runs (3.6.1.87-88), the game list still shows what is being played.
     private mapImages = new globalThis.Map<string, string>();
+    private readonly deleted = new Subject<string>();
+
+    // The roomId of every game removed, whatever ended it (cancelled, abandoned, won): the game
+    // lists listen here, so a game never outlives its card (3.5.1.10).
+    readonly deletedRooms: Observable<string> = this.deleted.asObservable();
 
     // Waiting rooms with a free seat, plus started drop-in/drop-out games with a free seat.
     sendUnlockedGames() {
@@ -118,6 +124,7 @@ export class RoomsService {
         this.games = this.games.filter((game) => game.roomId !== roomId);
         this.departures.delete(roomId);
         this.mapImages.delete(roomId);
+        this.deleted.next(roomId);
     }
 
     joinGame<T extends Player>(roomId: string, player: T) {

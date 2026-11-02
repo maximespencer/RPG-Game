@@ -13,6 +13,7 @@ import { WalletService } from '@app/services/wallet/wallet.service';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
+import { Subject } from 'rxjs';
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { Map } from '@common/interfaces/map.interface';
@@ -53,11 +54,14 @@ describe('WaitingRoomGateway', () => {
     organizerQuit: jest.fn(),
   };
 
+  const deletedRooms = new Subject<string>();
+
   const mockChatHistory = {
     deleteGameChannel: jest.fn().mockResolvedValue(undefined),
   };
 
   const mockRoomsService = {
+    deletedRooms,
     findGameByRoomId: jest.fn(),
     findWaitingGameBySocketId: jest.fn(),
     sendUnlockedGames: jest.fn(),
@@ -139,6 +143,14 @@ describe('WaitingRoomGateway', () => {
   it('should set the server in socketManager on afterInit', () => {
     gateway.afterInit();
     expect(mockSocketManager.setServer).toHaveBeenCalledWith(gateway.server);
+  });
+
+  it('should refresh every game list when a game is deleted, whatever ended it', () => {
+    gateway.afterInit();
+
+    deletedRooms.next('room1');
+
+    expect(gateway['broadcastUnlockedGames']).toHaveBeenCalled();
   });
 
   it('should emit error if game not found when pre-joining', async () => {

@@ -16,6 +16,7 @@ AvailableGame _game(
   List<String> avatars = const [],
   List<String> names = const [],
   int maxPlayers = 4,
+  bool hasStarted = false,
 }) => AvailableGame(
   roomId: roomId,
   mapId: 'map-$roomId',
@@ -27,6 +28,7 @@ AvailableGame _game(
   playerNames: names,
   mode: 'Classique',
   mapImage: mapImage,
+  hasStarted: hasStarted,
 );
 
 // The game cards of "Join a game" show the map being played (SRS 3.5.1.3).
@@ -176,5 +178,25 @@ void main() {
     final name = tester.widget<Text>(find.text('abcdefghijklmno').first);
     expect(name.maxLines, 1);
     expect(name.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('each card says whether its game is waiting or in progress', (
+    tester,
+  ) async {
+    await pumpList(tester, [
+      _game('waiting', mapImage: _preview),
+      _game('live', hasStarted: true),
+    ]);
+
+    final status = find.byKey(const ValueKey('game-status'));
+    expect(status, findsNWidgets(2));
+    expect(
+      find.descendant(of: status.at(0), matching: find.text('EN ATTENTE')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: status.at(1), matching: find.text('EN COURS')),
+      findsOneWidget,
+    );
   });
 }

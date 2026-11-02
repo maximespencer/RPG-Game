@@ -18,17 +18,24 @@ class AvailableGame {
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
     final hasStarted = json['hasStarted'] == true;
+    final allPlayers = (json['players'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
     // Those who left a started game stay listed (inactive) but hold no seat.
-    final players = (json['players'] as List<dynamic>? ?? const [])
-        .cast<Map<String, dynamic>>()
+    final players = allPlayers
         .where((player) => !hasStarted || player['isActive'] != false)
         .toList();
-    final organizer = players.isEmpty
-        ? ''
-        : ((players.first['character']
-                      as Map<String, dynamic>?)?['characterName']
-                  as String? ??
-              '');
+    // The organizer is flagged: once a game starts, its players are listed in
+    // turn order, so the first one is not the organizer anymore.
+    final organizerPlayer =
+        allPlayers
+            .where((player) => player['isOrganizer'] == true)
+            .firstOrNull ??
+        players.firstOrNull;
+    final organizer =
+        (organizerPlayer?['character']
+                as Map<String, dynamic>?)?['characterName']
+            as String? ??
+        '';
     // Each seated player's character avatar and name, in seat order.
     final seated = [
       for (final player in players)

@@ -7,14 +7,12 @@
         <div class="game-card" (click)="joinRoom(game)">
             <div class="game-header">
                 <div class="header-left">
-                    <h3 class="title">{{ game.players[0]?.character?.characterName }}</h3>
+                    <h3 class="title">{{ organizerName(game) }}</h3>
                     <span class="sub">{{ 'join.organizer' | translate }}</span>
                 </div>
                 <div class="header-right">
                     <h2>{{ game.boardSize }}X{{ game.boardSize }}</h2>
-                    @if (game.hasStarted) {
-                    <span class="badge in-progress">{{ 'join.inProgress' | translate }}</span>
-                    } @else if (game.isDropInDropOut) {
+                    @if (game.isDropInDropOut) {
                     <span class="badge">{{ 'join.dropInDropOut' | translate }}</span>
                     }
                     @if (game.access === 'friendsOnly') {
@@ -34,8 +32,13 @@
 
             <div class="game-body">
                 <div class="seats-header">
-                    <span class="seats-label">{{ 'join.playersLabel' | translate }}</span>
-                    <span class="seats-count">{{ activePlayers(game).length }} / {{ game.maxPlayers }}</span>
+                    <span class="game-status" [class.in-progress]="game.hasStarted">
+                        {{ (game.hasStarted ? 'join.inProgress' : 'join.waiting') | translate }}
+                    </span>
+                    <span class="seats-total">
+                        <span class="seats-label">{{ 'join.playersLabel' | translate }}</span>
+                        <span class="seats-count">{{ activePlayers(game).length }} / {{ game.maxPlayers }}</span>
+                    </span>
                 </div>
                 <div class="seat-bar">
                     <div class="seat-bar-fill" [style.width.%]="(activePlayers(game).length / game.maxPlayers) * 100"></div>

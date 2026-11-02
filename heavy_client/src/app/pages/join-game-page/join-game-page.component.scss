@@ -88,6 +88,37 @@
     border-bottom: 3px solid var(--black);
 }
 
+// "En attente" or "En cours" (3.5.1.4), same colors as the light client: a game in
+// progress is pink, as one only joins it in Drop-in.
+.game-status {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border: 2px solid var(--black);
+    box-shadow: 2px 2px 0 var(--black);
+    background: #7dd3c7;
+    color: var(--black);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    &::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    &.in-progress {
+        background: var(--warning-pink);
+        color: var(--white);
+    }
+}
+
 .map-preview img {
     display: block;
     width: 100%;
@@ -113,7 +144,16 @@
 .seats-header {
     display: flex;
     justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.seats-total {
+    display: flex;
     align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
 }
 
 .seats-label {
@@ -254,10 +294,6 @@
     font-weight: 750;
     color: var(--white);
     background: var(--purple);
-
-    &.in-progress {
-        background: rgba(0, 180, 100, 0.8);
-    }
 }
 
 .badge.entry-fee {

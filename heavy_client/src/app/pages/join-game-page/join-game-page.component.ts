@@ -91,6 +91,11 @@ export class JoinGamePageComponent implements OnInit {
         return game.players.filter((player) => !game.hasStarted || player.isActive);
     }
 
+    // The flagged organizer: once a game starts, its players are listed in turn order.
+    protected organizerName(game: Game): string {
+        return (game.players.find((player) => player.isOrganizer) ?? game.players[0])?.character?.characterName ?? '';
+    }
+
     // One entry per seat: its player, or null for a free seat.
     protected seats(game: Game): (Player | null)[] {
         const players = this.activePlayers(game);
