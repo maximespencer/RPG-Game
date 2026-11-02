@@ -438,7 +438,27 @@ class _FriendsList extends StatelessWidget {
                 enabled:
                     !store.isMutationPending('remove', friend.id) &&
                     !store.isMutationPending('block', friend.id),
-                icon: const Icon(Icons.more_vert),
+                icon: Icon(
+                  Icons.more_horiz,
+                  color: AppPalette.of(context).onBackground,
+                ),
+                color: AppPalette.of(context).glassBase.withValues(alpha: 0.96),
+                surfaceTintColor: Colors.transparent,
+                elevation: 8,
+                position: PopupMenuPosition.under,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: AppTheme.midBlue, width: 2),
+                ),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  backgroundColor: AppPalette.of(context).onBackground
+                      .withValues(alpha: 0.08),
+                  side: const BorderSide(color: AppTheme.midBlue, width: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
                 onSelected: (action) {
                   if (action == 'remove') {
                     _confirmRemoval(context, friend);
@@ -449,9 +469,26 @@ class _FriendsList extends StatelessWidget {
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'remove',
-                    child: Text(l10n.friendsRemove),
+                    child: Text(
+                      l10n.friendsRemove,
+                      style: const TextStyle(
+                        color: _warningPink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
                   ),
-                  PopupMenuItem(value: 'block', child: Text(l10n.friendsBlock)),
+                  PopupMenuItem(
+                    value: 'block',
+                    child: Text(
+                      l10n.friendsBlock,
+                      style: const TextStyle(
+                        color: _warningPink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

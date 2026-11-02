@@ -33,4 +33,4 @@ export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'request
 
 export type FriendsChangedPayload =
     | { kind: 'requestReceived' | 'requestRejected' | 'requestCancelled'; requestId: string }
-    | { kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'> };
+    | { kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'>; silent?: boolean };

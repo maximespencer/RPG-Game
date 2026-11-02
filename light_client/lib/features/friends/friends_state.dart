@@ -220,15 +220,21 @@ class FriendsState extends ChangeNotifier {
       }
       final payload = _parseChange(data);
       if (payload != null && generation == _generation) {
-        changeNotice = payload.$1;
-        changeNoticeUsername = payload.$1 == FriendsChangeKind.requestRejected
-            ? snapshot?.outgoingRequests
-                  .where((request) => request.id == payload.$2)
-                  .firstOrNull
-                  ?.profile
-                  .username
-            : null;
-        _notify();
+        final silent =
+            payload.$1 == FriendsChangeKind.blockingChanged &&
+            data is Map &&
+            data['silent'] == true;
+        if (!silent) {
+          changeNotice = payload.$1;
+          changeNoticeUsername = payload.$1 == FriendsChangeKind.requestRejected
+              ? snapshot?.outgoingRequests
+                    .where((request) => request.id == payload.$2)
+                    .firstOrNull
+                    ?.profile
+                    .username
+              : null;
+          _notify();
+        }
         unawaited(_handleFriendsChanged(payload.$1, payload.$2, generation));
       }
     });

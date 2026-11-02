@@ -429,3 +429,35 @@ body {
         }
     }
 }
+
+// Material menus render in the root overlay, outside the Friends page's scoped styles.
+.friends-actions-menu.mat-mdc-menu-panel {
+    min-width: 200px;
+    padding: 4px;
+    border: 2px solid var(--mid-blue);
+    border-radius: 10px;
+    background: rgba(var(--glass-base-rgb), 0.96);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(var(--glass-blur));
+
+    .mat-mdc-menu-content {
+        padding: 0;
+    }
+
+    .friend-menu-action.mat-mdc-menu-item {
+        min-height: 44px;
+        border-radius: 6px;
+        color: var(--warning-pink);
+        font: 700 0.95rem var(--font-text);
+
+        .mat-mdc-menu-item-text {
+            font: inherit;
+        }
+
+        &:hover,
+        &.cdk-keyboard-focused {
+            color: var(--white);
+            background: var(--purple);
+        }
+    }
+}

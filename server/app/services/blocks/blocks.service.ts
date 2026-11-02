@@ -83,7 +83,8 @@ export class BlocksService {
     }
 
     private notify(userId: string, targetId: string): void {
-        for (const id of [userId, targetId]) this.presence.emitToUser(id, FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged' });
+        this.presence.emitToUser(userId, FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged', silent: false });
+        this.presence.emitToUser(targetId, FRIENDS_CHANGED_EVENT, { kind: 'blockingChanged', silent: true });
         this.events.emit(BLOCKS_CHANGED_EVENT);
     }
 }

@@ -285,4 +285,31 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(state.blockedUsers.single.id, alice.id);
   });
+  test(
+    'silently refreshes when another account blocks or unblocks this user',
+    () async {
+      await login();
+      final previousCalls = api.snapshotCalls;
+      socket.receive(SocketEvents.friendsChanged, {
+        'kind': 'blockingChanged',
+        'silent': true,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(api.snapshotCalls, previousCalls + 1);
+      expect(state.changeNotice, isNull);
+    },
+  );
+
+  test(
+    'keeps the blocking notice for the account performing the action',
+    () async {
+      await login();
+      socket.receive(SocketEvents.friendsChanged, {
+        'kind': 'blockingChanged',
+        'silent': false,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(state.changeNotice, FriendsChangeKind.blockingChanged);
+    },
+  );
 }

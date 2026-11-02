@@ -342,4 +342,22 @@ describe('FriendshipStoreService', () => {
         expect(store.blockedUsers()).toEqual([]);
         expect(store.blocksLoading()).toBeFalse();
     }));
+    it('silently refreshes when another user blocks or unblocks the account', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        api.getSnapshot.calls.reset();
+        friendshipChanges$.next({ kind: 'blockingChanged', silent: true });
+        tick();
+        expect(api.getSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.changeNoticeKey()).toBeNull();
+    }));
+
+    it('keeps the blocking confirmation notice for the user performing the action', fakeAsync(() => {
+        currentUser$.next(user);
+        tick();
+        friendshipChanges$.next({ kind: 'blockingChanged', silent: false });
+        tick();
+        expect(store.changeNoticeKey()).toBe('friends.notices.blockingChanged');
+    }));
+
 });

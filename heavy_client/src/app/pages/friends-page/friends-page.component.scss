@@ -211,3 +211,24 @@ input[type='search'] {
         width: 100%;
     }
 }
+
+.more-actions {
+    display: inline-flex;
+    min-width: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    letter-spacing: 3px;
+    line-height: 1;
+
+    &:hover,
+    &[aria-expanded='true'] {
+        color: var(--white);
+        background: var(--purple);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--light-blue);
+        outline-offset: 3px;
+    }
+}

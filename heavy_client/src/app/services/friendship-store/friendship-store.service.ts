@@ -205,7 +205,7 @@ export class FriendshipStoreService {
         this.lifecycleSubscription.add(
             this.socket.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).subscribe((payload) => {
                 if (generation !== this.lifecycleGeneration) return;
-                if (payload.kind !== 'presenceChanged') {
+                if (payload.kind !== 'presenceChanged' && !(payload.kind === 'blockingChanged' && payload.silent)) {
                     const rejectedUsername =
                         payload.kind === 'requestRejected'
                             ? this.snapshot()?.outgoingRequests.find((request) => request.id === payload.requestId)?.profile.username

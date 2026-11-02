@@ -356,7 +356,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('friends-button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(Icons.more_horiz));
       await tester.pumpAndSettle();
       expect(find.text('Retirer'), findsOneWidget);
       await tester.tap(find.text('Bloquer'));
