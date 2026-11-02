@@ -6,7 +6,7 @@ import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/wai
 import { GameType } from '@common/enums/game-type.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
-import { Game } from '@common/interfaces/game.interface';
+import { JoinableGame } from '@common/interfaces/joinable-game.interface';
 import { of, Subject } from 'rxjs';
 
 describe('JoinGameSocketService', () => {
@@ -35,9 +35,9 @@ describe('JoinGameSocketService', () => {
 
   it('should refetch a personalized list after game or friendship invalidations', () => {
     const expectedListRequests = 3;
-    const initialGames: Game[] = [{ roomId: 'r1' } as Game];
-    const updatedGames: Game[] = [{ roomId: 'r2' } as Game];
-    const lists = new Subject<Game[]>();
+    const initialGames: JoinableGame[] = [{ roomId: 'r1' } as JoinableGame];
+    const updatedGames: JoinableGame[] = [{ roomId: 'r2' } as JoinableGame];
+    const lists = new Subject<JoinableGame[]>();
     const gamesChanged = new Subject<void>();
     const friendsChanged = new Subject<void>();
 
@@ -57,7 +57,7 @@ describe('JoinGameSocketService', () => {
 
     socketClientSpy.send.and.stub();
 
-    const results: Game[][] = [];
+    const results: JoinableGame[][] = [];
 
     const subscription = service.getUnlockedGames().subscribe((games) => results.push(games));
     lists.next(initialGames);
@@ -75,9 +75,9 @@ describe('JoinGameSocketService', () => {
   });
 
   it('should return the gameMode when a matching game is found', (done) => {
-    const mockGames: Game[] = [
-      { roomId: 'r1', gameMode: GameType.Ctf } as Game,
-      { roomId: 'r2', gameMode: GameType.Classic } as Game,
+    const mockGames: JoinableGame[] = [
+      { roomId: 'r1', gameMode: GameType.Ctf } as JoinableGame,
+      { roomId: 'r2', gameMode: GameType.Classic } as JoinableGame,
     ];
 
     spyOn(service, 'getUnlockedGames').and.returnValue(of(mockGames));
@@ -89,8 +89,8 @@ describe('JoinGameSocketService', () => {
   });
 
   it('should return null when no matching game is found', (done) => {
-    const mockGames: Game[] = [
-      { roomId: 'a', gameMode: GameType.Ctf } as Game,
+    const mockGames: JoinableGame[] = [
+      { roomId: 'a', gameMode: GameType.Ctf } as JoinableGame,
     ];
 
     spyOn(service, 'getUnlockedGames').and.returnValue(of(mockGames));
@@ -102,8 +102,8 @@ describe('JoinGameSocketService', () => {
   });
 
   it('should return null when roomId is null', (done) => {
-    const mockGames: Game[] = [
-      { roomId: 'x', gameMode: GameType.Ctf } as Game,
+    const mockGames: JoinableGame[] = [
+      { roomId: 'x', gameMode: GameType.Ctf } as JoinableGame,
     ];
 
     spyOn(service, 'getUnlockedGames').and.returnValue(of(mockGames));
@@ -115,7 +115,7 @@ describe('JoinGameSocketService', () => {
   });
 
   it('should subscribe to getUnlockedGames inside getGameType', (done) => {
-    const mockGames: Game[] = [{ roomId: 'r1', gameMode: GameType.Ctf } as Game];
+    const mockGames: JoinableGame[] = [{ roomId: 'r1', gameMode: GameType.Ctf } as JoinableGame];
 
     const getUnlockedSpy = spyOn(service, 'getUnlockedGames').and.returnValue(of(mockGames));
 

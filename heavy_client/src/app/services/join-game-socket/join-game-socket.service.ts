@@ -6,7 +6,7 @@ import { GameType } from '@common/enums/game-type.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
-import { Game } from '@common/interfaces/game.interface';
+import { JoinableGame } from '@common/interfaces/joinable-game.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
 import { Observable, ignoreElements, map, merge, take, tap } from 'rxjs';
 import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
@@ -26,10 +26,10 @@ export class JoinGameSocketService {
     private readonly socketClientService: SocketClientService
   ) {}
 
-  getUnlockedGames(): Observable<Game[]> {
+  getUnlockedGames(): Observable<JoinableGame[]> {
     this.waitingRoomSocket.initializeConnection();
 
-    const initial$ = this.socketClientService.onObservable<Game[]>(
+    const initial$ = this.socketClientService.onObservable<JoinableGame[]>(
       WaitingRoomEvents.UnlockedGamesList
     );
 

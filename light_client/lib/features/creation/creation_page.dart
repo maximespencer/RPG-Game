@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -9,6 +7,7 @@ import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/map_preview_image.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import 'data/visible_maps_service.dart';
 import 'data/visible_map.dart';
@@ -219,7 +218,7 @@ class _MapCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _MapImage(image: map.image)),
+                    Expanded(child: MapPreviewImage(image: map.image)),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                       child: Column(
@@ -325,26 +324,5 @@ class _CardFooter extends StatelessWidget {
         style: const TextStyle(color: AppTheme.white, fontSize: 16),
       ),
     );
-  }
-}
-
-class _MapImage extends StatelessWidget {
-  const _MapImage({required this.image});
-
-  final String image;
-
-  @override
-  Widget build(BuildContext context) {
-    final base64Data = image.contains(',') ? image.split(',').last : image;
-    try {
-      return Image.memory(
-        base64Decode(base64Data),
-        fit: BoxFit.cover,
-        errorBuilder: (_, error, stackTrace) =>
-            const Icon(Icons.broken_image_outlined),
-      );
-    } on FormatException {
-      return const ColoredBox(color: AppTheme.surfaceBright);
-    }
   }
 }

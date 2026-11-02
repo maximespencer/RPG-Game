@@ -19,6 +19,9 @@ export class RoomsService {
     // roomId -> (account id -> playerId) of the humans who dropped out of a drop-in/drop-out game:
     // coming back hands them their old entry, so their wins and stats (keyed by playerId) carry over.
     private departures = new globalThis.Map<string, globalThis.Map<string, string>>();
+    // roomId -> its map's preview image, taken when the game is created: the map may be edited or
+    // deleted while the game runs (3.6.1.87-88), the game list still shows what is being played.
+    private mapImages = new globalThis.Map<string, string>();
 
     // Waiting rooms with a free seat, plus started drop-in/drop-out games with a free seat.
     sendUnlockedGames() {
@@ -74,8 +77,13 @@ export class RoomsService {
         };
 
         this.games.push(game);
+        if (map.image) this.mapImages.set(roomId, map.image);
 
         return game;
+    }
+
+    mapImageOf(roomId: string): string | null {
+        return this.mapImages.get(roomId) ?? null;
     }
 
     boardToGameBoard(board: Board): GameBoard {
@@ -109,6 +117,7 @@ export class RoomsService {
     deleteGame(roomId: string) {
         this.games = this.games.filter((game) => game.roomId !== roomId);
         this.departures.delete(roomId);
+        this.mapImages.delete(roomId);
     }
 
     joinGame<T extends Player>(roomId: string, player: T) {

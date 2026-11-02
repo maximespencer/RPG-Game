@@ -7,11 +7,13 @@ class AvailableGame {
     required this.playerCount,
     required this.maxPlayers,
     required this.avatarImages,
+    this.playerNames = const [],
     required this.mode,
     this.hasStarted = false,
     this.isDropInDropOut = false,
     this.isFriendsOnly = false,
     this.entryFee = 0,
+    this.mapImage,
   });
 
   factory AvailableGame.fromJson(Map<String, dynamic> json) {
@@ -27,16 +29,17 @@ class AvailableGame {
                       as Map<String, dynamic>?)?['characterName']
                   as String? ??
               '');
-    final avatars = players
-        .map(
-          (player) =>
-              ((player['character'] as Map<String, dynamic>?)?['avatarSelected']
-                      as Map<String, dynamic>?)?['avatar']
-                  as String?,
-        )
-        .whereType<String>()
-        .map(_localAvatarPath)
-        .toList();
+    // Each seated player's character avatar and name, in seat order.
+    final seated = [
+      for (final player in players)
+        if (player['character'] case final Map<String, dynamic> character)
+          if ((character['avatarSelected'] as Map<String, dynamic>?)?['avatar']
+              case final String avatar)
+            (
+              avatar: _localAvatarPath(avatar),
+              name: character['characterName'] as String? ?? '',
+            ),
+    ];
 
     return AvailableGame(
       roomId: json['roomId'] as String,
@@ -45,12 +48,17 @@ class AvailableGame {
       boardSize: int.parse(json['boardSize'].toString()),
       playerCount: players.length,
       maxPlayers: int.parse(json['maxPlayers'].toString()),
-      avatarImages: avatars,
+      avatarImages: [for (final player in seated) player.avatar],
+      playerNames: [for (final player in seated) player.name],
       mode: json['gameMode'] as String? ?? '',
       hasStarted: hasStarted,
       isDropInDropOut: json['isDropInDropOut'] == true,
       isFriendsOnly: json['access'] == 'friendsOnly',
       entryFee: (json['entryFee'] as num?)?.toInt() ?? 0,
+      mapImage: switch (json['mapImage']) {
+        final String image when image.isNotEmpty => image,
+        _ => null,
+      },
     );
   }
 
@@ -61,6 +69,9 @@ class AvailableGame {
   final int playerCount;
   final int maxPlayers;
   final List<String> avatarImages;
+
+  /// The seated players' names, in the same order as [avatarImages].
+  final List<String> playerNames;
   final String mode;
   final bool hasStarted;
   final bool isDropInDropOut;
@@ -68,6 +79,10 @@ class AvailableGame {
 
   /// Coins every player pays to enter, the organizer included; 0 when free.
   final int entryFee;
+
+  /// The map's preview (a base64 data URL), null when the map had none
+  /// (SRS 3.5.1.3).
+  final String? mapImage;
 
   static String _localAvatarPath(String serverPath) {
     final fileName = serverPath.replaceAll('\\', '/').split('/').last;

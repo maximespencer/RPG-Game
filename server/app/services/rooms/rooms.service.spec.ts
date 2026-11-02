@@ -87,6 +87,26 @@ describe('RoomsService', () => {
     expect(result.availableAvatars.every(a => a.isTaken === false)).toBe(true);
   });
 
+  it('should keep the map preview of a new game until the game is deleted (3.5.1.3)', () => {
+    const mockMap = { _id: 'map1', size: BoardSize.Small, board: [[]], image: 'data:image/jpeg;base64,AAAA' } as unknown as Map;
+    const mockPlayer = { socketId: 'p1', character: { characterName: 'Test' } } as Player;
+
+    const { roomId } = service.createGame(mockMap, mockPlayer);
+
+    expect(service.mapImageOf(roomId)).toBe('data:image/jpeg;base64,AAAA');
+    service.deleteGame(roomId);
+    expect(service.mapImageOf(roomId)).toBeNull();
+  });
+
+  it('should have no map preview for a map without an image', () => {
+    const mockMap = { _id: 'map1', size: BoardSize.Small, board: [[]] } as unknown as Map;
+    const mockPlayer = { socketId: 'p1', character: { characterName: 'Test' } } as Player;
+
+    const { roomId } = service.createGame(mockMap, mockPlayer);
+
+    expect(service.mapImageOf(roomId)).toBeNull();
+  });
+
   it('should add player and rename duplicate names correctly', () => {
     const mockMap = { _id: 'map2', size: BoardSize.Small } as Map;
     const player1 = { socketId: 's1', character: { characterName: 'Hero' } } as Player;

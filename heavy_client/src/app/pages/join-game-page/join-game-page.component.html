@@ -26,18 +26,35 @@
                 </div>
             </div>
 
+            <div class="map-preview">
+                @if (game.mapImage) {
+                <img [src]="game.mapImage" [alt]="'join.mapPreviewAlt' | translate" />
+                }
+            </div>
+
             <div class="game-body">
-                <p>
-                    <strong>{{ 'join.players' | translate }}</strong> {{ activePlayers(game).length }} / {{ game.maxPlayers }}
-                </p>
-                <div class="avatars">
-                    @for (player of activePlayers(game); track player.playerId) {
-                    <ng-container>
-                        <img [src]="player.character.avatarSelected?.avatar" />
-                    </ng-container>
+                <div class="seats-header">
+                    <span class="seats-label">{{ 'join.playersLabel' | translate }}</span>
+                    <span class="seats-count">{{ activePlayers(game).length }} / {{ game.maxPlayers }}</span>
+                </div>
+                <div class="seat-bar">
+                    <div class="seat-bar-fill" [style.width.%]="(activePlayers(game).length / game.maxPlayers) * 100"></div>
+                </div>
+                <div class="seats">
+                    @for (player of seats(game); track $index) {
+                    <div class="seat-column">
+                        @if (player) {
+                        <img class="seat taken" [src]="player.character.avatarSelected?.avatar" alt="" />
+                        <span class="seat-name" [title]="player.character.characterName">{{ player.character.characterName }}</span>
+                        } @else {
+                        <span class="seat free" [attr.aria-label]="'join.freeSeat' | translate"><mat-icon>add</mat-icon></span>
+                        <span class="seat-name"></span>
+                        }
+                    </div>
                     }
                 </div>
             </div>
+
             <div class="game-mode-banner">
                 {{ modeLabel(game.gameMode) | translate }}
             </div>

@@ -157,7 +157,9 @@
     "join": {
         "title": "JOINDRE UNE PARTIE",
         "organizer": "Organisateur",
-        "players": "Joueurs :",
+        "playersLabel": "Joueurs",
+        "freeSeat": "Place libre",
+        "mapPreviewAlt": "Aperçu de la carte de la partie",
         "joinButton": "Joindre",
         "inProgress": "En cours",
         "dropInDropOut": "Drop-in / Drop-out",

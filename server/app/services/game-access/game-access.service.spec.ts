@@ -5,7 +5,7 @@ import { Game } from '@common/interfaces/game.interface';
 import { GameAccessService } from './game-access.service';
 
 describe('GameAccessService', () => {
-    const rooms = { sendUnlockedGames: jest.fn() } as unknown as jest.Mocked<RoomsService>;
+    const rooms = { sendUnlockedGames: jest.fn(), mapImageOf: jest.fn() } as unknown as jest.Mocked<RoomsService>;
     const friendships = { areFriends: jest.fn() } as unknown as jest.Mocked<FriendshipsService>;
     const service = new GameAccessService(rooms, friendships);
 
@@ -38,7 +38,19 @@ describe('GameAccessService', () => {
         const privateGame = { roomId: 'friends', access: GameAccess.FriendsOnly, organizerUserId: 'owner' } as Game;
         rooms.sendUnlockedGames.mockReturnValue([publicGame, privateGame]);
         friendships.areFriends.mockResolvedValue(false);
+        rooms.mapImageOf.mockReturnValue(null);
 
-        await expect(service.getVisibleJoinableGames('viewer')).resolves.toEqual([publicGame]);
+        await expect(service.getVisibleJoinableGames('viewer')).resolves.toEqual([{ ...publicGame, mapImage: null }]);
+    });
+
+    it('sends each listed game with its map preview (3.5.1.3)', async () => {
+        const game = { roomId: 'room', access: GameAccess.Public, organizerUserId: 'owner' } as Game;
+        rooms.sendUnlockedGames.mockReturnValue([game]);
+        rooms.mapImageOf.mockReturnValue('data:image/jpeg;base64,AAAA');
+
+        await expect(service.getVisibleJoinableGames('viewer')).resolves.toEqual([{ ...game, mapImage: 'data:image/jpeg;base64,AAAA' }]);
+        expect(rooms.mapImageOf).toHaveBeenCalledWith('room');
+        // The game itself is left as is: every in-game event carries it.
+        expect(game).not.toHaveProperty('mapImage');
     });
 });

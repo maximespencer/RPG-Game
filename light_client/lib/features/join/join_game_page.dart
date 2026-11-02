@@ -7,6 +7,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/map_preview_image.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../character/character_form_page.dart';
 import '../character/character_game_service.dart';
@@ -155,7 +156,8 @@ class AvailableGamesList extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 330,
-        mainAxisExtent: 350,
+        // Room for the map, the seats and all three badges at once.
+        mainAxisExtent: 597,
         crossAxisSpacing: 25,
         mainAxisSpacing: 25,
       ),
@@ -191,6 +193,7 @@ class _GameCard extends StatelessWidget {
           child: Column(
             children: [
               _GameHeader(game: game),
+              _GameMapPreview(image: game.mapImage),
               Expanded(child: _GameBody(game: game)),
               _GameMode(mode: game.mode),
               if (game.isDropInDropOut) const _DropInBadge(),
@@ -259,45 +262,200 @@ class _GameHeader extends StatelessWidget {
   }
 }
 
+/// The map being played (SRS 3.5.1.3). Keeps its height without an image, so
+/// every card lines up.
+class _GameMapPreview extends StatelessWidget {
+  const _GameMapPreview({required this.image});
+
+  final String? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = this.image;
+    return Container(
+      key: const ValueKey('game-map-preview'),
+      height: 200,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppTheme.darkBlue,
+        border: Border(bottom: BorderSide(color: Colors.black, width: 3)),
+      ),
+      child: image == null
+          ? null
+          : Semantics(
+              label: AppLocalizations.of(context).joinMapPreviewLabel,
+              image: true,
+              // The whole map, not a crop of it.
+              child: MapPreviewImage(image: image, fit: BoxFit.contain),
+            ),
+    );
+  }
+}
+
+/// Who is in the game and how many seats are left: a count, a fill bar and one
+/// slot per seat. A taken seat shows the player's character on its own; a free
+/// one is a dashed outline.
 class _GameBody extends StatelessWidget {
   const _GameBody({required this.game});
 
   final AvailableGame game;
 
+  static const _slotSize = 52.0;
+  // A name gets its whole column, wider than the slot above it.
+  static const _columnWidth = 72.0;
+  static const _slotGap = 6.0;
+
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppTheme.white,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              AppLocalizations.of(context)
-                  .playersCountLabel(game.playerCount, game.maxPlayers),
-              style: GoogleFonts.spaceMono(
-                color: Colors.black,
-                fontWeight: FontWeight.w700,
+    final l10n = AppLocalizations.of(context);
+    final filled = game.playerCount.clamp(0, game.maxPlayers);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                l10n.joinPlayersLabel.toUpperCase(),
+                style: GoogleFonts.spaceMono(
+                  color: AppTheme.lightBlue,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.5,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final image in game.avatarImages)
-                  _PlayerAvatar(image: image),
-              ],
-            ),
-          ],
-        ),
+              const Spacer(),
+              Text(
+                '${game.playerCount} / ${game.maxPlayers}',
+                key: const ValueKey('game-player-count'),
+                style: GoogleFonts.spaceMono(
+                  color: AppTheme.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _SeatBar(filled: filled, total: game.maxPlayers),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Up to 6 seats (20x20 maps) on one row: columns shrink to fit.
+              final seats = game.maxPlayers;
+              final column = seats == 0
+                  ? _columnWidth
+                  : ((constraints.maxWidth - _slotGap * (seats - 1)) / seats)
+                        .clamp(0.0, _columnWidth);
+              final slot = column.clamp(0.0, _slotSize);
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var seat = 0; seat < seats; seat++) ...[
+                    if (seat > 0) const SizedBox(width: _slotGap),
+                    SizedBox(
+                      width: column,
+                      child: _Seat(
+                        size: slot,
+                        avatar: seat < game.avatarImages.length
+                            ? game.avatarImages[seat]
+                            : null,
+                        name: seat < game.playerNames.length
+                            ? game.playerNames[seat]
+                            : null,
+                        freeSeatLabel: l10n.joinFreeSeatLabel,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
 }
 
+class _SeatBar extends StatelessWidget {
+  const _SeatBar({required this.filled, required this.total});
+
+  final int filled;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 12,
+      decoration: BoxDecoration(
+        color: AppTheme.darkBlue,
+        border: Border.all(color: Colors.black, width: 2),
+      ),
+      child: FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: total == 0 ? 0 : filled / total,
+        child: const ColoredBox(color: AppTheme.accent),
+      ),
+    );
+  }
+}
+
+/// One seat: the player's character and name, or a free slot. A free seat
+/// keeps an empty name line so every slot stays on the same row.
+class _Seat extends StatelessWidget {
+  const _Seat({
+    required this.size,
+    required this.avatar,
+    required this.name,
+    required this.freeSeatLabel,
+  });
+
+  final double size;
+  final String? avatar;
+  final String? name;
+  final String freeSeatLabel;
+
+  static const _nameLineHeight = 13.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatar = this.avatar;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: size,
+          child: avatar == null
+              ? _FreeSeat(label: freeSeatLabel)
+              : _PlayerAvatar(image: avatar),
+        ),
+        const SizedBox(height: 4),
+        // One line: a name too long for its column ends in "…". The line is
+        // kept for a free seat too, so every slot stays on the same row.
+        SizedBox(
+          height: _nameLineHeight,
+          width: double.infinity,
+          child: Text(
+            name ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.spaceMono(
+              color: AppTheme.white,
+              fontSize: 10,
+              height: _nameLineHeight / 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A taken seat: the character alone, no frame around it.
 class _PlayerAvatar extends StatelessWidget {
   const _PlayerAvatar({required this.image});
 
@@ -305,22 +463,71 @@ class _PlayerAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.black, width: 3),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Image.asset(
-        image,
-        fit: BoxFit.cover,
-        errorBuilder: (_, error, stackTrace) =>
-            const Icon(Icons.person, color: Colors.black),
+    return Image.asset(
+      image,
+      fit: BoxFit.contain,
+      // Pixel art: sharp edges at any size.
+      filterQuality: FilterQuality.none,
+      errorBuilder: (_, error, stackTrace) =>
+          const Icon(Icons.person, color: AppTheme.white),
+    );
+  }
+}
+
+class _FreeSeat extends StatelessWidget {
+  const _FreeSeat({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: label,
+      child: CustomPaint(
+        key: const ValueKey('game-free-seat'),
+        painter: const _DashedBorderPainter(color: AppTheme.lightBlue),
+        child: Center(
+          child: Icon(
+            Icons.add,
+            color: AppTheme.lightBlue.withValues(alpha: 0.7),
+          ),
+        ),
       ),
     );
   }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color});
+
+  final Color color;
+
+  static const _dash = 6.0;
+  static const _gap = 4.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withValues(alpha: 0.7)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(1),
+          const Radius.circular(6),
+        ),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += _dash + _gap) {
+        canvas.drawPath(metric.extractPath(at, at + _dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _GameMode extends StatelessWidget {

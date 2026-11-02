@@ -31,7 +31,7 @@
 
 .game-card {
     flex: 0 0 330px;
-    height: 350px;
+    height: 532px;
     display: flex;
     flex-direction: column;
     font-family: var(--font-text);
@@ -78,32 +78,121 @@
     opacity: 0.9;
 }
 
+// 3.5.1.3: the map being played. Keeps its height without an image, so every card lines up.
+.map-preview {
+    flex: 0 0 auto;
+    // A fixed height: as a flex item it would otherwise grow to the image's own size.
+    height: 200px;
+    overflow: hidden;
+    background: var(--dark-blue);
+    border-bottom: 3px solid var(--black);
+}
+
+.map-preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    // The whole map, not a crop of it.
+    object-fit: contain;
+}
+
+// Who is in the game and how many seats are left: a count, a fill bar and one slot per seat.
 .game-body {
+    // Same amber as the light client's accent.
+    --seat-fill: #f3b562;
+
     flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    align-items: center;
-    padding: 12px;
     gap: 10px;
+    padding: 14px 16px;
     overflow: hidden;
-    background: var(--white);
 }
 
-.avatars {
+.seats-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.seats-label {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--light-blue);
+}
+
+.seats-count {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--white);
+    font-variant-numeric: tabular-nums;
+}
+
+.seat-bar {
+    height: 12px;
+    background: var(--dark-blue);
+    border: 2px solid var(--black);
+}
+
+.seat-bar-fill {
+    height: 100%;
+    background: var(--seat-fill);
+}
+
+.seats {
     display: flex;
     justify-content: center;
-    flex-wrap: wrap;
     gap: 8px;
+    margin-top: 4px;
 }
 
-.avatars img {
-    width: 50px;
-    height: 50px;
-    border: 3px solid var(--black);
+// Up to 6 seats (20x20 maps) on one row: columns shrink to fit. A name gets its
+// whole column, wider than the slot above it.
+.seat-column {
+    flex: 0 1 72px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.seat {
+    width: min(52px, 100%);
+    aspect-ratio: 1;
+}
+
+// One line: a name too long for its column ends in "…" (full name on hover). The
+// line is kept for a free seat too, so every slot stays on the same row.
+.seat-name {
+    width: 100%;
+    height: 1.3em;
+    font-size: 10px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--white);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// A taken seat: the character alone, no frame around it.
+.seat.taken {
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.seat.free {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed rgba(190, 197, 255, 0.7);
     border-radius: 6px;
-    box-shadow: 3px 3px 0 var(--white);
-    object-fit: cover;
+    color: rgba(190, 197, 255, 0.7);
 }
 
 .game-footer {
