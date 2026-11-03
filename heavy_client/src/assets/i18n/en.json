@@ -323,7 +323,33 @@
         "title": "Log in",
         "identifierHint": "Username or email",
         "inProgress": "Logging in...",
-        "newHere": "New here?"
+        "forgotPassword": "Forgot password?"
+    },
+    "passwordReset": {
+        "title": "Forgot password",
+        "emailIntro": "Enter the email address linked to your account. We’ll send you a verification code.",
+        "sendCode": "Send code",
+        "inProgress": "Please wait...",
+        "codeIntro": "If an account is linked to {{email}}, a 6-digit verification code was just sent to it. It is valid for 5 minutes.",
+        "codeHint": "6-digit code",
+        "verify": "Verify code",
+        "resend": "Resend code",
+        "resendIn": "Resend code ({{time}})",
+        "codeResent": "A new code was sent to you. The previous code no longer works.",
+        "changeEmail": "Change email",
+        "passwordIntro": "Choose your new password.",
+        "newPasswordHint": "New password",
+        "submit": "Reset password",
+        "success": "Your password was reset. You can now log in.",
+        "errors": {
+            "resendTooSoon": "Please wait before asking for a new code.",
+            "invalidCode": "Invalid code. Check the latest code you received by email.",
+            "expiredCode": "This code has expired. Ask for a new code.",
+            "tooManyAttempts": "Too many wrong attempts. Ask for a new code.",
+            "invalidResetToken": "Your reset request has expired. Please start over.",
+            "weakPassword": "The password doesn’t meet the requirements.",
+            "generic": "Something went wrong. Please try again."
+        }
     },
     "signup": {
         "createAccount": "Create my account",

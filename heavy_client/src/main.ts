@@ -19,6 +19,7 @@ import { ChatWindowComponent } from '@app/pages/chat-window/chat-window.componen
 import { CreationPageComponent } from '@app/pages/creation-page/creation-page.component';
 import { EditionPageComponent } from '@app/pages/edition-page/edition-page.component';
 import { GamePageComponent } from '@app/pages/game-page/game-page.component';
+import { ForgotPasswordPageComponent } from '@app/pages/forgot-password-page/forgot-password-page.component';
 import { FriendsPageComponent } from '@app/pages/friends-page/friends-page.component';
 import { JoinGamePageComponent } from '@app/pages/join-game-page/join-game-page.component';
 import { LoginPageComponent } from '@app/pages/login-page/login-page.component';
@@ -38,6 +39,7 @@ const routes: Routes = [
     { path: 'welcome', component: WelcomePageComponent, canActivate: [guestOnlyGuard] },
     { path: 'signup', component: SignupPageComponent, canActivate: [guestOnlyGuard] },
     { path: 'login', component: LoginPageComponent, canActivate: [guestOnlyGuard] },
+    { path: 'forgot-password', component: ForgotPasswordPageComponent, canActivate: [guestOnlyGuard] },
     { path: 'account', component: AccountPageComponent, canActivate: [sessionGuard] },
     { path: 'home', component: MainPageComponent, canActivate: [sessionGuard] },
     { path: 'friends', component: FriendsPageComponent, canActivate: [sessionGuard] },

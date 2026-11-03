@@ -11,6 +11,12 @@ import { SessionPresenceService } from '@app/services/session-presence/session-p
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { TranslatePipe } from '@ngx-translate/core';
 
+// What a page navigating here may pass as router state: a message to show on arrival, e.g. after a
+// password reset.
+export interface LoginNavigationState {
+    toast?: string;
+}
+
 @Component({
     selector: 'app-login-page',
     imports: [FormsModule, AlertModalComponent, MatIconModule, NoWhitespaceDirective, TranslatePipe],
@@ -25,13 +31,18 @@ export class LoginPageComponent {
     isLoading = false;
     errorMessage: string | null = null;
     showPassword = false;
+    toastMessage: string | null;
 
     constructor(
         private readonly supabaseService: SupabaseService,
         private readonly authStateService: AuthStateService,
         private readonly sessionPresenceService: SessionPresenceService,
         private readonly router: Router,
-    ) {}
+    ) {
+        // Only valid during construction - getCurrentNavigation() returns null afterwards.
+        const navigationState = this.router.getCurrentNavigation()?.extras.state as LoginNavigationState | undefined;
+        this.toastMessage = navigationState?.toast ?? null;
+    }
 
     get isSubmitDisabled(): boolean {
         return this.isLoading || !this.identifier.trim() || !this.password;
@@ -72,6 +83,10 @@ export class LoginPageComponent {
         } finally {
             this.isLoading = false;
         }
+    }
+
+    goToForgotPassword(): void {
+        this.router.navigate(['/forgot-password']);
     }
 
     goToSignup(): void {

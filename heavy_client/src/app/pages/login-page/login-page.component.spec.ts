@@ -31,7 +31,8 @@ describe('LoginPageComponent', () => {
     const mockSession = { user: { id: 'user-1' } } as unknown as Session;
 
     beforeEach(async () => {
-        routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+        routerSpy = jasmine.createSpyObj('Router', ['navigate', 'getCurrentNavigation']);
+        routerSpy.getCurrentNavigation.and.returnValue(null);
         supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['signInWithPassword', 'getSession', 'getProfile', 'signOut']);
         supabaseServiceSpy.signOut.and.resolveTo();
         authStateSpy = jasmine.createSpyObj('AuthStateService', ['setCurrentUser']);
@@ -55,6 +56,22 @@ describe('LoginPageComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('shows the message passed by the page that navigated here', () => {
+        const navigation = { extras: { state: { toast: 'passwordReset.success' } } };
+        routerSpy.getCurrentNavigation.and.returnValue(navigation as unknown as ReturnType<Router['getCurrentNavigation']>);
+
+        const page = TestBed.createComponent(LoginPageComponent).componentInstance;
+
+        expect(page.toastMessage).toBe('passwordReset.success');
+        expect(component.toastMessage).toBeNull();
+    });
+
+    it('opens the forgot-password page', () => {
+        component.goToForgotPassword();
+
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/forgot-password']);
     });
 
     it('should disable submit until both fields are filled', () => {
