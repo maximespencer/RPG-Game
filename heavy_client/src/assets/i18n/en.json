@@ -325,11 +325,8 @@
         "channelNameTaken": "A channel already uses this name.",
         "channelManagementError": "Unable to update channels.",
         "deletedSender": "[deleted]",
-        "chatTab": "Chat",
-        "journalTab": "Journal",
         "writeMessage": "Write a message...",
         "send": "Send",
-        "filterMentionsOnly": "Show only entries that mention me",
         "messageTooLong": "Message too long (max 200 characters)."
     },
     "login": {

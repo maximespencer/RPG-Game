@@ -5,11 +5,8 @@ import { CombatCoordinatorService } from '@app/services/combat-coordinator/comba
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { makeGameBoard } from '@app/test-utils/make-board.function.test-utils';
-import { CombatModifiers } from '@common/constants/combat-modifiers.const';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { CombatChoice } from '@common/enums/combat-choice.enum';
-import { LogType } from '@common/enums/journal-log-type.enum';
-import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { Board } from '@common/interfaces/board.interface';
@@ -134,7 +131,6 @@ describe('CombatGateway', () => {
         gateway.server = mockServer as Server;
     });
 
-
     it('should be defined', () => {
         expect(gateway).toBeDefined();
     });
@@ -181,14 +177,13 @@ describe('CombatGateway', () => {
             expect(mockEventEmitter.emit).not.toHaveBeenCalled();
         });
 
-        it('should emit CombatStarted, GameStatsEvents.NewCombat and ChatEvents.SendLog when combat is valid', () => {
+        it('should emit CombatStarted and GameStatsEvents.NewCombat when combat is valid', () => {
             const combat = makeMockCombat(attacker, defender);
             mockCombatCoordinator.startCombat = jest
                 .fn()
                 .mockReturnValue({ combat, type: 'OK' });
 
             gateway.handleStartCombat({ roomId: 'room1', combatRoomId: 'c1', attacker, defender, board });
-
 
             expect(mockServer.to).toHaveBeenCalledWith('room1');
             expect(mockServer.emit).toHaveBeenCalledWith(
@@ -201,18 +196,6 @@ describe('CombatGateway', () => {
                 'room1',
                 attacker.player.playerId,
                 defender.player.playerId
-            );
-
-            expect(mockServer.emit).toHaveBeenCalledWith(
-                ChatEvents.SendLog,
-                expect.objectContaining({
-                    mentionedPlayers: [
-                        attacker.player.character.characterName,
-                        defender.player.character.characterName
-                    ],
-                    type: LogType.CombatStart,
-                    globalType: LogType.CombatLog
-                })
             );
         });
 
@@ -250,7 +233,6 @@ describe('CombatGateway', () => {
 
             expect(spy).toHaveBeenCalledWith(combat, gameBoard, report);
         });
-
     });
 
     describe('handleMakeChoice', () => {
@@ -313,16 +295,14 @@ describe('CombatGateway', () => {
             defenderDefenseRoll: 0,
         };
 
-
         beforeEach(() => {
             mockCombatCoordinator.handleCombatRoundEnd = jest.fn();
             mockCombatCoordinator.cleanupAfterGameEnd = jest.fn();
             combat.isFinished = false; // Reset for most tests
         });
 
-        it('should emit CombatRoundReport, GameStatsEvents.CombatRoundDamage and ChatEvents.SendLog always', () => {
+        it('should emit CombatRoundReport and GameStatsEvents.CombatRoundDamage always', () => {
             mockCombatCoordinator.handleCombatRoundEnd = jest.fn().mockReturnValue(null);
-
 
             const mockDate = new Date('2024-01-01');
             jest.spyOn(global, 'Date').mockImplementation(() => mockDate);
@@ -341,19 +321,6 @@ describe('CombatGateway', () => {
                 report,
                 combat.attacker.player.playerId,
                 combat.defender.player.playerId
-            );
-
-            expect(mockServer.emit).toHaveBeenCalledWith(
-                ChatEvents.SendLog,
-                expect.objectContaining({
-                    mentionedPlayers: [
-                        combat.attacker.player.character.characterName,
-                        combat.defender.player.character.characterName
-                    ],
-                    type: LogType.CombatResult,
-                    globalType: LogType.CombatLog,
-                    combatReport: report
-                })
             );
         });
 
@@ -383,14 +350,6 @@ describe('CombatGateway', () => {
             );
 
             expect(mockRoomsService.findGameByRoomId).toHaveBeenCalledWith(combat.roomId);
-            expect(mockServer.emit).toHaveBeenCalledWith(
-                ChatEvents.SendLog,
-                expect.objectContaining({
-                    mentionedPlayers: ['all'],
-                    type: LogType.GameEnd,
-                    globalType: LogType.GameLog,
-                })
-            );
             expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.GameEndedTime, combat.roomId, mockDate);
             expect(mockCombatCoordinator.cleanupAfterGameEnd).toHaveBeenCalledWith(combat);
             expect(mockUserStatisticsService.completeGame.mock.invocationCallOrder[0]).toBeLessThan(
@@ -403,7 +362,6 @@ describe('CombatGateway', () => {
             const spy = jest
                 .spyOn(gateway as unknown as { handleCombatEnd: (c: Combat, b: Board) => void }, 'handleCombatEnd')
                 .mockImplementation(noop);
-
 
             mockCombatCoordinator.handleCombatRoundEnd = jest.fn().mockReturnValue(null);
 
@@ -457,7 +415,6 @@ describe('CombatGateway', () => {
                 'handleCombatRoundEnd'
             ).mockImplementation(noop);
 
-
             gateway['handleStartNewRound'](combat, mockBoard);
 
             expect(mockCombatCoordinator.startNewRound).toHaveBeenCalledWith(combat, mockBoard, expect.any(Function));
@@ -468,12 +425,10 @@ describe('CombatGateway', () => {
             );
             expect(spy).toHaveBeenCalledWith(newCombat, mockBoard, report);
         });
-
     });
 
     describe('handleCombatEnd', () => {
-        // eslint-disable-next-line max-len
-        it('should emit CombatEnded, GameStatsEvents.CombatDone, ChatEvents.SendLog (CombatWin) and call deleteCombatBoard/handleVirtualPlayerCombatEnd when winner exists', () => {
+        it('should emit CombatEnded, GameStatsEvents.CombatDone and call deleteCombatBoard/handleVirtualPlayerCombatEnd when winner exists', () => {
             const winnerPlayer = mockCombatPlayer1(POINTS, 0);
             const loserPlayer = mockCombatPlayer2(POINTS, 0);
             const combat = makeMockCombat(winnerPlayer, loserPlayer, true, winnerPlayer.player);
@@ -489,7 +444,6 @@ describe('CombatGateway', () => {
 
             mockCombatCoordinator.deleteCombatBoard = jest.fn();
             mockCombatCoordinator.handleVirtualPlayerCombatEnd = jest.fn();
-
 
             gateway['handleCombatEnd'](combat, mockBoard);
 
@@ -517,49 +471,8 @@ describe('CombatGateway', () => {
                 combat.defender.player.playerId
             );
 
-            expect(mockServer.emit).toHaveBeenCalledWith(
-                ChatEvents.SendLog,
-                expect.objectContaining({
-                    mentionedPlayers: [winnerPlayer.player.character.characterName, loserPlayer.player.character.characterName],
-                    type: LogType.CombatWin,
-                    globalType: LogType.CombatLog
-                })
-            );
-
             expect(mockCombatCoordinator.deleteCombatBoard).toHaveBeenCalledWith(combat);
             expect(mockCombatCoordinator.handleVirtualPlayerCombatEnd).toHaveBeenCalledWith(combat);
-        });
-
-        it('should emit ChatEvents.SendLog (CombatDraw) when no winner', () => {
-            const combat = makeMockCombat(
-                mockCombatPlayer1(POINTS, 0),
-                mockCombatPlayer2(POINTS, 0),
-                true,
-                null
-            );
-
-            const updatedBoard = { cells: [] };
-            const updatedPlayers = [];
-            mockCombatCoordinator.handleCombatEnd = jest.fn().mockReturnValue({
-                originalAttackerHP: POINTS,
-                originalDefenderHP: POINTS,
-                updatedBoard,
-                updatedPlayers
-            });
-
-            mockCombatCoordinator.deleteCombatBoard = jest.fn();
-            mockCombatCoordinator.handleVirtualPlayerCombatEnd = jest.fn();
-
-            gateway['handleCombatEnd'](combat, mockBoard);
-
-            expect(mockServer.emit).toHaveBeenCalledWith(
-                ChatEvents.SendLog,
-                expect.objectContaining({
-                    mentionedPlayers: [combat.attacker.player.character.characterName, combat.defender.player.character.characterName],
-                    type: LogType.CombatDraw,
-                    globalType: LogType.CombatLog
-                })
-            );
         });
     });
 
@@ -585,7 +498,6 @@ describe('CombatGateway', () => {
                 gateway as unknown as { handleCombatRoundEnd: (c: Combat, b: Board, r: CombatRoundReport) => void },
                 'handleCombatRoundEnd'
             ).mockImplementation(noop);
-
 
             gateway.handleStartCombat({
                 roomId: 'room1',
@@ -645,96 +557,6 @@ describe('CombatGateway', () => {
 
             expect(spy).toHaveBeenCalledWith(data);
             expect(spy).toHaveBeenCalledTimes(1);
-        });
-    });
-
-    describe('private methods', () => {
-        describe('computeFinalStats', () => {
-            const BASE = CombatModifiers.Base;
-            const ICE_PENALTY = CombatModifiers.IcePenalty;
-            const ATTACK_BONUS = CombatModifiers.AttackBonus;
-            const DEFENSE_BONUS = CombatModifiers.DefenseBonus;
-
-            it('should return base stats when no choice and not on ice', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, false, undefined);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE, def: BASE });
-            });
-
-            it('should apply ice penalty when on ice', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, true, undefined);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE + ICE_PENALTY, def: BASE + ICE_PENALTY });
-            });
-
-            it('should apply attack bonus when choice is Attack', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, false, CombatChoice.Attack);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE + ATTACK_BONUS, def: BASE });
-            });
-
-            it('should apply defense bonus when choice is Defense', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, false, CombatChoice.Defense);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE, def: BASE + DEFENSE_BONUS });
-            });
-
-            it('should apply no bonus when choice is Idle', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, false, CombatChoice.None);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE, def: BASE });
-            });
-
-            it('should combine ice penalty and attack bonus', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, true, CombatChoice.Attack);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE + ICE_PENALTY + ATTACK_BONUS, def: BASE + ICE_PENALTY });
-            });
-
-            it('should combine ice penalty and defense bonus', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, true, CombatChoice.Defense);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE + ICE_PENALTY, def: BASE + ICE_PENALTY + DEFENSE_BONUS });
-            });
-
-            it('should combine ice penalty and idle choice (default)', () => {
-                const player = mockCombatPlayer1(POINTS, 0, false, true, CombatChoice.None);
-                expect(gateway['computeFinalStats'](player)).toEqual({ atk: BASE + ICE_PENALTY, def: BASE + ICE_PENALTY });
-            });
-        });
-
-        describe('getCombatData', () => {
-            it('should return string array of attacker/defender atk/def stats', () => {
-                const attacker = mockCombatPlayer1(POINTS, 0, false, false, CombatChoice.Attack);
-                const defender = mockCombatPlayer2(POINTS, 0, false, true, CombatChoice.Defense);
-
-                mockCombatCoordinator.getCombatPlayerData = jest.fn().mockImplementation(
-                    (_roomId: string, role: 'attacker' | 'defender') => {
-                        if (role === 'attacker') return attacker;
-                        return defender;
-                    }
-                );
-
-                const atkStats = gateway['computeFinalStats'](attacker);
-                const defStats = gateway['computeFinalStats'](defender);
-
-                const expected = [
-                    atkStats.atk.toString(),
-                    atkStats.def.toString(),
-                    defStats.atk.toString(),
-                    defStats.def.toString()
-                ];
-
-                expect(gateway['getCombatData']('c1')).toEqual(expected);
-            });
-        });
-
-        describe('getActivePlayersName', () => {
-            it('should return comma separated list of active player names', () => {
-                expect(gateway['getActivePlayersName']('room1')).toBe('Alice, Bob');
-                expect(mockRoomsService.findGameByRoomId).toHaveBeenCalledWith('room1');
-            });
-
-            it('should handle no active players (though unlikely)', () => {
-                mockRoomsService.findGameByRoomId.mockReturnValue({
-                    players: [{ isActive: false, character: { characterName: 'Charlie' } }],
-                } as unknown as Game);
-
-                expect(gateway['getActivePlayersName']('room1')).toBe('');
-            });
         });
     });
 });

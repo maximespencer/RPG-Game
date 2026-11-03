@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { DELETED_SENDER_NAME } from '@common/constants/consts';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
-import { JournalLog } from '@common/interfaces/journal-log.interface';
 
 // Shares the `chat-` prefix of the channel histories without being one.
 const ACCOUNT_KEY = 'chat-account';
@@ -11,7 +10,6 @@ const ACCOUNT_KEY = 'chat-account';
 })
 export class ChatboxStateService {
     private messagesMap = new Map<string, ChatMessage[]>();
-    private logsMap = new Map<string, JournalLog[]>();
 
     setAccount(userId: string | null): void {
         if (userId && sessionStorage.getItem(ACCOUNT_KEY) === userId) return;
@@ -21,9 +19,7 @@ export class ChatboxStateService {
 
     clearRoom(roomId: string): void {
         this.messagesMap.delete(roomId);
-        this.logsMap.delete(roomId);
         sessionStorage.removeItem(`chat-${roomId}`);
-        sessionStorage.removeItem(`log-${roomId}`);
     }
 
     clearMessageHistory(): void {
@@ -35,9 +31,8 @@ export class ChatboxStateService {
 
     clear(): void {
         this.messagesMap.clear();
-        this.logsMap.clear();
         for (const key of Object.keys(sessionStorage)) {
-            if (key.startsWith('chat-') || key.startsWith('log-')) sessionStorage.removeItem(key);
+            if (key.startsWith('chat-')) sessionStorage.removeItem(key);
         }
     }
 
@@ -98,21 +93,5 @@ export class ChatboxStateService {
             );
             this.setMessages(roomId, updated);
         }
-    }
-
-    getLogs(roomId: string): JournalLog[] {
-        return this.logsMap.get(roomId) ?? [];
-    }
-
-    addLog(roomId: string, message: JournalLog): void {
-        const messages = this.getLogs(roomId);
-        messages.push(message);
-        this.logsMap.set(roomId, messages);
-        sessionStorage.setItem(`log-${roomId}`, JSON.stringify(messages));
-    }
-
-    loadLogs(roomId: string): void {
-        const saved = sessionStorage.getItem(`log-${roomId}`);
-        if (saved) this.logsMap.set(roomId, JSON.parse(saved));
     }
 }

@@ -14,48 +14,7 @@
     overflow: hidden;
 }
 
-.chatbox-tabs {
-    display: flex;
-    justify-content: space-around;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(0, 0, 0, 0.2);
-}
-
-.chatbox-tabs .tab {
-    flex: 1;
-    padding: 10px 0;
-    color: var(--on-background-muted);
-    background: transparent;
-    border: none;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    font-family: var(--font-text);
-}
-
-.chatbox-tabs .tab:hover {
-    background: rgba(var(--on-background-rgb), 0.1);
-}
-
-.chatbox-tabs .tab.active {
-    color: var(--on-background);
-    border-bottom: 2px solid var(--mid-blue);
-}
-
-.chatbox-tabs .tab:disabled {
-    cursor: not-allowed;
-    opacity: 0.4;
-    background: rgba(var(--on-background-rgb), 0.05);
-    color: var(--on-background-muted);
-    border-bottom: none;
-    pointer-events: none;
-}
-
-.chatbox-tabs .tab:disabled:hover {
-    background: rgba(var(--on-background-rgb), 0.05);
-}
-
-.tab-content {
+.chat-content {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
@@ -76,12 +35,10 @@
     scrollbar-color: var(--on-background-muted) transparent;
 }
 
-.messages::-webkit-scrollbar,
-.console-output::-webkit-scrollbar {
+.messages::-webkit-scrollbar {
     width: 6px;
 }
-.messages::-webkit-scrollbar-thumb,
-.console-output::-webkit-scrollbar-thumb {
+.messages::-webkit-scrollbar-thumb {
     background-color: var(--on-background-muted);
     border-radius: 10px;
 }
@@ -196,61 +153,5 @@
     .send-button:disabled {
         cursor: not-allowed;
         opacity: 0.4;
-    }
-}
-
-.console-output {
-    flex: 1;
-    padding: 12px;
-    font-family: var(--font-text);
-    font-size: 13px;
-    color: var(--on-background-muted);
-    overflow-y: auto;
-    background: rgba(0, 0, 0, 0.2);
-    white-space: pre-line;
-    scrollbar-width: thin;
-    scrollbar-color: var(--on-background-muted) transparent;
-}
-
-.GameLog {
-    color: #4fc3f7;
-    font-weight: bold;
-}
-
-.Combatlog {
-    color: #e57373;
-}
-
-.DebugLog {
-    color: #81c784;
-}
-
-.ActionLog {
-    color: #dbd49d;
-}
-
-.filter-area {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.05);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
-    height: 40px;
-    font-size: 14px;
-    color: var(--on-background);
-
-    label {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-    }
-
-    input[type='checkbox'] {
-        width: 18px;
-        height: 18px;
-        accent-color: var(--mid-blue);
-        cursor: pointer;
     }
 }

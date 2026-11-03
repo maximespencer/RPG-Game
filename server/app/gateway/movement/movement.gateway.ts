@@ -4,11 +4,9 @@ import { GameService } from '@app/services/game/game.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { GameType } from '@common/enums/game-type.enum';
-import { LogType } from '@common/enums/journal-log-type.enum';
 import { MoveType } from '@common/enums/move-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
-import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { MovementEvents } from '@common/enums/socket-events/movement-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
@@ -107,14 +105,7 @@ export class MovementGateway {
         });
         this.eventEmitter.emit(GameStatsEvents.TileVisited, game.roomId, newPosition, game.currPlayer.playerId);
         if (moveType === MoveType.Teleportation) {
-            const startPosition = this.findTeleportationPairCoords(game.board, newPosition);
             this.eventEmitter.emit(GameStatsEvents.Teleportation, game.roomId);
-            this.server.to(game.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: [game.currPlayer.character.characterName],
-                type: LogType.Teleportation,
-                globalType: LogType.ActionLog,
-                data: [this.formatBoardCoords(game, startPosition), this.formatBoardCoords(game, newPosition)],
-            });
         }
         await this.handleCtfVictoryCheck(game);
     }
@@ -243,12 +234,6 @@ export class MovementGateway {
         if (unboardingTile?.type === TileType.Teleportation && linkedTile) {
             await this.applyAuthorizedMove(game, linkedTile.position, MoveType.Teleportation);
         }
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [game.currPlayer.character.characterName],
-            type: LogType.SpaceshipDisembark,
-            globalType: LogType.ActionLog,
-        });
     }
 
     private takeFlag(game: Game, roomId: string, newPosition: Vec2) {
@@ -268,12 +253,6 @@ export class MovementGateway {
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
 
         this.server.to(roomId).emit(MovementEvents.TakeFlag, game.currPlayer);
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [game.currPlayer.character.characterName],
-            type: LogType.FlagPickedUp,
-            globalType: LogType.GameLog,
-        });
     }
 
     private async handleCtfVictoryCheck(game: Game): Promise<void> {
@@ -296,41 +275,6 @@ export class MovementGateway {
             this.eventEmitter.emit(GameStatsEvents.GameEndedTime, game.roomId, new Date());
             this.server.to(game.roomId).emit(GameEvents.GameOverCTF, game.currPlayer);
             this.roomsService.deleteGame(game.roomId);
-
-            this.server.to(game.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: ['all'],
-                type: LogType.GameEnd,
-                globalType: LogType.GameLog,
-                data: [this.getActivePlayersName(game)],
-            });
         }
-    }
-
-    private findTeleportationPairCoords(board: GameBoard, position: Vec2): Vec2 | undefined {
-        const firstTile = board.tiles.find((tile) => tile.position.x === position.x && tile.position.y === position.y);
-        if (!firstTile || !firstTile.teleportationData) return;
-        const sharedId = firstTile.teleportationData.sharedId;
-        const otherTile = board.tiles.find(
-            (tile) =>
-                tile.teleportationData?.sharedId === sharedId &&
-                (tile.position.x !== firstTile.position.x || tile.position.y !== firstTile.position.y),
-        );
-
-        return otherTile?.position;
-    }
-
-    /** Formats coords to start at 1,1 instead of 0,0 for easier readability */
-    private formatBoardCoords(game: Game, position: Vec2): string {
-        if (!position) return '(erreur)';
-        const posX = position.x + 1;
-        const posY = game.boardSize - position.y;
-        return `(${posX}, ${posY})`;
-    }
-
-    private getActivePlayersName(game: Game): string {
-        return game.players
-            .filter((player) => player.isActive)
-            .map((player) => player.character.characterName)
-            .join(', ');
     }
 }

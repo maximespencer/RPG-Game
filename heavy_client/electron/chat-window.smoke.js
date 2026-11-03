@@ -141,7 +141,6 @@ app.whenReady().then(async () => {
         assert.equal(await evaluate(main, `document.querySelector('.chat-shell') === null`), true);
         assert.equal(await evaluate(child, `document.querySelector('.party-chat input').value`), 'Brouillon partie');
         assert.equal(await evaluate(child, `window.electronAPI === undefined && window.chatWindowAPI.role === 'detached'`), true);
-        assert.equal(await evaluate(child, `document.querySelector('.party-chat .tab:disabled').textContent.trim()`), 'Journal');
         fs.writeFileSync(path.join(os.tmpdir(), 'chat-window-smoke.png'), (await child.webContents.capturePage()).toPNG());
         await evaluate(child, `const input = document.querySelector('.party-chat input');
             input.value = 'Dernier caractère'; input.dispatchEvent(new Event('input'));`);

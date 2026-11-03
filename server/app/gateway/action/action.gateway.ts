@@ -6,11 +6,9 @@ import { InteractionContext, InteractionService } from '@app/services/interactio
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SPACESHIP_BONUS_MOVES } from '@common/constants/tile-cost-consts';
 import { GameType } from '@common/enums/game-type.enum';
-import { LogType } from '@common/enums/journal-log-type.enum';
 import { MoveType } from '@common/enums/move-type.enum';
 import { ObjectType } from '@common/enums/object-type.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
-import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
 import { TileType } from '@common/enums/tile-type.enum';
@@ -164,12 +162,6 @@ export class ActionGateway {
         const updatedBoard = this.actionService.toggleDoor(game, position, tileType);
         this.server.to(roomId).emit(ActionEvents.DoorToggled, { updatedBoard });
         this.eventEmitter.emit(GameStatsEvents.DoorUsed, roomId, position);
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [game.currPlayer.character.characterName],
-            type: tileType === TileType.OpenedDoor ? LogType.DoorClosed : LogType.DoorOpened,
-            globalType: LogType.ActionLog,
-        });
     }
 
     handleFlagTransferRequest(@MessageBody() data: { roomId: string, currPlayerName: string, targetPlayerName: string }) {
@@ -222,13 +214,7 @@ export class ActionGateway {
 
         this.applyAcceptedTransfer(game, currPlayer, targetPlayer, isGiving);
 
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [currPlayerName, targetPlayerName],
-            type: LogType.FlagTransfered,
-            globalType: LogType.GameLog
-        });
         this.completeFlagTransfer(game, currPlayer);
-
     }
 
     handleSpaceBoardingRequest(@MessageBody() data: { roomId: string, newPosition: Vec2, moveType: MoveType }) {
@@ -240,12 +226,6 @@ export class ActionGateway {
 
         const board: GameBoard = game.board;
         this.server.to(roomId).emit(ActionEvents.BoardedSpaceship, { board, newPosition, moveType });
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [game.currPlayer.character.characterName],
-            type: LogType.SpaceshipEmbark,
-            globalType: LogType.ActionLog,
-        });
     }
 
     private handleVirtualTransfer(game: Game, currPlayer: Player, targetPlayer: Player) {
@@ -257,7 +237,6 @@ export class ActionGateway {
         this.server.to(game.roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
 
         this.flagTransferService.clearRequest(game.roomId);
-
     }
 
     private createFlagTransferRequest(game: Game, currPlayer: Player, targetPlayer: Player) {
@@ -317,5 +296,4 @@ export class ActionGateway {
             actionsRemaining: game.actionsRemaining,
         });
     }
-
 }

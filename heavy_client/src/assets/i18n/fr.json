@@ -325,11 +325,8 @@
         "channelNameTaken": "Un canal porte déjà ce nom.",
         "channelManagementError": "Impossible de mettre à jour les canaux.",
         "deletedSender": "[supprimé]",
-        "chatTab": "Chat",
-        "journalTab": "Journal",
         "writeMessage": "Écrire un message...",
         "send": "Envoyer",
-        "filterMentionsOnly": "Afficher les entrées qui me mentionnent seulement",
         "messageTooLong": "Message trop long (max 200 caractères)."
     },
     "login": {

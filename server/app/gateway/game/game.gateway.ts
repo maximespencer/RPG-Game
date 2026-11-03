@@ -18,10 +18,8 @@ import { ObjectType } from '@common/enums/object-type.enum';
 import { ATTRIBUTES_BONUS_VALUE, ATTRIBUTES_DEFAULT_VALUE } from '@common/constants/game.consts';
 import { SPACESHIP_BONUS_MOVES } from '@common/constants/tile-cost-consts';
 import { MovementEvents } from '@common/enums/socket-events/movement-events.enum';
-import { LogType } from '@common/enums/journal-log-type.enum';
 import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { ActionEvents } from '@common/enums/socket-events/action-events.enum';
-import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { TurnEvents } from '@common/enums/socket-events/turn-events.enum';
@@ -158,12 +156,6 @@ export class GameGateway implements OnGatewayDisconnect {
         this.socketManager.leaveRoom(client, roomId);
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [player.character.characterName],
-            type: LogType.PlayerAbandon,
-            globalType: LogType.GameLog,
-        });
 
         this.server.to(client.id).emit(GameEvents.AbandonGame, 'Tu as abandonné la partie.');
         this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId, player.playerId);
@@ -315,19 +307,6 @@ export class GameGateway implements OnGatewayDisconnect {
         if (!requester?.isOrganizer) return;
         game.isDebug = data.newState;
         client.broadcast.to(data.roomId).emit(GameEvents.DebugMode, { newState: data.newState });
-        if (game.isDebug) {
-            this.server.to(data.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: [],
-                type: LogType.DebugEnabled,
-                globalType: LogType.DebugLog,
-            });
-        } else {
-            this.server.to(data.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: [],
-                type: LogType.DebugDisabled,
-                globalType: LogType.DebugLog,
-            });
-        }
     }
 
     /**
@@ -438,12 +417,6 @@ export class GameGateway implements OnGatewayDisconnect {
         if (game.currPlayer?.isVirtual) {
             this.eventEmitter.emit(TurnEvents.VirtualPlayerTurnStarted, { roomId, game, virtualPlayer: game.currPlayer as VirtualPlayer });
         }
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [game.currPlayer.character.characterName],
-            type: LogType.TurnStart,
-            globalType: LogType.GameLog,
-        });
     }
 
     private timeoutTurn(roomId: string, playerId?: string) {
@@ -462,12 +435,6 @@ export class GameGateway implements OnGatewayDisconnect {
         this.server.to(roomId).emit(GameEvents.FlagDropped, {
             position: tile.position,
             message: `${player.character.characterName} has dropped the flag!`,
-        });
-
-        this.server.to(roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [player.character.characterName],
-            type: LogType.FlagDropped,
-            globalType: LogType.GameLog,
         });
     }
 
