@@ -72,11 +72,7 @@ abstract final class AuthVisuals {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: green,
-          textStyle: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 14,
-            decoration: TextDecoration.underline,
-          ),
+          textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 14),
         ),
       ),
     );

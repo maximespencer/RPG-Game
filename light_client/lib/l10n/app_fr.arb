@@ -24,7 +24,6 @@
   "accountCreatedMessage": "Compte créé ! Vous pouvez maintenant vous connecter.",
   "sessionCleanupWarning": "La fermeture de la session temporaire n’a pas pu être confirmée. Le compte est bien créé.",
   "usernameOrEmailHint": "Pseudonyme ou courriel",
-  "newHereQuestion": "Nouveau ici ?",
 
   "signupTitle": "Créer un compte",
   "invalidEmailFeedback": "Ce courriel ne semble pas valide.",
@@ -559,5 +558,32 @@
   "@tutorialResume": {
     "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }
   },
-  "tutorialRestart": "Recommencer"
+  "tutorialRestart": "Recommencer",
+
+  "loginForgotPassword": "Mot de passe oublié ?",
+  "passwordResetTitle": "Mot de passe oublié",
+  "passwordResetEmailIntro": "Entrez l’adresse courriel associée à votre compte. Nous vous enverrons un code de vérification.",
+  "passwordResetSendCode": "Envoyer le code",
+  "passwordResetCodeIntro": "Si un compte est associé à {email}, un code de vérification à 6 chiffres vient d’y être envoyé. Il est valide pendant 5 minutes.",
+  "@passwordResetCodeIntro": {
+    "placeholders": { "email": {"type": "String"} }
+  },
+  "passwordResetCodeHint": "Code à 6 chiffres",
+  "passwordResetVerify": "Vérifier le code",
+  "passwordResetResend": "Renvoyer le code",
+  "passwordResetResendIn": "Renvoyer le code ({time})",
+  "@passwordResetResendIn": {
+    "placeholders": { "time": {"type": "String"} }
+  },
+  "passwordResetCodeResent": "Un nouveau code vous a été envoyé. L’ancien code n’est plus valide.",
+  "passwordResetChangeEmail": "Changer de courriel",
+  "passwordResetPasswordIntro": "Choisissez votre nouveau mot de passe.",
+  "passwordResetNewPasswordHint": "Nouveau mot de passe",
+  "passwordResetSubmit": "Réinitialiser",
+  "passwordResetSuccess": "Votre mot de passe a été réinitialisé. Vous pouvez maintenant vous connecter.",
+  "passwordResetResendTooSoon": "Veuillez patienter avant de demander un nouveau code.",
+  "passwordResetInvalidCode": "Code invalide. Vérifiez le dernier code reçu par courriel.",
+  "passwordResetExpiredCode": "Ce code a expiré. Demandez un nouveau code.",
+  "passwordResetTooManyAttempts": "Trop de tentatives incorrectes. Demandez un nouveau code.",
+  "passwordResetInvalidResetToken": "Votre demande de réinitialisation a expiré. Veuillez recommencer."
 }

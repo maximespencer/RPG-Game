@@ -6,6 +6,7 @@ import '../features/auth/auth_scope.dart';
 import '../features/auth/auth_service.dart';
 import '../features/auth/auth_state.dart';
 import '../features/auth/login_page.dart';
+import '../features/auth/password_reset/forgot_password_page.dart';
 import '../features/auth/welcome_page.dart';
 import '../features/auth/signup_page.dart';
 import '../features/chat/chat_shell.dart';
@@ -187,6 +188,7 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
                       : {
                           '/login': (_) => const LoginPage(),
                           '/signup': (_) => const SignupPage(),
+                          '/forgot-password': (_) => const ForgotPasswordPage(),
                         },
                   builder: (context, child) => Overlay.wrap(
                     child: Stack(
