@@ -2,7 +2,7 @@ import { MINUTE_MS, PASSWORD_RESET, SECOND_MS } from '@app/constants/password-re
 import { MailerService } from '@app/services/mailer/mailer.service';
 import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admin.service';
 import { PasswordResetErrorCode } from '@common/enums/password-reset-error-code.enum';
-import { HttpException, HttpStatus, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 
 /* eslint-disable @typescript-eslint/naming-convention -- Supabase returns database column names verbatim */
@@ -56,6 +56,8 @@ const sameHash = (a: string, b: string): boolean => timingSafeEqual(Buffer.from(
 // the verification hands out. Codes live in public.password_reset_codes, one row per account.
 @Injectable()
 export class PasswordResetService {
+    private readonly logger = new Logger(PasswordResetService.name);
+
     constructor(
         private readonly supabaseAdmin: SupabaseAdminService,
         private readonly mailer: MailerService,
@@ -91,6 +93,7 @@ export class PasswordResetService {
             /* eslint-enable @typescript-eslint/naming-convention */
         });
         if (error) {
+            this.logger.error(`Supabase: ${error.message}`);
             throw new InternalServerErrorException('Impossible de générer le code de vérification');
         }
 
@@ -143,6 +146,7 @@ export class PasswordResetService {
             .eq('code_hash', row.code_hash)
             .select('user_id');
         if (error) {
+            this.logger.error(`Supabase: ${error.message}`);
             throw new InternalServerErrorException('Impossible de vérifier le code');
         }
         if (!data?.length) {
@@ -162,6 +166,7 @@ export class PasswordResetService {
             .eq('reset_token_hash', hashToken(resetToken))
             .maybeSingle();
         if (error) {
+            this.logger.error(`Supabase: ${error.message}`);
             throw new InternalServerErrorException('Impossible de réinitialiser le mot de passe');
         }
         const row = data as Pick<ResetCodeRow, 'user_id' | 'reset_token_expires_at'> | null;
@@ -171,6 +176,7 @@ export class PasswordResetService {
 
         const { error: updateError } = await this.supabaseAdmin.client.auth.admin.updateUserById(row.user_id, { password });
         if (updateError) {
+            this.logger.error(`Supabase: ${updateError.message}`);
             throw new InternalServerErrorException('Impossible de réinitialiser le mot de passe');
         }
         // Deleted only once the password changed, so a failed update can be retried with the same token.
@@ -181,6 +187,7 @@ export class PasswordResetService {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- Postgres RPC parameter name
         const { data, error } = await this.supabaseAdmin.client.rpc('password_reset_account', { p_email: email.trim() });
         if (error) {
+            this.logger.error(`Supabase: ${error.message}`);
             throw new InternalServerErrorException('Impossible de vérifier le courriel');
         }
         return ((data ?? []) as ResetAccountRow[])[0] ?? null;
@@ -193,6 +200,7 @@ export class PasswordResetService {
             .eq('user_id', userId)
             .maybeSingle();
         if (error) {
+            this.logger.error(`Supabase: ${error.message}`);
             throw new InternalServerErrorException('Impossible de lire le code de vérification');
         }
         return data as ResetCodeRow | null;

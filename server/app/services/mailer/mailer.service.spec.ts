@@ -33,6 +33,14 @@ describe('MailerService', () => {
         expect(sendMail).toHaveBeenCalledWith({ from: 'from@test.com', ...MAIL });
     });
 
+    it('connects without logging in when no SMTP user is configured', async () => {
+        const mailer = new MailerService(configWith(HOST_ONLY_CONFIG));
+
+        await mailer.send(MAIL);
+
+        expect(createTransport).toHaveBeenCalledWith({ host: 'smtp.test', port: 587 });
+    });
+
     it('refuses to send when no SMTP server is configured', async () => {
         const mailer = new MailerService(configWith({}));
 
