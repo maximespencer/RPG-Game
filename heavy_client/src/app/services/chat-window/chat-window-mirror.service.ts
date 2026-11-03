@@ -1,6 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { Inject, Injectable, OnDestroy } from '@angular/core';
-import { ChatAction, ChatState, ChatWindowCommand, ChatWindowSnapshot, applyChatEdit, emptyChatState } from '@app/interfaces/chat/chat-state';
+import {
+    ChatAction, ChatChannelCommand, ChatState, ChatWindowCommand, ChatWindowSnapshot, applyChatEdit, emptyChatState,
+} from '@app/interfaces/chat/chat-state';
 import { BehaviorSubject, Subscription } from 'rxjs';
 import { LanguageEnum } from '@common/enums/language.enum';
 import { ThemeEnum } from '@common/enums/theme.enum';
@@ -32,6 +34,10 @@ export class ChatWindowMirrorService implements OnDestroy {
         this.send(action);
     }
 
+    manageChannel(command: ChatChannelCommand): void {
+        this.send({ type: 'manage', ...command });
+    }
+
     attach(): void {
         this.send({ type: 'attach' });
     }
@@ -59,7 +65,7 @@ export class ChatWindowMirrorService implements OnDestroy {
         }
         let state = snapshot.state;
         for (const command of this.pending) {
-            if (command.action.type !== 'attach') state = applyChatEdit(state, command.action);
+            if (command.action.type !== 'attach' && command.action.type !== 'manage') state = applyChatEdit(state, command.action);
         }
         this.state$.next(state);
     }

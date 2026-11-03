@@ -76,6 +76,15 @@ export class ChatWindowService implements OnDestroy {
         this.acknowledged = { clientId: command.clientId, sequence: command.sequence };
         if (command.action.type === 'attach') {
             this.bridge.attach();
+        } else if (command.action.type === 'manage') {
+            const { action, value } = command.action;
+            switch (action) {
+                case 'list': this.session.listUserChannels(value); break;
+                case 'create': this.session.createUserChannel(value); break;
+                case 'join': this.session.joinUserChannel(value); break;
+                case 'leave': this.session.leaveUserChannel(value); break;
+                case 'delete': this.session.deleteUserChannel(value); break;
+            }
         } else {
             this.session.dispatch(command.action);
         }

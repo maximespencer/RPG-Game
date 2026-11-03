@@ -34,10 +34,15 @@ export type ChatAction =
     | { type: 'select'; channel: ChatChannel; version: string }
     | { type: 'draft' | 'send'; channel: ChatChannel; version: string; text: string };
 
+export interface ChatChannelCommand {
+    action: 'list' | 'create' | 'join' | 'leave' | 'delete';
+    value: string;
+}
+
 export interface ChatWindowCommand {
     clientId: string;
     sequence: number;
-    action: ChatAction | { type: 'attach' };
+    action: ChatAction | { type: 'attach' } | ({ type: 'manage' } & ChatChannelCommand);
 }
 
 export interface ChatWindowSnapshot {

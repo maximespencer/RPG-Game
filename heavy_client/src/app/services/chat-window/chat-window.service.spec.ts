@@ -19,12 +19,16 @@ describe('ChatWindowService', () => {
     let command: (value: ChatWindowCommand) => void;
     let mode: (detached: boolean) => void;
     let dispatch: jasmine.Spy;
+    let channels: jasmine.SpyObj<ChatSessionService>;
     let service: ChatWindowService;
 
     beforeEach(() => {
         auth$ = new BehaviorSubject<{ theme: ThemeEnum } | null>({ theme: ThemeEnum.Dark });
         state$ = new BehaviorSubject<ChatState>({ ...emptyChatState(), username: 'Alice' });
         dispatch = jasmine.createSpy('dispatch');
+        channels = jasmine.createSpyObj('ChatSessionService', [
+            'listUserChannels', 'createUserChannel', 'joinUserChannel', 'leaveUserChannel', 'deleteUserChannel',
+        ]);
         bridge = jasmine.createSpyObj('ElectronChatBridgeService', ['onMode', 'onCommand', 'publish', 'detach', 'attach'], { canDetach: true });
         bridge.onMode.and.callFake((callback) => {
             mode = callback;
@@ -39,7 +43,7 @@ describe('ChatWindowService', () => {
             providers: [
                 provideTranslateService({ lang: LanguageEnum.French }),
                 { provide: AuthStateService, useValue: { currentUser$: auth$ } },
-                { provide: ChatSessionService, useValue: { state$, dispatch } },
+                { provide: ChatSessionService, useValue: { ...channels, state$, dispatch } },
                 { provide: ElectronChatBridgeService, useValue: bridge },
             ],
         });
@@ -75,6 +79,19 @@ describe('ChatWindowService', () => {
         command(envelope);
         expect(dispatch).toHaveBeenCalledOnceWith(action);
         expect(bridge.publish).toHaveBeenCalledWith({ state: state$.value, preferences, acknowledged: { clientId: 'view1', sequence: 1 } });
+    });
+
+    it('routes channel management through the owner once and acknowledges each command', () => {
+        const actions = ['list', 'create', 'join', 'leave', 'delete'] as const;
+        const methods = ['listUserChannels', 'createUserChannel', 'joinUserChannel', 'leaveUserChannel', 'deleteUserChannel'] as const;
+        actions.forEach((action, index) => {
+            const envelope: ChatWindowCommand = { clientId: 'view1', sequence: index + 1, action: { type: 'manage', action, value: 'channel' } };
+            command(envelope);
+            command(envelope);
+            expect(channels[methods[index]]).toHaveBeenCalledOnceWith('channel');
+            expect(bridge.publish.calls.mostRecent().args[0].acknowledged).toEqual({ clientId: 'view1', sequence: index + 1 });
+        });
+        expect(dispatch).not.toHaveBeenCalled();
     });
 
     it('publishes context changes and an empty account on logout', () => {
@@ -176,6 +193,18 @@ describe('ChatWindowMirrorService', () => {
         expect(translate.getCurrentLang()).toBe(LanguageEnum.French);
         expect(document.documentElement.getAttribute('data-theme')).toBe(ThemeEnum.Dark);
         expect(bridge.command).toHaveBeenCalledTimes(1);
+    });
+
+    it('relays channel management without replaying it as an optimistic message edit', () => {
+        service.manageChannel({ action: 'create', value: 'Friends' });
+        const command = bridge.command.calls.mostRecent().args[0];
+        expect(command.action).toEqual({ type: 'manage', action: 'create', value: 'Friends' });
+        type('Draft');
+        snapshot({ preferences, state });
+        expect(service.state$.value.general.draft).toBe('Draft');
+        snapshot({ preferences, state, acknowledged: command });
+        expect(service.state$.value.general.draft).toBe('Draft');
+        expect(bridge.command).toHaveBeenCalledTimes(2);
     });
 
     it('never overwrites a newer keystroke with an older acknowledgement', () => {
