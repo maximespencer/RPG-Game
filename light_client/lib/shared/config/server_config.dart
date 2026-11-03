@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-const _productionServerUrl =
-    'http://ec2-54-87-25-166.compute-1.amazonaws.com:3000';
+const _productionServerUrl = 'http://3.221.63.3:3000';
 
 String get serverUrl {
   const configuredUrl = String.fromEnvironment('SERVER_URL');
