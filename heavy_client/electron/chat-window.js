@@ -12,7 +12,12 @@ function isCommand(value) {
     const action = value.action;
     if (!action) return false;
     if (action.type === 'attach') return true;
-    if (!['draft', 'send', 'select'].includes(action.type) || !['general', 'party'].includes(action.channel) ||
+    if (action.type === 'manage') {
+        return ['list', 'create', 'join', 'leave', 'delete'].includes(action.action) &&
+            typeof action.value === 'string' && action.value.length <= 200;
+    }
+    if (!['draft', 'send', 'select'].includes(action.type) ||
+        typeof action.channel !== 'string' || action.channel.length === 0 || action.channel.length > 128 ||
         typeof action.version !== 'string' || action.version.length > 64) return false;
     return action.type === 'select' || (typeof action.text === 'string' && action.text.length <= MAX_TEXT_LENGTH);
 }
@@ -63,13 +68,13 @@ function createChatWindowController({ BrowserWindow, ipcMain, getMainWindow, ind
         closing = false;
         const window = new BrowserWindow({
             title: 'Clavardage — INVASION!',
-            width: 440,
-            height: 660,
-            minWidth: 380,
-            minHeight: 360,
+            width: 800,
+            height: 720,
+            minWidth: 640,
+            minHeight: 560,
             fullscreen: false,
             fullscreenable: false,
-            maximizable: false,
+            maximizable: true,
             resizable: true,
             ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
             show: false,

@@ -58,7 +58,9 @@ test('only one independent, isolated window opens; the drawer hides after render
         assert.equal(child.options.webPreferences.partition, 'chat-window');
         assert.equal(child.options.fullscreen, false);
         assert.equal(child.options.fullscreenable, false);
-        assert.equal(child.options.maximizable, false);
+        assert.equal(child.options.maximizable, true);
+        assert.equal(child.options.minWidth, 640);
+        assert.equal(child.options.minHeight, 560);
         assert.equal(child.options.resizable, true);
         assert.equal(child.options.type, process.platform === 'darwin' ? 'panel' : undefined);
         assert.deepEqual(child.openHandler(), { action: 'deny' });
@@ -138,5 +140,36 @@ test('rejects foreign senders, subframes, bad URLs and malformed commands', () =
         assert.equal(f.detach(child), false);
         f.ipcMain.emit('chat:command', f.event(child), valid);
         assert.deepEqual(f.main.sent, [['chat:command', valid]]);
+    } finally { f.controller.reset(); }
+});
+
+
+test('relays custom channel messages and management while rejecting malformed commands', () => {
+    const f = setup();
+    try {
+        f.detach();
+        const child = f.windows[1];
+        f.ipcMain.emit('chat:ready', f.event(child));
+        f.main.sent = [];
+        const actions = [
+            { type: 'select', channel: 'user-channel:123', version: 'version' },
+            { type: 'draft', channel: 'user-channel:123', version: 'version', text: 'Draft' },
+            { type: 'send', channel: 'user-channel:123', version: 'version', text: 'Hello' },
+            ...['list', 'create', 'join', 'leave', 'delete'].map((action) => ({ type: 'manage', action, value: 'Friends' })),
+        ];
+        actions.forEach((action, index) => {
+            const command = { clientId: 'view', sequence: index + 1, action };
+            f.ipcMain.emit('chat:command', f.event(child), command);
+            assert.deepEqual(f.main.sent.at(-1), ['chat:command', command]);
+        });
+        const invalid = [
+            { type: 'manage', action: 'execute', value: 'Friends' },
+            { type: 'manage', action: 'create', value: 42 },
+            { type: 'manage', action: 'list', value: 'x'.repeat(201) },
+            { type: 'send', channel: {}, version: 'version', text: 'Hello' },
+            { type: 'select', channel: '', version: 'version' },
+        ];
+        invalid.forEach((action) => f.ipcMain.emit('chat:command', f.event(child), { clientId: 'view', sequence: 99, action }));
+        assert.equal(f.main.sent.length, actions.length);
     } finally { f.controller.reset(); }
 });
