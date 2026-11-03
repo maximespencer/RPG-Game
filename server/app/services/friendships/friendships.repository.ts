@@ -8,7 +8,7 @@ import {
     PendingRelationship,
 } from '@common/interfaces/friends/friends.interface';
 import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admin.service';
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { ConflictException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { PostgrestError } from '@supabase/supabase-js';
 
 const PROFILE_COLUMNS = 'id, username, avatar, custom_avatar_path, name_color, is_online, is_deleted';
@@ -103,7 +103,11 @@ export class FriendshipsRepository {
         const term = rawTerm.trim();
         const relationships = await this.getRelationshipsForSearch(userId);
         const acceptedIds = relationships.filter((row) => row.status === 'accepted').map((row) => this.counterpartId(row, userId));
-        const excludedIds = [userId, ...acceptedIds];
+        const { data: blocks, error: blockError } = await this.supabaseAdmin.client.from('user_blocks')
+            .select('blocker_id, blocked_id').is('ended_at', null).or(`blocker_id.eq.${userId},blocked_id.eq.${userId}`);
+        this.throwOnError(blockError, 'Impossible de récupérer les blocages');
+        const blockedIds = new Set((blocks ?? []).filter((b) => b.blocker_id === userId).map((b) => b.blocked_id));
+        const excludedIds = [userId, ...(blocks ?? []).filter((b) => b.blocked_id === userId).map((b) => b.blocker_id)];
         const escapedTerm = this.escapeLikePattern(term);
 
         const [exactRows, prefixRows, partialRows] = await Promise.all([
@@ -130,6 +134,8 @@ export class FriendshipsRepository {
                 const pending = pendingByProfileId.get(row.id);
                 return {
                     ...this.toProfileSummary(row),
+                    isFriend: acceptedIds.includes(row.id),
+                    isBlocked: blockedIds.has(row.id),
                     pendingRelationship: pending?.direction ?? 'none',
                     ...(pending && { requestId: pending.requestId }),
                 };
@@ -353,6 +359,9 @@ export class FriendshipsRepository {
     }
 
     private throwOnError(error: PostgrestError | null, message: string): void {
+        if (error?.message.includes('USER_BLOCKED')) {
+            throw new ConflictException({ code: 'USER_BLOCKED', message: 'This relationship is unavailable.' });
+        }
         if (error) throw new InternalServerErrorException(message);
     }
 }

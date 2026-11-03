@@ -59,6 +59,8 @@ enum GameRequestErrorCode {
   avatarTaken,
   playerNotFound,
   accessDenied,
+  blockedDenied,
+  entryCancelled,
   insufficientFunds,
   server,
 }
@@ -111,6 +113,23 @@ class CharacterGameService {
     _listen(SocketEvents.mapDeleted, (mapId) {
       if (mapId != null) _deletedMaps.add(mapId.toString());
     });
+  }
+
+  Future<void> checkEntry(String roomId) async {
+    await _appSocket.connect();
+    await _exchange<bool>(
+      send: () =>
+          _appSocket.emit(SocketEvents.checkGameEntry, {'roomId': roomId}),
+      settledBy: {
+        SocketEvents.gameEntryChecked: (data) =>
+            data is Map && data['roomId'] == roomId ? true : null,
+      },
+      failedBy: const [
+        SocketEvents.error,
+        SocketEvents.gameInaccessible,
+        'disconnect',
+      ],
+    );
   }
 
   Future<void> prepareJoin(String roomId) async {
@@ -304,14 +323,31 @@ class CharacterGameService {
         },
     };
 
+    Timer? timeout;
+    void armTimeout(Duration duration) {
+      timeout?.cancel();
+      timeout = Timer(duration, () {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            const GameRequestException(GameRequestErrorCode.timeout),
+          );
+        }
+      });
+    }
+
+    void onWarning(dynamic _) => armTimeout(const Duration(minutes: 5));
+    _appSocket.on('blockedUsersWarning', onWarning);
+    armTimeout(const Duration(seconds: 10));
     onSettled.forEach(_appSocket.on);
     onFailed.forEach(_appSocket.on);
     send();
     try {
-      return await completer.future.timeout(const Duration(seconds: 10));
+      return await completer.future;
     } on TimeoutException {
       throw const GameRequestException(GameRequestErrorCode.timeout);
     } finally {
+      timeout?.cancel();
+      _appSocket.off('blockedUsersWarning', onWarning);
       onSettled.forEach(_appSocket.off);
       onFailed.forEach(_appSocket.off);
     }
@@ -320,6 +356,10 @@ class CharacterGameService {
   static GameRequestErrorCode _errorCode(dynamic data, {required bool locked}) {
     if (locked) return GameRequestErrorCode.locked;
     final code = data is Map ? data['code']?.toString() : null;
+    if (code == 'BLOCKED_ACCESS_DENIED') {
+      return GameRequestErrorCode.blockedDenied;
+    }
+    if (code == 'ENTRY_CANCELLED') return GameRequestErrorCode.entryCancelled;
     if (code == 'FRIENDS_ONLY_ACCESS_DENIED') {
       return GameRequestErrorCode.accessDenied;
     }

@@ -7,12 +7,18 @@ import { SessionPresenceService } from '@app/services/session-presence/session-p
 import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
 import { FriendshipErrorCode } from '@common/enums/friendship-error-code.enum';
-import { FriendSearchResult, FriendsChangedPayload, FriendsChangeKind, FriendsSnapshot } from '@common/interfaces/friends/friends.interface';
+import {
+    FriendProfileSummary,
+    FriendSearchResult,
+    FriendsChangedPayload,
+    FriendsChangeKind,
+    FriendsSnapshot,
+} from '@common/interfaces/friends/friends.interface';
 import { firstValueFrom, Subscription } from 'rxjs';
 
 export const FRIEND_SEARCH_DEBOUNCE_MS = 275;
 
-type MutationKind = 'send' | 'accept' | 'reject' | 'cancel' | 'remove';
+type MutationKind = 'send' | 'accept' | 'reject' | 'cancel' | 'remove' | 'block' | 'unblock';
 
 export type FriendsToastKind = 'requestReceived' | 'friendOnline';
 
@@ -32,6 +38,12 @@ export class FriendshipStoreService {
     readonly changeNoticeKey = signal<string | null>(null);
     readonly changeNoticeParams = signal<Record<string, string>>({});
     readonly toastNotifications = signal<readonly FriendsToastNotification[]>([]);
+
+    readonly blockedUsers = signal<FriendProfileSummary[]>([]);
+    readonly blocksLoading = signal(false);
+    readonly blocksError = signal(false);
+    private blocksVersion = 0;
+    private blocksActive = false;
 
     readonly searchTerm = signal('');
     readonly searchResults = signal<FriendSearchResult[]>([]);
@@ -109,6 +121,30 @@ export class FriendshipStoreService {
         await this.runMutation('remove', friendId, () => firstValueFrom(this.api.removeFriend(friendId)));
     }
 
+    async loadBlockedUsers(): Promise<void> {
+        this.blocksActive = true;
+        const generation = this.lifecycleGeneration;
+        const version = ++this.blocksVersion;
+        this.blocksLoading.set(true);
+        this.blocksError.set(false);
+        try {
+            const users = await firstValueFrom(this.api.getBlockedUsers());
+            if (generation === this.lifecycleGeneration && version === this.blocksVersion) this.blockedUsers.set(users);
+        } catch {
+            if (generation === this.lifecycleGeneration && version === this.blocksVersion) this.blocksError.set(true);
+        } finally {
+            if (generation === this.lifecycleGeneration && version === this.blocksVersion) this.blocksLoading.set(false);
+        }
+    }
+
+    async blockUser(id: string): Promise<void> {
+        await this.runMutation('block', id, () => firstValueFrom(this.api.blockUser(id)));
+    }
+
+    async unblockUser(id: string): Promise<void> {
+        await this.runMutation('unblock', id, () => firstValueFrom(this.api.unblockUser(id)));
+    }
+
     setSearchTerm(term: string): void {
         const normalized = term.trim();
         this.searchTerm.set(term);
@@ -169,7 +205,7 @@ export class FriendshipStoreService {
         this.lifecycleSubscription.add(
             this.socket.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).subscribe((payload) => {
                 if (generation !== this.lifecycleGeneration) return;
-                if (payload.kind !== 'presenceChanged') {
+                if (payload.kind !== 'presenceChanged' && !(payload.kind === 'blockingChanged' && payload.silent)) {
                     const rejectedUsername =
                         payload.kind === 'requestRejected'
                             ? this.snapshot()?.outgoingRequests.find((request) => request.id === payload.requestId)?.profile.username
@@ -195,6 +231,11 @@ export class FriendshipStoreService {
         this.stopProfileChanges?.();
         this.stopProfileChanges = undefined;
         this.clearSearchTimer();
+        this.blocksVersion++;
+        this.blocksActive = false;
+        this.blockedUsers.set([]);
+        this.blocksLoading.set(false);
+        this.blocksError.set(false);
         this.snapshot.set(null);
         this.snapshotLoading.set(false);
         this.snapshotError.set(false);
@@ -217,6 +258,7 @@ export class FriendshipStoreService {
         this.mutationErrorKey.set(null);
         try {
             await operation();
+            if (this.blocksActive) await this.loadBlockedUsers();
             await this.refreshSnapshot();
             if (this.searchActive()) await this.rerunCurrentSearch();
         } catch (error) {
@@ -250,6 +292,8 @@ export class FriendshipStoreService {
         const snapshot = await this.refreshSnapshot();
         if (generation !== this.lifecycleGeneration) return;
 
+        if (payload.kind === 'blockingChanged' && this.blocksActive) await this.loadBlockedUsers();
+        if (payload.kind === 'blockingChanged') this.toastNotifications.set([]);
         if (payload.kind === 'presenceChanged' && snapshot) {
             const newlyOnline = snapshot.friends.filter((friend) => friend.isOnline && previouslyOfflineIds.has(friend.id));
             if (newlyOnline.length > 0) {
@@ -279,6 +323,7 @@ export class FriendshipStoreService {
     private async refreshAfterReconnect(generation: number): Promise<void> {
         if (generation !== this.lifecycleGeneration) return;
         await this.refreshSnapshot();
+        if (this.blocksActive) await this.loadBlockedUsers();
         if (this.searchActive()) await this.rerunCurrentSearch();
     }
 
@@ -334,8 +379,10 @@ export class FriendshipStoreService {
     }
 
     private errorKey(error: unknown): string {
-        const code = (error as HttpErrorResponse)?.error?.code as FriendshipErrorCode | undefined;
+        const code = (error as HttpErrorResponse)?.error?.code as FriendshipErrorCode | 'USER_BLOCKED' | undefined;
         switch (code) {
+            case 'USER_BLOCKED':
+                return 'friends.errors.userBlocked';
             case FriendshipErrorCode.RequestAlreadySent:
                 return 'friends.errors.requestAlreadySent';
             case FriendshipErrorCode.RequestAlreadyReceived:

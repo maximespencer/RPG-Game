@@ -114,8 +114,9 @@ void main() {
     'logout closes the socket and ignores callbacks from the old account',
     () async {
       await login();
-      final lateAck =
-          socket.handlers[SocketEvents.generalChannelJoined]!.single;
+      final lateAcks = List.of(
+        socket.handlers[SocketEvents.generalChannelJoined]!,
+      );
       final oldChat = chat.chat!;
       ActiveRoom.instance.current.value = const ActiveRoomInfo(
         roomId: 'old-room',
@@ -137,7 +138,9 @@ void main() {
       );
       service.accessToken = 'second-token';
       await login();
-      lateAck(null);
+      for (final lateAck in lateAcks) {
+        lateAck(null);
+      }
       expect(chat.canSend, isFalse);
       expect(chat.username, 'secondTestName');
       socket.receive(SocketEvents.generalChannelJoined);

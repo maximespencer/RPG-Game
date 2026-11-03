@@ -1,3 +1,4 @@
+import { SocketErrorCode } from '@common/enums/socket-error-codes.enum';
 import { Injectable } from '@angular/core';
 import { refusalMessage } from '@app/services/character-form-socket/character-form-socket.service';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
@@ -8,8 +9,12 @@ import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-even
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
 import { JoinableGame } from '@common/interfaces/joinable-game.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
-import { Observable, ignoreElements, map, merge, take, tap } from 'rxjs';
+import { Observable, catchError, filter, ignoreElements, map, merge, of, take, tap, timeout } from 'rxjs';
 import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
+
+export type EntryCheckOutcome = { type: 'allowed' } | { type: 'cancelled' } | { type: 'refused'; message: string };
+const ENTRY_CHECK_TIMEOUT_MS = 10_000;
+const ENTRY_CONFIRMATION_TIMEOUT_MS = 300_000;
 
 export type DropInOutcome =
   | ({ type: 'accepted' } & DropInAccepted)
@@ -45,6 +50,45 @@ export class JoinGameSocketService {
 
     return merge(initial$, invalidations$);
   }
+
+  // Subscribe before sending: navigation waits for the server and any explicit block consent.
+  checkEntry(roomId: string): Observable<EntryCheckOutcome> {
+    return new Observable<EntryCheckOutcome>((observer) => {
+      const response = merge(
+        this.socketClientService.onObservable<{ roomId: string }>(WaitingRoomEvents.GameEntryChecked).pipe(
+          filter((result) => result.roomId === roomId),
+          map((): EntryCheckOutcome => ({ type: 'allowed' })),
+        ),
+        this.socketClientService
+          .onObservable<SocketError>(WaitingRoomEvents.Error)
+          .pipe(
+            map(
+              (error): EntryCheckOutcome =>
+                error.code === SocketErrorCode.ENTRY_CANCELLED
+                  ? { type: 'cancelled' }
+                  : { type: 'refused', message: refusalMessage(error) },
+            ),
+          ),
+        this.socketClientService.onObservable<{ data: { roomId: string } }>('blockedUsersWarning').pipe(
+          filter((warning) => warning.data?.roomId === roomId),
+          map(() => ({ type: 'warning' as const })),
+        ),
+        this.socketClientService
+          .onObservable<void>('disconnect')
+          .pipe(map((): EntryCheckOutcome => ({ type: 'refused', message: 'alert.unknownError' }))),
+      )
+        .pipe(
+          timeout({ first: ENTRY_CHECK_TIMEOUT_MS, each: ENTRY_CONFIRMATION_TIMEOUT_MS }),
+          filter((result): result is EntryCheckOutcome => result.type !== 'warning'),
+          take(1),
+          catchError(() => of<EntryCheckOutcome>({ type: 'refused', message: 'alert.unknownError' })),
+        )
+        .subscribe(observer);
+      this.socketClientService.send(WaitingRoomEvents.CheckGameEntry, { roomId });
+      return () => response.unsubscribe();
+    });
+  }
+
 
   /**
    * Asks to drop into a started game without a character: someone coming back is seated as they

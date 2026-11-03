@@ -31,6 +31,7 @@ export class JoinGamePageComponent implements OnInit {
     private readonly walletStore = inject(WalletStoreService);
     // One drop-in request at a time: its answer decides where to go.
     private isDropInPending = false;
+    private isEntryCheckPending = false;
 
     protected alertMessage: AlertMessage | null = null;
     protected alertType: AlertType = AlertType.Info;
@@ -66,7 +67,19 @@ export class JoinGamePageComponent implements OnInit {
     // who dropped out of it goes back in as they were; anyone else makes a character first.
     joinRoom(game: JoinableGame): void {
         // A full game stays listed (3.5.1.5) but cannot be joined.
-        if (game.isFull) return;
+        if (game.isFull || this.isEntryCheckPending || this.isDropInPending) return;
+        this.isEntryCheckPending = true;
+        this.joinGameSocketService
+            .checkEntry(game.roomId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((result) => {
+                this.isEntryCheckPending = false;
+                if (result.type === 'allowed') this.joinApprovedRoom(game);
+                else if (result.type === 'refused') this.alertService.showAlert(result.message as AlertMessage, AlertType.Error);
+            });
+    }
+
+    private joinApprovedRoom(game: JoinableGame): void {
         if (!game.hasStarted) {
             this.askToPay(game, false);
             return;

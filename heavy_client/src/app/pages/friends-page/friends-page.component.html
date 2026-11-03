@@ -28,6 +28,9 @@
         >
             {{ 'friends.tabs.search' | translate }}
         </button>
+        <button [class.active]="activeSection === 'blocked'" [attr.aria-current]="activeSection === 'blocked' ? 'page' : null" (click)="selectSection('blocked')">
+            {{ 'friends.tabs.blocked' | translate }}
+        </button>
     </nav>
 
     @if (store.changeNoticeKey(); as notice) {
@@ -75,14 +78,7 @@
                                         {{ (friend.isOnline ? 'friends.online' : 'friends.offline') | translate }}
                                     </span>
                                 </div>
-                                <button
-                                    class="action danger"
-                                    [disabled]="store.isMutationPending('remove', friend.id)"
-                                    (click)="requestRemoval(friend)"
-                                    [attr.aria-label]="'friends.removeAria' | translate: { username: friend.username }"
-                                >
-                                    {{ (store.isMutationPending('remove', friend.id) ? 'friends.removing' : 'friends.remove') | translate }}
-                                </button>
+                                <ng-container [ngTemplateOutlet]="friendActions" [ngTemplateOutletContext]="{ $implicit: friend }"></ng-container>
                             </article>
                         }
                     </div>
@@ -158,6 +154,30 @@
                     </div>
                 }
             </section>
+        } @else if (activeSection === 'blocked') {
+            <section aria-labelledby="blocked-title">
+                <h2 id="blocked-title">{{ 'friends.tabs.blocked' | translate }}</h2>
+                @if (store.blocksLoading()) {
+                    <p class="state" role="status">{{ 'friends.loading' | translate }}</p>
+                } @else if (store.blocksError()) {
+                    <div class="state" role="alert">
+                        <p>{{ 'friends.loadError' | translate }}</p>
+                        <button class="action" (click)="store.loadBlockedUsers()">{{ 'common.retry' | translate }}</button>
+                    </div>
+                } @else {
+                    @for (user of store.blockedUsers(); track user.id) {
+                        <article class="profile-card">
+                            <img [src]="avatarUrl(user)" [alt]="'friends.avatarAlt' | translate: { username: user.username }" />
+                            <div class="profile-details"><strong [class]="user.nameColor | nameColor">{{ user.username }}</strong></div>
+                            <button class="action secondary" [disabled]="store.isMutationPending('unblock', user.id)" (click)="store.unblockUser(user.id)">
+                                {{ 'friends.unblock' | translate }}
+                            </button>
+                        </article>
+                    } @empty {
+                        <p class="state">{{ 'friends.noBlocked' | translate }}</p>
+                    }
+                }
+            </section>
         } @else {
             <section aria-labelledby="search-title">
                 <h2 id="search-title">{{ 'friends.searchHeading' | translate }}</h2>
@@ -193,21 +213,31 @@
                                         {{ (result.isOnline ? 'friends.online' : 'friends.offline') | translate }}
                                     </span>
                                 </div>
-                                @if (result.pendingRelationship === 'incoming') {
-                                    <button class="action secondary" (click)="selectSection('requests')">
-                                        {{ 'friends.respondInRequests' | translate }}
+                                @if (result.isBlocked) {
+                                    <button class="action secondary" [disabled]="store.isMutationPending('unblock', result.id)" (click)="store.unblockUser(result.id)">
+                                        {{ 'friends.unblock' | translate }}
                                     </button>
-                                } @else if (result.pendingRelationship === 'outgoing') {
-                                    <span class="pending-label">{{ 'friends.pending' | translate }}</span>
+                                } @else if (result.isFriend) {
+                                    <ng-container [ngTemplateOutlet]="friendActions" [ngTemplateOutletContext]="{ $implicit: result }"></ng-container>
                                 } @else {
-                                    <button
-                                        class="action primary"
-                                        [disabled]="store.isMutationPending('send', result.id)"
-                                        (click)="store.sendRequest(result.id)"
-                                        [attr.aria-label]="'friends.addAria' | translate: { username: result.username }"
-                                    >
-                                        {{ (store.isMutationPending('send', result.id) ? 'friends.sending' : 'friends.add') | translate }}
-                                    </button>
+                                    <button class="action danger" [disabled]="store.isMutationPending('block', result.id)" (click)="userToBlock = result"
+                                        [attr.aria-label]="'friends.blockAria' | translate: { username: result.username }">{{ 'friends.block' | translate }}</button>
+                                    @if (result.pendingRelationship === 'incoming') {
+                                        <button class="action secondary" (click)="selectSection('requests')">
+                                            {{ 'friends.respondInRequests' | translate }}
+                                        </button>
+                                    } @else if (result.pendingRelationship === 'outgoing') {
+                                        <span class="pending-label">{{ 'friends.pending' | translate }}</span>
+                                    } @else {
+                                        <button
+                                            class="action primary"
+                                            [disabled]="store.isMutationPending('send', result.id)"
+                                            (click)="store.sendRequest(result.id)"
+                                            [attr.aria-label]="'friends.addAria' | translate: { username: result.username }"
+                                        >
+                                            {{ (store.isMutationPending('send', result.id) ? 'friends.sending' : 'friends.add') | translate }}
+                                        </button>
+                                    }
                                 }
                             </article>
                         }
@@ -221,3 +251,25 @@
 @if (friendToRemove) {
     <app-destructive-dialog message="friends.confirmRemove" (okClicked)="confirmRemoval()" (cancelClicked)="cancelRemoval()"></app-destructive-dialog>
 }
+
+@if (userToBlock) {
+    <app-destructive-dialog message="friends.confirmBlock" [messageParams]="{ username: userToBlock.username }"
+        confirmLabel="friends.block" (okClicked)="confirmBlock()" (cancelClicked)="userToBlock = null"></app-destructive-dialog>
+}
+
+<ng-template #friendActions let-friend>
+    <button
+        class="more-actions"
+        [matMenuTriggerFor]="friendMenu"
+        [disabled]="store.isMutationPending('remove', friend.id) || store.isMutationPending('block', friend.id)"
+        [attr.aria-label]="'friends.actionsAria' | translate: { username: friend.username }"
+    >
+        <span aria-hidden="true">•••</span>
+    </button>
+    <mat-menu #friendMenu="matMenu" class="friends-actions-menu" xPosition="before">
+        <button mat-menu-item class="friend-menu-action friend-menu-remove" (click)="requestRemoval(friend)">
+            {{ 'friends.remove' | translate }}
+        </button>
+        <button mat-menu-item class="friend-menu-action" (click)="userToBlock = friend">{{ 'friends.block' | translate }}</button>
+    </mat-menu>
+</ng-template>

@@ -1,3 +1,4 @@
+import { BlockEntryWarningComponent } from '@app/components/block-entry-warning/block-entry-warning.component';
 import { Component, HostListener, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ChatShellComponent } from '@app/components/chat-shell/chat-shell.component';
@@ -14,7 +15,7 @@ import { ThemeService } from '@app/services/theme/theme.service';
     selector: 'app-root',
     templateUrl: './app.component.html',
     styleUrls: ['./app.component.scss'],
-    imports: [RouterOutlet, ChatShellComponent, FriendRequestToastComponent],
+    imports: [BlockEntryWarningComponent, RouterOutlet, ChatShellComponent, FriendRequestToastComponent],
 })
 export class AppComponent {
     private readonly authStateService = inject(AuthStateService);

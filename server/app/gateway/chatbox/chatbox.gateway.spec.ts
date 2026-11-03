@@ -1,3 +1,4 @@
+import { BlocksService } from '@app/services/blocks/blocks.service';
 import { AuthService } from '@app/services/auth/auth.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
@@ -10,7 +11,7 @@ import { Server, Socket } from 'socket.io';
 import { ChatboxGateway } from './chatbox.gateway';
 
 // What the server relays: the client's message, plus who sent it as the server knows it.
-const relayed = (broadcast: ChatBroadcast, senderId?: string) => ({
+const relayed = (broadcast: ChatBroadcast, senderId: string = 'user-1') => ({
     roomId: broadcast.roomId,
     message: {
         ...broadcast.message,
@@ -43,7 +44,7 @@ describe('ChatboxGateway', () => {
         mockServer = {
             to: jest.fn().mockReturnValue(mockServerTo),
             emit: jest.fn(),
-            in: jest.fn().mockReturnValue({ socketsLeave: jest.fn() }),
+            in: jest.fn().mockReturnValue({ socketsLeave: jest.fn(), fetchSockets: jest.fn().mockResolvedValue([]) }),
         };
         socketLifecycleCallbacks = new Map();
         mockClient = {
@@ -56,7 +57,7 @@ describe('ChatboxGateway', () => {
                 return mockClient as Socket;
             }) as unknown as Socket['once'],
             rooms: new Set<string>(),
-            data: {},
+            data: { userId: 'user-1' },
         };
         presence = { identify: jest.fn() };
         roomsService = { findGameByRoomId: jest.fn() };
@@ -82,6 +83,7 @@ describe('ChatboxGateway', () => {
                 { provide: RoomsService, useValue: roomsService },
                 { provide: ChatHistoryRepository, useValue: history },
                 { provide: AuthService, useValue: authService },
+                { provide: BlocksService, useValue: { hiddenMessagePeers: jest.fn().mockResolvedValue(new Set()) } },
             ],
         }).compile();
 
@@ -155,6 +157,7 @@ describe('ChatboxGateway', () => {
         });
 
         it('should tell nothing for a socket that has not identified', async () => {
+            mockClient.data = {};
             await gateway.handleNameColorChanged(mockClient as Socket);
 
             expect(authService.getAccountIdentity).not.toHaveBeenCalled();
@@ -310,12 +313,13 @@ describe('ChatboxGateway', () => {
     describe('history', () => {
         it('returns a persisted page only to a channel member', async () => {
             (mockClient.rooms as Set<string>).add(GENERAL_CHANNEL_ID);
+            mockClient.data.userId = 'reader';
             const page = { roomId: GENERAL_CHANNEL_ID, messages: [], isFirstPage: true, hasMore: false };
             history.getPage.mockResolvedValue(page);
 
             await gateway.handleGetHistory(mockClient as Socket, { roomId: GENERAL_CHANNEL_ID });
 
-            expect(history.getPage).toHaveBeenCalledWith(GENERAL_CHANNEL_ID, undefined);
+            expect(history.getPage).toHaveBeenCalledWith(GENERAL_CHANNEL_ID, undefined, 'reader');
             expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.HistoryPage, page);
         });
 
@@ -478,4 +482,41 @@ describe('ChatboxGateway', () => {
         expect(mockServer.to).toHaveBeenCalledWith(GENERAL_CHANNEL_ID);
         expect(mockServerTo.emit).toHaveBeenCalledWith(ChatEvents.IdentityUpdated, identity);
     });
+    it('suppresses blocked peers while delivering to the sender and unrelated channel members', async () => {
+        const hidden = { data: { userId: 'hidden' }, emit: jest.fn() };
+        const unrelated = { data: { userId: 'unrelated' }, emit: jest.fn() };
+        const sender = { data: { userId: 'user-1' }, emit: jest.fn() };
+        (gateway as unknown as { blocks: BlocksService }).blocks.hiddenMessagePeers = jest.fn().mockResolvedValue(new Set(['hidden']));
+        (mockServer.in as jest.Mock).mockReturnValue({ fetchSockets: jest.fn().mockResolvedValue([hidden, unrelated, sender]) });
+        mockClient.rooms.add(GENERAL_CHANNEL_ID);
+        await gateway.handleMessage(mockClient as Socket, { roomId: GENERAL_CHANNEL_ID, message: { sender: 'Alice', content: 'hello', time: 't' } });
+        expect(hidden.emit).not.toHaveBeenCalled();
+        expect(unrelated.emit).toHaveBeenCalledWith(ChatEvents.ReceiveMessage, expect.objectContaining({ roomId: GENERAL_CHANNEL_ID }));
+        expect(sender.emit).toHaveBeenCalledTimes(1);
+        expect(mockServerTo.emit).not.toHaveBeenCalled();
+    });
+
+    it('rechecks live visibility if a block commits while the peer query is in flight', async () => {
+        const hidden = { data: { userId: 'hidden' }, emit: jest.fn() };
+        const blocks = (gateway as unknown as { blocks: BlocksService }).blocks;
+        blocks.visibilityRevision = 0;
+        blocks.hiddenMessagePeers = jest.fn()
+            .mockImplementationOnce(async () => { blocks.visibilityRevision++; return new Set(); })
+            .mockResolvedValueOnce(new Set(['hidden']));
+        (mockServer.in as jest.Mock).mockReturnValue({ fetchSockets: jest.fn().mockResolvedValue([hidden]) });
+        mockClient.rooms.add(GENERAL_CHANNEL_ID);
+        await gateway.handleMessage(mockClient as Socket, { roomId: GENERAL_CHANNEL_ID, message: { sender: 'Alice', content: 'hello', time: 't' } });
+        expect(blocks.hiddenMessagePeers).toHaveBeenCalledTimes(2);
+        expect(hidden.emit).not.toHaveBeenCalled();
+        expect(mockServerTo.emit).not.toHaveBeenCalled();
+    });
+
+    it('echoes the history visibility version so clients can discard stale pages', async () => {
+        mockClient.rooms.add(GENERAL_CHANNEL_ID);
+        const page = { roomId: GENERAL_CHANNEL_ID, messages: [], isFirstPage: true, hasMore: false };
+        history.getPage.mockResolvedValue(page);
+        await gateway.handleGetHistory(mockClient as Socket, { roomId: GENERAL_CHANNEL_ID, visibilityVersion: 1 });
+        expect(mockClient.emit).toHaveBeenCalledWith(ChatEvents.HistoryPage, { ...page, visibilityVersion: 1 });
+    });
+
 });

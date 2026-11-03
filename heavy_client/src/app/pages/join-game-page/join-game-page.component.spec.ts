@@ -27,7 +27,8 @@ describe('JoinGamePageComponent', () => {
 
     beforeEach(async () => {
         mockRouter = jasmine.createSpyObj('Router', ['navigate']);
-        mockJoinGameSocketService = jasmine.createSpyObj('JoinGameSocketService', ['getUnlockedGames', 'requestDropIn']);
+        mockJoinGameSocketService = jasmine.createSpyObj('JoinGameSocketService', ['getUnlockedGames', 'requestDropIn', 'checkEntry']);
+        mockJoinGameSocketService.checkEntry.and.returnValue(of({ type: 'allowed' }));
         mockCoordinator = jasmine.createSpyObj('GameCoordinatorService', ['enterGameInProgress']);
 
         await TestBed.configureTestingModule({
@@ -83,7 +84,7 @@ describe('JoinGamePageComponent', () => {
         expect(titles).toEqual(['', 'Host']);
     });
 
-    it('should show each game\'s map preview (3.5.1.3)', () => {
+    it("should show each game's map preview (3.5.1.3)", () => {
         const games = [
             { roomId: 'with', players: [], maxPlayers: 4, boardSize: 15, mapImage: 'data:image/jpeg;base64,AAAA' },
             { roomId: 'without', players: [], maxPlayers: 4, boardSize: 15, mapImage: null },
@@ -137,7 +138,9 @@ describe('JoinGamePageComponent', () => {
     it('should name the flagged organizer, not the first player in turn order', () => {
         const bot = { character: { characterName: 'Solarion', avatarSelected: { avatar: '' } }, playerId: 'bot', isOrganizer: false, isActive: true };
         const host = { character: { characterName: 'Host', avatarSelected: { avatar: '' } }, playerId: 'p1', isOrganizer: true, isActive: true };
-        const games = [{ roomId: 'live', players: [bot, host], maxPlayers: 4, boardSize: 15, hasStarted: true, mapImage: null }] as unknown as JoinableGame[];
+        const games = [
+            { roomId: 'live', players: [bot, host], maxPlayers: 4, boardSize: 15, hasStarted: true, mapImage: null },
+        ] as unknown as JoinableGame[];
         mockJoinGameSocketService.getUnlockedGames.and.returnValue(of(games));
 
         fixture.detectChanges();
@@ -308,4 +311,20 @@ describe('JoinGamePageComponent', () => {
         expect(component['activePlayers']({ hasStarted: false, players } as unknown as JoinableGame).length).toBe(2);
     });
 
+    it('waits for entry consent before opening character selection', () => {
+        const checks = new Subject<import('@app/services/join-game-socket/join-game-socket.service').EntryCheckOutcome>();
+        mockJoinGameSocketService.checkEntry.and.returnValue(checks);
+        const game = { roomId: 'blocked-room', maxPlayers: 4 } as JoinableGame;
+        component.joinRoom(game);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        checks.next({ type: 'allowed' });
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/join/form', 'blocked-room', game.maxPlayers], { queryParams: {} });
+    });
+
+    it('stays on game selection when the user declines the blocked-player warning', () => {
+        mockJoinGameSocketService.checkEntry.and.returnValue(of({ type: 'cancelled' }));
+        component.joinRoom({ roomId: 'blocked-room', maxPlayers: 4 } as JoinableGame);
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
+        expect(mockJoinGameSocketService.requestDropIn).not.toHaveBeenCalled();
+    });
 });

@@ -60,9 +60,10 @@ export class ChatHistoryRepository {
         return this.toMessage(data as ChatMessageRow, identity);
     }
 
-    async getPage(roomId: string, beforeId?: number): Promise<ChatHistoryPage> {
+    async getPage(roomId: string, beforeId: number | undefined, userId: string): Promise<ChatHistoryPage> {
         let query = this.supabaseAdmin.client
-            .from('chat_messages')
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- database RPC arguments
+            .rpc('visible_chat_messages', { p_user_id: userId, p_channel_id: roomId, p_before_id: beforeId ?? null })
             .select('id, sender_id, content, created_at, profiles:sender_id(username, avatar, custom_avatar_path, name_color)')
             .eq('channel_id', roomId)
             .order('id', { ascending: false })

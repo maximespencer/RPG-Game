@@ -353,4 +353,38 @@ void main() {
       }
     });
   });
+  test('preflight waits for the matching approval before allowing character selection', () async {
+    var approved = false;
+    final request = service.checkEntry('room').then((_) {
+      approved = true;
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(socket.sent.last.event, 'checkGameEntry');
+    socket.receive('gameEntryChecked', {'roomId': 'another-room'});
+    await Future<void>.delayed(Duration.zero);
+    expect(approved, isFalse);
+    socket.receive('gameEntryChecked', {'roomId': 'room'});
+    await request;
+    expect(approved, isTrue);
+  });
+
+  test(
+    'preflight cancellation is propagated without approving entry',
+    () async {
+      final request = service.checkEntry('room');
+      final expected = expectLater(
+        request,
+        throwsA(
+          isA<GameRequestException>().having(
+            (e) => e.code,
+            'code',
+            GameRequestErrorCode.entryCancelled,
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      socket.receive('error', {'code': 'ENTRY_CANCELLED'});
+      await expected;
+    },
+  );
 }

@@ -343,4 +343,117 @@ void main() {
     expect(friends.changeNoticeUsername, 'Alice');
     expect(find.text('Alice a refusé votre demande d’amitié.'), findsOneWidget);
   });
+  testWidgets(
+    'blocks from the friend menu and unblocks without restoring friendship',
+    (tester) async {
+      await start(
+        tester,
+        const FriendsSnapshot(
+          friends: [alice],
+          incomingRequests: [],
+          outgoingRequests: [],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('friends-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      expect(find.text('Retirer'), findsOneWidget);
+      await tester.tap(find.text('Bloquer'));
+      await tester.pumpAndSettle();
+      expect(api.blockCalls, 0);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bloquer'));
+      await tester.pumpAndSettle();
+      expect(api.blockCalls, 1);
+      expect(friends.snapshot!.friends, isEmpty);
+      await tester.tap(find.text('Utilisateurs bloqués'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice'), findsOneWidget);
+      await tester.tap(find.text('Débloquer'));
+      await tester.pumpAndSettle();
+      expect(api.unblockCalls, 1);
+      expect(friends.snapshot!.friends, isEmpty);
+      expect(api.sendCalls, 0);
+    },
+  );
+  testWidgets(
+    'existing friends found in search use the same remove and block menu',
+    (tester) async {
+      api.searchResults = [
+        FriendSearchResult.fromJson({
+          'id': alice.id,
+          'username': alice.username,
+          'avatar': alice.avatar,
+          'isOnline': true,
+          'pendingRelationship': 'none',
+          'isFriend': true,
+        }),
+      ];
+      await start(
+        tester,
+        const FriendsSnapshot(
+          friends: [alice],
+          incomingRequests: [],
+          outgoingRequests: [],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('friends-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recherche'));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const ValueKey('friend-search-field')),
+        'ali',
+      );
+      await tester.pump(friendSearchDebounce);
+      await tester.pump();
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.text('Ajouter'), findsNothing);
+      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.pumpAndSettle();
+      expect(find.text('Retirer'), findsOneWidget);
+      expect(find.text('Bloquer'), findsOneWidget);
+      await tester.tap(find.text('Retirer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirmer'));
+      await tester.pumpAndSettle();
+      expect(api.removeCalls, 1);
+      expect(api.sendCalls, 0);
+    },
+  );
+  testWidgets(
+    'blocked users found in search offer Unblock instead of friendship actions',
+    (tester) async {
+      api.searchResults = [
+        FriendSearchResult.fromJson({
+          'id': alice.id,
+          'username': alice.username,
+          'avatar': alice.avatar,
+          'isOnline': false,
+          'pendingRelationship': 'none',
+          'isBlocked': true,
+        }),
+      ];
+      api.blockedUsers = const [alice];
+      await start(tester, FriendsSnapshot.empty);
+      await tester.tap(find.byKey(const ValueKey('friends-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Recherche'));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const ValueKey('friend-search-field')),
+        'ali',
+      );
+      await tester.pump(friendSearchDebounce);
+      await tester.pump();
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.text('Ajouter'), findsNothing);
+      expect(find.text('Bloquer'), findsNothing);
+      expect(find.byIcon(Icons.more_horiz), findsNothing);
+      await tester.tap(find.text('Débloquer'));
+      await tester.pumpAndSettle();
+      expect(api.unblockCalls, 1);
+      expect(api.sendCalls, 0);
+    },
+  );
 }

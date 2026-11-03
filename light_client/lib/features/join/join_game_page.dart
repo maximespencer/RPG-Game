@@ -34,6 +34,7 @@ class _JoinGamePageState extends State<JoinGamePage> {
   List<AvailableGame> _games = [];
   String? _alertMessage;
   bool _droppingIn = false;
+  bool _checkingEntry = false;
 
   @override
   void initState() {
@@ -77,9 +78,38 @@ class _JoinGamePageState extends State<JoinGamePage> {
   }
 
   Future<void> _join(AvailableGame game) async {
-    if (game.isFull) return;
-    if (game.hasStarted) return _dropIn(game);
-    if (await _acceptEntryFee(game)) _openCharacterForm(game);
+    if (game.isFull || _checkingEntry || _droppingIn) return;
+    _checkingEntry = true;
+    try {
+      final gameService =
+          widget.gameService ?? (_ownGameService ??= CharacterGameService());
+      await gameService.checkEntry(game.roomId);
+      if (!mounted) return;
+      if (game.hasStarted) {
+        await _dropIn(game);
+      } else if (await _acceptEntryFee(game) && mounted) {
+        _openCharacterForm(game);
+      }
+    } on GameRequestException catch (error) {
+      if (mounted && error.code != GameRequestErrorCode.entryCancelled) {
+        await showPixelError(
+          context,
+          message: localizedGameRequestError(
+            AppLocalizations.of(context),
+            error.code,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        await showPixelError(
+          context,
+          message: AppLocalizations.of(context).serverJoinError,
+        );
+      }
+    } finally {
+      _checkingEntry = false;
+    }
   }
 
   /// Shows the price before anything is paid: the server debits it once the

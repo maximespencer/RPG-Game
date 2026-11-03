@@ -1,3 +1,5 @@
+import { BlocksService } from '@app/services/blocks/blocks.service';
+import { FriendshipsService } from '@app/services/friendships/friendships.service';
 /* eslint-disable max-lines */
 import { AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
@@ -69,6 +71,8 @@ describe('WaitingRoomGateway', () => {
 
   const mockGameAccessService = {
     canAccess: jest.fn().mockResolvedValue(true),
+    warnBeforeEntry: jest.fn().mockResolvedValue(false),
+    blockedFrom: jest.fn().mockResolvedValue(false),
     getVisibleJoinableGames: jest.fn(),
   };
 
@@ -1022,4 +1026,64 @@ describe('WaitingRoomGateway', () => {
       expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(mockClient, WaitingRoomEvents.DropInDropOutUpdated, true);
     });
   });
+  describe('entry check before character selection', () => {
+    const room = { roomId: 'blocked-room', players: [], isLocked: false, maxPlayers: 4 } as unknown as Game;
+    const entrant = () => ({ id: 'entrant', data: { userId: 'viewer' }, rooms: new Set<string>(), emit: jest.fn() }) as unknown as Socket;
+
+    beforeEach(() => {
+      mockRoomsService.findGameByRoomId.mockReturnValue(room);
+      const blocks = { pairs: jest.fn().mockResolvedValue([{ id: 'block', blockerId: 'viewer', blockedId: 'participant' }]) };
+      const statistics = { currentParticipantUserIds: () => ['participant'] };
+      const access = new GameAccessService(
+        mockRoomsService as unknown as RoomsService,
+        { areFriends: jest.fn() } as unknown as FriendshipsService,
+        blocks as unknown as BlocksService,
+        statistics as unknown as UserStatisticsService,
+      );
+      Object.assign(gateway, { gameAccessService: access });
+    });
+
+    it('warns before approving character selection, without joining a room or charging', async () => {
+      const client = entrant();
+      await gateway.handleCheckGameEntry(client, { roomId: room.roomId });
+      expect(client.emit).toHaveBeenCalledWith('blockedUsersWarning', expect.objectContaining({ event: WaitingRoomEvents.CheckGameEntry }));
+      expect(client.emit).not.toHaveBeenCalledWith(WaitingRoomEvents.GameEntryChecked, expect.anything());
+      expect(mockSocketManager.joinRoom).not.toHaveBeenCalled();
+      expect(mockEntryFeeService.debit).not.toHaveBeenCalled();
+    });
+
+    it('allows selection after consent and subsequently completes Save without another warning', async () => {
+      const client = entrant();
+      await gateway.handleCheckGameEntry(client, { roomId: room.roomId });
+      const warning = (client.emit as jest.Mock).mock.calls[0][1];
+      await gateway.handleCheckGameEntry(client, warning.data);
+      expect(client.emit).toHaveBeenCalledWith(WaitingRoomEvents.GameEntryChecked, { roomId: room.roomId });
+      (client.emit as jest.Mock).mockClear();
+      mockCharacterFormService.joinGame.mockReturnValue({ updatedGame: room });
+      await gateway.handleJoinGame(client, { roomId: room.roomId, player: { playerId: 'player' } as Player });
+      expect(mockSocketManager.emitToSocket).toHaveBeenCalledWith(client, WaitingRoomEvents.JoinedGame, room);
+      expect(client.emit).not.toHaveBeenCalledWith('blockedUsersWarning', expect.anything());
+    });
+
+    it('requires a fresh warning when the user chooses the same game again', async () => {
+      const client = entrant();
+      await gateway.handleCheckGameEntry(client, { roomId: room.roomId });
+      const warning = (client.emit as jest.Mock).mock.calls[0][1];
+      await gateway.handleCheckGameEntry(client, warning.data);
+      (client.emit as jest.Mock).mockClear();
+      await gateway.handleCheckGameEntry(client, { roomId: room.roomId });
+      expect(client.emit).toHaveBeenCalledWith('blockedUsersWarning', expect.anything());
+      expect(client.emit).not.toHaveBeenCalledWith(WaitingRoomEvents.GameEntryChecked, expect.anything());
+    });
+
+    it('declining preflight leaves the user outside and does not approve selection', async () => {
+      const client = entrant();
+      await gateway.handleCheckGameEntry(client, { roomId: room.roomId });
+      gateway.handleBlockedEntryCancelled(client, { roomId: room.roomId });
+      expect(gateway['emitError']).toHaveBeenCalledWith(client, SocketErrorCode.ENTRY_CANCELLED, 'join.entryCancelled');
+      expect(client.emit).not.toHaveBeenCalledWith(WaitingRoomEvents.GameEntryChecked, expect.anything());
+      expect(mockSocketManager.joinRoom).not.toHaveBeenCalled();
+    });
+  });
+
 });

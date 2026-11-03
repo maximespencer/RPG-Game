@@ -1,3 +1,5 @@
+import { BlocksService } from '@app/services/blocks/blocks.service';
+import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { FriendshipsService } from '@app/services/friendships/friendships.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { GameAccess } from '@common/enums/game-access.enum';
@@ -7,9 +9,15 @@ import { GameAccessService } from './game-access.service';
 describe('GameAccessService', () => {
     const rooms = { listedGames: jest.fn(), mapImageOf: jest.fn(), isFull: jest.fn() } as unknown as jest.Mocked<RoomsService>;
     const friendships = { areFriends: jest.fn() } as unknown as jest.Mocked<FriendshipsService>;
-    const service = new GameAccessService(rooms, friendships);
+    const blocks = { pairs: jest.fn<Promise<import('@app/services/blocks/blocks.service').BlockPair[]>, [string]>().mockResolvedValue([]) };
+    const statistics = { currentParticipantUserIds: jest.fn().mockReturnValue([]) };
+    const service = new GameAccessService(rooms, friendships, blocks as unknown as BlocksService, statistics as unknown as UserStatisticsService);
 
-    beforeEach(() => jest.clearAllMocks());
+    beforeEach(() => {
+        jest.clearAllMocks();
+        blocks.pairs.mockResolvedValue([]);
+        statistics.currentParticipantUserIds.mockReturnValue([]);
+    });
 
     it('allows public games without querying friendships', async () => {
         const game = { access: GameAccess.Public, organizerUserId: 'owner' } as Game;
@@ -67,6 +75,34 @@ describe('GameAccessService', () => {
 
         const listed = await service.getVisibleJoinableGames('viewer');
 
-        expect(listed.map((game) => [game.roomId, game.isFull])).toEqual([['open', false], ['full', true]]);
+        expect(listed.map((game) => [game.roomId, game.isFull])).toEqual([
+            ['open', false],
+            ['full', true],
+        ]);
+    });
+    it('denies a public game when any current participant blocked the entrant', async () => {
+        statistics.currentParticipantUserIds.mockReturnValue(['participant']);
+        blocks.pairs.mockResolvedValue([{ id: 'block', blockerId: 'participant', blockedId: 'viewer' }]);
+        await expect(service.canAccess({ access: GameAccess.Public } as Game, 'viewer')).resolves.toBe(false);
+    });
+
+    it('allows a blocker to enter, but requires fresh consent for a changed block interval', async () => {
+        const client = { data: { userId: 'viewer' }, emit: jest.fn() } as unknown as import('socket.io').Socket;
+        const game = { roomId: 'room', access: GameAccess.Public } as Game;
+        statistics.currentParticipantUserIds.mockReturnValue(['participant']);
+        blocks.pairs.mockResolvedValue([{ id: 'block', blockerId: 'viewer', blockedId: 'participant' }]);
+        await expect(service.canAccess(game, 'viewer')).resolves.toBe(true);
+        expect(await service.warnBeforeEntry(client, game, 'joinGame', { roomId: 'room' })).toBe(true);
+        const warning = (client.emit as jest.Mock).mock.calls[0][1];
+        expect(await service.warnBeforeEntry(client, game, 'joinGame', warning.data)).toBe(false);
+        expect(await service.warnBeforeEntry(client, game, 'joinGame', { roomId: 'room' })).toBe(false);
+        blocks.pairs.mockResolvedValue([{ id: 'new-block', blockerId: 'viewer', blockedId: 'participant' }]);
+        expect(await service.warnBeforeEntry(client, game, 'joinGame', warning.data)).toBe(true);
+    });
+
+    it('does not restrict entry for an account absent from the current participants', async () => {
+        statistics.currentParticipantUserIds.mockReturnValue([]);
+        blocks.pairs.mockResolvedValue([{ id: 'block', blockerId: 'absent', blockedId: 'viewer' }]);
+        await expect(service.canAccess({ access: GameAccess.Public } as Game, 'viewer')).resolves.toBe(true);
     });
 });

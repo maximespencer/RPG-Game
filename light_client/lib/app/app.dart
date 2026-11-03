@@ -12,6 +12,7 @@ import '../features/auth/signup_page.dart';
 import '../features/chat/chat_shell.dart';
 import '../features/chat/general_chat_session.dart';
 import '../features/friends/friend_request_toast.dart';
+import '../features/friends/block_entry_warning.dart';
 import '../features/friends/friends_scope.dart';
 import '../features/friends/friends_state.dart';
 import '../features/tutorial/tutorial_controller.dart';
@@ -200,6 +201,12 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
                           FriendRequestToast(state: _friends),
                         // Last: over the chat drawer, which it points at too.
                         if (_auth.isAuthenticated) const TutorialOverlay(),
+                        if (_auth.isAuthenticated)
+                          BlockEntryWarning(
+                            onCancelPreJoin: () {
+                              _navigatorKey.currentState?.maybePop();
+                            },
+                          ),
                       ],
                     ),
                   ),

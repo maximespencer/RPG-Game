@@ -2,6 +2,8 @@ export enum WaitingRoomEvents {
     CreateGame = 'createGame',
     NewGameCreated = 'newGameCreated',
     JoinRoom = 'joinRoom',
+    CheckGameEntry = 'checkGameEntry',
+    GameEntryChecked = 'gameEntryChecked',
     JoinBot = 'joinBot',
     JoinGame = 'joinGame',
     JoinedGame = 'joinedGame',
