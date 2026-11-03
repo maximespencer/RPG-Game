@@ -21,7 +21,6 @@
   "accountCreatedMessage": "Account created! You can now log in.",
   "sessionCleanupWarning": "The temporary session could not be confirmed as closed. The account was created successfully.",
   "usernameOrEmailHint": "Username or email",
-  "newHereQuestion": "New here?",
 
   "signupTitle": "Create an account",
   "invalidEmailFeedback": "This email doesn’t look valid.",
@@ -483,5 +482,26 @@
   "friendsBlockedWarning": "Someone you blocked is in this room. Do you want to enter anyway?",
   "friendsEnterAnyway": "Enter anyway",
   "friendsBlockedDenied": "You cannot enter this game because a participant has blocked you.",
-  "friendsEntryCancelled": "Entry cancelled."
+  "friendsEntryCancelled": "Entry cancelled.",
+
+"loginForgotPassword": "Forgot password?",
+  "passwordResetTitle": "Forgot password",
+  "passwordResetEmailIntro": "Enter the email address linked to your account. We’ll send you a verification code.",
+  "passwordResetSendCode": "Send code",
+  "passwordResetCodeIntro": "If an account is linked to {email}, a 6-digit verification code was just sent to it. It is valid for 5 minutes.",
+  "passwordResetCodeHint": "6-digit code",
+  "passwordResetVerify": "Verify code",
+  "passwordResetResend": "Resend code",
+  "passwordResetResendIn": "Resend code ({time})",
+  "passwordResetCodeResent": "A new code was sent to you. The previous code no longer works.",
+  "passwordResetChangeEmail": "Change email",
+  "passwordResetPasswordIntro": "Choose your new password.",
+  "passwordResetNewPasswordHint": "New password",
+  "passwordResetSubmit": "Reset password",
+  "passwordResetSuccess": "Your password was reset. You can now log in.",
+  "passwordResetResendTooSoon": "Please wait before asking for a new code.",
+  "passwordResetInvalidCode": "Invalid code. Check the latest code you received by email.",
+  "passwordResetExpiredCode": "This code has expired. Ask for a new code.",
+  "passwordResetTooManyAttempts": "Too many wrong attempts. Ask for a new code.",
+  "passwordResetInvalidResetToken": "Your reset request has expired. Please start over."
 }

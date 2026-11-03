@@ -58,7 +58,7 @@ void main() {
     'entry, login and signup links preserve a single public back path',
     (tester) async {
       await open(tester, 'login');
-      expect(find.text('Nouveau ici ?'), findsOneWidget);
+      expect(key('login-forgot-password-link'), findsOneWidget);
       await tap(tester, 'login-signup-link');
       expect(key('signup-email'), findsOneWidget);
       expect(find.text('Déjà un compte ?'), findsOneWidget);
@@ -76,6 +76,47 @@ void main() {
       expect(service.registerCalls, 0);
     },
   );
+
+  testWidgets('login opens the forgot-password page and comes back to it', (
+    tester,
+  ) async {
+    await open(tester, 'login');
+    await tap(tester, 'login-forgot-password-link');
+    expect(key('forgot-email'), findsOneWidget);
+    await tap(tester, 'auth-back-button');
+    expect(key('login-identifier'), findsOneWidget);
+  });
+
+  testWidgets('login links stay on one line on a phone', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await open(tester, 'login');
+
+    expect(
+      tester.getCenter(key('login-signup-link')).dy,
+      tester.getCenter(key('login-forgot-password-link')).dy,
+    );
+  });
+
+  testWidgets('a completed password reset is confirmed on the login page', (
+    tester,
+  ) async {
+    await open(tester, 'login');
+    await tap(tester, 'login-forgot-password-link');
+
+    Navigator.of(tester.element(key('forgot-email'))).pop(true);
+    await tester.pumpAndSettle();
+
+    expect(key('login-identifier'), findsOneWidget);
+    expect(
+      find.text(
+        'Votre mot de passe a été réinitialisé. Vous pouvez maintenant vous connecter.',
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('empty login cannot submit and password can be revealed', (
     tester,

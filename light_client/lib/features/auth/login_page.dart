@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import 'auth_feedback.dart';
 import 'auth_page_scaffold.dart';
 import 'auth_scope.dart';
@@ -34,6 +35,19 @@ class _LoginPageState extends State<LoginPage> {
     }
     FocusScope.of(context).unfocus();
     await auth.login(identifier: _identifier.text, password: _password.text);
+  }
+
+  Future<void> _openForgotPassword() async {
+    AuthScope.of(context).clearError();
+    // The app's named routes are untyped (MaterialPageRoute<dynamic>), so no
+    // <bool> here: the page pops `true` once the password is reset.
+    final reset = await Navigator.of(context).pushNamed('/forgot-password');
+    if (reset != true || !mounted) return;
+    await showPixelAlert<void>(
+      context,
+      message: AppLocalizations.of(context).passwordResetSuccess,
+      type: PixelAlertType.success,
+    );
   }
 
   @override
@@ -113,22 +127,31 @@ class _LoginPageState extends State<LoginPage> {
               label: l10n.loginTitle,
             ),
             const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(l10n.newHereQuestion),
-                TextButton(
-                  key: const ValueKey('login-signup-link'),
-                  onPressed: auth.isBusy
-                      ? null
-                      : () {
-                          auth.clearError();
-                          Navigator.of(context).pushReplacementNamed('/signup');
-                        },
-                  child: Text(l10n.welcomeSignup),
-                ),
-              ],
+            // One line even on a phone: the links shrink rather than wrap.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    key: const ValueKey('login-signup-link'),
+                    onPressed: auth.isBusy
+                        ? null
+                        : () {
+                            auth.clearError();
+                            Navigator.of(context)
+                                .pushReplacementNamed('/signup');
+                          },
+                    child: Text(l10n.welcomeSignup),
+                  ),
+                  const Text('·', style: TextStyle(color: Colors.white54)),
+                  TextButton(
+                    key: const ValueKey('login-forgot-password-link'),
+                    onPressed: auth.isBusy ? null : _openForgotPassword,
+                    child: Text(l10n.loginForgotPassword),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

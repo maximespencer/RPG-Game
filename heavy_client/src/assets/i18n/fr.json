@@ -336,7 +336,33 @@
         "title": "Se connecter",
         "identifierHint": "Pseudonyme ou courriel",
         "inProgress": "Connexion en cours...",
-        "newHere": "Nouveau ici ?"
+        "forgotPassword": "Mot de passe oublié ?"
+    },
+    "passwordReset": {
+        "title": "Mot de passe oublié",
+        "emailIntro": "Entrez l’adresse courriel associée à votre compte. Nous vous enverrons un code de vérification.",
+        "sendCode": "Envoyer le code",
+        "inProgress": "Veuillez patienter...",
+        "codeIntro": "Si un compte est associé à {{email}}, un code de vérification à 6 chiffres vient d’y être envoyé. Il est valide pendant 5 minutes.",
+        "codeHint": "Code à 6 chiffres",
+        "verify": "Vérifier le code",
+        "resend": "Renvoyer le code",
+        "resendIn": "Renvoyer le code ({{time}})",
+        "codeResent": "Un nouveau code vous a été envoyé. L’ancien code n’est plus valide.",
+        "changeEmail": "Changer de courriel",
+        "passwordIntro": "Choisissez votre nouveau mot de passe.",
+        "newPasswordHint": "Nouveau mot de passe",
+        "submit": "Réinitialiser",
+        "success": "Votre mot de passe a été réinitialisé. Vous pouvez maintenant vous connecter.",
+        "errors": {
+            "resendTooSoon": "Veuillez patienter avant de demander un nouveau code.",
+            "invalidCode": "Code invalide. Vérifiez le dernier code reçu par courriel.",
+            "expiredCode": "Ce code a expiré. Demandez un nouveau code.",
+            "tooManyAttempts": "Trop de tentatives incorrectes. Demandez un nouveau code.",
+            "invalidResetToken": "Votre demande de réinitialisation a expiré. Veuillez recommencer.",
+            "weakPassword": "Le mot de passe ne respecte pas les exigences.",
+            "generic": "Une erreur est survenue. Veuillez réessayer."
+        }
     },
     "signup": {
         "createAccount": "Créer mon compte",

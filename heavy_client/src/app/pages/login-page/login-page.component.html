@@ -1,6 +1,8 @@
 @if (errorMessage) {
 <app-alert-modal [message]="errorMessage" [type]="alertType.Error" [buttons]="[{ label: 'OK', action: 'close' }]" (action)="errorMessage = null">
 </app-alert-modal>
+} @else if (toastMessage) {
+<app-alert-modal [message]="toastMessage" [type]="alertType.Success" [buttonsAlign]="'right'" (action)="toastMessage = null"></app-alert-modal>
 }
 
 <button type="button" class="back-button return-button" (click)="goBack()">
@@ -84,6 +86,8 @@
     </div>
 
     <p class="switch-link">
-        {{ 'login.newHere' | translate }} <a (click)="goToSignup()">{{ 'welcome.signup' | translate }}</a>
+        <a (click)="goToSignup()">{{ 'welcome.signup' | translate }}</a>
+        <span class="link-separator" aria-hidden="true">·</span>
+        <a (click)="goToForgotPassword()">{{ 'login.forgotPassword' | translate }}</a>
     </p>
 </div>

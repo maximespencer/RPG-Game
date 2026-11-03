@@ -154,5 +154,9 @@ input {
 .switch-link a {
     color: var(--neon-blue);
     cursor: pointer;
-    text-decoration: underline;
+}
+
+.link-separator {
+    margin: 0 10px;
+    color: var(--light-gray);
 }
