@@ -12,7 +12,7 @@
 
 .section-tabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 10px;
     margin-bottom: 24px;
 }
@@ -209,5 +209,38 @@ input[type='search'] {
 
     .actions {
         width: 100%;
+    }
+}
+
+.more-actions {
+    display: inline-flex;
+    width: 36px;
+    min-height: 36px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--on-background);
+    font: 700 0.8rem var(--font-text);
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    letter-spacing: 2px;
+    line-height: 1;
+
+    &:hover,
+    &[aria-expanded='true'] {
+        color: var(--white);
+        background: var(--purple);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--light-blue);
+        outline-offset: 3px;
     }
 }

@@ -104,7 +104,7 @@
   "friendsTabRequests": "Requests",
   "friendsTabSearch": "Search",
   "friendsPendingCount": "{count} pending friend requests",
-  "friendsLoading": "Loading your friends…",
+  "friendsLoading": "Loading users…",
   "friendsLoadError": "Unable to load your friends.",
   "friendsRefreshError": "Your friendship information could not be refreshed.",
   "friendsHeading": "Your friends",
@@ -458,5 +458,30 @@
   "tutorialDoneBody": "That's it, recruit! To replay this anytime, open Account → Preferences and tap Restart. Now go create your first game.",
   "tutorialSectionLabel": "Tutorial",
   "tutorialResume": "Resume (step {current} / {total})",
-  "tutorialRestart": "Restart"
+  "tutorialRestart": "Restart",
+  "friendsTabBlocked": "Blocked users",
+  "friendsBlock": "Block",
+  "friendsUnblock": "Unblock",
+  "friendsNoBlocked": "You have no blocked users.",
+  "friendsBlockingChanged": "Blocking settings updated.",
+  "friendsActionsSemantic": "Actions for {username}",
+  "@friendsActionsSemantic": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsConfirmBlock": "Block {username}? Your friendship and pending requests will be removed.",
+  "@friendsConfirmBlock": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsBlockedWarning": "Someone you blocked is in this room. Do you want to enter anyway?",
+  "friendsEnterAnyway": "Enter anyway",
+  "friendsBlockedDenied": "You cannot enter this game because a participant has blocked you.",
+  "friendsEntryCancelled": "Entry cancelled."
 }

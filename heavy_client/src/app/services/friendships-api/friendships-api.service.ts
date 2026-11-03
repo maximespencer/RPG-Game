@@ -34,6 +34,18 @@ export class FriendshipsApiService {
         return this.http.delete<void>(`${this.apiUrl}/requests/${requestId}`);
     }
 
+    getBlockedUsers(): Observable<FriendProfileSummary[]> {
+        return this.http.get<FriendProfileSummary[]>(`${this.apiUrl}/blocks`);
+    }
+
+    blockUser(userId: string): Observable<void> {
+        return this.http.put<void>(`${this.apiUrl}/blocks/${userId}`, {});
+    }
+
+    unblockUser(userId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/blocks/${userId}`);
+    }
+
     removeFriend(friendId: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${friendId}`);
     }

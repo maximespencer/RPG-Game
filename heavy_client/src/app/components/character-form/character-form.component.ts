@@ -10,7 +10,7 @@ import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
-import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
+import { CharacterFormSocketService, refusalMessage } from '@app/services/character-form-socket/character-form-socket.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
 import { WaitingRoomSocketService } from '@app/services/waiting-room-sockets/waiting-room-socket.service';
@@ -257,7 +257,7 @@ export class CharacterFormComponent implements OnInit {
         this.characterFormSocket
             .onError()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((error) => this.handleDropInRefused(error.message));
+            .subscribe((error) => this.handleDropInRefused(refusalMessage(error)));
     }
 
     private handleDropInAccepted(accepted: DropInAccepted): void {

@@ -53,6 +53,8 @@ void main() {
 
       expect(socket.sent.first.event, SocketEvents.getChatHistory);
       socket.receive(SocketEvents.chatHistoryPage, {
+        'visibilityVersion':
+            (socket.sent.last.data as Map)['visibilityVersion'],
         'roomId': 'room',
         'messages': [
           {
@@ -70,7 +72,12 @@ void main() {
 
       expect(received.single.id, 2);
       expect(socket.sent.last.event, SocketEvents.getChatHistory);
-      expect(socket.sent.last.data, {'roomId': 'room', 'beforeId': 2});
+      expect(socket.sent.last.data, {
+        'roomId': 'room',
+        'beforeId': 2,
+        'visibilityVersion':
+            (socket.sent.first.data as Map)['visibilityVersion'],
+      });
     },
   );
 
@@ -98,6 +105,7 @@ void main() {
     final chat = ChatService(appSocket: socket)..start('room');
     addTearDown(chat.dispose);
     socket.receive(SocketEvents.chatHistoryPage, {
+      'visibilityVersion': (socket.sent.last.data as Map)['visibilityVersion'],
       'roomId': 'room',
       'messages': [
         {
@@ -121,5 +129,42 @@ void main() {
 
     expect(chat.currentMessages.single.sender, 'Nouveau');
     expect(chat.currentMessages.single.senderAvatar, 'new.png');
+  });
+  test('block clears cached messages and unblock restores them while rejecting stale history', () async {
+    final socket = FakeAppSocket()..connected = true;
+    final chat = ChatService(appSocket: socket)..start('room');
+    addTearDown(chat.dispose);
+    final message = {
+      'id': 1,
+      'senderId': 'peer',
+      'sender': 'Bob',
+      'content': 'past',
+      'time': '',
+    };
+    void deliver(int version, List<Map<String, Object>> messages) =>
+        socket.receive(SocketEvents.chatHistoryPage, {
+          'roomId': 'room',
+          'visibilityVersion': version,
+          'messages': messages,
+          'hasMore': false,
+        });
+    final initial = (socket.sent.last.data as Map)['visibilityVersion'] as int;
+    deliver(initial, [message]);
+    expect(chat.currentMessages.single.content, 'past');
+    socket.receive(SocketEvents.friendsChanged, {'kind': 'blockingChanged'});
+    final blocked = (socket.sent.last.data as Map)['visibilityVersion'] as int;
+    expect(chat.currentMessages, isEmpty);
+    deliver(initial, [message]);
+    expect(chat.currentMessages, isEmpty);
+    deliver(blocked, []);
+    socket.receive(SocketEvents.friendsChanged, {
+      'kind': 'blockingChanged',
+      'silent': true,
+    });
+    final unblocked =
+        (socket.sent.last.data as Map)['visibilityVersion'] as int;
+    deliver(blocked, []);
+    deliver(unblocked, [message]);
+    expect(chat.currentMessages.single.content, 'past');
   });
 }

@@ -41,10 +41,11 @@
         "tabs": {
             "friends": "Amis",
             "requests": "Demandes",
-            "search": "Recherche"
+            "search": "Recherche",
+            "blocked": "Utilisateurs bloqués"
         },
         "pendingCount": "{{count}} demandes d’amitié en attente",
-        "loading": "Chargement de vos amis…",
+        "loading": "Chargement des utilisateurs…",
         "loadError": "Impossible de charger vos amis.",
         "refreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
         "friendsHeading": "Vos amis",
@@ -82,7 +83,8 @@
             "requestAlreadySent": "Vous avez déjà envoyé une demande d’amitié à cet utilisateur.",
             "requestAlreadyReceived": "Cet utilisateur vous a déjà envoyé une demande d’amitié. Acceptez-la ou refusez-la dans Demandes.",
             "alreadyFriends": "Cet utilisateur fait déjà partie de vos amis.",
-            "actionFailed": "L’action d’amitié n’a pas pu être effectuée. Réessayez."
+            "actionFailed": "L’action d’amitié n’a pas pu être effectuée. Réessayez.",
+            "userBlocked": "Cette relation d’amitié n’est pas disponible."
         },
         "notices": {
             "requestReceived": "Vous avez reçu une nouvelle demande d’amitié.",
@@ -90,12 +92,19 @@
             "requestCancelled": "Une demande d’amitié a été annulée.",
             "requestRejected": "Une demande d’amitié a été refusée.",
             "requestRejectedBy": "{{username}} a refusé votre demande d’amitié.",
-            "friendRemoved": "Une amitié a été retirée."
+            "friendRemoved": "Une amitié a été retirée.",
+            "blockingChanged": "Les paramètres de blocage ont été mis à jour."
         },
         "notifications": {
             "requestReceived": "{{username}} vous a envoyé une demande d’amitié.",
             "friendOnline": "{{username}} est maintenant en ligne."
-        }
+        },
+        "block": "Bloquer",
+        "unblock": "Débloquer",
+        "noBlocked": "Vous n’avez aucun utilisateur bloqué.",
+        "actionsAria": "Actions pour {{username}}",
+        "blockAria": "Bloquer {{username}}",
+        "confirmBlock": "Bloquer {{username}} ? Votre amitié et les demandes en attente seront supprimées."
     },
     "boutique": {
         "title": "Boutique",
@@ -171,7 +180,11 @@
         "entryFeeBadge": "Entrée : {{price}} pièces",
         "confirmEntryFee": "Cette partie coûte {{price}} pièces pour entrer. Ce montant sera débité avant la salle d'attente et remboursé si vous la quittez avant le début de la partie.",
         "payAndJoin": "Payer et rejoindre",
-        "insufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie."
+        "insufficientFunds": "Solde insuffisant pour payer le prix d'entrée de cette partie.",
+        "blockedWarning": "Une personne que vous avez bloquée se trouve dans cette salle. Voulez-vous entrer quand même ?",
+        "enterAnyway": "Entrer quand même",
+        "blockedDenied": "Vous ne pouvez pas entrer dans cette partie, car un participant vous a bloqué.",
+        "entryCancelled": "Entrée annulée."
     },
     "gameMode": {
         "classic": "Classique",

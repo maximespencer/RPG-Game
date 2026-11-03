@@ -1,3 +1,5 @@
+import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
+import { FriendsChangedPayload } from '@common/interfaces/friends/friends.interface';
 import { Injectable } from '@angular/core';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { COMBAT_DATA_LENGTH } from '@common/constants/consts';
@@ -20,6 +22,8 @@ import { filter, map } from 'rxjs/operators';
     providedIn: 'root',
 })
 export class ChatboxSocketService {
+    private historyVersion = 0;
+
     constructor(private readonly socketClientService: SocketClientService) {}
 
     sendMessage(roomId: string, message: ChatMessage): void {
@@ -41,8 +45,19 @@ export class ChatboxSocketService {
         );
     }
 
+    onBlockingChanged(): Observable<FriendsChangedPayload> {
+        return this.socketClientService.onObservable<FriendsChangedPayload>(FRIENDS_CHANGED_EVENT).pipe(
+            filter((change) => change.kind === 'blockingChanged'),
+        );
+    }
+
+    resetHistoryVisibility(): void {
+        this.historyVersion++;
+    }
+
     requestHistory(roomId: string, beforeId?: number): void {
-        this.socketClientService.send(ChatEvents.GetHistory, { roomId, ...(beforeId === undefined ? {} : { beforeId }) });
+        this.socketClientService.send(ChatEvents.GetHistory, { roomId, ...(beforeId === undefined ? {} : { beforeId }),
+            ...(this.historyVersion === 0 ? {} : { visibilityVersion: this.historyVersion }) });
     }
 
     leaveGameChannel(roomId: string): void {
@@ -92,6 +107,7 @@ export class ChatboxSocketService {
 
     onHistoryPage(): Observable<ChatHistoryPage> {
         return this.socketClientService.onObservable<ChatHistoryPage>(ChatEvents.HistoryPage).pipe(
+            filter((page) => (page.visibilityVersion ?? 0) === this.historyVersion),
             map((page) => ({ ...page, messages: page.messages.map((message) => ChatboxSocketService.withLocalTime(message)) })),
         );
     }

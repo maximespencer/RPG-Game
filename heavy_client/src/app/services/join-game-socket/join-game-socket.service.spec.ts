@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FRIENDS_CHANGED_EVENT } from '@common/constants/friends.const';
 import { SocketClientService } from '@app/services/client-socket/socket-client.service';
 import { DropInOutcome, JoinGameSocketService } from './join-game-socket.service';
@@ -7,7 +7,7 @@ import { GameType } from '@common/enums/game-type.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { JoinableGame } from '@common/interfaces/joinable-game.interface';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 
 describe('JoinGameSocketService', () => {
   let service: JoinGameSocketService;
@@ -150,5 +150,53 @@ describe('JoinGameSocketService', () => {
       expect(outcomes).toEqual([{ type: 'refused', message: 'La partie est verrouillée.' }]);
     });
   });
+
+  it('waits for the matching server entry check, including after a warning', () => {
+    const checked = new Subject<{ roomId: string }>();
+    const errors = new Subject<import('@common/interfaces/socket-error.interface').SocketError>();
+    socketClientSpy.onObservable.and.callFake(
+      <T>(event: string) => (event === WaitingRoomEvents.GameEntryChecked ? checked : errors) as unknown as Observable<T>,
+    );
+    const outcomes: string[] = [];
+    const subscription = service.checkEntry('room').subscribe((outcome) => outcomes.push(outcome.type));
+    expect(socketClientSpy.send).toHaveBeenCalledWith(WaitingRoomEvents.CheckGameEntry, { roomId: 'room' });
+    expect(outcomes).toEqual([]);
+    checked.next({ roomId: 'other-room' });
+    expect(outcomes).toEqual([]);
+    checked.next({ roomId: 'room' });
+    expect(outcomes).toEqual(['allowed']);
+    subscription.unsubscribe();
+  });
+
+  it('treats declining the warning as cancellation rather than admitting the player', () => {
+    const checked = new Subject<{ roomId: string }>();
+    const errors = new Subject<import('@common/interfaces/socket-error.interface').SocketError>();
+    socketClientSpy.onObservable.and.callFake(
+      <T>(event: string) => (event === WaitingRoomEvents.GameEntryChecked ? checked : errors) as unknown as Observable<T>,
+    );
+    const outcomes: string[] = [];
+    service.checkEntry('room').subscribe((outcome) => outcomes.push(outcome.type));
+    errors.next({ code: 'ENTRY_CANCELLED' as import('@common/enums/socket-error-codes.enum').SocketErrorCode, message: 'cancelled' });
+    expect(outcomes).toEqual(['cancelled']);
+  });
+  it('times out a missing server response but gives time to answer a warning', fakeAsync(() => {
+    const networkTimeoutMs = 10_000;
+    const events = new Map<string, Subject<unknown>>();
+    socketClientSpy.onObservable.and.callFake(<T>(event: string) => {
+      if (!events.has(event)) events.set(event, new Subject());
+      return events.get(event) as Observable<T>;
+    });
+    const outcomes: string[] = [];
+    service.checkEntry('room').subscribe((outcome) => outcomes.push(outcome.type));
+    tick(networkTimeoutMs);
+    expect(outcomes).toEqual(['refused']);
+    outcomes.length = 0;
+    service.checkEntry('room').subscribe((outcome) => outcomes.push(outcome.type));
+    events.get('blockedUsersWarning')?.next({ data: { roomId: 'room' } });
+    tick(networkTimeoutMs);
+    expect(outcomes).toEqual([]);
+    events.get(WaitingRoomEvents.GameEntryChecked)?.next({ roomId: 'room' });
+    expect(outcomes).toEqual(['allowed']);
+  }));
 
 });

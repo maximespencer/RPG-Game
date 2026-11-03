@@ -25,12 +25,14 @@ export interface FriendsSnapshot {
 export type PendingRelationship = 'none' | 'incoming' | 'outgoing';
 
 export interface FriendSearchResult extends FriendProfileSummary {
+    isFriend?: boolean;
+    isBlocked?: boolean;
     pendingRelationship: PendingRelationship;
     requestId?: string;
 }
 
-export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'requestCancelled' | 'friendRemoved' | 'presenceChanged';
+export type FriendsChangeKind = 'requestReceived' | 'requestAccepted' | 'requestRejected' | 'requestCancelled' | 'friendRemoved' | 'presenceChanged' | 'blockingChanged';
 
 export type FriendsChangedPayload =
     | { kind: 'requestReceived' | 'requestRejected' | 'requestCancelled'; requestId: string }
-    | { kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'> };
+    | { kind: Exclude<FriendsChangeKind, 'requestReceived' | 'requestRejected' | 'requestCancelled'>; silent?: boolean };

@@ -22,6 +22,10 @@ export class GameRequestRefusedError extends Error {}
 // What to show for a refused create, join or drop-in.
 export const refusalMessage = (error: SocketError | undefined): string => {
   switch (error?.code) {
+    case SocketErrorCode.BLOCKED_ACCESS_DENIED:
+      return 'join.blockedDenied';
+    case SocketErrorCode.ENTRY_CANCELLED:
+      return 'join.entryCancelled';
     case SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED:
       return 'join.friendsOnlyDenied';
     case SocketErrorCode.INSUFFICIENT_FUNDS:

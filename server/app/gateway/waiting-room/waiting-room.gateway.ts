@@ -1,3 +1,4 @@
+import { OnEvent } from '@nestjs/event-emitter';
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { ChatHistoryRepository } from '@app/services/chat-history/chat-history.repository';
@@ -87,21 +88,32 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (game) this.handlePlayerQuit(client, { roomId: game.roomId });
   }
 
+  // Preflight does not join a channel, reserve a seat, or charge an entry fee.
+  @SubscribeMessage(WaitingRoomEvents.CheckGameEntry)
+  handleCheckGameEntry(client: Socket, data: { roomId: string; blockWarningToken?: string }): Promise<void> {
+    return this.gameAccessService.checkEntry(client, data);
+  }
+
   @SubscribeMessage(WaitingRoomEvents.JoinRoom)
-  async handlePreJoinRoom(client: Socket, roomId: string) {
+  async handlePreJoinRoom(client: Socket, input: string | { roomId: string; blockWarningToken?: string }) {
+    const data = typeof input === 'string' ? { roomId: input } : input;
+    const roomId = data?.roomId;
     if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
     if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
-      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+      return await this.gameAccessService.blockedFrom(game, client.data.userId)
+          ? this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages)
+          : this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
     }
 
+    if (await this.gameAccessService.warnBeforeEntry(client, game, WaitingRoomEvents.JoinRoom, data)) return;
     this.enterGameChannel(client, game.roomId);
   }
 
   @SubscribeMessage(WaitingRoomEvents.JoinGame)
-  async handleJoinGame(client: Socket, data: { roomId: string, player: Player }) {
+  async handleJoinGame(client: Socket, data: { roomId: string, player: Player, blockWarningToken?: string }) {
     if (!this.isAuthenticated(client)) return this.emitError(client, SocketErrorCode.NOT_AUTHENTICATED, Messages.NotAuthenticated);
 
     // Before every other check, so none of them can go stale while the profile is read.
@@ -121,15 +133,19 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
 
     if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
-      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+      return await this.gameAccessService.blockedFrom(game, client.data.userId)
+          ? this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages)
+          : this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
     }
 
+    if (await this.gameAccessService.warnBeforeEntry(client, game, WaitingRoomEvents.JoinGame, data)) return;
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
     // Paid before entering the waiting room; everything checked above may have changed during the debit.
     const entryFee = game.entryFee ?? 0;
     const debitRefusal = await this.entryFeeService.debit(client.data.userId, entryFee);
     if (debitRefusal) return this.emitError(client, debitRefusal.code, debitRefusal.message);
+    if (!(await this.recheckPaidEntry(client, game, data, entryFee))) return;
     const refusal = this.joinRefusalAfterDebit(client, game);
     if (refusal) {
       await this.entryFeeService.refund(client.data.userId, entryFee);
@@ -160,7 +176,6 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     const isOrganizer = game.players.some((player) => player.isOrganizer && player.socketId === client.id);
     if (!isOrganizer) return this.emitError(client, SocketErrorCode.NOT_ORGANIZER, Messages.NotOrganizer);
-
     if (game.isLocked) return this.socketManager.emitToSocket(client, WaitingRoomEvents.GameInaccessible, Messages.GameLocked);
 
     const bot = this.virtualPlayerService.createVirtualPlayer(game.roomId, data.profile);
@@ -239,7 +254,9 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
     if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
-      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+      return await this.gameAccessService.blockedFrom(game, client.data.userId)
+          ? this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages)
+          : this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
     }
     this.socketManager.emitToSocket(client, WaitingRoomEvents.PlayersUpdated, game.players);
     this.socketManager.emitToSocket(client, WaitingRoomEvents.DropInDropOutUpdated, !!game.isDropInDropOut);
@@ -258,9 +275,34 @@ export class WaitingRoomGateway implements OnGatewayInit, OnGatewayDisconnect {
     const game = this.roomsService.findGameByRoomId(roomId);
     if (!game) return this.emitError(client, SocketErrorCode.GAME_NOT_FOUND, Messages.GameNotFound);
     if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
-      return this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
+      return await this.gameAccessService.blockedFrom(game, client.data.userId)
+          ? this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages)
+          : this.emitError(client, SocketErrorCode.FRIENDS_ONLY_ACCESS_DENIED, Messages.FriendsOnlyAccessDenied);
     }
     this.socketManager.emitToSocket(client, WaitingRoomEvents.AvailableAvatarsList, game.availableAvatars);
+  }
+
+  @SubscribeMessage('blockedEntryCancelled')
+  handleBlockedEntryCancelled(client: Socket, data: { roomId: string }): void {
+    if (client.data.blockChallenge?.roomId !== data?.roomId) return;
+    delete client.data.blockChallenge;
+    this.emitError(client, SocketErrorCode.ENTRY_CANCELLED, 'join.entryCancelled' as Messages);
+  }
+
+  @OnEvent('blocks.changed')
+  onBlocksChanged(): void { this.broadcastUnlockedGames(); }
+
+  private async recheckPaidEntry(client: Socket, game: Game, data: { roomId: string; player: Player }, entryFee: number): Promise<boolean> {
+    if (!(await this.gameAccessService.canAccess(game, client.data.userId))) {
+      await this.entryFeeService.refund(client.data.userId, entryFee);
+      this.emitError(client, SocketErrorCode.BLOCKED_ACCESS_DENIED, 'join.blockedDenied' as Messages);
+      return false;
+    }
+    if (await this.gameAccessService.warnBeforeEntry(client, game, WaitingRoomEvents.JoinGame, data)) {
+      await this.entryFeeService.refund(client.data.userId, entryFee);
+      return false;
+    }
+    return true;
   }
 
   private organizerQuit(client: Socket, data: { roomId: string }) {

@@ -24,6 +24,38 @@ final aliceRequest = FriendRequest(
 );
 
 class FakeFriendsApi implements FriendsRepository {
+  List<FriendProfile> blockedUsers = [];
+  int blockCalls = 0;
+  int unblockCalls = 0;
+
+  @override
+  Future<List<FriendProfile>> getBlockedUsers() async => blockedUsers;
+
+  @override
+  Future<void> blockUser(String userId) async {
+    if (mutationError case final Object error) throw error;
+    blockCalls++;
+    if (userId == alice.id && !blockedUsers.contains(alice)) {
+      blockedUsers = [...blockedUsers, alice];
+    }
+    snapshot = FriendsSnapshot(
+      friends: snapshot.friends.where((p) => p.id != userId).toList(),
+      incomingRequests: snapshot.incomingRequests
+          .where((p) => p.profile.id != userId)
+          .toList(),
+      outgoingRequests: snapshot.outgoingRequests
+          .where((p) => p.profile.id != userId)
+          .toList(),
+    );
+  }
+
+  @override
+  Future<void> unblockUser(String userId) async {
+    if (mutationError case final Object error) throw error;
+    unblockCalls++;
+    blockedUsers = blockedUsers.where((p) => p.id != userId).toList();
+  }
+
   FriendsSnapshot snapshot = FriendsSnapshot.empty;
   List<FriendSearchResult> searchResults = const [];
   Object? snapshotError;

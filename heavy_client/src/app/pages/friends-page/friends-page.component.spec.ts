@@ -28,7 +28,7 @@ describe('FriendsPageComponent', () => {
         changeNoticeKey: ReturnType<typeof signal<string | null>>;
         changeNoticeParams: ReturnType<typeof signal<Record<string, string>>>;
         searchTerm: ReturnType<typeof signal<string>>;
-        searchResults: ReturnType<typeof signal<never[]>>;
+        searchResults: ReturnType<typeof signal<import('@common/interfaces/friends/friends.interface').FriendSearchResult[]>>;
         searchLoading: ReturnType<typeof signal<boolean>>;
         searchError: ReturnType<typeof signal<boolean>>;
         activateSearch: jasmine.Spy;
@@ -42,6 +42,8 @@ describe('FriendsPageComponent', () => {
         rejectRequest: jasmine.Spy;
         cancelRequest: jasmine.Spy;
         removeFriend: jasmine.Spy;
+        blockUser: jasmine.Spy;
+        unblockUser: jasmine.Spy;
     };
 
     beforeEach(async () => {
@@ -68,6 +70,8 @@ describe('FriendsPageComponent', () => {
             rejectRequest: jasmine.createSpy('rejectRequest'),
             cancelRequest: jasmine.createSpy('cancelRequest'),
             removeFriend: jasmine.createSpy('removeFriend').and.resolveTo(),
+            blockUser: jasmine.createSpy('blockUser').and.resolveTo(),
+            unblockUser: jasmine.createSpy('unblockUser').and.resolveTo(),
         };
 
         await TestBed.configureTestingModule({
@@ -141,4 +145,56 @@ describe('FriendsPageComponent', () => {
     it('uses the public storage URL for a custom avatar', () => {
         expect(component.avatarUrl({ ...friend, customAvatarPath: 'friend-1/avatar.webp' })).toBe('https://avatars.test/friend-1/avatar.webp');
     });
+    it('opens the three-dot menu with remove and block actions', async () => {
+        const menuButton: HTMLButtonElement = fixture.nativeElement.querySelector('.more-actions');
+        expect(menuButton).not.toBeNull();
+        menuButton.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const actions = Array.from(document.querySelectorAll('[mat-menu-item]')).map((item) => item.textContent?.trim());
+        expect(actions).toContain('friends.remove');
+        expect(actions).toContain('friends.block');
+    });
+
+    it('requires confirmation before blocking and never silently sends a friend request', async () => {
+        component.userToBlock = friend;
+        expect(store.blockUser).not.toHaveBeenCalled();
+        await component.confirmBlock();
+        expect(store.blockUser).toHaveBeenCalledWith(friend.id);
+        expect(component.userToBlock).toBeNull();
+        expect(store.sendRequest).not.toHaveBeenCalled();
+    });
+    it('uses the friend action menu for accepted friends found through search', async () => {
+        store.searchTerm.set('Alice');
+        store.searchResults.set([{ ...friend, isFriend: true, pendingRelationship: 'none' }]);
+        component.selectSection('search');
+        fixture.detectChanges();
+        const card: HTMLElement = fixture.nativeElement.querySelector('.search-results .profile-card');
+        expect(card.querySelector('.action.primary')).toBeNull();
+        const menu: HTMLButtonElement = card.querySelector('.more-actions') as HTMLButtonElement;
+        menu.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const remove: HTMLButtonElement = document.querySelector('.friend-menu-remove') as HTMLButtonElement;
+        remove.click();
+        fixture.detectChanges();
+        expect(component.friendToRemove?.id).toBe(friend.id);
+        expect(store.sendRequest).not.toHaveBeenCalled();
+    });
+
+    it('offers only Unblock for a blocked user found through search', () => {
+        store.searchTerm.set('Alice');
+        store.searchResults.set([{ ...friend, isBlocked: true, pendingRelationship: 'none' }]);
+        component.selectSection('search');
+        fixture.detectChanges();
+        const card: HTMLElement = fixture.nativeElement.querySelector('.search-results .profile-card');
+        const buttons = card.querySelectorAll('button');
+        expect(buttons.length).toBe(1);
+        expect(buttons[0].textContent).toContain('friends.unblock');
+        buttons[0].click();
+        expect(store.unblockUser).toHaveBeenCalledWith(friend.id);
+        expect(store.sendRequest).not.toHaveBeenCalled();
+        expect(store.blockUser).not.toHaveBeenCalled();
+    });
+
 });

@@ -26,6 +26,13 @@ export class ChatboxStateService {
         sessionStorage.removeItem(`log-${roomId}`);
     }
 
+    clearMessageHistory(): void {
+        this.messagesMap.clear();
+        for (const key of Object.keys(sessionStorage)) {
+            if (key.startsWith('chat-') && key !== ACCOUNT_KEY) sessionStorage.removeItem(key);
+        }
+    }
+
     clear(): void {
         this.messagesMap.clear();
         this.logsMap.clear();

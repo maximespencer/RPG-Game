@@ -6,6 +6,7 @@ enum FriendsChangeKind {
   requestRejected,
   requestCancelled,
   friendRemoved,
+  blockingChanged,
 }
 
 class FriendProfile {
@@ -107,10 +108,14 @@ class FriendSearchResult extends FriendProfile {
     required super.avatar,
     required super.isOnline,
     required this.pendingRelationship,
+    this.isFriend = false,
+    this.isBlocked = false,
     super.customAvatarPath,
     this.requestId,
   });
 
+  final bool isFriend;
+  final bool isBlocked;
   final PendingRelationship pendingRelationship;
   final String? requestId;
 
@@ -128,6 +133,8 @@ class FriendSearchResult extends FriendProfile {
       avatar: profile.avatar,
       customAvatarPath: profile.customAvatarPath,
       isOnline: profile.isOnline,
+      isFriend: json['isFriend'] == true,
+      isBlocked: json['isBlocked'] == true,
       pendingRelationship: relationship,
       requestId: json['requestId'] as String?,
     );

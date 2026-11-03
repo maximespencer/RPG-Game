@@ -110,7 +110,7 @@
   "@friendsPendingCount": {
     "placeholders": { "count": {"type": "int"} }
   },
-  "friendsLoading": "Chargement de vos amis…",
+  "friendsLoading": "Chargement des utilisateurs…",
   "friendsLoadError": "Impossible de charger vos amis.",
   "friendsRefreshError": "Les informations d’amitié n’ont pas pu être actualisées.",
   "friendsHeading": "Vos amis",
@@ -559,5 +559,30 @@
   "@tutorialResume": {
     "placeholders": { "current": {"type": "int"}, "total": {"type": "int"} }
   },
-  "tutorialRestart": "Recommencer"
+  "tutorialRestart": "Recommencer",
+  "friendsTabBlocked": "Utilisateurs bloqués",
+  "friendsBlock": "Bloquer",
+  "friendsUnblock": "Débloquer",
+  "friendsNoBlocked": "Vous n’avez aucun utilisateur bloqué.",
+  "friendsBlockingChanged": "Les paramètres de blocage ont été mis à jour.",
+  "friendsActionsSemantic": "Actions pour {username}",
+  "@friendsActionsSemantic": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsConfirmBlock": "Bloquer {username} ? Votre amitié et les demandes en attente seront supprimées.",
+  "@friendsConfirmBlock": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsBlockedWarning": "Une personne que vous avez bloquée se trouve dans cette salle. Voulez-vous entrer quand même ?",
+  "friendsEnterAnyway": "Entrer quand même",
+  "friendsBlockedDenied": "Vous ne pouvez pas entrer dans cette partie, car un participant vous a bloqué.",
+  "friendsEntryCancelled": "Entrée annulée."
 }
