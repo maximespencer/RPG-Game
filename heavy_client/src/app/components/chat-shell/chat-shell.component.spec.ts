@@ -22,11 +22,14 @@ describe('ChatShellComponent', () => {
             imports: [ChatShellComponent],
             providers: [
                 provideTranslateService({ lang: 'fr' }),
-                { provide: ChatSessionService, useValue: { state$, dispatch, markRead: jasmine.createSpy('markRead'), listUserChannels: jasmine.createSpy('listUserChannels') } },
+                {
+                    provide: ChatSessionService,
+                    useValue: { state$, dispatch, markRead: jasmine.createSpy('markRead'), listUserChannels: jasmine.createSpy('listUserChannels') },
+                },
                 { provide: ChatWindowService, useValue: windowService },
             ],
         }).compileComponents();
-        TestBed.inject(TranslateService).setTranslation('fr', { chat: { journalTab: 'Journal', detach: 'Détacher' } });
+        TestBed.inject(TranslateService).setTranslation('fr', { chat: { detach: 'Détacher' } });
         fixture = TestBed.createComponent(ChatShellComponent);
         fixture.detectChanges();
     });
@@ -55,11 +58,10 @@ describe('ChatShellComponent', () => {
         expect(fixture.nativeElement.querySelector('.window-button')).toBeNull();
     });
 
-    it('renders channels from the owner state and keeps Journal disabled', () => {
+    it('renders channels from the owner state', () => {
         state$.next({ ...state$.value, partyRoomId: 'ROOM1', activeChannel: 'party' });
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.party-chat')).not.toBeNull();
-        expect(fixture.nativeElement.querySelector('.party-chat .tab:disabled').textContent).toContain('Journal');
         fixture.nativeElement.querySelector('.general-tab').click();
         expect(dispatch).toHaveBeenCalledWith({ type: 'select', channel: 'general', version: state$.value.general.version });
         state$.next({ ...state$.value, partyRoomId: null, activeChannel: 'general' });
@@ -112,12 +114,11 @@ describe('ChatShellComponent', () => {
         expect(fixture.nativeElement.querySelector('.chat-panel').hasAttribute('inert')).toBeTrue();
     });
 
-    it('disables general chat until joined and hides its Journal tab', async () => {
+    it('disables general chat until joined', async () => {
         state$.next({ ...state$.value, generalJoined: false });
         fixture.detectChanges();
         await fixture.whenStable();
         expect(fixture.nativeElement.querySelector('.general-chat input').disabled).toBeTrue();
-        expect(fixture.nativeElement.querySelector('.general-chat .chatbox-tabs')).toBeNull();
         state$.next({ ...state$.value, generalJoined: true });
         fixture.detectChanges();
         await fixture.whenStable();

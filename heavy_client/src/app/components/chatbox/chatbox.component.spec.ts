@@ -12,7 +12,6 @@ describe('ChatBoxComponent (presentation only)', () => {
             imports: [ChatBoxComponent],
             providers: [provideTranslateService({ lang: 'fr' })],
         }).compileComponents();
-        TestBed.inject(TranslateService).setTranslation('fr', { chat: { journalTab: 'Journal', detach: 'Détacher' } });
         fixture = TestBed.createComponent(ChatBoxComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -26,7 +25,6 @@ describe('ChatBoxComponent (presentation only)', () => {
 
     it('marks messages as mine by sender id, not by name, so a rename keeps them attributed correctly', () => {
         fixture.componentRef.setInput('userId', 'me-id');
-        fixture.componentRef.setInput('playerName', 'NewName');
         fixture.componentRef.setInput('messages', [
             { sender: 'OldName', content: 'before rename', time: 't', senderId: 'me-id' },
             { sender: 'NewName', content: 'other account took my old name', time: 't', senderId: 'other-id' },
@@ -107,13 +105,6 @@ describe('ChatBoxComponent (presentation only)', () => {
         expect(sent).not.toHaveBeenCalled();
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         expect(sent).toHaveBeenCalledOnceWith('Bonjour');
-    });
-
-    it('keeps Journal disabled and hides it in General', () => {
-        expect(fixture.nativeElement.querySelectorAll('.tab')[1].disabled).toBeTrue();
-        fixture.componentRef.setInput('showJournal', false);
-        fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.chatbox-tabs')).toBeNull();
     });
 
     it('renders every same-second message and preserves UTF-8 content when sending', () => {

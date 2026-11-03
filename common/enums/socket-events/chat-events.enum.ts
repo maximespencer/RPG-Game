@@ -14,7 +14,6 @@ export enum ChatEvents {
     UserChannelChanged = 'userChatChannelChanged',
     UserChannelDeleted = 'userChatChannelDeleted',
     UserChannelRejected = 'userChatChannelRejected',
-    SendLog = 'sendLog',
     JoinGeneralChannel = 'joinGeneralChannel',
     GeneralChannelJoined = 'generalChannelJoined',
     GeneralChannelJoinRejected = 'generalChannelJoinRejected',

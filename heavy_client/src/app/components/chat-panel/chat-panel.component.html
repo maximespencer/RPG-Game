@@ -29,10 +29,10 @@
         </div>
     </aside>
     <main class="conversation-pane">
-        <div class="channel-view" [hidden]="state.activeChannel !== 'general'"><app-chatbox class="general-chat" [playerName]="state.username || ''" [userId]="state.userId" [disabled]="!state.generalJoined" [showJournal]="false" [messages]="state.general.messages" [newMessage]="state.general.draft" (draftChange)="edit('draft', 'general', $event)" (messageSent)="edit('send', 'general', $event)"></app-chatbox></div>
-        @if (state.partyRoomId) { <div class="channel-view" [hidden]="state.activeChannel !== 'party'"><app-chatbox class="party-chat" [playerName]="state.playerName" [userId]="state.userId" [isJournalActive]="false" [messages]="state.party.messages" [newMessage]="state.party.draft" (draftChange)="edit('draft', 'party', $event)" (messageSent)="edit('send', 'party', $event)"></app-chatbox></div> }
+        <div class="channel-view" [hidden]="state.activeChannel !== 'general'"><app-chatbox class="general-chat" [userId]="state.userId" [disabled]="!state.generalJoined" [messages]="state.general.messages" [newMessage]="state.general.draft" (draftChange)="edit('draft', 'general', $event)" (messageSent)="edit('send', 'general', $event)"></app-chatbox></div>
+        @if (state.partyRoomId) { <div class="channel-view" [hidden]="state.activeChannel !== 'party'"><app-chatbox class="party-chat" [userId]="state.userId" [messages]="state.party.messages" [newMessage]="state.party.draft" (draftChange)="edit('draft', 'party', $event)" (messageSent)="edit('send', 'party', $event)"></app-chatbox></div> }
         @for (channel of state.userChannels; track channel.id) { @if (channel.isMember && channelState(channel.id); as userState) {
-        <div class="channel-view" [hidden]="state.activeChannel !== channel.id"><app-chatbox [playerName]="state.username || ''" [userId]="state.userId" [showJournal]="false" [messages]="userState.messages" [newMessage]="userState.draft" (draftChange)="edit('draft', channel.id, $event)" (messageSent)="edit('send', channel.id, $event)"></app-chatbox></div>
+        <div class="channel-view" [hidden]="state.activeChannel !== channel.id"><app-chatbox [userId]="state.userId" [messages]="userState.messages" [newMessage]="userState.draft" (draftChange)="edit('draft', channel.id, $event)" (messageSent)="edit('send', channel.id, $event)"></app-chatbox></div>
         } }
     </main>
 </div>

@@ -6,9 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { isBlankChatText } from '@app/interfaces/chat/chat-state';
 import { DELETED_SENDER_NAME, MAX_MESSAGE_LENGTH } from '@common/constants/consts';
-import { ChatboxTabs } from '@common/enums/chatbox-tabs.enum';
 import { ChatMessage } from '@common/interfaces/chat-message.interface';
-import { JournalLog } from '@common/interfaces/journal-log.interface';
 
 @Component({
     selector: 'app-chatbox',
@@ -17,23 +15,15 @@ import { JournalLog } from '@common/interfaces/journal-log.interface';
     styleUrls: ['./chatbox.component.scss'],
 })
 export class ChatBoxComponent implements AfterViewChecked, OnChanges {
-    @Input() playerName = '';
     @Input() userId: string | null = null;
     @Input() disabled = false;
-    @Input() showJournal = true;
-    @Input() isJournalActive = false;
     @Input() messages: ChatMessage[] = [];
     @Input() newMessage = '';
-    @Input() logs: JournalLog[] = [];
     @Output() draftChange = new EventEmitter<string>();
     @Output() messageSent = new EventEmitter<string>();
     @ViewChild('messagesContainer') messagesContainer?: ElementRef<HTMLDivElement>;
-    @ViewChild('logsContainer') logsContainer?: ElementRef<HTMLDivElement>;
     @ViewChild('messageInput') messageInput?: ElementRef<HTMLInputElement>;
 
-    protected chatboxTabs = ChatboxTabs;
-    protected activeTab: ChatboxTabs.Chat | ChatboxTabs.Journal = ChatboxTabs.Chat;
-    protected filterByMentionOnly = false;
     // Old URLs of photos since replaced or removed: their messages fall back to the placeholder.
     protected readonly brokenAvatars = new Set<string>();
     // What a deleted account's messages are stored under; shown in the current language (3.3.1.13).
@@ -43,19 +33,13 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges {
     constructor(private readonly translate: TranslateService) {}
 
     ngOnChanges(changes: SimpleChanges): void {
-        if (changes.messages || changes.logs) this.shouldScroll = true;
+        if (changes.messages) this.shouldScroll = true;
     }
 
     ngAfterViewChecked(): void {
         if (!this.shouldScroll) return;
         this.scrollToBottom();
         this.shouldScroll = false;
-    }
-
-    protected switchTab(tab: ChatboxTabs): void {
-        if (tab === ChatboxTabs.Journal && !this.isJournalActive) return;
-        this.activeTab = tab;
-        this.shouldScroll = true;
     }
 
     protected updateDraft(value: string): void {
@@ -87,15 +71,8 @@ export class ChatBoxComponent implements AfterViewChecked, OnChanges {
         event.stopImmediatePropagation();
     }
 
-    protected get visibleLogs(): JournalLog[] {
-        const logs = this.logs.filter((log) => log.visibleTo.includes('all') || log.visibleTo.includes(this.playerName));
-        return this.filterByMentionOnly
-            ? logs.filter((log) => log.mentionedPlayers.includes('all') || log.mentionedPlayers.includes(this.playerName))
-            : logs;
-    }
-
     private scrollToBottom(): void {
-        const container = this.activeTab === ChatboxTabs.Chat ? this.messagesContainer?.nativeElement : this.logsContainer?.nativeElement;
+        const container = this.messagesContainer?.nativeElement;
         if (container) container.scrollTop = container.scrollHeight;
     }
 }

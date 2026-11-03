@@ -1,15 +1,5 @@
 <div class="chatbox">
-    @if (showJournal) {
-    <div class="chatbox-tabs">
-        <button class="tab" [class.active]="activeTab === chatboxTabs.Chat" (click)="switchTab(chatboxTabs.Chat)">
-            {{ 'chat.chatTab' | translate }}
-        </button>
-        <button class="tab" [class.active]="activeTab === chatboxTabs.Journal" [disabled]="!isJournalActive" (click)="switchTab(chatboxTabs.Journal)">
-            {{ 'chat.journalTab' | translate }}
-        </button>
-    </div>
-    } @if (activeTab === chatboxTabs.Chat) {
-    <div class="tab-content chat">
+    <div class="chat-content">
         <div class="messages" #messagesContainer>
             @for (message of messages; track $index) {
             <div class="message" [ngClass]="{ user: isOwn(message) }">
@@ -45,22 +35,4 @@
             </button>
         </div>
     </div>
-    } @if (activeTab === chatboxTabs.Journal && isJournalActive) {
-    <div class="tab-content console">
-        <div class="console-output" #logsContainer>
-            @for (journalLog of visibleLogs; track $index) {
-            <div class="log">
-                <span>> [{{ journalLog.time }}] </span>
-                <span [ngClass]="journalLog.messageType">{{ journalLog.content }}</span>
-            </div>
-            }
-        </div>
-        <div class="filter-area">
-            <label>
-                <input type="checkbox" [(ngModel)]="filterByMentionOnly" />
-                {{ 'chat.filterMentionsOnly' | translate }}
-            </label>
-        </div>
-    </div>
-    }
 </div>

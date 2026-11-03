@@ -3,10 +3,7 @@ import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
-import { CombatModifiers } from '@common/constants/combat-modifiers.const';
 import { CombatChoice } from '@common/enums/combat-choice.enum';
-import { LogType } from '@common/enums/journal-log-type.enum';
-import { ChatEvents } from '@common/enums/socket-events/chat-events.enum';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
 import { CombatPlayer } from '@common/interfaces/combat/combat-player.interface';
 import { CombatRoundReport } from '@common/interfaces/combat/combat-round-report.interface';
@@ -89,24 +86,11 @@ export class CombatGateway {
         const { attacker, defender } = data;
         const attackerPlayer = attacker.player;
         const defenderPlayer = defender.player;
-        const attackerName = attackerPlayer.character.characterName;
-        const defenderName = defenderPlayer.character.characterName;
         this.eventEmitter.emit(GameStatsEvents.NewCombat, data.roomId, attackerPlayer.playerId, defenderPlayer.playerId);
-
-        this.server.to(data.roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [attackerName, defenderName],
-            type: LogType.CombatStart,
-            globalType: LogType.CombatLog,
-        });
     }
 
     async handleCombatRoundEnd(combat: Combat, board: GameBoard, report: CombatRoundReport) {
         this.server.to(combat.roomId).emit(CombatEvents.CombatRoundReport, { combat, report });
-        const { attacker, defender } = combat;
-        const attackerPlayer = attacker.player;
-        const defenderPlayer = defender.player;
-        const attackerName = attackerPlayer.character.characterName;
-        const defenderName = defenderPlayer.character.characterName;
         this.eventEmitter.emit(
             GameStatsEvents.CombatRoundDamage,
             combat.roomId,
@@ -114,13 +98,6 @@ export class CombatGateway {
             combat.attacker.player.playerId,
             combat.defender.player.playerId,
         );
-        this.server.to(combat.roomId).emit(ChatEvents.SendLog, {
-            mentionedPlayers: [attackerName, defenderName],
-            type: LogType.CombatResult,
-            globalType: LogType.CombatLog,
-            data: this.getCombatData(combat.combatRoomId),
-            combatReport: report,
-        });
 
         const result = this.combatCoordinator.handleCombatRoundEnd(combat);
         if (result && result.type === 'GAME_OVER') {
@@ -140,12 +117,6 @@ export class CombatGateway {
                 combat.defender.player.playerId,
             );
 
-            this.server.to(combat.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: ['all'],
-                type: LogType.GameEnd,
-                globalType: LogType.GameLog,
-                data: [this.getActivePlayersName(combat.roomId)],
-            });
             this.eventEmitter.emit(GameStatsEvents.GameEndedTime, combat.roomId, new Date());
             this.combatCoordinator.cleanupAfterGameEnd(combat);
             return;
@@ -159,45 +130,6 @@ export class CombatGateway {
         void Promise.resolve(this.handleCombatRoundEnd(combat, board, report)).catch((error) => {
             this.logger.error(`Failed to finalize combat round for room ${combat.roomId}`, error instanceof Error ? error.stack : String(error));
         });
-    }
-
-    private computeFinalStats(player: CombatPlayer): { atk: number; def: number } {
-        let atk = CombatModifiers.Base;
-        let def = CombatModifiers.Base;
-
-        if (player.isOnIce) {
-            atk += CombatModifiers.IcePenalty;
-            def += CombatModifiers.IcePenalty;
-        }
-
-        switch (player.choice) {
-            case CombatChoice.Attack:
-                atk += CombatModifiers.AttackBonus;
-                break;
-            case CombatChoice.Defense:
-                def += CombatModifiers.DefenseBonus;
-                break;
-            default:
-                break;
-        }
-        return { atk, def };
-    }
-
-    private getCombatData(combatRoomId: string): string[] {
-        const attacker = this.combatCoordinator.getCombatPlayerData(combatRoomId, 'attacker');
-        const defender = this.combatCoordinator.getCombatPlayerData(combatRoomId, 'defender');
-        const atkStats = this.computeFinalStats(attacker);
-        const defStats = this.computeFinalStats(defender);
-
-        return [atkStats.atk.toString(), atkStats.def.toString(), defStats.atk.toString(), defStats.def.toString()];
-    }
-
-    private getActivePlayersName(roomId: string): string {
-        const game = this.roomsService.findGameByRoomId(roomId);
-        return game.players
-            .filter((p) => p.isActive)
-            .map((p) => p.character.characterName)
-            .join(', ');
     }
 
     private handleStartNewRound(combat: Combat, board: GameBoard) {
@@ -233,27 +165,6 @@ export class CombatGateway {
             combat.attacker.player.playerId,
             combat.defender.player.playerId,
         );
-
-        if (combat.winner) {
-            let loserName: string;
-            const winnerName = combat.winner.character.characterName;
-            if (combat.winner.playerId === combat.attacker.player.playerId) {
-                loserName = combat.defender.player.character.characterName;
-            } else {
-                loserName = combat.attacker.player.character.characterName;
-            }
-            this.server.to(combat.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: [winnerName, loserName],
-                type: LogType.CombatWin,
-                globalType: LogType.CombatLog,
-            });
-        } else {
-            this.server.to(combat.roomId).emit(ChatEvents.SendLog, {
-                mentionedPlayers: [combat.attacker.player.character.characterName, combat.defender.player.character.characterName],
-                type: LogType.CombatDraw,
-                globalType: LogType.CombatLog,
-            });
-        }
 
         this.combatCoordinator.deleteCombatBoard(combat);
 
