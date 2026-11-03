@@ -46,7 +46,7 @@ En développement, l'adresse utilisée par défaut dépend de la plateforme :
 Une compilation de production (`--release`) utilise automatiquement :
 
 ```text
-http://ec2-54-87-25-166.compute-1.amazonaws.com:3000
+http://3.221.63.3:3000
 ```
 
 Pour utiliser une tablette physique, fournir l'adresse IP du poste qui lance
