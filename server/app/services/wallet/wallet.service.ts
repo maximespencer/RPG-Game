@@ -2,6 +2,7 @@ import { ENTRY_FEE_POT, WALLET_REWARDS, WalletRewards } from '@app/constants/wal
 import { SessionPresenceService } from '@app/services/session-presence/session-presence.service';
 import { WalletRepository } from '@app/services/wallet/wallet.repository';
 import { BOUTIQUE_ITEM_PRICES, EXCLUSIVE_GAME_AVATARS, WALLET_UPDATED_EVENT } from '@common/constants/boutique.const';
+import { MAX_WALLET_BALANCE } from '@common/constants/wallet.consts';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { GameType } from '@common/enums/game-type.enum';
 import { WalletErrorCode } from '@common/enums/wallet-error-code.enum';
@@ -43,6 +44,9 @@ export const validateWalletRewards = (rewards: WalletRewards): void => {
     }
     if (rewards.startingBalance <= 0) {
         throw new Error('The starting balance must be strictly positive');
+    }
+    if (rewards.startingBalance > MAX_WALLET_BALANCE) {
+        throw new Error('The starting balance cannot exceed the maximum balance');
     }
     if (rewards.consolation >= rewards.victory || rewards.consolation >= rewards.ctfTeamVictory) {
         throw new Error('The consolation prize must be strictly lower than the victory prize');

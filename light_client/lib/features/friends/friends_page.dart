@@ -4,6 +4,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import '../tutorial/tutorial_step.dart';
 import '../tutorial/tutorial_target.dart';
 import 'friend_avatar.dart';
@@ -870,24 +871,12 @@ Future<void> _confirmBlock(
   FriendProfile user,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.friendsBlock),
-      content: Text(l10n.friendsConfirmBlock(user.username)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l10n.cancelButton),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(l10n.friendsBlock),
-        ),
-      ],
-    ),
+  final confirmed = await showPixelConfirmation(
+    context,
+    message: l10n.friendsConfirmBlock(user.username),
+    confirmLabel: l10n.friendsBlock,
   );
-  if (confirmed == true) await store.blockUser(user.id);
+  if (confirmed) await store.blockUser(user.id);
 }
 
 class _BlockedList extends StatelessWidget {
@@ -1004,23 +993,10 @@ class _FriendActionsMenu extends StatelessWidget {
     FriendProfile friend,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.friendsRemove),
-        content: Text(l10n.friendsConfirmRemove),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancelButton),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.confirmButton),
-          ),
-        ],
-      ),
+    final confirmed = await showPixelConfirmation(
+      context,
+      message: l10n.friendsConfirmRemove,
     );
-    if (confirmed == true) await store.removeFriend(friend.id);
+    if (confirmed) await store.removeFriend(friend.id);
   }
 }

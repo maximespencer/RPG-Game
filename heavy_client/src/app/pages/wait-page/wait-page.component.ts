@@ -137,6 +137,10 @@ export class WaitPageComponent implements OnInit {
         });
     }
 
+    protected get isRoomFull(): boolean {
+        return this.players.length >= this.nMaxPlayers;
+    }
+
     protected get nEmptySlots(): number[] {
         const emptyCount = this.nMaxPlayers - this.players.length;
         return Array(Math.max(0, emptyCount)).fill(0);
@@ -171,6 +175,7 @@ export class WaitPageComponent implements OnInit {
     }
 
     protected openVirtualPlayerForm() {
+        if (this.isRoomFull) return;
         this.isVirtualFormOpen = true;
     }
 

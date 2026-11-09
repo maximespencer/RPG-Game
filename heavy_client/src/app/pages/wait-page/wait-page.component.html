@@ -38,7 +38,7 @@
                     {{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon>
                 </button>
 
-                <button class="add-virtual-button" (click)="openVirtualPlayerForm()">
+                <button class="add-virtual-button" [disabled]="isRoomFull" (click)="openVirtualPlayerForm()">
                     {{ 'wait.addVirtualPlayer' | translate }} <mat-icon>smart_toy</mat-icon>
                 </button>
             </div>

@@ -60,6 +60,10 @@
                               [src]="element.player.avatarSelected.avatar"
                             />
                           </div>
+                        } @else if (col.key === 'team') {
+                          <span class="team-badge" [class.team-a]="element.team === team.TeamA" [class.team-b]="element.team === team.TeamB">
+                            {{ teamLabel(element.team) | translate }}
+                          </span>
                         }  @else if (col.key === 'numDefeats') {
                           {{ getNumDefeats(element) }}
                         } @else if (col.key === 'visitedPercent') {

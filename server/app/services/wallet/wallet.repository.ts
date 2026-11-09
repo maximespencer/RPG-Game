@@ -1,4 +1,5 @@
 import { SupabaseAdminService } from '@app/services/supabase-admin/supabase-admin.service';
+import { MAX_WALLET_BALANCE } from '@common/constants/wallet.consts';
 import { WalletErrorCode } from '@common/enums/wallet-error-code.enum';
 import { WalletSnapshot } from '@common/interfaces/wallet/wallet.interface';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
@@ -86,6 +87,7 @@ export class WalletRepository {
             p_user_ids: awards.map((award) => award.userId),
             p_amounts: awards.map((award) => award.amount),
             p_starting_balance: startingBalance,
+            p_max_balance: MAX_WALLET_BALANCE,
             /* eslint-enable @typescript-eslint/naming-convention */
         });
 

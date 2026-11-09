@@ -465,6 +465,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     final isMe =
         player.playerId == widget.session.playerId ||
         player.name == widget.session.playerName;
+    final nameStyle = GoogleFonts.spaceMono(
+      color: Colors.white,
+      fontWeight: FontWeight.bold,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
@@ -486,14 +490,21 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
           _playerAvatar(player),
           const SizedBox(width: 10),
           Expanded(
-            child: NameEffectText(
-              '${isMe ? AppLocalizations.of(context).mePrefix : ''}${player.name}',
-              itemId: player.accountNameColor,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.spaceMono(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+            // The name effect sits on the name alone: Flexible lets it keep
+            // to its text instead of stretching across the card.
+            child: Row(
+              children: [
+                if (isMe)
+                  Text(AppLocalizations.of(context).mePrefix, style: nameStyle),
+                Flexible(
+                  child: NameEffectText(
+                    player.name,
+                    itemId: player.accountNameColor,
+                    overflow: TextOverflow.ellipsis,
+                    style: nameStyle,
+                  ),
+                ),
+              ],
             ),
           ),
           if (player.isOrganizer)

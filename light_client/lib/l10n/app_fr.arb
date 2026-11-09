@@ -236,6 +236,7 @@
 
   "joinTitle": "JOINDRE UNE PARTIE",
   "noGamesAvailable": "Aucune partie disponible",
+  "noGamesHint": "Aucune partie n'est ouverte pour le moment. Les nouvelles parties apparaîtront ici automatiquement, ou retournez à l'accueil pour créer la vôtre.",
   "gamesFetchError": "Impossible de récupérer les parties.",
   "joinStatusWaiting": "En attente",
   "joinStatusInProgress": "En cours",
@@ -412,6 +413,9 @@
   "statsTotalLivesLost": "Total\nvies perdues",
   "statsTotalLivesTaken": "Total\nvies prises",
   "statsFlagPickups": "Drapeaux\nramassés",
+  "statsTeam": "Équipe",
+  "statsTeamA": "Équipe rouge",
+  "statsTeamB": "Équipe verte",
   "statsTilesVisited": "Tuiles visitées (%)",
   "statsReturnHome": "Retourner à l'accueil",
 

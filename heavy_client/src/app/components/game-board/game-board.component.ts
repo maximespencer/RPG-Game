@@ -80,6 +80,10 @@ export class GameBoardComponent implements OnInit, OnDestroy {
   /**
    * Checks if a tile is accessible
    */
+  protected isTileActionable(tile: GameTile): boolean {
+    return this.gameCoordinator.isTileActionable(tile);
+  }
+
   protected isTileAccessible(tile: GameTile): boolean {
     return this.gameCoordinator.isTileAccessible(tile, this.accessibleTiles);
   }

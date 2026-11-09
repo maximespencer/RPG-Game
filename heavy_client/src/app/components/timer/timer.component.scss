@@ -1,13 +1,13 @@
+// Drawn like the pixel buttons (.button in styles.scss); the end-turn button took the former gradient.
 .timer-container {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 50px;
   padding: 3px 10px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  border: 2px solid #fff;
+  background: var(--purple);
+  border: 3px solid var(--black);
+  box-shadow: 3px 3px 0 var(--black);
   min-width: 120px;
 }
 
@@ -17,10 +17,10 @@
 }
 
 .timer-label {
-  font-size: 20px;
-  font-weight: 600;
-  color: white;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--white);
   display: block;
 }
 

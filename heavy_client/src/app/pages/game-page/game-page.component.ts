@@ -11,6 +11,7 @@ import { PageHeaderComponent } from '@app/components/page-header/page-header.com
 import { PlayerCardComponent } from '@app/components/player-card/player-card.component';
 import { TimerComponent } from '@app/components/timer/timer.component';
 import { ASCII } from '@app/consts/consts';
+import { ChatAnchorDirective } from '@app/directives/chat-anchor/chat-anchor.directive';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { TurnPhase } from '@app/enums/turn-phases.enum';
@@ -40,7 +41,8 @@ import { serverMessageKey } from '@app/pipes/server-message.pipe';
     CommonModule,
     AlertModalComponent,
     MatProgressSpinnerModule,
-    TranslatePipe
+    TranslatePipe,
+    ChatAnchorDirective
   ],
   templateUrl: './game-page.component.html',
   styleUrl: './game-page.component.scss'

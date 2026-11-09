@@ -11,6 +11,7 @@ import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
+import '../chat/chat_anchor.dart';
 import '../home/home_page.dart';
 import '../stats/stats_page.dart';
 import '../wallet/wallet_api.dart';
@@ -833,7 +834,18 @@ class _GamePageState extends State<GamePage> {
       const SizedBox(width: 6),
       Expanded(flex: 48, child: _BoardPanel(controller: _controller)),
       const SizedBox(width: 6),
-      Expanded(flex: 25, child: _PlayerPanel(controller: _controller)),
+      Expanded(
+        flex: 25,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // As tall as the list: the space left below it is the chat's.
+            _PlayerPanel(controller: _controller),
+            const SizedBox(height: 6),
+            const Expanded(child: ChatAnchorTarget()),
+          ],
+        ),
+      ),
     ],
   );
 
@@ -844,20 +856,26 @@ class _GamePageState extends State<GamePage> {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
+        // Drawn like the pixel buttons; the end-turn button took the former
+        // gradient (same swap as the heavy client).
         Container(
           width: 210,
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: AppPalette.of(context).isOrbital
-                  ? [
-                      AppPalette.of(context).action,
-                      AppPalette.of(context).actionStrong,
-                    ]
-                  : [Color(0xFF687DE5), Color(0xFF7D50AC)],
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).action
+                : _purple,
+            border: Border.fromBorderSide(
+              BorderSide(color: AppPalette.of(context).outline, width: 3),
             ),
-            border: Border.all(color: Colors.white, width: 2),
-            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).shadow
+                    : Colors.black,
+                offset: const Offset(3, 3),
+              ),
+            ],
           ),
           child: Text(
             _controller.turnPhase == TurnPhase.transition
@@ -866,15 +884,49 @@ class _GamePageState extends State<GamePage> {
                 : AppLocalizations.of(context)
                       .gameTurnTimer(_controller.secondsRemaining ?? 0),
             textAlign: TextAlign.center,
-            style: _pixel.copyWith(fontSize: 18, color: Colors.white),
+            style: _pixel.copyWith(fontSize: 16, color: Colors.white),
           ),
         ),
         SizedBox(
           width: 210,
-          child: OutlinedButton(
-            onPressed: _controller.isMyTurn ? _controller.endTurn : null,
-            style: _buttonStyle(context),
-            child: Text(AppLocalizations.of(context).gameEndTurnButton),
+          child: Opacity(
+            opacity: _controller.isMyTurn ? 1 : .45,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: AppPalette.of(context).isOrbital
+                      ? [
+                          AppPalette.of(context).action,
+                          AppPalette.of(context).actionStrong,
+                        ]
+                      : const [Color(0xFF687DE5), Color(0xFF7D50AC)],
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: OutlinedButton(
+                onPressed: _controller.isMyTurn ? _controller.endTurn : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  disabledForegroundColor: Colors.white,
+                  backgroundColor: Colors.transparent,
+                  side: BorderSide(
+                    color: AppPalette.of(context).isOrbital
+                        ? AppPalette.of(context).outline
+                        : Colors.white,
+                    width: 2,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  textStyle: GoogleFonts.pixelifySans(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                child: Text(AppLocalizations.of(context).gameEndTurnButton),
+              ),
+            ),
           ),
         ),
       ],
@@ -1277,7 +1329,7 @@ class _PlayerPanel extends StatelessWidget {
       if (controller.teams[index].members.any(
         (member) => member.playerId == player.playerId,
       )) {
-        return index == 0 ? const Color(0xFF0EEBC2) : const Color(0xFFEE893B);
+        return index == 0 ? const Color(0xFFFF4D4D) : const Color(0xFF3DDC5C);
       }
     }
     return Colors.white;
@@ -1291,6 +1343,7 @@ class _PlayerPanel extends StatelessWidget {
     decoration: _gamePanelDecoration(context),
     padding: const EdgeInsets.all(8),
     child: ListView.separated(
+      shrinkWrap: true,
       itemCount: controller.players.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {

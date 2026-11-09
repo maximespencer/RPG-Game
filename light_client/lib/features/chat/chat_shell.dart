@@ -12,6 +12,7 @@ import '../tutorial/tutorial_controller.dart';
 import '../tutorial/tutorial_step.dart';
 import '../tutorial/tutorial_target.dart';
 import 'active_room.dart';
+import 'chat_anchor.dart';
 import 'chat_panel.dart';
 import 'chat_message.dart';
 import 'chat_service.dart';
@@ -25,6 +26,10 @@ const _panelWidth = 520.0;
 const _channelSidebarWidth = 160.0;
 const _totalDrawerWidth = _tabSize + _panelWidth;
 const _closedBubbleInset = 14.0;
+
+/// Below this height (many players listed), the space under the game's
+/// player list is too small for the chat.
+const _minAnchoredHeight = 200.0;
 
 /// How much of the screen the open drawer covers, toggle included.
 const chatDrawerWidth = _totalDrawerWidth;
@@ -157,7 +162,11 @@ class _ChatShellState extends State<ChatShell> {
         final activeChannel = room == null
             ? _ChatChannel.general
             : _activeChannel;
-        return _buildDrawer(context, room, activeChannel);
+        return ValueListenableBuilder<Rect?>(
+          valueListenable: ChatAnchor.instance.rect,
+          builder: (context, anchor, _) =>
+              _buildDrawer(context, room, activeChannel, anchor),
+        );
       },
     ),
   );
@@ -166,9 +175,22 @@ class _ChatShellState extends State<ChatShell> {
     BuildContext context,
     ActiveRoomInfo? room,
     _ChatChannel activeChannel,
+    Rect? anchorRect,
   ) {
     final media = MediaQuery.of(context);
     final keyboardHeight = media.viewInsets.bottom;
+    // Game page: the drawer opens over the space under the player list. With
+    // the keyboard up it goes back to its usual place, which stays above it.
+    final anchor =
+        anchorRect != null &&
+            keyboardHeight == 0 &&
+            anchorRect.height >= _minAnchoredHeight &&
+            anchorRect.width > 0
+        ? anchorRect
+        : null;
+    if (anchor != null) {
+      return _buildAnchoredDrawer(context, room, activeChannel, anchor);
+    }
     final visibleHeight =
         media.size.height - keyboardHeight - media.padding.top - 16;
     final panelHeight = math.min(
@@ -221,6 +243,69 @@ class _ChatShellState extends State<ChatShell> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // As wide and as tall as the anchor; closed, only the tab shows, at the
+  // anchor's right edge.
+  Widget _buildAnchoredDrawer(
+    BuildContext context,
+    ActiveRoomInfo? room,
+    _ChatChannel activeChannel,
+    Rect anchor,
+  ) {
+    final media = MediaQuery.of(context);
+    final palette = AppPalette.of(context);
+    final panelWidth = anchor.width;
+    final drawerWidth = _tabSize + panelWidth;
+    final expanded =
+        _isExpanded ||
+        (TutorialScope.maybeOf(context)?.step?.opensChat ?? false);
+    return Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: anchor.top,
+          right: math.max(0, media.size.width - anchor.right),
+        ),
+        child: Align(
+          alignment: Alignment.topRight,
+          child: SizedBox(
+            height: anchor.height,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 320),
+              curve: const Cubic(0.22, 1, 0.36, 1),
+              offset: expanded
+                  ? Offset.zero
+                  : Offset(panelWidth / drawerWidth, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  TutorialTarget(
+                    spot: TutorialSpot.chatToggle,
+                    child: _toggleTab(expanded),
+                  ),
+                  Visibility(
+                    visible: expanded,
+                    maintainState: true,
+                    maintainAnimation: true,
+                    maintainSize: true,
+                    child: _panel(
+                      palette,
+                      panelWidth,
+                      anchor.height,
+                      room,
+                      activeChannel,
+                      rounded: true,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -281,18 +366,21 @@ class _ChatShellState extends State<ChatShell> {
     double panelWidth,
     double height,
     ActiveRoomInfo? room,
-    _ChatChannel activeChannel,
-  ) => Container(
+    _ChatChannel activeChannel, {
+    bool rounded = false,
+  }) => Container(
     width: panelWidth,
     height: height,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: palette.panelFill(0.75),
       border: Border.all(color: palette.panelStroke(0.4), width: 2),
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(10),
-        bottomLeft: Radius.circular(10),
-      ),
+      borderRadius: rounded
+          ? BorderRadius.circular(10)
+          : const BorderRadius.only(
+              topLeft: Radius.circular(10),
+              bottomLeft: Radius.circular(10),
+            ),
       boxShadow: const [
         BoxShadow(color: Colors.black45, blurRadius: 20, offset: Offset(-4, 4)),
       ],
