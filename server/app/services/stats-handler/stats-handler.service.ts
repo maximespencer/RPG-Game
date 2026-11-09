@@ -5,6 +5,7 @@ import { GameStats } from '@common/interfaces/game-stats.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { Vec2 } from '@common/interfaces/vec2';
+import { Team } from '@common/enums/team.enum';
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 
@@ -144,11 +145,11 @@ export class StatsHandlerService {
     }
 
     @OnEvent(GameStatsEvents.PlayerJoined)
-    handlePlayerJoined(roomId: string, player: Player, isReturning: boolean) {
+    handlePlayerJoined(roomId: string, player: Player, isReturning: boolean, team?: Team) {
         if (isReturning) {
             this.statsState.decreaseRetrievalCount(roomId);
             this.statsState.setPlayerLeft(roomId, player.playerId, false);
-        } else this.statsState.addPlayerStats(roomId, player);
+        } else this.statsState.addPlayerStats(roomId, player, team);
     }
 
     // Every pickup counts for the player (3.5.5.13), picking it up again after it dropped too; the

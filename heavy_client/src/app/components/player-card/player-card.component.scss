@@ -119,12 +119,19 @@
 }
 
 // The account's username color; in CTF the team colors below take precedence.
-:host(.team-a) .player-name {
-    color: #0eebc2;
+:host(.team-a) .player-name,
+:host(.team-a) .player-name .name-text {
+    color: #ff4d4d;
 }
 
-:host(.team-b) .player-name {
-    color: #ee893b;
+:host(.team-b) .player-name,
+:host(.team-b) .player-name .name-text {
+    color: #3ddc5c;
+}
+
+// Only the outer name span fills the card; the name itself keeps to its text.
+.player-card .name-text {
+    flex-grow: 0;
 }
 
 .defensive-icon {

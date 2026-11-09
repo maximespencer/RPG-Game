@@ -40,7 +40,13 @@
   border-radius: 10px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.4);
   padding: 10px;
-  flex: 1 1 auto;
+  // As tall as the list: the space left below it is the chat's (.chat-anchor).
+  flex: 0 0 auto;
+}
+
+.chat-anchor {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .player-list {
@@ -79,6 +85,21 @@ app-player-card {
   margin: 5%;
   width: 60%;
   height: 40%;
+}
+
+// Drawn like the timer used to be (gradient, white border); the timer now looks like a pixel button.
+.end-turn-button {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: 2px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  font-size: 20px;
+  font-weight: 600;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.end-turn-button:hover {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 .action-button {

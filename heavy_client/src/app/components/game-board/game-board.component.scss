@@ -32,3 +32,9 @@
 .tile-accessible {
     border: 3px solid #ffff00;
 }
+
+// In action mode, the tiles an action can target (same color as the light client). Declared after
+// .tile-accessible so it wins on a tile that is both.
+.tile-actionable {
+    border: 3px solid #40ffc9;
+}

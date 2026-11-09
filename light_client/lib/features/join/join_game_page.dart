@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
+import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/map_preview_image.dart';
@@ -32,6 +33,9 @@ class _JoinGamePageState extends State<JoinGamePage> {
   CharacterGameService? _ownGameService;
   StreamSubscription<List<AvailableGame>>? _subscription;
   List<AvailableGame> _games = [];
+  // The empty-list message waits for the first answer, so it does not flash
+  // while loading.
+  bool _hasLoadedGames = false;
   String? _alertMessage;
   bool _droppingIn = false;
   bool _checkingEntry = false;
@@ -44,9 +48,8 @@ class _JoinGamePageState extends State<JoinGamePage> {
         if (!mounted) return;
         setState(() {
           _games = games;
-          _alertMessage = games.isEmpty
-              ? AppLocalizations.of(context).noGamesAvailable
-              : null;
+          _hasLoadedGames = true;
+          _alertMessage = null;
         });
       },
       onError: (Object error) {
@@ -73,7 +76,9 @@ class _JoinGamePageState extends State<JoinGamePage> {
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).joinTitle,
       alertMessage: _alertMessage,
-      child: AvailableGamesList(games: _games, onJoin: _join),
+      child: _hasLoadedGames && _games.isEmpty
+          ? const _NoGamesMessage()
+          : AvailableGamesList(games: _games, onJoin: _join),
     );
   }
 
@@ -809,6 +814,58 @@ class _GameFooter extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Shown in place of the list while no game is open (no popup: it stays until
+/// a game appears).
+class _NoGamesMessage extends StatelessWidget {
+  const _NoGamesMessage();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final color = AppPalette.of(context).onBackground;
+    return Center(
+      key: const ValueKey('no-games-message'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.search_off, size: 64, color: color),
+              const SizedBox(height: 12),
+              Text(
+                l10n.noGamesAvailable,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.pressStart2p(
+                  color: color,
+                  fontSize: 24,
+                  height: 1.4,
+                  shadows: const [
+                    Shadow(offset: Offset(2, 2)),
+                    Shadow(offset: Offset(-2, -2)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l10n.noGamesHint,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.spaceMono(
+                  color: color,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

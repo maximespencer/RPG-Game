@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -23,6 +24,12 @@ const _cyan = Color(0xFF42E8B4);
 const _statsPanelBackground = Color(0x99141428);
 const _statsPanelBorder = Color(0x66636463);
 const _rowColor = Color(0x4D1E1E32);
+// The team colors of the game screen and the heavy client's player cards.
+const _teamAColor = Color(0xFFFF4D4D);
+const _teamBColor = Color(0xFF3DDC5C);
+// common/enums/team.enum.ts.
+const _teamAWire = 'équipe rouge';
+const _teamBWire = 'équipe verte';
 const _alternateRow = Color(0x4D28283C);
 
 final BoxDecoration _statsPanelDecoration = BoxDecoration(
@@ -154,6 +161,8 @@ class _StatsPageState extends State<StatsPage> {
     final data = _StatsViewData.from(
       stats,
       playerFallback: AppLocalizations.of(context).gamePlayerFallback,
+      teamALabel: AppLocalizations.of(context).statsTeamA,
+      teamBLabel: AppLocalizations.of(context).statsTeamB,
     );
     return Column(
       children: [
@@ -264,6 +273,8 @@ class _StatsPageState extends State<StatsPage> {
       headerGradient: const LinearGradient(colors: [_purple, _cyan]),
       columns: [
         l10n.statsPlayer,
+        // CTF only: who played together.
+        if (data.isCtf) l10n.statsTeam,
         l10n.statsCombatCount,
         l10n.statsVictoryCount,
         l10n.statsDefeatCount,
@@ -273,10 +284,21 @@ class _StatsPageState extends State<StatsPage> {
         // CTF only (SRS 3.5.5.13).
         if (data.isCtf) l10n.statsFlagPickups,
       ],
-      flexes: [27, 13, 13, 13, 13, 13, 18, if (data.isCtf) 14],
+      flexes: [
+        27,
+        if (data.isCtf) 14,
+        13,
+        13,
+        13,
+        13,
+        13,
+        18,
+        if (data.isCtf) 14,
+      ],
       rows: data.playerRows,
       avatars: data.avatars,
       nameColorIds: data.nameColorIds,
+      teamColors: data.teamColors,
     );
   }
 
@@ -317,6 +339,7 @@ class _StatsTable extends StatelessWidget {
     required this.rows,
     this.avatars = const [],
     this.nameColorIds = const [],
+    this.teamColors = const [],
   });
 
   final Gradient headerGradient;
@@ -327,6 +350,9 @@ class _StatsTable extends StatelessWidget {
 
   /// Each player's equipped name-color item, for the first column.
   final List<String?> nameColorIds;
+
+  /// Each player's team color, for the second column (CTF only).
+  final List<Color?> teamColors;
 
   @override
   Widget build(BuildContext context) {
@@ -350,6 +376,9 @@ class _StatsTable extends StatelessWidget {
                 nameColorId: entry.$1 < nameColorIds.length
                     ? nameColorIds[entry.$1]
                     : null,
+                teamColor: entry.$1 < teamColors.length
+                    ? teamColors[entry.$1]
+                    : null,
               ),
             ),
           ),
@@ -364,6 +393,7 @@ class _StatsTable extends StatelessWidget {
     bool header = false,
     String? avatar,
     String? nameColorId,
+    Color? teamColor,
   }) => Row(
     children: List.generate(values.length, (index) {
       final content = index == 0 && avatar != null && !header
@@ -380,6 +410,12 @@ class _StatsTable extends StatelessWidget {
                 const SizedBox(width: 10),
                 _avatar(context, avatar),
               ],
+            )
+          : index == 1 && teamColor != null && !header
+          ? Text(
+              values[index],
+              textAlign: TextAlign.center,
+              style: TextStyle(color: teamColor, fontWeight: FontWeight.bold),
             )
           : Text(values[index], textAlign: TextAlign.center);
       return Expanded(
@@ -416,18 +452,21 @@ class _StatsViewData {
     required this.playerRows,
     required this.avatars,
     required this.nameColorIds,
+    required this.teamColors,
     required this.isCtf,
   });
 
   factory _StatsViewData.from(
     Map<String, dynamic> stats, {
     required String playerFallback,
+    required String teamALabel,
+    required String teamBLabel,
   }) {
     final board = _map(stats['board']);
     final tiles = board['tiles'] is List ? board['tiles'] as List : const [];
     final players = stats['playersStats'] is List
-        ? stats['playersStats'] as List
-        : const [];
+        ? [...stats['playersStats'] as List]
+        : [];
     final start = DateTime.tryParse('${stats['startTime']}');
     final end = DateTime.tryParse('${stats['endTime']}');
     final duration = start != null && end != null
@@ -439,15 +478,38 @@ class _StatsViewData {
       final type = _map(tile)['type'];
       return type == 'ClosedDoor' || type == 'OpenedDoor';
     }).length;
+    Map<String, dynamic> statOf(dynamic entry) {
+      final pair = entry is List ? entry : const [];
+      return pair.length > 1 ? _map(pair[1]) : <String, dynamic>{};
+    }
+
+    // In CTF, teammates are listed together (team A first); those who left
+    // stay at the bottom, as the server sent them.
+    if (isCtf) {
+      int rank(dynamic entry) {
+        final stat = statOf(entry);
+        return (stat['hasLeft'] == true ? 2 : 0) +
+            (stat['team'] == _teamBWire ? 1 : 0);
+      }
+
+      mergeSort(players, compare: (a, b) => rank(a) - rank(b));
+    }
     final rows = <List<String>>[];
     final avatars = <String?>[];
     final nameColorIds = <String?>[];
+    final teamColors = <Color?>[];
     for (final entry in players) {
-      final pair = entry is List ? entry : const [];
-      final stat = pair.length > 1 ? _map(pair[1]) : <String, dynamic>{};
+      final stat = statOf(entry);
       final player = _map(stat['player']);
+      final team = stat['team'];
       rows.add([
         '${player['characterName'] ?? playerFallback}',
+        if (isCtf)
+          team == _teamAWire
+              ? teamALabel
+              : team == _teamBWire
+              ? teamBLabel
+              : '',
         '${_number(stat['nCombats'])}',
         '${_number(stat['nVictories'])}',
         '${_number(stat['nCombats']) - _number(stat['nVictories'])}',
@@ -458,6 +520,13 @@ class _StatsViewData {
       ]);
       avatars.add(_lightAvatarPath(_map(player['avatarSelected'])['avatar']));
       nameColorIds.add(stat['nameColor'] as String?);
+      teamColors.add(
+        team == _teamAWire
+            ? _teamAColor
+            : team == _teamBWire
+            ? _teamBColor
+            : null,
+      );
     }
     return _StatsViewData(
       gameValues: [
@@ -471,6 +540,7 @@ class _StatsViewData {
       playerRows: rows,
       avatars: avatars,
       nameColorIds: nameColorIds,
+      teamColors: teamColors,
       isCtf: isCtf,
     );
   }
@@ -479,6 +549,7 @@ class _StatsViewData {
   final List<List<String>> playerRows;
   final List<String?> avatars;
   final List<String?> nameColorIds;
+  final List<Color?> teamColors;
   final bool isCtf;
 }
 

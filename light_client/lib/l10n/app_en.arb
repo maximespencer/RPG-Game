@@ -206,6 +206,7 @@
 
   "joinTitle": "JOIN A GAME",
   "noGamesAvailable": "No games available",
+  "noGamesHint": "No game is open right now. New games will show up here automatically, or go back home to create your own.",
   "gamesFetchError": "Couldn’t retrieve games.",
   "joinStatusWaiting": "Waiting",
   "joinStatusInProgress": "In progress",
@@ -344,6 +345,9 @@
   "statsTotalLivesLost": "Total life\npoints lost",
   "statsTotalLivesTaken": "Total life\npoints taken",
   "statsFlagPickups": "Flag\npickups",
+  "statsTeam": "Team",
+  "statsTeamA": "Red team",
+  "statsTeamB": "Green team",
   "statsTilesVisited": "Tiles visited (%)",
   "statsReturnHome": "Return home",
 

@@ -559,7 +559,7 @@ describe('StatsHandlerService', () => {
       mockStatsState.addPlayerStats = jest.fn();
       const player = { playerId: 'new' } as Player;
       service.handlePlayerJoined('room', player, false);
-      expect(mockStatsState.addPlayerStats).toHaveBeenCalledWith('room', player);
+      expect(mockStatsState.addPlayerStats).toHaveBeenCalledWith('room', player, undefined);
     });
 
     it('should stop counting a returning player as gone', () => {

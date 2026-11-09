@@ -1,5 +1,6 @@
 @if (chat.state$ | async; as state) { @if (state.username && !(window.detached$ | async)) {
-<div class="chat-shell">
+@let anchor = usableAnchor(chatAnchor.anchor$ | async);
+<div class="chat-shell" [class.anchored]="anchor" [style]="anchorStyle(anchor)">
     <div class="chat-drawer" [class.open]="isExpanded">
         <button
             type="button"

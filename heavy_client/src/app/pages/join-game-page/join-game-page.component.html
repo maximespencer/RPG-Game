@@ -1,6 +1,14 @@
 <app-alert [message]="alertMessage" [type]="alertType"></app-alert>
 <app-page-header [title]="'join.title'" [returnPath]="'/home'" [showUserBadge]="true"> </app-page-header>
 
+@if (hasLoadedGames && availableGames.length === 0) {
+<div class="no-games" role="status">
+    <mat-icon class="no-games-icon" aria-hidden="true">search_off</mat-icon>
+    <h2 class="no-games-title">{{ 'join.noGamesTitle' | translate }}</h2>
+    <p class="no-games-hint">{{ 'join.noGamesHint' | translate }}</p>
+</div>
+}
+
 <div class="join-wrapper">
     <div class="games-scroll">
         @for (game of availableGames; track game.roomId) {

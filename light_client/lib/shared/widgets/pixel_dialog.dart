@@ -171,6 +171,10 @@ class _PixelDialog extends StatelessWidget {
   final bool rounded;
   final _DialogAction? backAction;
 
+  // The game visibility choice (the only dialog with a back action) is
+  // rounded like the alert modal, keeping its own layout and font.
+  bool get _hasRoundedCorners => rounded || backAction != null;
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -190,7 +194,7 @@ class _PixelDialog extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor,
             border: Border.all(color: Colors.black, width: 3),
-            borderRadius: rounded ? BorderRadius.circular(12) : null,
+            borderRadius: _hasRoundedCorners ? BorderRadius.circular(12) : null,
             // A darker shade of the fill: a same-tint shadow read as a second,
             // stacked popup, and a black one vanished on the dark background.
             boxShadow: [
@@ -212,8 +216,9 @@ class _PixelDialog extends StatelessWidget {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          boxShadow: [
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: const [
                             BoxShadow(
                               color: Colors.black,
                               offset: Offset(3, 3),
@@ -235,7 +240,9 @@ class _PixelDialog extends StatelessWidget {
                               width: 3,
                             ),
                             backgroundColor: AppTheme.purple,
-                            shape: const RoundedRectangleBorder(),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 5,
@@ -293,8 +300,9 @@ class _PixelDialog extends StatelessWidget {
   // The destructive dialog's buttons: equal halves, with a hard shadow.
   Widget _actionButton(BuildContext context, _DialogAction action) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+      decoration: BoxDecoration(
+        borderRadius: _hasRoundedCorners ? BorderRadius.circular(6) : null,
+        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
       ),
       child: _plainActionButton(context, action),
     );
@@ -308,7 +316,9 @@ class _PixelDialog extends StatelessWidget {
         backgroundColor: action.color,
         side: const BorderSide(color: Colors.black, width: 3),
         shape: RoundedRectangleBorder(
-          borderRadius: rounded ? BorderRadius.circular(6) : BorderRadius.zero,
+          borderRadius: _hasRoundedCorners
+              ? BorderRadius.circular(6)
+              : BorderRadius.zero,
         ),
         minimumSize: const Size.fromHeight(44),
         padding: backAction != null

@@ -1,4 +1,5 @@
 import { GameStatsEvents } from '@app/enums/game-stats-events.enum';
+import { teamOfPlayer } from '@app/services/stats-state/stats-state.service';
 import { AccountIdentity, AuthService } from '@app/services/auth/auth.service';
 import { CombatCoordinatorService } from '@app/services/combat-coordinator/combat-coordinator.service';
 import { DropInDropOutService, DropInResult } from '@app/services/drop-in-drop-out/drop-in-drop-out.service';
@@ -216,7 +217,7 @@ export class GameGateway implements OnGatewayDisconnect {
         this.server.to(game.roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
         this.server.to(game.roomId).emit(GameEvents.BoardUpdated, game.board);
         if (game.teams) this.server.to(game.roomId).emit(GameEvents.TeamsUpdated, game.teams);
-        this.eventEmitter.emit(GameStatsEvents.PlayerJoined, game.roomId, player, isReturning);
+        this.eventEmitter.emit(GameStatsEvents.PlayerJoined, game.roomId, player, isReturning, teamOfPlayer(game, player.playerId));
 
         this.broadcastJoinableGames();
         if (!this.roomsService.canDropIn(game)) {

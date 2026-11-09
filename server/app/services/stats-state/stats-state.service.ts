@@ -7,7 +7,12 @@ import { GameStats } from '@common/interfaces/game-stats.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { Player } from '@common/interfaces/player.interface';
+import { Team } from '@common/enums/team.enum';
 import { Injectable } from '@nestjs/common';
+
+// The team of a player in a CTF game (undefined outside CTF).
+export const teamOfPlayer = (game: Game, playerId: string): Team | undefined =>
+    game.teams?.find((team) => team.members.some((member) => member.playerId === playerId))?.name;
 
 @Injectable()
 /**
@@ -26,7 +31,7 @@ export class StatsStateService {
 
         if (stats) return;
 
-        const playersStatsMap: Map<string, PlayerStats> = this.createPlayerStatsMap(game.players);
+        const playersStatsMap: Map<string, PlayerStats> = this.createPlayerStatsMap(game);
 
         const newStats: GameStats = {
             roomId: game.roomId,
@@ -72,10 +77,10 @@ export class StatsStateService {
     }
 
     // A drop-in arriving after the start: its line starts empty, like everyone's did.
-    addPlayerStats(roomId: string, player: Player): void {
+    addPlayerStats(roomId: string, player: Player, team?: Team): void {
         const gameStats = this.findStatsWithRoomId(roomId);
         if (!gameStats || gameStats.playersStats.has(player.playerId)) return;
-        gameStats.playersStats.set(player.playerId, this.createNewPlayerStats(player));
+        gameStats.playersStats.set(player.playerId, this.createNewPlayerStats(player, team));
     }
 
     setPlayerLeft(roomId: string, playerId: string, hasLeft: boolean): void {
@@ -91,18 +96,18 @@ export class StatsStateService {
         }
     }
 
-    private createPlayerStatsMap(players: Player[]): Map<string, PlayerStats> {
+    private createPlayerStatsMap(game: Game): Map<string, PlayerStats> {
         const newMap: Map<string, PlayerStats> = new Map<string, PlayerStats>();
 
-        for (const player of players) {
-            const newStats: PlayerStats = this.createNewPlayerStats(player);
+        for (const player of game.players) {
+            const newStats: PlayerStats = this.createNewPlayerStats(player, teamOfPlayer(game, player.playerId));
             newMap.set(player.playerId, newStats);
         }
 
         return newMap;
     }
 
-    private createNewPlayerStats(player: Player): PlayerStats {
+    private createNewPlayerStats(player: Player, team?: Team): PlayerStats {
         const character: Character = player.character;
 
         const newStats: PlayerStats = {
@@ -119,6 +124,8 @@ export class StatsStateService {
             nFlagPickups: 0,
             visitedTiles: new Set<string>(),
         };
+        // CTF only: the stats page shows who played together.
+        if (team) newStats.team = team;
         return newStats;
     }
 

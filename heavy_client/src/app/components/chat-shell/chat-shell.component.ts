@@ -3,9 +3,13 @@ import { AsyncPipe } from '@angular/common';
 import { Component, OnDestroy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ChatPanelComponent } from '@app/components/chat-panel/chat-panel.component';
+import { ChatAnchor, ChatAnchorService } from '@app/services/chat-anchor/chat-anchor.service';
 import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
 import { ChatWindowService } from '@app/services/chat-window/chat-window.service';
 import { Subscription } from 'rxjs';
+
+// Below this height (many players listed), the space under the list is too small for the chat.
+const MIN_ANCHORED_HEIGHT = 200;
 
 @Component({
     selector: 'app-chat-shell',
@@ -22,6 +26,7 @@ export class ChatShellComponent implements OnDestroy {
     constructor(
         protected readonly chat: ChatSessionService,
         protected readonly window: ChatWindowService,
+        protected readonly chatAnchor: ChatAnchorService,
     ) {
         this.modeSubscription = window.detached$.subscribe((detached) => {
             if (this.wasDetached && !detached) this.isExpanded = true;
@@ -39,6 +44,23 @@ export class ChatShellComponent implements OnDestroy {
     ngOnDestroy(): void {
         this.modeSubscription.unsubscribe();
         this.stateSubscription.unsubscribe();
+    }
+
+    // Too little room under the player list: the drawer opens in its usual place instead.
+    protected usableAnchor(anchor: ChatAnchor | null): ChatAnchor | null {
+        return anchor && anchor.height >= MIN_ANCHORED_HEIGHT && anchor.width > 0 ? anchor : null;
+    }
+
+    // Anchored (game page), the drawer opens over the given spot: as wide and as tall as it.
+    protected anchorStyle(anchor: ChatAnchor | null): Record<string, string> | null {
+        if (!anchor) return null;
+        return {
+            top: `${anchor.top}px`,
+            right: `${anchor.right}px`,
+            height: `${anchor.height}px`,
+            '--drawer-panel-width': `${anchor.width}px`,
+            '--drawer-panel-height': `${anchor.height}px`,
+        };
     }
 
     protected toggle(): void {

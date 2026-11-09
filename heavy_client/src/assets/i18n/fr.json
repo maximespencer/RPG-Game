@@ -184,7 +184,9 @@
         "blockedWarning": "Une personne que vous avez bloquée se trouve dans cette salle. Voulez-vous entrer quand même ?",
         "enterAnyway": "Entrer quand même",
         "blockedDenied": "Vous ne pouvez pas entrer dans cette partie, car un participant vous a bloqué.",
-        "entryCancelled": "Entrée annulée."
+        "entryCancelled": "Entrée annulée.",
+        "noGamesTitle": "Aucune partie disponible",
+        "noGamesHint": "Aucune partie n'est ouverte pour le moment. Les nouvelles parties apparaîtront ici automatiquement, ou retournez à l'accueil pour créer la vôtre."
     },
     "gameMode": {
         "classic": "Classique",
@@ -468,6 +470,9 @@
         "totalLivesLost": "Total\nvies perdues",
         "totalLivesTaken": "Total\nvies prises",
         "flagPickups": "Drapeaux\nramassés",
+        "team": "Équipe",
+        "teamA": "Équipe rouge",
+        "teamB": "Équipe verte",
         "tilesVisited": "Tuiles visitées (%)",
         "leftGame": "A quitté la partie",
         "returnHome": "Retourner à l'accueil"

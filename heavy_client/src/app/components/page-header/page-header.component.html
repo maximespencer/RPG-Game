@@ -1,10 +1,14 @@
 <div class="page-header">
-    @if (buttonMessage !== '') {
-    <button class="return-button" (click)="onReturn()">
-        <mat-icon>arrow_back_ios</mat-icon>
-        {{ buttonMessage | translate }}
-    </button>
-    }
+    <!-- Three columns: a long title (the game's turn messages) wraps between the buttons instead of
+         covering them, in a narrow (Electron) window too. -->
+    <span class="left-side-content">
+        @if (buttonMessage !== '') {
+        <button class="return-button" (click)="onReturn()">
+            <mat-icon>arrow_back_ios</mat-icon>
+            {{ buttonMessage | translate }}
+        </button>
+        }
+    </span>
     <span class="page-title">{{ title | translate }}</span>
     <span class="right-side-content">
         {{ rightSideContent }}
