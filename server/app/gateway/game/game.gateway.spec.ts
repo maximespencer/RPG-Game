@@ -1596,7 +1596,7 @@ describe('GameGateway', () => {
                 expect(client.emit).toHaveBeenCalledWith(GameEvents.DropInAccepted, { game, player: seated, isTurnStarting: false });
                 expect(mockServer.emit).toHaveBeenCalledWith(WaitingRoomEvents.PlayersUpdated, game.players);
                 expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.BoardUpdated, game.board);
-                expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.PlayerJoined, 'room1', seated, false);
+                expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.PlayerJoined, 'room1', seated, false, undefined);
                 expect(mockUserStatisticsService.joinStartedGame).toHaveBeenCalledWith('room1', 'user4', seated.playerId, 's4');
                 expect(mockServer.except).not.toHaveBeenCalled();
             });

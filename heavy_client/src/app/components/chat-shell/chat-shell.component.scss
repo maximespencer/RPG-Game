@@ -106,3 +106,28 @@
     color: var(--on-background);
     font-size: 12px;
 }
+
+// Game page: the drawer opens over the space under the player list (ChatAnchorDirective) instead of
+// the middle of the screen. Its top, right, height and panel width come from the anchor.
+.chat-shell.anchored {
+    transform: none;
+    display: flex;
+    align-items: center;
+}
+
+.chat-shell.anchored .chat-panel {
+    height: var(--drawer-panel-height);
+    max-height: none;
+    margin-left: 0;
+    border-right: 2px solid rgba(var(--glass-border-rgb), 0.4);
+    border-radius: 10px;
+}
+
+// The tab no longer tucks under the panel, so the closed drawer shifts by the full panel width.
+.chat-shell.anchored .chat-drawer {
+    transform: translateX(var(--drawer-panel-width));
+}
+
+.chat-shell.anchored .chat-drawer.open {
+    transform: translateX(0);
+}

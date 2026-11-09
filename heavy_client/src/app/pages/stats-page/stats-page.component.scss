@@ -193,3 +193,17 @@
 }
 
 
+
+// The team colors of the game page (player-card): teammates read at a glance.
+.team-badge {
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.team-badge.team-a {
+  color: #ff4d4d;
+}
+
+.team-badge.team-b {
+  color: #3ddc5c;
+}

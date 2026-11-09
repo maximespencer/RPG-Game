@@ -39,6 +39,13 @@
     padding: 48px 24px;
     justify-content: flex-start;
     gap: 32px;
+    // The game visibility choice: rounded like the alert modal.
+    border-radius: 12px;
+}
+
+.dialog-box.has-back-button .dialog-back,
+.dialog-box.has-back-button .dialog-actions button {
+    border-radius: 6px;
 }
 
 .dialog-box.has-back-button p {

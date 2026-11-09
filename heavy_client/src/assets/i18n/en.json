@@ -184,7 +184,9 @@
         "blockedWarning": "Someone you blocked is in this room. Do you want to enter anyway?",
         "enterAnyway": "Enter anyway",
         "blockedDenied": "You cannot enter this game because a participant has blocked you.",
-        "entryCancelled": "Entry cancelled."
+        "entryCancelled": "Entry cancelled.",
+        "noGamesTitle": "No games available",
+        "noGamesHint": "No game is open right now. New games will show up here automatically, or go back home to create your own."
     },
     "gameMode": {
         "classic": "Classic",
@@ -468,6 +470,9 @@
         "totalLivesLost": "Total life\npoints lost",
         "totalLivesTaken": "Total life\npoints taken",
         "flagPickups": "Flag\npickups",
+        "team": "Team",
+        "teamA": "Red team",
+        "teamB": "Green team",
         "tilesVisited": "Tiles visited (%)",
         "leftGame": "Left the game",
         "returnHome": "Return home"

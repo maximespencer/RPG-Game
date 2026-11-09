@@ -68,7 +68,7 @@
         <div class="box-top">
             <app-timer class="timer" [label]="timerLabel"></app-timer>
             <button
-                class="button"
+                class="button end-turn-button"
                 (click)="endTurn()"
                 [ngClass]="{ 'deactivated': !isMyTurn() }">
                 {{ 'game.endTurn' | translate }}
@@ -113,5 +113,7 @@
                 </div>
            </div>
         </div>
+        <!-- The chat opens here, under the players' names (its size follows the list). -->
+        <div class="chat-anchor" appChatAnchor></div>
     </div>
 </div>

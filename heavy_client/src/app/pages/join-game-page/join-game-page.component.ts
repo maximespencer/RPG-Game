@@ -26,6 +26,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class JoinGamePageComponent implements OnInit {
     availableGames: JoinableGame[] = [];
+    // The empty-list message waits for the first answer, so it does not flash while loading.
+    protected hasLoadedGames = false;
     private destroyRef = inject(DestroyRef);
     private readonly gameCoordinator = inject(GameCoordinatorService);
     private readonly walletStore = inject(WalletStoreService);
@@ -55,9 +57,7 @@ export class JoinGamePageComponent implements OnInit {
             .subscribe({
                 next: (games) => {
                     this.availableGames = games;
-                    if (games.length === 0) {
-                        this.alertService.showAlert(AlertMessage.NoGames, AlertType.Info);
-                    }
+                    this.hasLoadedGames = true;
                 },
                 error: (err) => this.alertService.showAlert(err.message, AlertType.Error),
             });

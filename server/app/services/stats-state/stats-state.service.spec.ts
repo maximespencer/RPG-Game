@@ -5,6 +5,7 @@ import { GameType } from '@common/enums/game-type.enum';
 import { TileType } from '@common/enums/tile-type.enum';
 import { Character } from '@common/interfaces/character.interface';
 import { GameStats } from '@common/interfaces/game-stats.interface';
+import { Team } from '@common/enums/team.enum';
 import { Game } from '@common/interfaces/game.interface';
 import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { Player } from '@common/interfaces/player.interface';
@@ -137,7 +138,7 @@ describe('StatsService', () => {
       const spy = jest.spyOn(service as any, 'createPlayerStatsMap');
 
       service.createNewGameStats(mockGame);
-      expect(spy).toHaveBeenCalledWith(mockGame.players);
+      expect(spy).toHaveBeenCalledWith(mockGame);
     });
   });
 
@@ -267,7 +268,7 @@ describe('StatsService', () => {
         } as Player,
       ];
 
-      const result = service['createPlayerStatsMap'](players);
+      const result = service['createPlayerStatsMap']({ players } as Game);
 
       expect(result.size).toBe(2);
       expect(result.has('p1')).toBe(true);
@@ -287,7 +288,7 @@ describe('StatsService', () => {
         } as Player,
       ];
 
-      const result = service['createPlayerStatsMap'](players);
+      const result = service['createPlayerStatsMap']({ players } as Game);
       const stats = result.get('p1');
 
       expect(stats.nCombats).toBe(0);
@@ -297,10 +298,28 @@ describe('StatsService', () => {
       expect(stats.visitedTiles).toEqual(new Set());
     });
 
+    it('should record the team of each player in a CTF game', () => {
+      const players = [{ playerId: 'p1', character: { characterName: 'A' } }, { playerId: 'p2', character: { characterName: 'B' } }] as Player[];
+      const game = { players, teams: [{ name: Team.TeamA, members: [players[0]] }, { name: Team.TeamB, members: [players[1]] }] } as Game;
+
+      const result = service['createPlayerStatsMap'](game);
+
+      expect(result.get('p1').team).toBe(Team.TeamA);
+      expect(result.get('p2').team).toBe(Team.TeamB);
+    });
+
+    it('should leave the team out outside CTF', () => {
+      const players = [{ playerId: 'p1', character: { characterName: 'A' } }] as Player[];
+
+      const result = service['createPlayerStatsMap']({ players } as Game);
+
+      expect(result.get('p1').team).toBeUndefined();
+    });
+
     it('should return empty map for empty players array', () => {
       const players: Player[] = [];
 
-      const result = service['createPlayerStatsMap'](players);
+      const result = service['createPlayerStatsMap']({ players } as Game);
 
       expect(result.size).toBe(0);
     });

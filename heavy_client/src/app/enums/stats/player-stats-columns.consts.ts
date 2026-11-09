@@ -1,6 +1,8 @@
 
 export enum PlayerStatsColumns {
     Player = 'player',
+    // CTF only: who played together.
+    Team = 'team',
     NumCombats = 'nCombats',
     NumVictories = 'nVictories',
     NumDefeats = 'numDefeats',

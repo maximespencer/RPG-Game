@@ -62,6 +62,14 @@ export class GameOpsHandlerService {
   /**
    * Checks if a tile is accessible
    */
+  // In action mode, a tile the server says can be acted on (door, player, flag...), shown on the board.
+  isTileActionable(tile: GameTile): boolean {
+    if (!this.gameState.isActionMode || !this.gameState.isMyTurn) return false;
+    return this.actionService.actionablePositions.some(
+      (position) => position.x === tile.position.x && position.y === tile.position.y,
+    );
+  }
+
   isTileAccessible(tile: GameTile, accessibleTiles: GameTile[]): boolean {
     if (accessibleTiles.length === 0) {
       return false;

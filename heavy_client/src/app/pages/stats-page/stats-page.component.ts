@@ -14,6 +14,7 @@ import { PlayerStatsColumns } from '@app/enums/stats/player-stats-columns.consts
 import { TableColumns } from '@app/interfaces/table-columns.interface';
 import { StatsService } from '@app/services/stats/stats.service';
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
+import { Team } from '@common/enums/team.enum';
 import { GameStats } from '@common/interfaces/game-stats.interface';
 import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -38,7 +39,9 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
     key: foundKey,
     label: PLAYER_STATS_LABELS[foundKey as PlayerStatsColumns]
   }));
-  // The flag pickups column only shows for a CTF game (3.5.5.13).
+  protected readonly team = Team;
+
+  // The flag pickups and team columns only show for a CTF game (3.5.5.13).
   protected displayedPlayersStatsCol = this.playerStatsColumns.map(column => column.key);
   protected playerStatsData: MatTableDataSource<PlayerStats>;
 
@@ -79,6 +82,12 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected goHome() {
     this.router.navigate(['/']);
+  }
+
+  protected teamLabel(team: Team | undefined): string {
+    if (team === Team.TeamA) return 'stats.teamA';
+    if (team === Team.TeamB) return 'stats.teamB';
+    return '';
   }
 
   protected getNumDefeats(element: PlayerStats): number {
@@ -131,11 +140,18 @@ export class StatsPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private setUpStats(): void {
 
     this.gameStatsData = new MatTableDataSource([this.statsService.transformGameStats(this.gameStats)]);
-    this.playerStatsData = new MatTableDataSource(Array.from(this.gameStats.playersStats.values()));
     const isCtf = !!this.gameStats.flagHolders;
+    const playersStats = Array.from(this.gameStats.playersStats.values());
+    // In CTF, teammates are listed together (team A first); those who left stay at the bottom.
+    if (isCtf) {
+      const teamRank = (stats: PlayerStats) => Number(!!stats.hasLeft) * 2 + Number(stats.team === Team.TeamB);
+      playersStats.sort((a, b) => teamRank(a) - teamRank(b));
+    }
+    this.playerStatsData = new MatTableDataSource(playersStats);
+    const ctfOnlyColumns: string[] = [PlayerStatsColumns.NumFlagPickups, PlayerStatsColumns.Team];
     this.displayedPlayersStatsCol = this.playerStatsColumns
       .map(column => column.key)
-      .filter(key => isCtf || key !== PlayerStatsColumns.NumFlagPickups);
+      .filter(key => isCtf || !ctfOnlyColumns.includes(key));
 
     if (this.playerSort) {
       this.sortPlayerStats();

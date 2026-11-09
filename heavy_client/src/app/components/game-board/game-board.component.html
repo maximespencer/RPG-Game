@@ -13,7 +13,7 @@
                 <app-game-tile 
                 class="tile-in-board"
                 [tile]="tile"
-                [ngClass]="{'tile-accessible' : isTileAccessible(tile)}"
+                [ngClass]="{'tile-accessible' : isTileAccessible(tile), 'tile-actionable' : isTileActionable(tile)}"
                 >
                 </app-game-tile>
             </mat-grid-tile>

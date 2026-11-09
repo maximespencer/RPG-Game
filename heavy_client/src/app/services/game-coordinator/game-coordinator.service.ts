@@ -147,6 +147,10 @@ export class GameCoordinatorService {
     return this.opsHandler.getAccessibleTiles();
   }
 
+  isTileActionable(tile: GameTile): boolean {
+    return this.opsHandler.isTileActionable(tile);
+  }
+
   isTileAccessible(tile: GameTile, accessibleTiles: GameTile[]): boolean {
     return this.opsHandler.isTileAccessible(tile, accessibleTiles);
   }

@@ -19,9 +19,10 @@
     } @else {
     <img [src]="player.character.avatarSelected?.avatar" alt="Avatar" />
     }
-    <span class="player-name" [class.admin-name]="player.isOrganizer" [class]="player.accountNameColor | nameColor">
+    <!-- The name effect sits on the name alone: the outer span stretches across the card. -->
+    <span class="player-name" [class.admin-name]="player.isOrganizer">
         @if(isMe) { <strong>{{ 'wait.mePrefix' | translate }} </strong> }
-        {{ player.character.characterName }}
+        <span class="name-text" [class]="player.accountNameColor | nameColor">{{ player.character.characterName }}</span>
         @if(player.hasFlag){
         <mat-icon class="flag-icon">flag</mat-icon>
         }

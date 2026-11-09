@@ -64,7 +64,9 @@ void main() {
     (tester) async {
       await open(tester, const TutorialWaitingRoom());
 
-      expect(find.text('(Moi) ${testProfile.username}'), findsOneWidget);
+      // The prefix is apart from the name, which alone carries the name effect.
+      expect(find.text('(Moi) '), findsOneWidget);
+      expect(find.text(testProfile.username), findsWidgets);
       expect(find.text('Orion'), findsOneWidget);
       expect(key('kick-tutorial-bot'), findsOneWidget);
       expect(key('add-bot'), findsOneWidget);
