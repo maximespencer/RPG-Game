@@ -240,7 +240,10 @@ void main() {
     await openRoom(tester);
 
     socket.receive('gameInitialization', _gameInitialization());
-    await tester.pumpAndSettle();
+    // Not pumpAndSettle: our marker on the board bobs for as long as we play.
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.byType(GamePage), findsOneWidget);
     expect(find.text('Jeu en cours...'), findsOneWidget);

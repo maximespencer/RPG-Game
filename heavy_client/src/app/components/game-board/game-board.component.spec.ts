@@ -220,6 +220,29 @@ describe('GameBoardComponent', () => {
         });
     });
 
+    describe('preventArrowScroll', () => {
+        const keydown = (code: string, target: EventTarget = document.body) => {
+            const event = new KeyboardEvent('keydown', { code, cancelable: true });
+            Object.defineProperty(event, 'target', { value: target });
+            component.preventArrowScroll(event);
+            return event;
+        };
+
+        it('keeps the arrows from scrolling the page', () => {
+            expect(keydown('ArrowDown').defaultPrevented).toBeTrue();
+            expect(keydown('ArrowUp').defaultPrevented).toBeTrue();
+        });
+
+        it('leaves other keys alone', () => {
+            expect(keydown('KeyA').defaultPrevented).toBeFalse();
+        });
+
+        it('leaves the arrows to a text field such as the chat', () => {
+            expect(keydown('ArrowLeft', document.createElement('input')).defaultPrevented).toBeFalse();
+            expect(keydown('ArrowUp', document.createElement('textarea')).defaultPrevented).toBeFalse();
+        });
+    });
+
     describe('trackTileId', () => {
         it('should return a string of a tile position in the format x-y', () => {
             const xPosition = 3;
