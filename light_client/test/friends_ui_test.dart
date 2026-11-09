@@ -362,7 +362,7 @@ void main() {
       await tester.tap(find.text('Bloquer'));
       await tester.pumpAndSettle();
       expect(api.blockCalls, 0);
-      await tester.tap(find.widgetWithText(FilledButton, 'Bloquer'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Bloquer'));
       await tester.pumpAndSettle();
       expect(api.blockCalls, 1);
       expect(friends.snapshot!.friends, isEmpty);
@@ -415,7 +415,7 @@ void main() {
       expect(find.text('Bloquer'), findsOneWidget);
       await tester.tap(find.text('Retirer'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Confirmer'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Confirmer'));
       await tester.pumpAndSettle();
       expect(api.removeCalls, 1);
       expect(api.sendCalls, 0);

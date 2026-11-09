@@ -24,6 +24,7 @@
     min-height: 200px;
     padding: 24px;
     text-align: center;
+    border-radius: 12px;
 
     display: flex;
     flex-direction: column;
@@ -39,13 +40,6 @@
     padding: 48px 24px;
     justify-content: flex-start;
     gap: 32px;
-    // The game visibility choice: rounded like the alert modal.
-    border-radius: 12px;
-}
-
-.dialog-box.has-back-button .dialog-back,
-.dialog-box.has-back-button .dialog-actions button {
-    border-radius: 6px;
 }
 
 .dialog-box.has-back-button p {
@@ -87,6 +81,7 @@
     font-weight: 750;
     cursor: pointer;
     transition: all 0.2s ease;
+    border-radius: 6px;
 }
 
 .dialog-actions button:first-child {
@@ -143,6 +138,7 @@
     box-shadow: 3px 3px 0 var(--black);
     font-weight: 750;
     background: var(--purple);
+    border-radius: 6px;
     transition: all 0.3s ease;
     cursor: pointer;
 }

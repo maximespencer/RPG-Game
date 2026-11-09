@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 Future<bool> showPixelConfirmation(
   BuildContext context, {
   required String message,
+  String? confirmLabel,
 }) async {
   final l10n = AppLocalizations.of(context);
   return await showDialog<bool>(
@@ -22,7 +23,7 @@ Future<bool> showPixelConfirmation(
               result: false,
             ),
             _DialogAction(
-              label: l10n.confirmButton,
+              label: confirmLabel ?? l10n.confirmButton,
               color: AppTheme.midBlue,
               result: true,
             ),
@@ -32,7 +33,7 @@ Future<bool> showPixelConfirmation(
       false;
 }
 
-/// Presents a required choice using the same square pixel dialog as the
+/// Presents a required choice using the same pixel dialog as the
 /// waiting-room exit confirmation.
 Future<T?> showPixelChoice<T>(
   BuildContext context, {
@@ -171,10 +172,6 @@ class _PixelDialog extends StatelessWidget {
   final bool rounded;
   final _DialogAction? backAction;
 
-  // The game visibility choice (the only dialog with a back action) is
-  // rounded like the alert modal, keeping its own layout and font.
-  bool get _hasRoundedCorners => rounded || backAction != null;
-
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -194,7 +191,7 @@ class _PixelDialog extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor,
             border: Border.all(color: Colors.black, width: 3),
-            borderRadius: _hasRoundedCorners ? BorderRadius.circular(12) : null,
+            borderRadius: BorderRadius.circular(12),
             // A darker shade of the fill: a same-tint shadow read as a second,
             // stacked popup, and a black one vanished on the dark background.
             boxShadow: [
@@ -301,7 +298,7 @@ class _PixelDialog extends StatelessWidget {
   Widget _actionButton(BuildContext context, _DialogAction action) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: _hasRoundedCorners ? BorderRadius.circular(6) : null,
+        borderRadius: BorderRadius.circular(6),
         boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
       ),
       child: _plainActionButton(context, action),
@@ -315,11 +312,7 @@ class _PixelDialog extends StatelessWidget {
         foregroundColor: action.textColor,
         backgroundColor: action.color,
         side: const BorderSide(color: Colors.black, width: 3),
-        shape: RoundedRectangleBorder(
-          borderRadius: _hasRoundedCorners
-              ? BorderRadius.circular(6)
-              : BorderRadius.zero,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         minimumSize: const Size.fromHeight(44),
         padding: backAction != null
             ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
