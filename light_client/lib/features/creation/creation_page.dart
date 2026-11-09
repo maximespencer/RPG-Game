@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/theme/app_palette.dart';
+
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
 import '../../shared/game_access.dart';
@@ -200,15 +202,17 @@ class _MapCard extends StatelessWidget {
       message: map.description,
       preferBelow: false,
       decoration: BoxDecoration(
-        color: AppTheme.purple,
-        border: Border.all(color: Colors.black, width: 3),
+        color: AppPalette.of(context).action,
+        border: Border.all(color: AppPalette.of(context).outline, width: 3),
       ),
       textStyle: const TextStyle(
         color: AppTheme.white,
         fontWeight: FontWeight.w700,
       ),
       child: Material(
-        color: AppTheme.midBlue,
+        color: AppPalette.of(context).isOrbital
+            ? AppPalette.of(context).surface
+            : AppPalette.of(context).primary,
         child: InkWell(
           onTap: () => _chooseAccess(context),
           child: Column(
@@ -226,24 +230,30 @@ class _MapCard extends StatelessWidget {
                         children: [
                           Text(
                             map.name,
-                            style: const TextStyle(
-                              color: AppTheme.white,
+                            style: TextStyle(
+                              color: AppPalette.of(context).isOrbital
+                                  ? AppPalette.of(context).onBackground
+                                  : AppTheme.white,
                               fontSize: 25,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                           Text(
                             gameModeLabel(context, map.mode),
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
+                            style: TextStyle(
+                              color: AppPalette.of(context).isOrbital
+                                  ? AppPalette.of(context).onBackgroundMuted
+                                  : AppTheme.textMuted,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             AppLocalizations.of(context)
                                 .mapOwnedBy(map.ownerUsername ?? '—'),
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
+                            style: TextStyle(
+                              color: AppPalette.of(context).isOrbital
+                                  ? AppPalette.of(context).onBackgroundMuted
+                                  : AppTheme.textMuted,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
@@ -276,9 +286,11 @@ class _CardHeader extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       alignment: Alignment.centerLeft,
-      decoration: const BoxDecoration(
-        color: AppTheme.darkBlue,
-        border: Border(bottom: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).actionStrong,
+        border: Border(
+          bottom: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -315,9 +327,11 @@ class _CardFooter extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkBlue,
-        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).actionStrong,
+        border: Border(
+          top: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Text(
         AppLocalizations.of(context).lastModifiedLabel(lastModified),

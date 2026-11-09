@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
-import '../../shared/theme/app_theme.dart';
 import 'friends_models.dart';
 import 'friends_state.dart';
 
@@ -121,11 +120,17 @@ class _FriendRequestToastState extends State<FriendRequestToast>
                   vertical: 18,
                 ),
                 decoration: BoxDecoration(
-                  color: palette.glassBase.withValues(alpha: 0.96),
-                  border: Border.all(color: AppTheme.midBlue, width: 2),
+                  color: palette.panelFill(0.96),
+                  border: Border.all(
+                    color: AppPalette.of(context).primary,
+                    width: 2,
+                  ),
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: const [
-                    BoxShadow(color: AppTheme.midBlue, blurRadius: 12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppPalette.of(context).primary,
+                      blurRadius: 12,
+                    ),
                     BoxShadow(color: Colors.black45, blurRadius: 30),
                   ],
                 ),

@@ -18,17 +18,19 @@ enum FriendsSection { friends, requests, search, blocked }
 const _warningPink = Color(0xFFF72585);
 const _lightGray = Color(0xFFADADAD);
 
-ButtonStyle _primaryActionStyle() => OutlinedButton.styleFrom(
-  foregroundColor: AppTheme.white,
-  disabledForegroundColor: AppTheme.white.withValues(alpha: 0.45),
-  backgroundColor: AppTheme.purple,
-  disabledBackgroundColor: AppTheme.purple.withValues(alpha: 0.45),
-  side: const BorderSide(color: AppTheme.midBlue, width: 2),
-  minimumSize: const Size(0, 44),
-  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-  textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-);
+ButtonStyle _primaryActionStyle(BuildContext context) =>
+    OutlinedButton.styleFrom(
+      foregroundColor: AppTheme.white,
+      disabledForegroundColor: AppTheme.white.withValues(alpha: 0.45),
+      backgroundColor: AppPalette.of(context).action,
+      disabledBackgroundColor: AppPalette.of(context).action
+          .withValues(alpha: 0.45),
+      side: BorderSide(color: AppPalette.of(context).primary, width: 2),
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+    );
 
 ButtonStyle _secondaryActionStyle(BuildContext context) =>
     OutlinedButton.styleFrom(
@@ -112,11 +114,8 @@ class _FriendsPageState extends State<FriendsPage> {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 920),
             decoration: BoxDecoration(
-              color: palette.glassBase.withValues(alpha: 0.88),
-              border: Border.all(
-                color: palette.glassBorder.withValues(alpha: 0.7),
-                width: 2,
-              ),
+              color: palette.panelFill(0.88),
+              border: Border.all(color: palette.panelStroke(0.7), width: 2),
               borderRadius: BorderRadius.circular(14),
             ),
             child: AnimatedBuilder(
@@ -179,7 +178,7 @@ class _FriendsPageState extends State<FriendsPage> {
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: store.retrySnapshot,
-              style: _primaryActionStyle(),
+              style: _primaryActionStyle(context),
               child: Text(l10n.retryButton),
             ),
           ],
@@ -331,8 +330,10 @@ class _TabButton extends StatelessWidget {
             foregroundColor: selected
                 ? AppTheme.white
                 : AppPalette.of(context).onBackground,
-            backgroundColor: selected ? AppTheme.purple : Colors.transparent,
-            side: const BorderSide(color: AppTheme.midBlue, width: 2),
+            backgroundColor: selected
+                ? AppPalette.of(context).action
+                : Colors.transparent,
+            side: BorderSide(color: AppPalette.of(context).primary, width: 2),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
@@ -511,7 +512,7 @@ class _RequestsList extends StatelessWidget {
                 onPressed: pending
                     ? null
                     : () => store.acceptRequest(request.id),
-                style: _primaryActionStyle(),
+                style: _primaryActionStyle(context),
                 child: Text(l10n.friendsAccept),
               ),
             ),
@@ -593,15 +594,24 @@ class _SearchViewState extends State<_SearchView> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppTheme.midBlue, width: 2),
+              borderSide: BorderSide(
+                color: AppPalette.of(context).primary,
+                width: 2,
+              ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppTheme.midBlue, width: 2),
+              borderSide: BorderSide(
+                color: AppPalette.of(context).primary,
+                width: 2,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppTheme.midBlue, width: 2),
+              borderSide: BorderSide(
+                color: AppPalette.of(context).primary,
+                width: 2,
+              ),
             ),
           ),
         ),
@@ -616,7 +626,7 @@ class _SearchViewState extends State<_SearchView> {
               _EmptyText(l10n.friendsSearchError),
               OutlinedButton(
                 onPressed: store.activateSearch,
-                style: _primaryActionStyle(),
+                style: _primaryActionStyle(context),
                 child: Text(l10n.retryButton),
               ),
             ],
@@ -671,7 +681,7 @@ class _SearchViewState extends State<_SearchView> {
             onPressed: store.isMutationPending('send', result.id)
                 ? null
                 : () => store.sendRequest(result.id),
-            style: _primaryActionStyle(),
+            style: _primaryActionStyle(context),
             child: Text(
               store.isMutationPending('send', result.id)
                   ? l10n.friendsSending
@@ -780,7 +790,7 @@ class _ProfileCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: palette.onBackground.withValues(alpha: 0.06),
-        border: Border.all(color: palette.glassBorder.withValues(alpha: 0.7)),
+        border: Border.all(color: palette.panelStroke(0.7)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -940,13 +950,13 @@ class _FriendActionsMenu extends StatelessWidget {
         size: 18,
         color: AppPalette.of(context).onBackground,
       ),
-      color: AppPalette.of(context).glassBase.withValues(alpha: 0.96),
+      color: AppPalette.of(context).panelFill(0.96),
       surfaceTintColor: Colors.transparent,
       elevation: 8,
       position: PopupMenuPosition.under,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppTheme.midBlue, width: 2),
+        side: BorderSide(color: AppPalette.of(context).primary, width: 2),
       ),
       style: IconButton.styleFrom(
         minimumSize: const Size(36, 36),

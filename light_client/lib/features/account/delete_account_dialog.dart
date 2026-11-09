@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/theme/app_palette.dart';
+
 import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_visuals.dart';
 
@@ -33,18 +35,26 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final keyword = l10n.deleteConfirmKeyword;
+    final palette = AppPalette.of(context);
     return Theme(
-      data: AuthVisuals.theme(context),
+      data: palette.isOrbital ? Theme.of(context) : AuthVisuals.theme(context),
       child: AnimatedBuilder(
         animation: _typed,
         builder: (context, _) {
           final matches =
               _typed.text.trim().toUpperCase() == keyword.toUpperCase();
           return Dialog(
-            backgroundColor: const Color(0xF2141428),
+            backgroundColor: palette.isOrbital
+                ? palette.surface
+                : const Color(0xF2141428),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(15),
-              side: const BorderSide(color: Color(0x66636463), width: 2),
+              side: BorderSide(
+                color: palette.isOrbital
+                    ? palette.outline
+                    : const Color(0x66636463),
+                width: 2,
+              ),
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -60,12 +70,19 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     Text(
                       l10n.deleteAccountDialogTitle,
                       textAlign: TextAlign.center,
-                      style: AuthVisuals.heading.copyWith(fontSize: 16),
+                      style: AuthVisuals.heading.copyWith(
+                        fontSize: 16,
+                        color: palette.isOrbital ? palette.onBackground : null,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text.rich(
                       TextSpan(
-                        style: const TextStyle(color: Colors.white),
+                        style: TextStyle(
+                          color: palette.isOrbital
+                              ? palette.onBackground
+                              : Colors.white,
+                        ),
                         children: [
                           TextSpan(text: l10n.deleteAccountWarningPrefix),
                           TextSpan(
@@ -80,8 +97,10 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     Text(
                       '${l10n.deleteConfirmInstructions} $keyword '
                       '${l10n.deleteConfirmInstructionsSuffix}',
-                      style: const TextStyle(
-                        color: AuthVisuals.gray,
+                      style: TextStyle(
+                        color: palette.isOrbital
+                            ? palette.onBackgroundMuted
+                            : AuthVisuals.gray,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -89,7 +108,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                     TextField(
                       key: const ValueKey('delete-account-confirm-field'),
                       controller: _typed,
-                      style: AuthVisuals.input,
+                      style: AuthVisuals.input.copyWith(
+                        color: palette.isOrbital ? palette.onBackground : null,
+                      ),
                       autocorrect: false,
                       textCapitalization: TextCapitalization.characters,
                       decoration: InputDecoration(hintText: keyword),
@@ -105,7 +126,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                             key: const ValueKey('delete-account-cancel'),
                             onPressed: () => Navigator.of(context).pop(false),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
+                              foregroundColor: palette.isOrbital
+                                  ? palette.onBackground
+                                  : Colors.white,
                               side: const BorderSide(
                                 color: Color(0x66636463),
                                 width: 2,

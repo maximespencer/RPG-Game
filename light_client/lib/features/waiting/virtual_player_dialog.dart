@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../shared/theme/app_palette.dart';
+
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -26,9 +29,21 @@ class _VirtualPlayerForm extends StatefulWidget {
 class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
   BotProfile? _selected;
 
-  static const _shadow = [BoxShadow(color: Colors.black, offset: Offset(3, 3))];
-  static const _pressedShadow = [
-    BoxShadow(color: Colors.black, offset: Offset(1.5, 1.5)),
+  List<BoxShadow> get _shadow => [
+    BoxShadow(
+      color: AppPalette.of(context).isOrbital
+          ? AppPalette.of(context).shadow
+          : Colors.black,
+      offset: Offset(3, 3),
+    ),
+  ];
+  List<BoxShadow> get _pressedShadow => [
+    BoxShadow(
+      color: AppPalette.of(context).isOrbital
+          ? AppPalette.of(context).shadow
+          : Colors.black,
+      offset: Offset(1.5, 1.5),
+    ),
   ];
 
   @override
@@ -41,11 +56,15 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
         constraints: const BoxConstraints(maxWidth: 400),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: AppTheme.lightBlue,
-          border: Border.all(color: Colors.black, width: 3),
+          color: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).surface
+              : AppTheme.lightBlue,
+          border: Border.all(color: AppPalette.of(context).outline, width: 3),
           boxShadow: [
             BoxShadow(
-              color: Color.lerp(AppTheme.lightBlue, Colors.black, 0.35)!,
+              color: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).shadow
+                  : Color.lerp(AppTheme.lightBlue, Colors.black, 0.35)!,
               offset: const Offset(9, 9),
             ),
           ],
@@ -78,7 +97,7 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
                         BotProfile.defensive => l10n.botProfileDefensive,
                       },
                       color: _selected == profile
-                          ? AppTheme.midBlue
+                          ? AppPalette.of(context).primary
                           : AppTheme.white,
                       pressed: _selected == profile,
                       padding: const EdgeInsets.symmetric(
@@ -128,11 +147,15 @@ class _VirtualPlayerFormState extends State<_VirtualPlayerForm> {
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.black,
+            foregroundColor:
+                AppPalette.of(context).isOrbital &&
+                    color == AppPalette.of(context).primary
+                ? Colors.white
+                : Colors.black,
             backgroundColor: color,
             disabledBackgroundColor: Colors.grey,
             disabledForegroundColor: Colors.black,
-            side: const BorderSide(color: Colors.black, width: 3),
+            side: BorderSide(color: AppPalette.of(context).outline, width: 3),
             shape: const RoundedRectangleBorder(),
             padding: padding,
             textStyle: GoogleFonts.spaceMono(

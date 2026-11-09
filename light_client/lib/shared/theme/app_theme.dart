@@ -19,10 +19,8 @@ enum AppThemeOption {
 }
 
 abstract final class AppTheme {
-  // Branded accent colors: self-contained fills/borders (buttons, badges,
-  // chat bubbles, map/game cards) that read fine on either theme, so they
-  // stay identical in both — only what sits directly on the background
-  // changes (see AppPalette).
+  // Legacy dark-theme and gameplay colors. Theme-aware interface components
+  // use AppPalette so orbital commands can have their own materials.
   static const white = Color(0xFFFFFFFF);
   static const darkBlue = Color(0xFF3A0CA3);
   static const midBlue = Color(0xFF4361EE);
@@ -53,7 +51,7 @@ abstract final class AppTheme {
       surface: palette.surface,
     );
 
-    return ThemeData(
+    final base = ThemeData(
       brightness: brightness,
       extensions: [palette],
       colorScheme: scheme.copyWith(
@@ -98,6 +96,77 @@ abstract final class AppTheme {
             letterSpacing: 0,
           ),
         ),
+      ),
+    );
+    if (!palette.isOrbital) return base;
+
+    final outline = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(6),
+      borderSide: BorderSide(color: palette.glassBorder),
+    );
+    return base.copyWith(
+      colorScheme: scheme.copyWith(
+        primary: palette.primary,
+        onPrimary: palette.onAction,
+        secondary: palette.actionStrong,
+        onSecondary: palette.onAction,
+        tertiary: palette.solar,
+        onTertiary: palette.onBackground,
+        surface: palette.surface,
+        onSurface: palette.onBackground,
+        onSurfaceVariant: palette.onBackgroundMuted,
+        outline: palette.outline,
+        error: const Color(0xFF9E3549),
+        onError: Colors.white,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: palette.surface,
+        foregroundColor: palette.onBackground,
+        elevation: 0,
+      ),
+      dividerColor: palette.glassBorder,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: palette.surfaceBright,
+        hintStyle: TextStyle(color: palette.onBackgroundMuted),
+        labelStyle: TextStyle(color: palette.onBackgroundMuted),
+        border: outline,
+        enabledBorder: outline,
+        focusedBorder: outline.copyWith(
+          borderSide: BorderSide(color: palette.primary, width: 2),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: palette.action,
+          foregroundColor: palette.onAction,
+          disabledBackgroundColor: palette.surfaceBright,
+          disabledForegroundColor: palette.onBackgroundMuted,
+          minimumSize: const Size.fromHeight(52),
+          side: BorderSide(color: palette.outline),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: palette.primary),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: palette.primary,
+          side: BorderSide(color: palette.outline),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: palette.glassBorder, width: 2),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: palette.surface,
+        textStyle: TextStyle(color: palette.onBackground),
       ),
     );
   }

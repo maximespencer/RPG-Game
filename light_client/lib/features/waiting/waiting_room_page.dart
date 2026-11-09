@@ -7,7 +7,6 @@ import '../../l10n/generated/app_localizations.dart';
 import '../auth/account_avatar.dart';
 import '../auth/auth_scope.dart';
 import '../../shared/theme/app_palette.dart';
-import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../account/account_page.dart';
@@ -357,7 +356,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
                 key: const ValueKey('drop-in-toggle'),
                 value: _dropInDropOut,
                 onChanged: (value) => _setDropInDropOut(value ?? false),
-                activeColor: AppTheme.purple,
+                activeColor: AppPalette.of(context).action,
                 side: const BorderSide(color: Colors.white, width: 2),
               ),
               Text(l10n.dropInDropOutLabel, style: style),
@@ -387,7 +386,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     Widget framed(Widget child) => Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Colors.black, width: 2),
+        border: Border.all(color: AppPalette.of(context).outline, width: 2),
       ),
       child: child,
     );
@@ -448,9 +447,18 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: isMe ? AppTheme.darkBlue : AppTheme.midBlue,
-        border: Border.all(color: Colors.black, width: 3),
-        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+        color: isMe
+            ? AppPalette.of(context).actionStrong
+            : AppPalette.of(context).primary,
+        border: Border.all(color: AppPalette.of(context).outline, width: 3),
+        boxShadow: [
+          BoxShadow(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).shadow
+                : Colors.black,
+            offset: Offset(3, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -488,7 +496,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
                     foregroundColor: Colors.white,
                     backgroundColor: const Color(0xFFF72585),
                     padding: EdgeInsets.zero,
-                    side: const BorderSide(color: Colors.black, width: 3),
+                    side: BorderSide(
+                      color: AppPalette.of(context).outline,
+                      width: 3,
+                    ),
                     shape: const RoundedRectangleBorder(),
                   ),
                   child: const Icon(Icons.close, size: 20),
@@ -502,11 +513,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   Widget _emptyCard(AppPalette palette) => Container(
     decoration: BoxDecoration(
-      color: palette.glassBase.withValues(alpha: 0.3),
-      border: Border.all(
-        color: palette.glassBorder.withValues(alpha: 0.7),
-        width: 3,
-      ),
+      color: palette.panelFill(0.3),
+      border: Border.all(color: palette.panelStroke(0.7), width: 3),
     ),
   );
 
@@ -518,11 +526,8 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   Widget _glassPanel(AppPalette palette, Widget child) => Container(
     width: double.infinity,
     decoration: BoxDecoration(
-      color: palette.glassBase.withValues(alpha: 0.6),
-      border: Border.all(
-        color: palette.glassBorder.withValues(alpha: 0.4),
-        width: 2,
-      ),
+      color: palette.panelFill(0.6),
+      border: Border.all(color: palette.panelStroke(0.4), width: 2),
       borderRadius: BorderRadius.circular(10),
       boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
     ),
@@ -532,10 +537,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   ButtonStyle _actionStyle() => OutlinedButton.styleFrom(
     foregroundColor: Colors.white,
     disabledForegroundColor: Colors.white70,
-    backgroundColor: AppTheme.purple,
+    backgroundColor: AppPalette.of(context).action,
     disabledBackgroundColor: Colors.grey.withValues(alpha: 0.7),
     minimumSize: const Size(250, 50),
-    side: const BorderSide(color: Colors.black, width: 3),
+    side: BorderSide(color: AppPalette.of(context).outline, width: 3),
     shape: const RoundedRectangleBorder(),
     textStyle: GoogleFonts.spaceMono(fontWeight: FontWeight.bold),
   );

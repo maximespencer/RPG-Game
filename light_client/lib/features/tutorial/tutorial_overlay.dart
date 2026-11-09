@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_theme.dart';
+import '../../shared/theme/app_palette.dart';
 import '../chat/chat_shell.dart';
 import 'tutorial_controller.dart';
 import 'tutorial_step.dart';
@@ -12,8 +13,8 @@ import 'tutorial_target.dart';
 
 const _guideSprite = 'assets/avatars/avatar1.webp';
 
-// The guide's box looks the same in both themes: a game dialog over the
-// dimmed screen, so it never blends into the page behind it.
+// The guide's artwork is shared; the briefing panel follows the account theme.
+// It stays opaque above the dimmed screen to keep the briefing readable.
 const _ink = Color(0xFFEDEBFF);
 const _inkMuted = Color(0x99EDEBFF);
 const _panel = Color(0xF20D0A26);
@@ -319,10 +320,12 @@ class _BriefingState extends State<_Briefing>
           width: double.infinity,
           constraints: BoxConstraints(minHeight: guide * 0.6),
           margin: EdgeInsets.only(left: boxLeft, top: 14),
-          decoration: const BoxDecoration(
-            color: _panel,
+          decoration: BoxDecoration(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).surface
+                : _panel,
             border: Border.fromBorderSide(
-              BorderSide(color: AppTheme.midBlue, width: 3),
+              BorderSide(color: AppPalette.of(context).primary, width: 3),
             ),
             boxShadow: [BoxShadow(color: Colors.black, offset: Offset(4, 4))],
           ),
@@ -426,7 +429,9 @@ class _BriefingState extends State<_Briefing>
           child: Text(
             tutorialStepTitle(l10n, widget.step),
             style: GoogleFonts.pixelifySans(
-              color: AppTheme.lightBlue,
+              color: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).actionStrong
+                  : AppTheme.lightBlue,
               fontSize: 22,
             ),
           ),
@@ -439,7 +444,9 @@ class _BriefingState extends State<_Briefing>
           ),
           key: const ValueKey('tutorial-step-counter'),
           style: GoogleFonts.spaceMono(
-            color: _inkMuted,
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).onBackgroundMuted
+                : _inkMuted,
             fontSize: 14,
             fontWeight: FontWeight.bold,
           ),
@@ -447,7 +454,9 @@ class _BriefingState extends State<_Briefing>
         IconButton(
           key: const ValueKey('tutorial-close'),
           tooltip: l10n.tutorialClose,
-          color: _ink,
+          color: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).onBackground
+              : _ink,
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.close),
           onPressed: widget.tutorial.close,
@@ -485,7 +494,9 @@ class _BriefingState extends State<_Briefing>
                     ],
                   ),
                   style: GoogleFonts.spaceMono(
-                    color: _ink,
+                    color: AppPalette.of(context).isOrbital
+                        ? AppPalette.of(context).onBackground
+                        : _ink,
                     fontSize: 15,
                     height: 1.45,
                   ),
@@ -513,7 +524,7 @@ class _BriefingState extends State<_Briefing>
               : _TutorialButton(
                   buttonKey: const ValueKey('tutorial-back'),
                   label: l10n.tutorialBack,
-                  color: AppTheme.purple,
+                  color: AppPalette.of(context).action,
                   onPressed: tutorial.back,
                 ),
         ),
@@ -523,7 +534,7 @@ class _BriefingState extends State<_Briefing>
           child: _TutorialButton(
             buttonKey: const ValueKey('tutorial-next'),
             label: tutorial.isLast ? l10n.tutorialFinish : l10n.tutorialNext,
-            color: AppTheme.midBlue,
+            color: AppPalette.of(context).primary,
             onPressed: tutorial.next,
           ),
         ),

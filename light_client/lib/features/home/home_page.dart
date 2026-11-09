@@ -133,10 +133,16 @@ class _FriendsButton extends StatelessWidget {
             height: 56,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
-              border: Border.all(color: AppTheme.midBlue, width: 2),
-              boxShadow: const [
-                BoxShadow(color: AppTheme.midBlue, blurRadius: 14),
+              color: AppPalette.of(context).panelFill(0.8),
+              border: Border.all(
+                color: AppPalette.of(context).primary,
+                width: 2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppPalette.of(context).primary,
+                  blurRadius: 14,
+                ),
               ],
             ),
             child: IconButton(
@@ -199,9 +205,11 @@ class _BoutiqueButton extends StatelessWidget {
         height: 56,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
-          border: Border.all(color: AppTheme.midBlue, width: 2),
-          boxShadow: const [BoxShadow(color: AppTheme.midBlue, blurRadius: 14)],
+          color: AppPalette.of(context).panelFill(0.8),
+          border: Border.all(color: AppPalette.of(context).primary, width: 2),
+          boxShadow: [
+            BoxShadow(color: AppPalette.of(context).primary, blurRadius: 14),
+          ],
         ),
         child: IconButton(
           key: const ValueKey('boutique-button'),
@@ -230,12 +238,23 @@ class _Title extends StatelessWidget {
           fontWeight: FontWeight.w900,
           fontSize: 60,
           letterSpacing: 6,
-          shadows: const [
-            Shadow(color: AppTheme.midBlue, blurRadius: 5),
-            Shadow(color: AppTheme.midBlue, blurRadius: 10),
-            Shadow(color: AppTheme.midBlue, blurRadius: 20),
-            Shadow(color: AppTheme.midBlue, blurRadius: 40),
-          ],
+          shadows: AppPalette.of(context).isOrbital
+              ? [
+                  Shadow(
+                    color: AppPalette.of(context).energy.withValues(alpha: 0.4),
+                    offset: const Offset(3, 3),
+                  ),
+                  Shadow(
+                    color: AppPalette.of(context).solar.withValues(alpha: 0.22),
+                    offset: const Offset(6, 6),
+                  ),
+                ]
+              : [
+                  Shadow(color: AppPalette.of(context).primary, blurRadius: 5),
+                  Shadow(color: AppPalette.of(context).primary, blurRadius: 10),
+                  Shadow(color: AppPalette.of(context).primary, blurRadius: 20),
+                  Shadow(color: AppPalette.of(context).primary, blurRadius: 40),
+                ],
         ),
       ),
     );
@@ -318,18 +337,40 @@ class _MainButton extends StatelessWidget {
       height: 90,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          image: const DecorationImage(
-            image: AssetImage('assets/button-images/large-button-1.png'),
-            fit: BoxFit.cover,
-          ),
-          border: Border.all(color: AppTheme.midBlue, width: 2),
+          image: AppPalette.of(context).isOrbital
+              ? null
+              : const DecorationImage(
+                  image: AssetImage('assets/button-images/large-button-1.png'),
+                  fit: BoxFit.cover,
+                ),
+          gradient: AppPalette.of(context).isOrbital
+              ? LinearGradient(
+                  colors: [
+                    AppPalette.of(context).action,
+                    AppPalette.of(context).actionStrong,
+                  ],
+                )
+              : null,
+          border: Border.all(color: AppPalette.of(context).primary, width: 2),
           borderRadius: BorderRadius.circular(8),
-          boxShadow: const [BoxShadow(color: AppTheme.midBlue, blurRadius: 20)],
+          boxShadow: [
+            BoxShadow(
+              color: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).shadow
+                  : AppPalette.of(context).primary,
+              blurRadius: AppPalette.of(context).isOrbital ? 0 : 20,
+              offset: AppPalette.of(context).isOrbital
+                  ? const Offset(5, 5)
+                  : Offset.zero,
+            ),
+          ],
         ),
         child: TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            foregroundColor: AppTheme.lightBlue,
+            foregroundColor: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).onAction
+                : AppTheme.lightBlue,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),

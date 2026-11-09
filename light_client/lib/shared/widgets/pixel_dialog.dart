@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_palette.dart';
+
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -13,8 +16,12 @@ Future<bool> showPixelConfirmation(
         context: context,
         builder: (dialogContext) => _PixelDialog(
           message: message,
-          backgroundColor: AppTheme.lightBlue,
-          textColor: Colors.black,
+          backgroundColor: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).surface
+              : AppTheme.lightBlue,
+          textColor: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).onBackground
+              : Colors.black,
           actions: [
             _DialogAction(
               label: l10n.cancelButton,
@@ -23,7 +30,10 @@ Future<bool> showPixelConfirmation(
             ),
             _DialogAction(
               label: l10n.confirmButton,
-              color: AppTheme.midBlue,
+              color: AppPalette.of(context).primary,
+              textColor: AppPalette.of(context).isOrbital
+                  ? Colors.white
+                  : Colors.black,
               result: true,
             ),
           ],
@@ -48,8 +58,12 @@ Future<T?> showPixelChoice<T>(
       canPop: false,
       child: _PixelDialog(
         message: message,
-        backgroundColor: AppTheme.lightBlue,
-        textColor: Colors.black,
+        backgroundColor: AppPalette.of(context).isOrbital
+            ? AppPalette.of(context).surface
+            : AppTheme.lightBlue,
+        textColor: AppPalette.of(context).isOrbital
+            ? AppPalette.of(context).onBackground
+            : Colors.black,
         backAction: _DialogAction(
           label: l10n.backButton,
           color: Colors.white,
@@ -59,7 +73,10 @@ Future<T?> showPixelChoice<T>(
           for (var index = 0; index < entries.length; index++)
             _DialogAction(
               label: entries[index].key,
-              color: index == 0 ? Colors.white : AppTheme.midBlue,
+              color: index == 0 ? Colors.white : AppPalette.of(context).primary,
+              textColor: AppPalette.of(context).isOrbital && index > 0
+                  ? Colors.white
+                  : Colors.black,
               result: entries[index].value,
             ),
         ],
@@ -189,13 +206,15 @@ class _PixelDialog extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: backgroundColor,
-            border: Border.all(color: Colors.black, width: 3),
+            border: Border.all(color: AppPalette.of(context).outline, width: 3),
             borderRadius: rounded ? BorderRadius.circular(12) : null,
             // A darker shade of the fill: a same-tint shadow read as a second,
             // stacked popup, and a black one vanished on the dark background.
             boxShadow: [
               BoxShadow(
-                color: Color.lerp(backgroundColor, Colors.black, 0.35)!,
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).shadow
+                    : Color.lerp(backgroundColor, Colors.black, 0.35)!,
                 offset: const Offset(9, 9),
               ),
             ],
@@ -234,7 +253,7 @@ class _PixelDialog extends StatelessWidget {
                               color: Colors.black,
                               width: 3,
                             ),
-                            backgroundColor: AppTheme.purple,
+                            backgroundColor: AppPalette.of(context).action,
                             shape: const RoundedRectangleBorder(),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -293,8 +312,15 @@ class _PixelDialog extends StatelessWidget {
   // The destructive dialog's buttons: equal halves, with a hard shadow.
   Widget _actionButton(BuildContext context, _DialogAction action) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+      decoration: BoxDecoration(
+        boxShadow: [
+          BoxShadow(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).shadow
+                : Colors.black,
+            offset: Offset(3, 3),
+          ),
+        ],
       ),
       child: _plainActionButton(context, action),
     );
@@ -306,7 +332,7 @@ class _PixelDialog extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         foregroundColor: action.textColor,
         backgroundColor: action.color,
-        side: const BorderSide(color: Colors.black, width: 3),
+        side: BorderSide(color: AppPalette.of(context).outline, width: 3),
         shape: RoundedRectangleBorder(
           borderRadius: rounded ? BorderRadius.circular(6) : BorderRadius.zero,
         ),
@@ -327,14 +353,21 @@ class _PixelDialog extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
-        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+        boxShadow: [
+          BoxShadow(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).shadow
+                : Colors.black,
+            offset: Offset(3, 3),
+          ),
+        ],
       ),
       child: OutlinedButton(
         onPressed: () => Navigator.of(context).pop(action.result),
         style: OutlinedButton.styleFrom(
           foregroundColor: action.textColor,
           backgroundColor: action.color,
-          side: const BorderSide(color: Colors.black, width: 3),
+          side: BorderSide(color: AppPalette.of(context).outline, width: 3),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           minimumSize: const Size(110, 44),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

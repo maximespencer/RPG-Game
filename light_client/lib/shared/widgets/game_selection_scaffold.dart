@@ -158,12 +158,7 @@ class _PageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    // Mirrors the heavy client's .page-header exactly: a glass panel at
-    // 60% of the base color, scaled by --glass-alpha-mult (1 in dark mode,
-    // 0.3 in light), blurred underneath so it reads as translucent-dark in
-    // dark mode and a soft grey wash in light mode, instead of a flat tint.
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final glassAlphaMult = isDark ? 1.0 : 0.3;
     return Container(
       width: double.infinity,
       height: 58,
@@ -181,11 +176,8 @@ class _PageHeader extends StatelessWidget {
           ),
           child: Container(
             decoration: BoxDecoration(
-              color: palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
-              border: Border.all(
-                color: palette.glassBorder.withValues(alpha: 0.4),
-                width: 2,
-              ),
+              color: palette.panelFill(),
+              border: Border.all(color: palette.panelStroke(0.4), width: 2),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Stack(
@@ -210,10 +202,12 @@ class _PageHeader extends StatelessWidget {
                           color: palette.onBackground,
                           fontSize: 28,
                           letterSpacing: 1,
-                          shadows: const [
-                            Shadow(offset: Offset(2, 2)),
-                            Shadow(offset: Offset(-2, -2)),
-                          ],
+                          shadows: palette.isOrbital
+                              ? null
+                              : const [
+                                  Shadow(offset: Offset(2, 2)),
+                                  Shadow(offset: Offset(-2, -2)),
+                                ],
                         ),
                       ),
                     ),
@@ -231,8 +225,11 @@ class _PageHeader extends StatelessWidget {
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.white,
-                      side: const BorderSide(color: Colors.black, width: 3),
-                      backgroundColor: AppTheme.purple,
+                      side: BorderSide(
+                        color: AppPalette.of(context).outline,
+                        width: 3,
+                      ),
+                      backgroundColor: AppPalette.of(context).action,
                       shape: const RoundedRectangleBorder(),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -282,10 +279,18 @@ class _InfoAlert extends StatelessWidget {
             height: 62,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             decoration: BoxDecoration(
-              color: AppTheme.purple,
-              border: Border.all(color: Colors.black, width: 3),
-              boxShadow: const [
-                BoxShadow(color: Colors.black, offset: Offset(6, 6)),
+              color: AppPalette.of(context).action,
+              border: Border.all(
+                color: AppPalette.of(context).outline,
+                width: 3,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppPalette.of(context).isOrbital
+                      ? AppPalette.of(context).shadow
+                      : Colors.black,
+                  offset: Offset(6, 6),
+                ),
               ],
             ),
             child: Row(
@@ -307,10 +312,18 @@ class _InfoAlert extends StatelessWidget {
                     height: 32,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: AppTheme.purple,
-                      border: Border.all(color: Colors.black, width: 3),
-                      boxShadow: const [
-                        BoxShadow(color: Colors.black, offset: Offset(3, 3)),
+                      color: AppPalette.of(context).action,
+                      border: Border.all(
+                        color: AppPalette.of(context).outline,
+                        width: 3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppPalette.of(context).isOrbital
+                              ? AppPalette.of(context).shadow
+                              : Colors.black,
+                          offset: Offset(3, 3),
+                        ),
                       ],
                     ),
                     child: const Icon(
