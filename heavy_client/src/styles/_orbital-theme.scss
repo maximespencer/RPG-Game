@@ -132,6 +132,13 @@
             }
         }
 
+        app-character-form {
+            .form-left, .form-right, .page-header {
+                background: rgba(var(--glass-base-rgb), 0.6);
+                backdrop-filter: blur(10px);
+            }
+        }
+
         app-main-page {
             .header-item {
                 color: var(--on-background);

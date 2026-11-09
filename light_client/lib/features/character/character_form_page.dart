@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -292,6 +293,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     final palette = AppPalette.of(context);
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).characterFormTitle,
+      frostedHeader: true,
       child: DefaultTextStyle(
         style: GoogleFonts.spaceMono(color: palette.onBackground, fontSize: 14),
         child: LayoutBuilder(
@@ -343,22 +345,38 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     );
   }
 
-  Widget _panel(AppPalette palette, Widget child, {bool decorate = true}) =>
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: decorate
-            ? BoxDecoration(
-                color: palette.panelFill(0.6),
-                border: Border.all(color: palette.panelStroke(0.4), width: 2),
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black45, blurRadius: 20),
-                ],
-              )
-            : null,
-        child: child,
-      );
+  Widget _panel(AppPalette palette, Widget child, {bool decorate = true}) {
+    final content = Padding(padding: const EdgeInsets.all(16), child: child);
+    if (!decorate) return SizedBox(width: double.infinity, child: content);
+
+    final radius = BorderRadius.circular(8);
+    final panel = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: palette.glassBase.withValues(alpha: 0.6),
+        border: Border.all(color: palette.panelStroke(0.4), width: 2),
+        borderRadius: radius,
+      ),
+      child: content,
+    );
+    // Clip only the glass, keeping its shadow outside the panel. Wide layouts
+    // paint these panels behind the content, so avatars and controls stay sharp.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
+      ),
+      child: palette.isOrbital
+          ? ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: panel,
+              ),
+            )
+          : panel,
+    );
+  }
 
   Widget _gallery() => Column(
     children: [
