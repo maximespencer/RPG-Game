@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -142,6 +143,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     final palette = AppPalette.of(context);
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).waitingTitle,
+      frostedHeader: true,
       alertMessage: _alert,
       onBack: widget.preview ? null : _leave,
       confirmBack: widget.preview ? null : _confirmExit,
@@ -264,8 +266,7 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
   }
 
   Widget _playersPanel(AppPalette palette) {
-    final l10n = AppLocalizations.of(context);
-    return Column(
+    final content = Column(
       children: [
         Expanded(
           child: TutorialTarget(
@@ -289,48 +290,65 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
         // sets before the start, then the start itself.
         TutorialTarget(
           spot: TutorialSpot.waitingControls,
-          child: Column(
-            children: [
-              _dropInDropOutRow(),
-              if (widget.session.isOrganizer)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      OutlinedButton.icon(
-                        key: const ValueKey('start-game'),
-                        onPressed: _canStart ? _startGame : null,
-                        icon: const Icon(Icons.play_arrow),
-                        label: Text(l10n.startGameButton),
-                        style: _actionStyle(),
-                      ),
-                      OutlinedButton.icon(
-                        key: const ValueKey('add-bot'),
-                        onPressed: _players.length < widget.session.maxPlayers
-                            ? _addBot
-                            : null,
-                        icon: const Icon(Icons.smart_toy),
-                        label: Text(l10n.addVirtualPlayerButton),
-                        style: _actionStyle(),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: _waitingControls(palette),
           ),
         ),
       ],
     );
+    return palette.isOrbital ? _glassPanel(palette, content) : content;
+  }
+
+  Widget _waitingControls(AppPalette palette) {
+    final l10n = AppLocalizations.of(context);
+    final controls = Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.session.isOrganizer) ...[
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('start-game'),
+                  onPressed: _canStart ? _startGame : null,
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(l10n.startGameButton),
+                  style: _actionStyle(),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('add-bot'),
+                  onPressed: _players.length < widget.session.maxPlayers
+                      ? _addBot
+                      : null,
+                  icon: const Icon(Icons.smart_toy),
+                  label: Text(l10n.addVirtualPlayerButton),
+                  style: _actionStyle(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          Center(child: _dropInDropOutRow()),
+        ],
+      ),
+    );
+    return palette.isOrbital
+        ? _glassPanel(palette, controls, opacity: 0.24)
+        : controls;
   }
 
   // Organizer: a checkbox, as on the heavy wait page. Everyone else: the state.
   Widget _dropInDropOutRow() {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
     final style = GoogleFonts.spaceMono(
-      color: Colors.white,
+      color: palette.onBackground,
       fontWeight: FontWeight.bold,
     );
     if (!widget.session.isOrganizer) {
@@ -357,7 +375,10 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
                 value: _dropInDropOut,
                 onChanged: (value) => _setDropInDropOut(value ?? false),
                 activeColor: AppPalette.of(context).action,
-                side: const BorderSide(color: Colors.white, width: 2),
+                side: BorderSide(
+                  color: palette.isOrbital ? palette.outline : Colors.white,
+                  width: 2,
+                ),
               ),
               Text(l10n.dropInDropOutLabel, style: style),
             ],
@@ -513,7 +534,9 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
 
   Widget _emptyCard(AppPalette palette) => Container(
     decoration: BoxDecoration(
-      color: palette.panelFill(0.3),
+      color: palette.glassBase.withValues(
+        alpha: palette.isOrbital ? 0.24 : 0.3,
+      ),
       border: Border.all(color: palette.panelStroke(0.7), width: 3),
     ),
   );
@@ -523,15 +546,35 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     Image.asset('assets/background-images/spaceship.gif', fit: BoxFit.contain),
   );
 
-  Widget _glassPanel(AppPalette palette, Widget child) => Container(
+  Widget _glassPanel(
+    AppPalette palette,
+    Widget child, {
+    double opacity = 0.6,
+  }) => Container(
     width: double.infinity,
     decoration: BoxDecoration(
-      color: palette.panelFill(0.6),
-      border: Border.all(color: palette.panelStroke(0.4), width: 2),
       borderRadius: BorderRadius.circular(10),
-      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
+      boxShadow: [
+        BoxShadow(
+          color: palette.isOrbital ? palette.shadow : Colors.black45,
+          blurRadius: 20,
+        ),
+      ],
     ),
-    child: child,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          decoration: BoxDecoration(
+            color: palette.glassBase.withValues(alpha: opacity),
+            border: Border.all(color: palette.panelStroke(0.4), width: 2),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: child,
+        ),
+      ),
+    ),
   );
 
   ButtonStyle _actionStyle() => OutlinedButton.styleFrom(

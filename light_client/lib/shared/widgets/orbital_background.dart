@@ -121,20 +121,11 @@ class _OrbitalPainter extends CustomPainter {
         marks,
       );
     }
-    // Station frame: inset rails, cyan status strip and an amber corner.
-    canvas.drawLine(const Offset(16, 16), Offset(size.width - 16, 16), marks);
+    // Lower station rail.
     canvas.drawLine(
       Offset(16, size.height - 16),
       Offset(size.width - 16, size.height - 16),
       marks,
-    );
-    canvas.drawRect(
-      const Rect.fromLTWH(16, 16, 96, 4),
-      Paint()..color = const Color(0xFF32C1C8),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(size.width - 80, 16, 64, 4),
-      Paint()..color = const Color(0xFFE3A64B),
     );
   }
 

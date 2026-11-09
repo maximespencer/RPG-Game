@@ -19,6 +19,7 @@ class GameSelectionScaffold extends StatefulWidget {
     this.confirmBack,
     this.popToRootOnBack = false,
     this.showAccountBadge = false,
+    this.frostedHeader = false,
     this.onOpenProfile,
     this.onOpenSettings,
     this.onLogout,
@@ -34,6 +35,9 @@ class GameSelectionScaffold extends StatefulWidget {
 
   /// Shows the shared profile, settings, and logout controls in the header.
   final bool showAccountBadge;
+
+  /// Matches translucent waiting-room panels without changing other screens.
+  final bool frostedHeader;
 
   /// Callback overrides also enable the account badge for compatibility with
   /// pages that provide custom navigation or logout behavior.
@@ -121,6 +125,7 @@ class _GameSelectionScaffoldState extends State<GameSelectionScaffold> {
                     title: widget.title,
                     onBack: _handleBack,
                     showAccountBadge: widget.showAccountBadge,
+                    frostedHeader: widget.frostedHeader,
                     onOpenProfile: widget.onOpenProfile,
                     onOpenSettings: widget.onOpenSettings,
                     onLogout: widget.onLogout,
@@ -143,6 +148,7 @@ class _PageHeader extends StatelessWidget {
     required this.title,
     required this.onBack,
     required this.showAccountBadge,
+    required this.frostedHeader,
     this.onOpenProfile,
     this.onOpenSettings,
     this.onLogout,
@@ -151,6 +157,7 @@ class _PageHeader extends StatelessWidget {
   final String title;
   final Future<void> Function() onBack;
   final bool showAccountBadge;
+  final bool frostedHeader;
   final Future<void> Function()? onOpenProfile;
   final Future<void> Function()? onOpenSettings;
   final VoidCallback? onLogout;
@@ -171,12 +178,14 @@ class _PageHeader extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: BackdropFilter(
           filter: ImageFilter.blur(
-            sigmaX: isDark ? 10 : 2,
-            sigmaY: isDark ? 10 : 2,
+            sigmaX: isDark || frostedHeader ? 10 : 2,
+            sigmaY: isDark || frostedHeader ? 10 : 2,
           ),
           child: Container(
             decoration: BoxDecoration(
-              color: palette.panelFill(),
+              color: frostedHeader
+                  ? palette.glassBase.withValues(alpha: 0.6)
+                  : palette.panelFill(),
               border: Border.all(color: palette.panelStroke(0.4), width: 2),
               borderRadius: BorderRadius.circular(10),
             ),

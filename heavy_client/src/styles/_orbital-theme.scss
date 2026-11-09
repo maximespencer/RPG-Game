@@ -79,9 +79,7 @@
             inset: 16px;
             z-index: -1;
             pointer-events: none;
-            border-block: 1px solid rgba(27, 96, 122, 0.4);
-            background: linear-gradient(var(--orbital-energy), var(--orbital-energy)) top left / 96px 4px no-repeat,
-                linear-gradient(var(--orbital-solar), var(--orbital-solar)) top right / 64px 4px no-repeat;
+            border-bottom: 1px solid rgba(27, 96, 122, 0.4);
         }
 
         // Station panels. Do not include the board or tile components here:
@@ -119,6 +117,19 @@
             border-top: 4px solid var(--orbital-energy);
             text-shadow: none;
             background: linear-gradient(100deg, #f6f1e7 65%, #dcebef);
+        }
+
+        // Waiting-room glass: keep the orbital scenery visible behind both
+        // the large panels and the organizer's inset controls.
+        app-wait-page {
+            .box, .box-top, .page-header {
+                background: rgba(var(--glass-base-rgb), 0.6);
+                backdrop-filter: blur(10px);
+            }
+            .start-game, .empty-player-card {
+                background: rgba(var(--glass-base-rgb), 0.24);
+                backdrop-filter: blur(10px);
+            }
         }
 
         app-main-page {
