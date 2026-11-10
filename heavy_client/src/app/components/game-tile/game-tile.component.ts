@@ -43,6 +43,12 @@ export class GameTileComponent {
     return this.tileService.getAvatarUrl(tile);
   }
 
+  /** Whether the player on this tile is ours: only we get the marker above its head. */
+  protected isMyPlayerTile(): boolean {
+    const myPlayerId = this.gameCoordinator.myPlayer?.playerId;
+    return !!myPlayerId && this.tile.player?.playerId === myPlayerId;
+  }
+
 
   protected getItemImage(item: ObjectItem) {
     return this.objectItemService.getObjectImage(item.type)

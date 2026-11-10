@@ -44,6 +44,16 @@ export class GameBoardComponent implements OnInit, OnDestroy {
     return !!this.keyReleased;
   }
 
+  // The arrows move our player: they must not also scroll the page (or a list under the pointer).
+  // A text field (the chat) keeps them for its caret.
+  @HostListener('window:keydown', ['$event'])
+  preventArrowScroll(event: KeyboardEvent): void {
+    if (!event.code.startsWith('Arrow')) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+  }
+
   @HostListener('window:keyup', ['$event'])
   handleArrowKeyRelease(event: KeyboardEvent): void {
     const key = event.code.toLowerCase();

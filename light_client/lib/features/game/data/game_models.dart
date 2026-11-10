@@ -89,6 +89,7 @@ class GamePlayer {
     this.profile,
     this.isFrozen = false,
     this.accountNameColor,
+    this.accountAvatar,
   });
 
   factory GamePlayer.fromJson(Object? json) {
@@ -112,6 +113,7 @@ class GamePlayer {
       profile: map['profile']?.toString(),
       isFrozen: map['isFrozen'] == true,
       accountNameColor: map['accountNameColor'] as String?,
+      accountAvatar: map['accountAvatar'] as String?,
     );
   }
 
@@ -132,6 +134,10 @@ class GamePlayer {
   /// The account's equipped username color (a name-color item id), null for
   /// the default color or a virtual player.
   final String? accountNameColor;
+
+  /// The account's avatar (3.4.1.4), set by the server for a human player;
+  /// null for a virtual player, which has no account.
+  final String? accountAvatar;
 }
 
 class BoardItem {

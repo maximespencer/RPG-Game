@@ -92,6 +92,30 @@ describe('GameTileComponent', () => {
         expect(component['getAvatarImage'](mockTile)).toBe(AvatarEnum.Avatar10);
     });
 
+    describe('my player marker', () => {
+        const setMyPlayer = (player: unknown) =>
+            Object.defineProperty(mockCoordinator, 'myPlayer', { get: () => player, configurable: true });
+        const marker = () => fixture.nativeElement.querySelector('[data-testid="my-player-marker"]');
+
+        it('shows the marker on the tile holding our player', () => {
+            setMyPlayer(MOCK_PLAYERS.player1);
+            fixture.detectChanges();
+            expect(marker()).toBeTruthy();
+        });
+
+        it('hides the marker on another player', () => {
+            setMyPlayer(MOCK_PLAYERS.player2);
+            fixture.detectChanges();
+            expect(marker()).toBeNull();
+        });
+
+        it('hides the marker before our player is known', () => {
+            setMyPlayer(undefined);
+            fixture.detectChanges();
+            expect(marker()).toBeNull();
+        });
+    });
+
     describe('onTileRightClick', () => {
 
         beforeEach(() => {
