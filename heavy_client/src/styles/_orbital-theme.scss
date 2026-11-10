@@ -25,6 +25,8 @@
         --orbital-outline: #4c7783;
         --orbital-shadow: rgba(20, 45, 69, 0.18);
         --orbital-danger: #9e3549;
+        --password-rule-valid-color: #176451;
+        --password-rule-font-size: 0.875rem;
 
         @include mat.all-component-colors(mat.m2-define-light-theme((
             color: (
@@ -296,9 +298,31 @@
         app-chatbox .message.user { background: #c9e5e8; }
         app-chatbox .message:not(.user) { background: #e5e9e5; }
         app-chatbox .message .message-header .sender-name { color: var(--orbital-action); }
-        app-chatbox .input-area .send-button {
-            background: var(--orbital-action);
-            color: var(--orbital-on-action);
+        app-chatbox .chatbox .input-area {
+            border-top: 1px solid rgba(var(--glass-border-rgb), 0.6);
+
+            input {
+                box-sizing: border-box;
+                min-height: 40px;
+                background: var(--orbital-raised);
+                border: 2px solid var(--orbital-outline);
+                border-radius: 6px;
+                color: var(--on-background);
+
+                &::placeholder {
+                    color: var(--on-background-muted);
+                    opacity: 1;
+                }
+
+                &:focus {
+                    border-color: var(--orbital-action);
+                }
+            }
+
+            .send-button {
+                background: var(--orbital-action);
+                color: var(--orbital-on-action);
+            }
         }
         app-chat-panel .channel-error, .field-error, .submit-error { color: var(--orbital-danger); }
 

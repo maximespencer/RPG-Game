@@ -290,37 +290,56 @@ class ChatPanelState extends State<ChatPanel> {
     );
   }
 
-  Widget _composer(AppPalette palette) => Padding(
-    padding: const EdgeInsets.all(8),
-    child: Row(
-      children: [
-        Expanded(
-          child: TextField(
-            key: ValueKey('chat-input-${widget.roomId}'),
-            enabled: widget.enabled,
-            controller: _controller,
-            focusNode: _focusNode,
-            maxLength: maxMessageLength,
-            style: GoogleFonts.spaceMono(
-              color: palette.onBackground,
-              fontSize: 12,
+  Widget _composer(AppPalette palette) {
+    final border = palette.isOrbital
+        ? OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: palette.outline, width: 2),
+          )
+        : null;
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: ValueKey('chat-input-${widget.roomId}'),
+              enabled: widget.enabled,
+              controller: _controller,
+              focusNode: _focusNode,
+              maxLength: maxMessageLength,
+              style: GoogleFonts.spaceMono(
+                color: palette.onBackground,
+                fontSize: 12,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                counterText: '',
+                hintText: AppLocalizations.of(context).writeMessageHint,
+                filled: palette.isOrbital ? true : null,
+                fillColor: palette.isOrbital ? palette.surfaceBright : null,
+                hintStyle: palette.isOrbital
+                    ? TextStyle(color: palette.onBackgroundMuted)
+                    : null,
+                border: border,
+                enabledBorder: border,
+                disabledBorder: border,
+                focusedBorder: border?.copyWith(
+                  borderSide: BorderSide(color: palette.primary, width: 3),
+                ),
+              ),
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => sendDraft(),
             ),
-            decoration: InputDecoration(
-              isDense: true,
-              counterText: '',
-              hintText: AppLocalizations.of(context).writeMessageHint,
-            ),
-            textInputAction: TextInputAction.send,
-            onSubmitted: (_) => sendDraft(),
           ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          key: ValueKey('chat-send-${widget.roomId}'),
-          onPressed: widget.enabled ? sendDraft : null,
-          icon: Icon(Icons.send, color: palette.onBackground),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 8),
+          IconButton(
+            key: ValueKey('chat-send-${widget.roomId}'),
+            onPressed: widget.enabled ? sendDraft : null,
+            icon: Icon(Icons.send, color: palette.onBackground),
+          ),
+        ],
+      ),
+    );
+  }
 }

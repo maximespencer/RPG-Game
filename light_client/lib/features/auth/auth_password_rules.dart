@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../shared/theme/app_palette.dart';
 import 'auth_visuals.dart';
 import 'registration_rules.dart';
 
@@ -11,11 +12,14 @@ class AuthPasswordRules extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // The card behind this (auth pages, and AccountPage's own glass panel)
-    // stays dark-toned in both app themes, so plain white reads reliably
-    // here regardless of theme — no need to darken for light mode.
-    const metColor = AuthVisuals.green;
-    const unmetColor = Colors.white70;
+    final palette = AppPalette.of(context);
+    // Match the heavy client's password-rule colors on orbital panels.
+    final metColor = palette.isOrbital
+        ? const Color(0xFF176451)
+        : AuthVisuals.green;
+    final unmetColor = palette.isOrbital
+        ? palette.onBackground
+        : palette.onBackgroundMuted;
     // Same five requirements as the heavy client. Whitespace has no line: the
     // field never accepts any (RegistrationRules.noWhitespaceInput).
     final requirements = [
@@ -51,7 +55,10 @@ class AuthPasswordRules extends StatelessWidget {
                     child: Text(
                       label,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: palette.isOrbital ? 14 : 12,
+                        fontWeight: palette.isOrbital
+                            ? FontWeight.w500
+                            : FontWeight.normal,
                         color: met ? metColor : unmetColor,
                       ),
                     ),
