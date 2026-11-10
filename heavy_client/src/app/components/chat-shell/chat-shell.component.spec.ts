@@ -41,6 +41,17 @@ describe('ChatShellComponent', () => {
         expect(fixture.nativeElement.querySelector('.chat-drawer.open')).not.toBeNull();
     });
 
+    it('closes the open drawer on a click outside it, but not on a click inside it', () => {
+        fixture.nativeElement.querySelector('.chat-tab').click();
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('.chat-panel').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.chat-drawer.open')).not.toBeNull();
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.chat-drawer.open')).toBeNull();
+    });
+
     it('removes the entire drawer when detached and reopens it when attached', () => {
         detached$.next(true);
         fixture.detectChanges();
