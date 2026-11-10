@@ -191,7 +191,9 @@ class _StatsPageState extends State<StatsPage> {
                   child: ElevatedButton(
                     onPressed: _goHome,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _purple,
+                      backgroundColor: AppPalette.of(context).isOrbital
+                          ? AppPalette.of(context).action
+                          : _purple,
                       foregroundColor: Colors.white,
                       shape: const RoundedRectangleBorder(),
                       side: const BorderSide(color: Colors.black, width: 3),
@@ -217,7 +219,7 @@ class _StatsPageState extends State<StatsPage> {
       key: const ValueKey('stats-reward'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppPalette.of(context).glassBase.withValues(alpha: 0.8),
+        color: AppPalette.of(context).panelFill(0.8),
         border: Border.all(color: _blue, width: 2),
         borderRadius: BorderRadius.circular(28),
       ),
@@ -305,19 +307,28 @@ class _StatsPageState extends State<StatsPage> {
   Widget _framedPanel(Widget child) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(8),
-    decoration: _statsPanelDecoration,
+    decoration: AppPalette.of(context).isOrbital
+        ? BoxDecoration(
+            color: AppPalette.of(context).panelFill(),
+            border: Border.all(color: AppPalette.of(context).outline, width: 2),
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: [
+              BoxShadow(
+                color: AppPalette.of(context).shadow,
+                offset: const Offset(4, 5),
+              ),
+            ],
+          )
+        : _statsPanelDecoration,
     child: SingleChildScrollView(child: child),
   );
 
   BoxDecoration _pageHeaderDecoration() {
     final light = Theme.of(context).brightness == Brightness.light;
     return BoxDecoration(
-      color: (light ? Colors.white : const Color(0xFF141428)).withValues(
-        alpha: light ? .18 : .6,
-      ),
+      color: light ? AppPalette.of(context).surface : const Color(0x99141428),
       border: Border.all(
-        color: (light ? const Color(0xFFB9C0CC) : const Color(0xFF636463))
-            .withValues(alpha: .4),
+        color: light ? AppPalette.of(context).outline : const Color(0x66636463),
         width: 2,
       ),
       borderRadius: BorderRadius.circular(9),
@@ -362,13 +373,26 @@ class _StatsTable extends StatelessWidget {
         children: [
           Container(
             height: 54,
-            decoration: BoxDecoration(gradient: headerGradient),
+            decoration: BoxDecoration(
+              gradient: AppPalette.of(context).isOrbital
+                  ? LinearGradient(
+                      colors: [
+                        AppPalette.of(context).action,
+                        AppPalette.of(context).actionStrong,
+                      ],
+                    )
+                  : headerGradient,
+            ),
             child: _tableRow(context, columns, header: true),
           ),
           ...rows.indexed.map(
             (entry) => Container(
               height: 76,
-              color: entry.$1.isEven ? _rowColor : _alternateRow,
+              color: AppPalette.of(context).isOrbital
+                  ? (entry.$1.isEven
+                        ? AppPalette.of(context).surface
+                        : AppPalette.of(context).surfaceBright)
+                  : (entry.$1.isEven ? _rowColor : _alternateRow),
               child: _tableRow(
                 context,
                 entry.$2,
@@ -425,7 +449,12 @@ class _StatsTable extends StatelessWidget {
           child: DefaultTextStyle(
             style: header
                 ? _pixel(context, 11, color: Colors.white)
-                : GoogleFonts.roboto(color: Colors.white, fontSize: 13),
+                : GoogleFonts.roboto(
+                    color: AppPalette.of(context).isOrbital
+                        ? AppPalette.of(context).onBackground
+                        : Colors.white,
+                    fontSize: 13,
+                  ),
             textAlign: TextAlign.center,
             child: Center(child: content),
           ),

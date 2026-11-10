@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../shared/theme/app_palette.dart';
+
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_mode_label.dart';
-import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/map_preview_image.dart';
@@ -216,10 +218,17 @@ class _GameCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = Container(
       decoration: BoxDecoration(
-        color: AppTheme.midBlue,
-        border: Border.all(color: Colors.black, width: 3),
-        boxShadow: const [
-          BoxShadow(color: AppTheme.white, offset: Offset(9, 9)),
+        color: AppPalette.of(context).isOrbital
+            ? AppPalette.of(context).surface
+            : AppPalette.of(context).primary,
+        border: Border.all(color: AppPalette.of(context).outline, width: 3),
+        boxShadow: [
+          BoxShadow(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).shadow
+                : AppTheme.white,
+            offset: Offset(9, 9),
+          ),
         ],
       ),
       child: Material(
@@ -273,9 +282,11 @@ class _GameHeader extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkBlue,
-        border: Border(bottom: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).actionStrong,
+        border: Border(
+          bottom: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -329,9 +340,11 @@ class _GameMapPreview extends StatelessWidget {
       key: const ValueKey('game-map-preview'),
       height: 200,
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppTheme.darkBlue,
-        border: Border(bottom: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).actionStrong,
+        border: Border(
+          bottom: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: image == null
           ? null
@@ -364,8 +377,15 @@ class _GameStatus extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: background,
-        border: Border.all(color: Colors.black, width: 2),
-        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(2, 2))],
+        border: Border.all(color: AppPalette.of(context).outline, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).shadow
+                : Colors.black,
+            offset: Offset(2, 2),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -433,7 +453,9 @@ class _GameBody extends StatelessWidget {
                       Text(
                         l10n.joinPlayersLabel.toUpperCase(),
                         style: GoogleFonts.spaceMono(
-                          color: AppTheme.lightBlue,
+                          color: AppPalette.of(context).isOrbital
+                              ? AppPalette.of(context).onBackgroundMuted
+                              : AppTheme.lightBlue,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.5,
@@ -444,7 +466,9 @@ class _GameBody extends StatelessWidget {
                         '${game.playerCount} / ${game.maxPlayers}',
                         key: const ValueKey('game-player-count'),
                         style: GoogleFonts.spaceMono(
-                          color: AppTheme.white,
+                          color: AppPalette.of(context).isOrbital
+                              ? AppPalette.of(context).onBackground
+                              : AppTheme.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
                         ),
@@ -507,8 +531,8 @@ class _SeatBar extends StatelessWidget {
     return Container(
       height: 12,
       decoration: BoxDecoration(
-        color: AppTheme.darkBlue,
-        border: Border.all(color: Colors.black, width: 2),
+        color: AppPalette.of(context).actionStrong,
+        border: Border.all(color: AppPalette.of(context).outline, width: 2),
       ),
       child: FractionallySizedBox(
         alignment: Alignment.centerLeft,
@@ -560,7 +584,9 @@ class _Seat extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: GoogleFonts.spaceMono(
-              color: AppTheme.white,
+              color: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).onBackground
+                  : AppTheme.white,
               fontSize: 10,
               height: _nameLineHeight / 10,
               fontWeight: FontWeight.w700,
@@ -602,11 +628,17 @@ class _FreeSeat extends StatelessWidget {
       label: label,
       child: CustomPaint(
         key: const ValueKey('game-free-seat'),
-        painter: const _DashedBorderPainter(color: AppTheme.lightBlue),
+        painter: _DashedBorderPainter(
+          color: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).onBackgroundMuted
+              : AppTheme.lightBlue,
+        ),
         child: Center(
           child: Icon(
             Icons.add,
-            color: AppTheme.lightBlue.withValues(alpha: 0.7),
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).onBackgroundMuted
+                : AppTheme.lightBlue.withValues(alpha: 0.7),
           ),
         ),
       ),
@@ -658,9 +690,13 @@ class _GameMode extends StatelessWidget {
       width: double.infinity,
       height: 38,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppTheme.midBlue,
-        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).isOrbital
+            ? AppPalette.of(context).surface
+            : AppPalette.of(context).primary,
+        border: Border(
+          top: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Text(
         gameModeLabel(context, mode).toUpperCase(),
@@ -684,9 +720,11 @@ class _DropInBadge extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 4),
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppTheme.purple,
-        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).action,
+        border: Border(
+          top: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Text(
         AppLocalizations.of(context).dropInDropOutLabel,
@@ -709,9 +747,11 @@ class _FriendsOnlyBadge extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 4),
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppTheme.purple,
-        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).action,
+        border: Border(
+          top: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Text(
         AppLocalizations.of(context).gameAccessFriendsOnly,
@@ -736,9 +776,11 @@ class _EntryFeeBadge extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 4),
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Color(0xFFFFD60A),
-        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+        border: Border(
+          top: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: Text(
         AppLocalizations.of(context).entryFeeBadge(entryFee),
@@ -767,9 +809,11 @@ class _GameFooter extends StatelessWidget {
       width: double.infinity,
       height: 55,
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: const BoxDecoration(
-        color: AppTheme.darkBlue,
-        border: Border(top: BorderSide(color: Colors.black, width: 3)),
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).actionStrong,
+        border: Border(
+          top: BorderSide(color: AppPalette.of(context).outline, width: 3),
+        ),
       ),
       child: isFull
           ? Row(
@@ -806,8 +850,11 @@ class _GameFooter extends StatelessWidget {
                   onPressed: onJoin,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.white,
-                    backgroundColor: AppTheme.purple,
-                    side: const BorderSide(color: Colors.black, width: 3),
+                    backgroundColor: AppPalette.of(context).action,
+                    side: BorderSide(
+                      color: AppPalette.of(context).outline,
+                      width: 3,
+                    ),
                     shape: const RoundedRectangleBorder(),
                   ),
                   child: Text(l10n.joinButton, style: GoogleFonts.spaceMono()),

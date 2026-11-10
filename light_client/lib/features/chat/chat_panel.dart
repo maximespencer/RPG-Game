@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
-import '../../shared/theme/app_theme.dart';
 import '../auth/account_avatar.dart';
 import '../boutique/name_effect_text.dart';
 import 'chat_message.dart';
@@ -188,9 +187,7 @@ class ChatPanelState extends State<ChatPanel> {
         trackColor: WidgetStatePropertyAll(
           palette.onBackground.withValues(alpha: 0.08),
         ),
-        trackBorderColor: WidgetStatePropertyAll(
-          palette.glassBorder.withValues(alpha: 0.18),
-        ),
+        trackBorderColor: WidgetStatePropertyAll(palette.panelStroke(0.18)),
       ),
       child: RawScrollbar(
         controller: _scrollController,
@@ -217,8 +214,12 @@ class ChatPanelState extends State<ChatPanel> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         constraints: const BoxConstraints(maxWidth: 230),
         decoration: BoxDecoration(
-          color: isMe ? AppTheme.darkBlue : AppTheme.midBlue,
-          border: Border.all(color: Colors.black, width: 2),
+          color: AppPalette.of(context).isOrbital
+              ? (isMe ? const Color(0xFFC9E5E8) : const Color(0xFFE5E9E5))
+              : (isMe
+                    ? AppPalette.of(context).actionStrong
+                    : AppPalette.of(context).primary),
+          border: Border.all(color: AppPalette.of(context).outline, width: 2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,7 +240,9 @@ class ChatPanelState extends State<ChatPanel> {
                     itemId: message.senderNameColor,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.spaceMono(
-                      color: Colors.white70,
+                      color: AppPalette.of(context).isOrbital
+                          ? AppPalette.of(context).onBackgroundMuted
+                          : Colors.white70,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
@@ -249,7 +252,9 @@ class ChatPanelState extends State<ChatPanel> {
                 Text(
                   message.time,
                   style: GoogleFonts.spaceMono(
-                    color: Colors.white54,
+                    color: AppPalette.of(context).isOrbital
+                        ? AppPalette.of(context).onBackgroundMuted
+                        : Colors.white54,
                     fontSize: 9,
                   ),
                 ),
@@ -258,7 +263,12 @@ class ChatPanelState extends State<ChatPanel> {
             const SizedBox(height: 2),
             Text(
               message.content,
-              style: GoogleFonts.spaceMono(color: Colors.white, fontSize: 12),
+              style: GoogleFonts.spaceMono(
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).onBackground
+                    : Colors.white,
+                fontSize: 12,
+              ),
             ),
           ],
         ),
@@ -280,37 +290,56 @@ class ChatPanelState extends State<ChatPanel> {
     );
   }
 
-  Widget _composer(AppPalette palette) => Padding(
-    padding: const EdgeInsets.all(8),
-    child: Row(
-      children: [
-        Expanded(
-          child: TextField(
-            key: ValueKey('chat-input-${widget.roomId}'),
-            enabled: widget.enabled,
-            controller: _controller,
-            focusNode: _focusNode,
-            maxLength: maxMessageLength,
-            style: GoogleFonts.spaceMono(
-              color: palette.onBackground,
-              fontSize: 12,
+  Widget _composer(AppPalette palette) {
+    final border = palette.isOrbital
+        ? OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: palette.outline, width: 2),
+          )
+        : null;
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: ValueKey('chat-input-${widget.roomId}'),
+              enabled: widget.enabled,
+              controller: _controller,
+              focusNode: _focusNode,
+              maxLength: maxMessageLength,
+              style: GoogleFonts.spaceMono(
+                color: palette.onBackground,
+                fontSize: 12,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                counterText: '',
+                hintText: AppLocalizations.of(context).writeMessageHint,
+                filled: palette.isOrbital ? true : null,
+                fillColor: palette.isOrbital ? palette.surfaceBright : null,
+                hintStyle: palette.isOrbital
+                    ? TextStyle(color: palette.onBackgroundMuted)
+                    : null,
+                border: border,
+                enabledBorder: border,
+                disabledBorder: border,
+                focusedBorder: border?.copyWith(
+                  borderSide: BorderSide(color: palette.primary, width: 3),
+                ),
+              ),
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => sendDraft(),
             ),
-            decoration: InputDecoration(
-              isDense: true,
-              counterText: '',
-              hintText: AppLocalizations.of(context).writeMessageHint,
-            ),
-            textInputAction: TextInputAction.send,
-            onSubmitted: (_) => sendDraft(),
           ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          key: ValueKey('chat-send-${widget.roomId}'),
-          onPressed: widget.enabled ? sendDraft : null,
-          icon: Icon(Icons.send, color: palette.onBackground),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 8),
+          IconButton(
+            key: ValueKey('chat-send-${widget.roomId}'),
+            onPressed: widget.enabled ? sendDraft : null,
+            icon: Icon(Icons.send, color: palette.onBackground),
+          ),
+        ],
+      ),
+    );
+  }
 }

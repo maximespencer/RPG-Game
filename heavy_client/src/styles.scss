@@ -4,6 +4,7 @@
 
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use './styles/orbital-theme';
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
 // Plus imports for other components in your app.
 // Include the common styles for Angular Material. We include this here so that you only
@@ -76,19 +77,6 @@ $my-app-theme: mat.m2-define-light-theme((
     --input-fill-rgb: 255, 255, 255;
 }
 
-html[data-theme='light'] {
-    --on-background: #070c18;
-    --on-background-rgb: 7, 12, 24;
-    --on-background-muted: #3c4a66;
-    --footer-accent: #13348f;
-    --footer-accent-alt: #4a0877;
-    --glass-base-rgb: 255, 255, 255;
-    --glass-border-rgb: 185, 192, 204;
-    --glass-alpha-mult: 0.3;
-    --glass-blur: 2px;
-    --overlay-rgb: 239, 242, 248;
-    --input-fill-rgb: 18, 23, 38;
-}
 
 mat-icon {
   vertical-align: middle !important;
@@ -465,3 +453,6 @@ body {
         }
     }
 }
+
+// Apply the account-selected orbital skin after the shared styles.
+@include orbital-theme.apply();

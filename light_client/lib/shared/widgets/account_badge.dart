@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_palette.dart';
+
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../features/auth/auth_scope.dart';
@@ -47,7 +50,11 @@ class AccountBadge extends StatelessWidget {
             await auth.logout();
           }
         },
-        icon: const Icon(Icons.exit_to_app, color: Colors.white, size: 23),
+        icon: Icon(
+          Icons.exit_to_app,
+          color: AppPalette.of(context).onBackground,
+          size: 23,
+        ),
       );
     }
 
@@ -105,17 +112,21 @@ class AccountBadge extends StatelessWidget {
                     height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF101027),
+                      color: AppPalette.of(context).isOrbital
+                          ? AppPalette.of(context).surfaceBright
+                          : const Color(0xFF101027),
                       border: Border.all(
-                        color: const Color(0xFF4867E8),
+                        color: AppPalette.of(context).isOrbital
+                            ? AppPalette.of(context).outline
+                            : const Color(0xFF4867E8),
                         width: 2,
                       ),
                     ),
                     child: ClipOval(
                       child: avatar == null
-                          ? const Icon(
+                          ? Icon(
                               Icons.person,
-                              color: Colors.white,
+                              color: AppPalette.of(context).onBackground,
                               size: 21,
                             )
                           : Image(
@@ -124,9 +135,9 @@ class AccountBadge extends StatelessWidget {
                                 '${profile.id}:${profile.displayAvatar}',
                               ),
                               fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Icon(
+                              errorBuilder: (_, _, _) => Icon(
                                 Icons.person,
-                                color: Colors.white,
+                                color: AppPalette.of(context).onBackground,
                                 size: 21,
                               ),
                             ),
@@ -142,7 +153,10 @@ class AccountBadge extends StatelessWidget {
                   itemId: profile.nameColor,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: GoogleFonts.roboto(color: Colors.white, fontSize: 16),
+                  style: GoogleFonts.roboto(
+                    color: AppPalette.of(context).onBackground,
+                    fontSize: 16,
+                  ),
                 ),
               ),
             ],
@@ -153,14 +167,22 @@ class AccountBadge extends StatelessWidget {
           tooltip: l10n.settingsTooltip,
           visualDensity: VisualDensity.compact,
           onPressed: openSettings,
-          icon: const Icon(Icons.settings, color: Colors.white, size: 22),
+          icon: Icon(
+            Icons.settings,
+            color: AppPalette.of(context).onBackground,
+            size: 22,
+          ),
         ),
         IconButton(
           key: logoutButtonKey ?? ValueKey('$keyPrefix-logout-button'),
           tooltip: l10n.logoutTooltip,
           visualDensity: VisualDensity.compact,
           onPressed: logout,
-          icon: const Icon(Icons.exit_to_app, color: Colors.white, size: 23),
+          icon: Icon(
+            Icons.exit_to_app,
+            color: AppPalette.of(context).onBackground,
+            size: 23,
+          ),
         ),
       ],
     );

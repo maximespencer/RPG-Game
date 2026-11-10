@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/auth/account_avatar.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../theme/app_palette.dart';
 
 /// A player's picture in a player card (waiting room and game), as on the
 /// heavy client: a human shows its account (3.4.1.4) and, as a badge, the
@@ -31,7 +32,7 @@ class PlayerAvatarStack extends StatelessWidget {
     Widget framed(Widget child) => Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border.all(color: Colors.black, width: 2),
+        border: Border.all(color: AppPalette.of(context).outline, width: 2),
       ),
       child: child,
     );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/game_access.dart';
 import '../../shared/theme/app_palette.dart';
-import '../../shared/theme/app_theme.dart';
 import '../../shared/widgets/game_selection_scaffold.dart';
 import '../../shared/widgets/pixel_dialog.dart';
 import '../wallet/wallet_scope.dart';
@@ -293,6 +293,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     final palette = AppPalette.of(context);
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).characterFormTitle,
+      frostedHeader: true,
       child: DefaultTextStyle(
         style: GoogleFonts.spaceMono(color: palette.onBackground, fontSize: 14),
         child: LayoutBuilder(
@@ -344,25 +345,38 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     );
   }
 
-  Widget _panel(AppPalette palette, Widget child, {bool decorate = true}) =>
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: decorate
-            ? BoxDecoration(
-                color: palette.glassBase.withValues(alpha: 0.6),
-                border: Border.all(
-                  color: palette.glassBorder.withValues(alpha: 0.4),
-                  width: 2,
-                ),
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black45, blurRadius: 20),
-                ],
-              )
-            : null,
-        child: child,
-      );
+  Widget _panel(AppPalette palette, Widget child, {bool decorate = true}) {
+    final content = Padding(padding: const EdgeInsets.all(16), child: child);
+    if (!decorate) return SizedBox(width: double.infinity, child: content);
+
+    final radius = BorderRadius.circular(8);
+    final panel = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: palette.glassBase.withValues(alpha: 0.6),
+        border: Border.all(color: palette.panelStroke(0.4), width: 2),
+        borderRadius: radius,
+      ),
+      child: content,
+    );
+    // Clip only the glass, keeping its shadow outside the panel. Wide layouts
+    // paint these panels behind the content, so avatars and controls stay sharp.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 20)],
+      ),
+      child: palette.isOrbital
+          ? ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: panel,
+              ),
+            )
+          : panel,
+    );
+  }
 
   Widget _gallery() => Column(
     children: [
@@ -465,7 +479,10 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
                     width: 160,
                     height: 110,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.black, width: 3),
+                      border: Border.all(
+                        color: AppPalette.of(context).outline,
+                        width: 3,
+                      ),
                     ),
                     child: _draft.avatar == null || _isTaken(_draft.avatar!)
                         ? null
@@ -628,13 +645,16 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
               textAlign: TextAlign.center,
               onChanged: (_) => setState(() {}),
               style: GoogleFonts.spaceMono(color: Colors.black),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
                 isDense: true,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.zero,
-                  borderSide: BorderSide(color: Colors.black, width: 3),
+                  borderSide: BorderSide(
+                    color: AppPalette.of(context).outline,
+                    width: 3,
+                  ),
                 ),
               ),
             ),
@@ -675,11 +695,15 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
             icon: Icon(icon),
             label: Text(label),
             style: OutlinedButton.styleFrom(
-              backgroundColor: selected ? AppTheme.midBlue : Colors.white,
-              foregroundColor: Colors.black,
+              backgroundColor: selected
+                  ? AppPalette.of(context).primary
+                  : Colors.white,
+              foregroundColor: AppPalette.of(context).isOrbital && selected
+                  ? Colors.white
+                  : Colors.black,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               shape: const RoundedRectangleBorder(),
-              side: const BorderSide(color: Colors.black, width: 3),
+              side: BorderSide(color: AppPalette.of(context).outline, width: 3),
               textStyle: GoogleFonts.spaceMono(
                 fontWeight: FontWeight.w700,
                 fontSize: 15,
@@ -695,19 +719,20 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     String label,
     IconData icon,
     VoidCallback? action, {
-    Color color = AppTheme.purple,
+    Color? color,
   }) => OutlinedButton.icon(
     onPressed: action,
     icon: Icon(icon),
     label: Text(label),
     style: OutlinedButton.styleFrom(
       foregroundColor: Colors.white,
-      backgroundColor: color,
-      disabledBackgroundColor: color.withValues(alpha: 0.4),
+      backgroundColor: color ?? AppPalette.of(context).action,
+      disabledBackgroundColor: (color ?? AppPalette.of(context).action)
+          .withValues(alpha: 0.4),
       disabledForegroundColor: Colors.white54,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       shape: const RoundedRectangleBorder(),
-      side: const BorderSide(color: Colors.black, width: 3),
+      side: BorderSide(color: AppPalette.of(context).outline, width: 3),
       textStyle: GoogleFonts.spaceMono(
         fontWeight: FontWeight.w700,
         fontSize: 15,

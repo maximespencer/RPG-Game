@@ -339,10 +339,17 @@ class _ChatShellState extends State<ChatShell> {
       height: _tabSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: expanded ? AppTheme.darkBlue : AppTheme.purple,
-        border: Border.all(color: Colors.black, width: 3),
-        boxShadow: const [
-          BoxShadow(color: Colors.black, offset: Offset(-3, 3)),
+        color: expanded
+            ? AppPalette.of(context).actionStrong
+            : AppPalette.of(context).action,
+        border: Border.all(color: AppPalette.of(context).outline, width: 3),
+        boxShadow: [
+          BoxShadow(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).shadow
+                : Colors.black,
+            offset: Offset(-3, 3),
+          ),
         ],
       ),
       child: Stack(
@@ -379,11 +386,8 @@ class _ChatShellState extends State<ChatShell> {
     height: height,
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: palette.glassBase.withValues(alpha: 0.75),
-      border: Border.all(
-        color: palette.glassBorder.withValues(alpha: 0.4),
-        width: 2,
-      ),
+      color: palette.panelFill(0.75),
+      border: Border.all(color: palette.panelStroke(0.4), width: 2),
       borderRadius: rounded
           ? BorderRadius.circular(10)
           : const BorderRadius.only(
@@ -417,10 +421,10 @@ class _ChatShellState extends State<ChatShell> {
 
   Widget _channelSidebar(AppPalette palette, ActiveRoomInfo? room) => Container(
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.22),
-      border: Border(
-        right: BorderSide(color: palette.glassBorder.withValues(alpha: 0.25)),
-      ),
+      color: palette.isOrbital
+          ? palette.surfaceBright
+          : Colors.black.withValues(alpha: 0.22),
+      border: Border(right: BorderSide(color: palette.panelStroke(0.25))),
     ),
     child: Column(
       children: [
@@ -445,7 +449,7 @@ class _ChatShellState extends State<ChatShell> {
             ),
           ),
         ),
-        Divider(height: 1, color: palette.glassBorder.withValues(alpha: 0.2)),
+        Divider(height: 1, color: palette.panelStroke(0.2)),
         Expanded(
           child: ScrollbarTheme(
             data: ScrollbarThemeData(
@@ -460,7 +464,7 @@ class _ChatShellState extends State<ChatShell> {
                 palette.onBackground.withValues(alpha: 0.08),
               ),
               trackBorderColor: WidgetStatePropertyAll(
-                palette.glassBorder.withValues(alpha: 0.18),
+                palette.panelStroke(0.18),
               ),
             ),
             child: RawScrollbar(
@@ -547,7 +551,7 @@ class _ChatShellState extends State<ChatShell> {
               style: const TextStyle(color: Colors.redAccent, fontSize: 10),
             ),
           ),
-        Divider(height: 1, color: palette.glassBorder.withValues(alpha: 0.2)),
+        Divider(height: 1, color: palette.panelStroke(0.2)),
         Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -595,9 +599,7 @@ class _ChatShellState extends State<ChatShell> {
                   backgroundColor: palette.onBackground.withValues(
                     alpha: 0.025,
                   ),
-                  side: BorderSide(
-                    color: palette.glassBorder.withValues(alpha: 0.24),
-                  ),
+                  side: BorderSide(color: palette.panelStroke(0.24)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
                   ),
@@ -662,7 +664,9 @@ class _ChatShellState extends State<ChatShell> {
                     Icons.tag,
                     size: 15,
                     color: active
-                        ? AppTheme.accentCool
+                        ? (palette.isOrbital
+                              ? palette.primary
+                              : AppTheme.accentCool)
                         : palette.onBackgroundMuted,
                   ),
                   const SizedBox(width: 4),
@@ -778,7 +782,9 @@ class _ChatShellState extends State<ChatShell> {
     decoration: BoxDecoration(
       color: const Color(0xFFF02849),
       borderRadius: BorderRadius.circular(10),
-      border: outlined ? Border.all(color: Colors.black, width: 2) : null,
+      border: outlined
+          ? Border.all(color: AppPalette.of(context).outline, width: 2)
+          : null,
     ),
     alignment: Alignment.center,
     child: Text(
@@ -810,7 +816,9 @@ class _ChatShellState extends State<ChatShell> {
       leading: Icon(
         icon,
         size: 18,
-        color: active ? AppTheme.accentCool : palette.onBackgroundMuted,
+        color: active
+            ? (palette.isOrbital ? palette.primary : AppTheme.accentCool)
+            : palette.onBackgroundMuted,
       ),
       title: Row(
         children: [
@@ -867,9 +875,7 @@ class _ChatShellState extends State<ChatShell> {
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.12),
-        border: Border(
-          bottom: BorderSide(color: palette.glassBorder.withValues(alpha: 0.3)),
-        ),
+        border: Border(bottom: BorderSide(color: palette.panelStroke(0.3))),
       ),
       child: Row(
         children: [

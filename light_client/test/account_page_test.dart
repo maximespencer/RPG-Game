@@ -3,12 +3,14 @@ import 'package:flutter_application_1/app/app.dart';
 import 'package:flutter_application_1/features/account/account_page.dart';
 import 'package:flutter_application_1/features/account/user_statistics_service.dart';
 import 'package:flutter_application_1/features/auth/auth_scope.dart';
+import 'package:flutter_application_1/features/auth/auth_password_rules.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_application_1/shared/locale/app_locale.dart';
 import 'package:flutter_application_1/shared/locale/app_locale_scope.dart';
 import 'package:flutter_application_1/shared/theme/app_theme.dart';
+import 'package:flutter_application_1/shared/theme/app_palette.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -90,6 +92,50 @@ void main() {
 
     await tap(tester, 'account-tab-profile');
     expect(key('account-username-field'), findsOneWidget);
+  });
+
+  testWidgets('password criteria remain readable on the light account panel', (
+    tester,
+  ) async {
+    service.onLogin = () async => testProfile.copyWith(theme: 'light');
+    await openAccountPage(tester);
+    await tap(tester, 'account-tab-security');
+    await tester.pumpAndSettle();
+
+    final rules = find.byType(AuthPasswordRules);
+    final labels = find.descendant(of: rules, matching: find.byType(Text));
+    final icons = find.descendant(of: rules, matching: find.byType(Icon));
+    expect(labels, findsNWidgets(5));
+    expect(icons, findsNWidgets(5));
+
+    void expectReadableCriteria(Color color) {
+      for (final label in tester.widgetList<Text>(labels)) {
+        expect(label.style!.color, color);
+        expect(label.style!.fontSize, greaterThanOrEqualTo(14));
+        final contrast =
+            (AppPalette.light.surface.computeLuminance() + 0.05) /
+            (color.computeLuminance() + 0.05);
+        expect(contrast, greaterThanOrEqualTo(4.5));
+      }
+      for (final icon in tester.widgetList<Icon>(icons)) {
+        expect(icon.color, color);
+      }
+    }
+
+    expectReadableCriteria(AppPalette.light.onBackground);
+    await tester.enterText(key('account-new-password-field'), 'Password123!');
+    await tester.pump();
+    expectReadableCriteria(const Color(0xFF176451));
+
+    await tester.enterText(key('account-new-password-field'), '');
+    await auth.updateTheme('dark');
+    await tester.pumpAndSettle();
+    for (final label in tester.widgetList<Text>(labels)) {
+      expect(label.style!.color, AppPalette.dark.onBackgroundMuted);
+    }
+    await auth.updateTheme('light');
+    await tester.pumpAndSettle();
+    expectReadableCriteria(AppPalette.light.onBackground);
   });
 
   testWidgets('statistics tab reads and displays both game modes', (

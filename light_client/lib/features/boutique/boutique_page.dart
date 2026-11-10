@@ -143,11 +143,8 @@ class _BoutiqueBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: palette.glassBase.withValues(alpha: 0.78 * glassAlphaMult),
-        border: Border.all(
-          color: palette.glassBorder.withValues(alpha: 0.55),
-          width: 2,
-        ),
+        color: palette.panelFill(0.78 * glassAlphaMult),
+        border: Border.all(color: palette.panelStroke(0.55), width: 2),
         borderRadius: BorderRadius.circular(14),
       ),
       child: child,
@@ -236,14 +233,14 @@ class _TabButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: isActive
-              ? AppTheme.purple
+              ? AppPalette.of(context).action
               : palette.onBackground.withValues(alpha: 0.08),
           foregroundColor: isActive ? AppTheme.white : palette.onBackground,
           elevation: 0,
           minimumSize: const Size.fromHeight(44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: const BorderSide(color: AppTheme.midBlue, width: 2),
+            side: BorderSide(color: AppPalette.of(context).primary, width: 2),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           textStyle: const TextStyle(fontWeight: FontWeight.bold),
@@ -349,9 +346,9 @@ class _ItemCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
+        color: palette.panelFill(0.6 * glassAlphaMult),
         border: Border.all(
-          color: owned ? _gold : palette.glassBorder.withValues(alpha: 0.7),
+          color: owned ? _gold : palette.panelStroke(0.7),
           width: owned ? 2 : 1,
         ),
         borderRadius: BorderRadius.circular(10),
@@ -421,12 +418,15 @@ class _ItemCard extends StatelessWidget {
               key: ValueKey('boutique-price-${item.id}'),
               onPressed: () => onBuy(item),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.purple,
+                backgroundColor: AppPalette.of(context).action,
                 foregroundColor: AppTheme.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
-                  side: const BorderSide(color: AppTheme.purple, width: 2),
+                  side: BorderSide(
+                    color: AppPalette.of(context).action,
+                    width: 2,
+                  ),
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -473,7 +473,7 @@ class _Preview extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppPalette.of(context).glassBase.withValues(alpha: 0.4),
+        color: AppPalette.of(context).panelFill(0.4),
         border: Border.all(color: _ItemCard._gold, width: 3),
         boxShadow: [
           BoxShadow(

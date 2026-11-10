@@ -363,7 +363,9 @@ class _GamePageState extends State<GamePage> {
               height: 750,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: const Color(0xFFBEC5FF),
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).surface
+                    : const Color(0xFFBEC5FF),
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: const [
                   BoxShadow(
@@ -544,9 +546,9 @@ class _GamePageState extends State<GamePage> {
         style: OutlinedButton.styleFrom(
           foregroundColor: Colors.white,
           disabledForegroundColor: Colors.white54,
-          backgroundColor: selected
-              ? const Color(0xFFF72585)
-              : const Color(0xFF3A0CA3),
+          backgroundColor: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).action
+              : (selected ? const Color(0xFFF72585) : const Color(0xFF3A0CA3)),
           disabledBackgroundColor: selected
               ? const Color(0xFFF72585)
               : const Color(0xFF3A0CA3),
@@ -706,7 +708,7 @@ class _GamePageState extends State<GamePage> {
           onPressed: _abandonGame,
           icon: const Icon(Icons.chevron_left),
           label: Text(AppLocalizations.of(context).gameAbandonButton),
-          style: _buttonStyle(),
+          style: _buttonStyle(context),
         ),
         Expanded(
           child: Text(
@@ -852,7 +854,7 @@ class _GamePageState extends State<GamePage> {
   Widget _turnPanel() => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(12),
-    decoration: _gamePanelDecoration,
+    decoration: _gamePanelDecoration(context),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
@@ -861,12 +863,21 @@ class _GamePageState extends State<GamePage> {
         Container(
           width: 210,
           padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: const BoxDecoration(
-            color: _purple,
+          decoration: BoxDecoration(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).action
+                : _purple,
             border: Border.fromBorderSide(
-              BorderSide(color: Colors.black, width: 3),
+              BorderSide(color: AppPalette.of(context).outline, width: 3),
             ),
-            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+            boxShadow: [
+              BoxShadow(
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).shadow
+                    : Colors.black,
+                offset: const Offset(3, 3),
+              ),
+            ],
           ),
           child: Text(
             _controller.turnPhase == TurnPhase.transition
@@ -884,8 +895,13 @@ class _GamePageState extends State<GamePage> {
             opacity: _controller.isMyTurn ? 1 : .45,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF687DE5), Color(0xFF7D50AC)],
+                gradient: LinearGradient(
+                  colors: AppPalette.of(context).isOrbital
+                      ? [
+                          AppPalette.of(context).action,
+                          AppPalette.of(context).actionStrong,
+                        ]
+                      : const [Color(0xFF687DE5), Color(0xFF7D50AC)],
                 ),
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -895,7 +911,12 @@ class _GamePageState extends State<GamePage> {
                   foregroundColor: Colors.white,
                   disabledForegroundColor: Colors.white,
                   backgroundColor: Colors.transparent,
-                  side: const BorderSide(color: Colors.white, width: 2),
+                  side: BorderSide(
+                    color: AppPalette.of(context).isOrbital
+                        ? AppPalette.of(context).outline
+                        : Colors.white,
+                    width: 2,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -967,7 +988,7 @@ class _BoardPanel extends StatelessWidget {
           ? (details) => _handleSwipe(details.velocity.pixelsPerSecond)
           : null,
       child: Container(
-        decoration: _gamePanelDecoration,
+        decoration: _gamePanelDecoration(context),
         padding: const EdgeInsets.all(10),
         child: Center(
           child: AspectRatio(
@@ -1432,7 +1453,7 @@ class _PlayerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: _gamePanelDecoration,
+    decoration: _gamePanelDecoration(context),
     padding: const EdgeInsets.all(8),
     child: ListView.separated(
       shrinkWrap: true,
@@ -1540,7 +1561,7 @@ class _CharacterPanel extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
-      decoration: _gamePanelDecoration,
+      decoration: _gamePanelDecoration(context),
       child: player == null
           ? Center(child: Text(AppLocalizations.of(context).gamePlayerNotFound))
           : SingleChildScrollView(
@@ -1625,7 +1646,7 @@ class _CharacterPanel extends StatelessWidget {
                             !controller.actionPending
                         ? controller.toggleActionMode
                         : null,
-                    style: _buttonStyle(),
+                    style: _buttonStyle(context),
                     child: Text(
                       controller.actionMode
                           ? AppLocalizations.of(context).gameCancelAction
@@ -1714,12 +1735,9 @@ class _StatBox extends StatelessWidget {
 BoxDecoration _pageHeaderDecoration(BuildContext context) {
   final light = Theme.of(context).brightness == Brightness.light;
   return BoxDecoration(
-    color: (light ? Colors.white : const Color(0xFF141428)).withValues(
-      alpha: light ? .18 : .6,
-    ),
+    color: light ? AppPalette.of(context).surface : const Color(0x99141428),
     border: Border.all(
-      color: (light ? const Color(0xFFB9C0CC) : const Color(0xFF636463))
-          .withValues(alpha: .4),
+      color: light ? AppPalette.of(context).outline : const Color(0x66636463),
       width: 2,
     ),
     borderRadius: BorderRadius.circular(8),
@@ -1727,19 +1745,39 @@ BoxDecoration _pageHeaderDecoration(BuildContext context) {
   );
 }
 
-final BoxDecoration _gamePanelDecoration = BoxDecoration(
+BoxDecoration _gamePanelDecoration(BuildContext context) {
+  final palette = AppPalette.of(context);
+  if (!palette.isOrbital) return _darkGamePanelDecoration;
+  return BoxDecoration(
+    color: palette.panelFill(),
+    border: Border.all(color: palette.outline, width: 2),
+    borderRadius: const BorderRadius.only(
+      topLeft: Radius.circular(10),
+      bottomRight: Radius.circular(10),
+    ),
+    boxShadow: [BoxShadow(color: palette.shadow, offset: const Offset(4, 5))],
+  );
+}
+
+final BoxDecoration _darkGamePanelDecoration = BoxDecoration(
   color: _gamePanelBackground,
   border: Border.all(color: _gamePanelBorder, width: 2),
   borderRadius: BorderRadius.circular(8),
   boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10)],
 );
 
-ButtonStyle _buttonStyle() => OutlinedButton.styleFrom(
+ButtonStyle _buttonStyle(BuildContext context) => OutlinedButton.styleFrom(
   foregroundColor: Colors.white,
   disabledForegroundColor: Colors.white54,
-  backgroundColor: _purple,
-  disabledBackgroundColor: _purple.withValues(alpha: .45),
-  side: const BorderSide(color: Colors.black, width: 3),
+  backgroundColor: AppPalette.of(context).isOrbital
+      ? AppPalette.of(context).action
+      : _purple,
+  disabledBackgroundColor:
+      (AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).action
+              : _purple)
+          .withValues(alpha: .45),
+  side: BorderSide(color: AppPalette.of(context).outline, width: 3),
   shape: const RoundedRectangleBorder(),
   textStyle: GoogleFonts.pixelifySans(
     fontWeight: FontWeight.bold,

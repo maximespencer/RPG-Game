@@ -176,9 +176,6 @@ class _AccountPageState extends State<AccountPage> {
   );
 
   void _onUsernameChanged(String value) {
-    // Mirrors heavy exactly: nothing is checked while typing, so no message
-    // appears before an attempt to save - any previous verdict is just
-    // stale once the text has changed again.
     setState(() => _usernameIssue = null);
   }
 
@@ -483,18 +480,15 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Mirrors the heavy client's retro .tab-button: a sharp-cornered block
-    // with a flat offset shadow that "presses in" (shadow shrinks, button
-    // shifts toward it) when active, rather than a soft rounded highlight.
     final shift = selected ? 1.5 : 0.0;
     return Padding(
       padding: EdgeInsets.only(top: shift, left: shift),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: selected
-              ? AppTheme.purple
-              : palette.glassBase.withValues(alpha: 0.6),
-          border: Border.all(color: Colors.black, width: 3),
+              ? AppPalette.of(context).action
+              : palette.panelFill(0.6),
+          border: Border.all(color: AppPalette.of(context).outline, width: 3),
           boxShadow: [
             BoxShadow(
               color: Colors.black,
@@ -554,21 +548,12 @@ class _AccountSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    // Mirrors heavy's --glass-alpha-mult: light mode's near-white glass
-    // base needs a much lower alpha (heavy uses 0.3) to still read as a
-    // distinct, slightly darker panel instead of washing out to solid white.
-    final glassAlphaMult = Theme.of(context).brightness == Brightness.dark
-        ? 1.0
-        : 0.3;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: palette.glassBase.withValues(alpha: 0.6 * glassAlphaMult),
+        color: palette.panelFill(),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: palette.glassBorder.withValues(alpha: 0.4),
-          width: 2,
-        ),
+        border: Border.all(color: palette.panelStroke(0.4), width: 2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
@@ -646,7 +631,9 @@ class _ProfileTab extends StatelessWidget {
                 onSubmitted: (_) => onSaveUsername(),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: _fieldFill,
+                  fillColor: AppPalette.of(context).isOrbital
+                      ? AppPalette.of(context).surfaceBright
+                      : _fieldFill,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: _fieldBorder, width: 2),
@@ -654,7 +641,6 @@ class _ProfileTab extends StatelessWidget {
                   counterText: '',
                 ),
               ),
-              // Mirrors heavy's <p class="field-error">: a plain message
               // under the field (e.g. "this username is already taken"),
               // not a popup or an icon you have to tap to read. Resolved
               // fresh from l10n right here (not a string stored earlier at
@@ -705,7 +691,9 @@ class _ProfileTab extends StatelessWidget {
                 onSubmitted: (_) => onSaveEmail(),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: _fieldFill,
+                  fillColor: AppPalette.of(context).isOrbital
+                      ? AppPalette.of(context).surfaceBright
+                      : _fieldFill,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: _fieldBorder, width: 2),
@@ -971,7 +959,9 @@ class _StatisticsModeCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: AppPalette.of(context).isOrbital
+            ? AppPalette.of(context).surfaceBright
+            : _fieldFill,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: _fieldBorder, width: 2),
       ),
@@ -980,8 +970,10 @@ class _StatisticsModeCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: AppTheme.accentCool,
+            style: TextStyle(
+              color: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).primary
+                  : AppTheme.accentCool,
               fontWeight: FontWeight.bold,
               fontSize: 16,
             ),
@@ -1090,13 +1082,19 @@ class _SecurityTab extends StatelessWidget {
             onSubmitted: (_) => onSave(),
             decoration: InputDecoration(
               filled: true,
-              fillColor: _fieldFill,
+              fillColor: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).surfaceBright
+                  : _fieldFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: const BorderSide(color: _fieldBorder, width: 2),
               ),
               hintText: l10n.newPasswordHint,
-              hintStyle: const TextStyle(color: Colors.white70),
+              hintStyle: TextStyle(
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).onBackgroundMuted
+                    : Colors.white70,
+              ),
               counterText: '',
               suffixIcon: IconButton(
                 tooltip: showNewPassword
@@ -1126,13 +1124,19 @@ class _SecurityTab extends StatelessWidget {
             onSubmitted: (_) => onSave(),
             decoration: InputDecoration(
               filled: true,
-              fillColor: _fieldFill,
+              fillColor: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).surfaceBright
+                  : _fieldFill,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: const BorderSide(color: _fieldBorder, width: 2),
               ),
               hintText: l10n.confirmNewPasswordHint,
-              hintStyle: const TextStyle(color: Colors.white70),
+              hintStyle: TextStyle(
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).onBackgroundMuted
+                    : Colors.white70,
+              ),
               counterText: '',
               suffixIcon: IconButton(
                 tooltip: showConfirmPassword
@@ -1260,7 +1264,7 @@ class _TutorialSection extends StatelessWidget {
                 resumeAt.index + 1,
                 TutorialStep.values.length,
               ),
-              color: AppTheme.midBlue,
+              color: AppPalette.of(context).primary,
               onPressed: () => open(resumeAt),
             ),
             const SizedBox(height: 12),
@@ -1268,7 +1272,7 @@ class _TutorialSection extends StatelessWidget {
           _RetroButton(
             buttonKey: const ValueKey('tutorial-restart'),
             label: l10n.tutorialRestart,
-            color: AppTheme.purple,
+            color: AppPalette.of(context).action,
             spot: TutorialSpot.tutorialRestart,
             onPressed: () => open(TutorialStep.welcome),
           ),
@@ -1300,11 +1304,15 @@ class _OptionTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: _fieldFill,
+        color: AppPalette.of(context).isOrbital
+            ? (selected
+                  ? AppPalette.of(context).surfaceBright
+                  : AppPalette.of(context).surface)
+            : _fieldFill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(
-            color: selected ? AppTheme.midBlue : _fieldBorder,
+            color: selected ? AppPalette.of(context).primary : _fieldBorder,
             width: 2,
           ),
         ),
@@ -1320,17 +1328,19 @@ class _OptionTile extends StatelessWidget {
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
                   color: selected
-                      ? AppTheme.midBlue
+                      ? AppPalette.of(context).primary
                       : palette.onBackgroundMuted,
                 ),
                 const SizedBox(width: 12),
-                NameEffectText(
-                  label,
-                  itemId: nameColorId,
-                  style: TextStyle(
-                    color: palette.onBackground,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                Expanded(
+                  child: NameEffectText(
+                    label,
+                    itemId: nameColorId,
+                    style: TextStyle(
+                      color: palette.onBackground,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
               ],
@@ -1358,15 +1368,13 @@ class _AccountManagementTab extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Column(
       children: [
-        // Mirrors heavy's .logout-section: just a centered button, no box.
         _RetroButton(
           buttonKey: const ValueKey('account-logout-button'),
           onPressed: () => onLogout(),
           label: l10n.logoutTooltip,
-          color: AppTheme.midBlue,
+          color: AppPalette.of(context).primary,
         ),
         const SizedBox(height: 32),
-        // Mirrors heavy's .danger-zone: a pink-bordered box (no fill, no
         // shadow) with everything inside centered.
         Container(
           width: double.infinity,
@@ -1434,8 +1442,15 @@ class _RetroButton extends StatelessWidget {
     final button = Opacity(
       opacity: enabled ? 1 : 0.5,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+              color: AppPalette.of(context).isOrbital
+                  ? AppPalette.of(context).shadow
+                  : Colors.black,
+              offset: Offset(3, 3),
+            ),
+          ],
         ),
         child: ElevatedButton(
           key: buttonKey,
@@ -1448,8 +1463,8 @@ class _RetroButton extends StatelessWidget {
             elevation: 0,
             minimumSize: const Size(0, 0),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            shape: const RoundedRectangleBorder(
-              side: BorderSide(color: Colors.black, width: 3),
+            shape: RoundedRectangleBorder(
+              side: BorderSide(color: AppPalette.of(context).outline, width: 3),
             ),
             textStyle: const TextStyle(
               fontWeight: FontWeight.bold,
@@ -1483,24 +1498,27 @@ class _SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    // Mirrors the heavy client's .save-button: a flat purple block with a
-    // hard offset shadow and sharp corners, not a soft rounded Material
-    // button. Disabled fades the whole thing (border/shadow included) on
-    // top of its own gray fill, like heavy's opacity:0.5 + background:#555.
     return Align(
       alignment: Alignment.centerLeft,
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+          decoration: BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: AppPalette.of(context).isOrbital
+                    ? AppPalette.of(context).shadow
+                    : Colors.black,
+                offset: Offset(3, 3),
+              ),
+            ],
           ),
           child: ElevatedButton(
             key: buttonKey,
             onPressed: onPressed,
             style: ElevatedButton.styleFrom(
               backgroundColor: enabled
-                  ? AppTheme.purple
+                  ? AppPalette.of(context).action
                   : const Color(0xFF555555),
               foregroundColor: Colors.white,
               disabledBackgroundColor: const Color(0xFF555555),
@@ -1508,8 +1526,11 @@ class _SaveButton extends StatelessWidget {
               elevation: 0,
               minimumSize: const Size(0, 0),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              shape: const RoundedRectangleBorder(
-                side: BorderSide(color: Colors.black, width: 3),
+              shape: RoundedRectangleBorder(
+                side: BorderSide(
+                  color: AppPalette.of(context).outline,
+                  width: 3,
+                ),
               ),
               textStyle: const TextStyle(
                 fontWeight: FontWeight.bold,

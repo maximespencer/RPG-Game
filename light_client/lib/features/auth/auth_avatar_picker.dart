@@ -41,7 +41,12 @@ class AuthAvatarPicker extends StatelessWidget {
         // instead of a hardcoded white that vanished on a light background.
         foregroundColor: AppPalette.of(context).onBackground,
         backgroundColor: const Color(0x14FFFFFF),
-        side: const BorderSide(color: Color(0x66636463), width: 2),
+        side: BorderSide(
+          color: AppPalette.of(context).isOrbital
+              ? AppPalette.of(context).outline
+              : const Color(0x66636463),
+          width: 2,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       ),
@@ -134,13 +139,21 @@ class _AvatarDialogState extends State<_AvatarDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
     return Theme(
-      data: AuthVisuals.theme(context),
+      data: palette.isOrbital ? Theme.of(context) : AuthVisuals.theme(context),
       child: Dialog(
-        backgroundColor: const Color(0xF2141428),
+        backgroundColor: palette.isOrbital
+            ? palette.surface
+            : const Color(0xF2141428),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(15),
-          side: const BorderSide(color: Color(0x66636463), width: 2),
+          side: BorderSide(
+            color: AppPalette.of(context).isOrbital
+                ? AppPalette.of(context).outline
+                : const Color(0x66636463),
+            width: 2,
+          ),
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -155,7 +168,10 @@ class _AvatarDialogState extends State<_AvatarDialog> {
                 Text(
                   l10n.chooseYourAvatarTitle,
                   textAlign: TextAlign.center,
-                  style: AuthVisuals.heading.copyWith(fontSize: 16),
+                  style: AuthVisuals.heading.copyWith(
+                    fontSize: 16,
+                    color: palette.isOrbital ? palette.onBackground : null,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 GridView.count(
@@ -217,11 +233,18 @@ class _AvatarDialogState extends State<_AvatarDialog> {
                   key: const ValueKey('signup-avatar-camera'),
                   onPressed: _capturing ? null : _takePhoto,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: palette.isOrbital
+                        ? palette.onBackground
+                        : Colors.white,
                     backgroundColor: widget.selected is CapturedAvatar
                         ? const Color(0x3300AAFF)
                         : const Color(0x14FFFFFF),
-                    side: const BorderSide(color: Color(0x66636463), width: 2),
+                    side: BorderSide(
+                      color: AppPalette.of(context).isOrbital
+                          ? AppPalette.of(context).outline
+                          : const Color(0x66636463),
+                      width: 2,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
