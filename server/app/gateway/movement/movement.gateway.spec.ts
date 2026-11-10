@@ -139,7 +139,7 @@ describe('MovementGateway', () => {
     it('should call gameService.updatePosition and emit event when game is found', () => {
         const roomId = 'room123';
         const newPosition: Vec2 = { x: 2, y: 3 };
-        const mockBoard: GameBoard = { tiles: [] };
+        const mockBoard: GameBoard = { tiles: [{ type: TileType.Sky, position: newPosition, items: [] } as GameTile] };
 
         const mockPlayer: Player = {
             playerId: '123',

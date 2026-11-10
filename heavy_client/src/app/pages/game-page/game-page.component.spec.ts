@@ -39,7 +39,7 @@ describe('GamePageComponent', () => {
     let teams$: Subject<TeamInfo[]>;
     let gameAbandoned$: Subject<void>;
     let gameTerminated$: Subject<string>;
-    let ctfGameOver$: Subject<string>;
+    let ctfGameOver$: Subject<{ message: string; winner: string; isVictory: boolean }>;
 
     const mockPlayers: Player[] = [players[0], players[1], players[2]];
     const mockTeams: TeamInfo[] = [];
@@ -51,7 +51,7 @@ describe('GamePageComponent', () => {
         teams$ = new Subject();
         gameAbandoned$ = new Subject();
         gameTerminated$ = new Subject();
-        ctfGameOver$ = new Subject<string>();
+        ctfGameOver$ = new Subject<{ message: string; winner: string; isVictory: boolean }>();
 
         mockGameCoordinator = jasmine.createSpyObj('GameCoordinatorService', [
             'initEventListeners',
@@ -609,9 +609,10 @@ describe('GamePageComponent', () => {
         });
 
         it('should set gameovermessage when game is over in ctf mode', () => {
-            ctfGameOver$.next('game over');
+            ctfGameOver$.next({ message: 'game over', winner: 'Bob', isVictory: false });
 
             expect(component['gameOverMessage']).toBe('game over');
+            expect(component['gameOverWinner']).toBe('Bob');
         });
 
         it('should clear session storage and set message when game is terminated', () => {

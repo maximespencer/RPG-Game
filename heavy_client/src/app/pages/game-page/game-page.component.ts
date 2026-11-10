@@ -54,6 +54,8 @@ export class GamePageComponent implements OnInit, OnDestroy {
   protected gameOverWinner: string | null = null;
   protected message: string | null = null;
   protected gameOverMessage: string | null = null;
+  // A defeat is shown in red, a victory in green.
+  protected gameOverIsVictory = true;
 
   private subscriptions: Subscription = new Subscription();
   protected players: Player[] | null = [];
@@ -135,6 +137,7 @@ export class GamePageComponent implements OnInit, OnDestroy {
     const myName = this.getPlayerName(this.gameCoordinator.myPlayer);
     const winnerName = event.winner;
 
+    this.gameOverIsVictory = myName === winnerName;
     if (myName === winnerName) {
       this.gameOverMessage = this.translate.instant('game.victorySelf');
     } else {
@@ -301,8 +304,10 @@ export class GamePageComponent implements OnInit, OnDestroy {
     );
 
     this.subscriptions.add(
-      this.gameCoordinator.ctfGameOver$.subscribe((message) => {
+      this.gameCoordinator.ctfGameOver$.subscribe(({ message, winner, isVictory }) => {
+        this.gameOverIsVictory = isVictory;
         this.gameOverMessage = message;
+        this.gameOverWinner = winner;
       })
     );
 

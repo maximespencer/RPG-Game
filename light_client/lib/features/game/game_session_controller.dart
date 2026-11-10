@@ -165,7 +165,9 @@ class GameSessionController extends ChangeNotifier {
 
   void requestDebugJump(GameTile tile) {
     if (!isDebug || !isMyTurn || _movePending) return;
+    // As on the heavy client: no jump onto any item (flag, starting point...).
     if (tile.player != null ||
+        tile.items.isNotEmpty ||
         tile.type == TileType.wall ||
         tile.type == TileType.closedDoor) {
       return;
@@ -180,7 +182,7 @@ class GameSessionController extends ChangeNotifier {
   }
 
   void requestMove({required int x, required int y}) {
-    if (!isMyTurn || isDebug || _movePending) return;
+    if (!isMyTurn || _movePending) return;
     _movePending = true;
     _protocolError = null;
     notifyListeners();

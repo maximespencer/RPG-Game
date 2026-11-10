@@ -101,7 +101,7 @@ export class WaitPageComponent implements OnInit {
     }
 
     protected startGame(): void {
-        if (!this.isCurrentOrganizer || !this.roomId || this.players.length < 2) return;
+        if (!this.isCurrentOrganizer || !this.roomId || this.disableStartButton()) return;
         this.waitingRoomService.emitStartGame(this.roomId);
     }
 
@@ -112,6 +112,7 @@ export class WaitPageComponent implements OnInit {
     }
 
 
+    // Same rule as the server's canStartGame: the button is never clickable when the start would be refused.
     protected disableStartButton(): boolean {
         if (this.players.length < 2) return true;
         return this.currentGameMode === GameType.Ctf && this.players.length % 2 !== 0;

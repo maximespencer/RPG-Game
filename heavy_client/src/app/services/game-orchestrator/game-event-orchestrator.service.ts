@@ -6,7 +6,7 @@ import { GameStateFacadeService as GameFacade } from '@app/services/game-state-f
 import { MovementSocketService } from '@app/services/movement-sockets/movement-socket.service';
 import { PlayerMovesService } from '@app/services/player-moves/player-moves.service';
 import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.service';
-import { getTeamOfPlayer } from '@app/utils/team.utils';
+import { getTeamOfPlayerId, teamLabelKey } from '@app/utils/team.utils';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Vec2 } from '@common/interfaces/vec2';
 import { TranslateService } from '@ngx-translate/core';
@@ -29,7 +29,7 @@ export class GameEventOrchestratorService {
   private readonly playerMovedSubject = new Subject<void>();
   private readonly doorToggledSubject = new Subject<void>();
   private readonly turnStartedSubject = new Subject<void>();
-  private readonly ctfGameOverSubject = new Subject<string>();
+  private readonly ctfGameOverSubject = new Subject<{ message: string; winner: string; isVictory: boolean }>();
 
   readonly gameAbandoned$ = this.gameAbandonedSubject.asObservable();
   readonly gameTerminated$ = this.gameTerminatedSubject.asObservable();
@@ -242,17 +242,24 @@ export class GameEventOrchestratorService {
       this.gameSocket.onGameOverCTF().subscribe((winner) => {
 
         const teams = this.gameFacade.teams;
-        const myName = this.gameFacade.myPlayer.character.characterName;
-        const winnerName = winner.character.characterName;
+        const winnerName = winner.character.characterName ?? '';
 
-        const winnerTeam = getTeamOfPlayer(teams, winnerName);
-        const myTeam = getTeamOfPlayer(teams, myName);
+        // Matched by id: names are not a reliable key, and two unknown teams must not read as a shared victory.
+        const winnerTeam = getTeamOfPlayerId(teams, winner.playerId);
+        const myTeam = getTeamOfPlayerId(teams, this.gameFacade.myPlayer.playerId);
 
-        const message = winnerTeam === myTeam
-          ? this.translate.instant('game.ctfVictorySelf', { winner: winnerName })
-          : this.translate.instant('game.ctfVictoryOther', { winner: winnerName, team: winnerTeam });
+        const isVictory = !!winnerTeam && winnerTeam.name === myTeam?.name;
+        let message: string;
+        if (!winnerTeam) {
+          message = this.translate.instant('game.victoryOther', { winner: winnerName });
+        } else if (isVictory) {
+          message = this.translate.instant('game.ctfVictorySelf', { winner: winnerName });
+        } else {
+          const team = this.translate.instant(teamLabelKey(winnerTeam.name));
+          message = this.translate.instant('game.ctfVictoryOther', { winner: winnerName, team });
+        }
 
-        this.ctfGameOverSubject.next(message);
+        this.ctfGameOverSubject.next({ message, winner: winnerName, isVictory });
       })
     );
   }

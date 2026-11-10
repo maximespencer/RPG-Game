@@ -101,7 +101,8 @@ export class GameStateFacadeService {
 
     if (game.currPlayer) this.playerState.setCurrentPlayer(game.currPlayer);
 
-    this.isDebugModeSubject.next(false);
+    // A player dropping into a game already in debug mode must see it as such.
+    this.isDebugModeSubject.next(!!game.isDebug);
 
   }
 

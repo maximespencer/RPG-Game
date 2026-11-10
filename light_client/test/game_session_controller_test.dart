@@ -237,7 +237,16 @@ void main() {
     expect(controller.isDebug, isFalse);
   });
 
-  test('debug jump replaces step movement during the active turn', () {
+  test('debug mode keeps step movement, as on the heavy client', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.toggleDebugMode();
+
+    controller.requestMove(x: 1, y: 0);
+    expect(socket.sent.last.event, 'moveIntent');
+  });
+
+  test('debug jump is sent during the active turn', () {
     socket.receive('nextTurnCountdown', {'nextPlayer': _player});
     socket.receive('startTurn');
     controller.toggleDebugMode();
@@ -245,12 +254,6 @@ void main() {
       type: TileType.moon,
       position: Position(x: 1, y: 0),
       items: [],
-    );
-
-    controller.requestMove(x: 1, y: 0);
-    expect(
-      socket.sent.where((message) => message.event == 'moveIntent'),
-      isEmpty,
     );
 
     controller.requestDebugJump(destination);

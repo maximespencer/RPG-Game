@@ -10,7 +10,7 @@
 @if(gameOverMessage) {
     <app-alert-modal
         [message]="gameOverMessage"
-        [type]="alertType.Success"
+        [type]="gameOverIsVictory ? alertType.Success : alertType.Error"
         [buttons]="[]"
         [autoCloseDelay]="3000"
         [autoClose]="true"

@@ -9,6 +9,7 @@ import { MovementSocketService } from '@app/services/movement-sockets/movement-s
 import { PlayerMovesService } from '@app/services/player-moves/player-moves.service';
 import { TurnSocketService } from '@app/services/turn-sockets/turn-socket.service';
 import { MoveType } from '@common/enums/move-type.enum';
+import { Team } from '@common/enums/team.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
 import { GameBoard } from '@common/interfaces/game-board.interface';
 import { Player } from '@common/interfaces/player.interface';
@@ -89,17 +90,17 @@ describe('GameEventOrchestratorService', () => {
     Object.defineProperty(gameFacadeSpy, 'teams', {
       value: [
         {
-          name: 'A',
+          name: Team.TeamA,
           members: [
-            { character: { characterName: 'Alice' } },
-            { character: { characterName: 'Bob' } }
+            { playerId: 'alice-id', character: { characterName: 'Alice' } },
+            { playerId: 'bob-id', character: { characterName: 'Bob' } }
           ]
         },
         {
-          name: 'B',
+          name: Team.TeamB,
           members: [
-            { character: { characterName: 'Charlie' } },
-            { character: { characterName: 'David' } }
+            { playerId: 'charlie-id', character: { characterName: 'Charlie' } },
+            { playerId: 'david-id', character: { characterName: 'David' } }
           ]
         }
       ],
@@ -108,6 +109,7 @@ describe('GameEventOrchestratorService', () => {
 
     Object.defineProperty(gameFacadeSpy, 'myPlayer', {
       value: {
+        playerId: 'alice-id',
         character: { characterName: 'Alice' }
       },
       writable: false
@@ -491,15 +493,17 @@ describe('GameEventOrchestratorService', () => {
 
   it('should emit the correct CTF game over message when gameSocket emits onGameOverCTF', (done) => {
     const winner = {
+      playerId: 'bob-id',
       character: { characterName: 'Bob' }
     } as Player;
 
     service.initializeListeners();
 
-    service.ctfGameOver$.subscribe((message) => {
+    service.ctfGameOver$.subscribe(({ message, winner: winnerName }) => {
       expect(message).toBe(
-        'Bob a récupéré le drapeau. 🎉 Félicitations ! Votre équipe a gagné !'
+        '🎉 Victoire ! Bob a ramené le drapeau. Ton équipe a gagné !'
       );
+      expect(winnerName).toBe('Bob');
       done();
     });
 
@@ -508,14 +512,15 @@ describe('GameEventOrchestratorService', () => {
 
   it('should emit the losing CTF game over message when the enemy team wins', (done) => {
     const winner = {
+      playerId: 'charlie-id',
       character: { characterName: 'Charlie' }
     } as Player;
 
     service.initializeListeners();
 
-    service.ctfGameOver$.subscribe((message) => {
+    service.ctfGameOver$.subscribe(({ message }) => {
       expect(message).toBe(
-        'Charlie a récupéré le drapeau. L’équipe B a remporté la victoire !'
+        'Défaite… Charlie a ramené le drapeau. Équipe verte remporte la partie.'
       );
       done();
     });

@@ -56,6 +56,8 @@ export class GameBoardComponent implements OnInit, OnDestroy {
 
   @HostListener('window:keyup', ['$event'])
   handleArrowKeyRelease(event: KeyboardEvent): void {
+    // Typing in any field (chat, channel name...) must not move the player or toggle debug mode.
+    if (this.isTypingTarget(event.target)) return;
     const key = event.code.toLowerCase();
     if (event.code === 'KeyD' && this.gameCoordinator.isOrganizer) {
       this.gameCoordinator.toggleDebugMode();
@@ -81,6 +83,11 @@ export class GameBoardComponent implements OnInit, OnDestroy {
     const id = target.closest('mat-grid-tile')?.id;
     if (!id) return;
     this.gameCoordinator.handleDebugJump(id);
+  }
+
+  private isTypingTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
   }
 
   protected trackTileId(tile: GameTile): string {
