@@ -1,3 +1,18 @@
+// Exactly one window tall: the boxes take what the header leaves. The global .box-container assumed a
+// 70px header; the real one is taller, so the page scrolled, and with it the arrow keys used to move.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.box-container {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
 .box-left, .box-right {
   flex: 0 0 25%;
   display: flex;
@@ -25,10 +40,13 @@
 
 .box-map {
     flex-basis: 30%;
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    // The board is sized from this box (cqw/cqh below), so it always fits whole, whatever the window.
+    container-type: size;
 }
 
 .box-players {
@@ -62,10 +80,11 @@ app-player-card {
 }
 
 .game-board-container {
-  width: 98vh;
-  height: 98vh;
+  display: block;
+  // The largest square that fits the box, with room above the top row for our player's marker.
+  width: min(100cqw - 16px, 100cqh - 40px);
+  height: min(100cqw - 16px, 100cqh - 40px);
   margin: 0;
-  padding-top: 1.5%;
   transform: none;
 }
 

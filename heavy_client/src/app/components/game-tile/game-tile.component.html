@@ -28,6 +28,12 @@
                 [src]="getAvatarImage(tile)"
                 alt="player avatar"
             />
+            @if (isMyPlayerTile()) {
+                <!-- Only on our own screen: points at our character, as in sports games. -->
+                <svg class="my-player-marker" data-testid="my-player-marker" viewBox="0 0 24 20" aria-hidden="true">
+                    <polygon points="2,2 22,2 12,18" />
+                </svg>
+            }
         </div>
     }
 

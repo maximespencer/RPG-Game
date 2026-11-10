@@ -48,6 +48,35 @@
   z-index: 2;
 }
 
+.my-player-marker {
+  // Floats above the tile, its tip just over the character's head (the sprites leave 8-22% of empty
+  // space at the top). The tile does not clip it, and the row above is painted before this one.
+  position: absolute;
+  top: -16%;
+  left: 36%;
+  z-index: 3;
+  width: 28%;
+  overflow: visible;
+  pointer-events: none;
+  animation: my-player-bob 0.9s ease-in-out infinite alternate;
+
+  polygon {
+    // Flash green: yellow already marks the reachable tiles and the current turn.
+    fill: #39ff14;
+    stroke: #000;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+}
+
+@keyframes my-player-bob {
+  to { transform: translateY(-18%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-player-marker { animation: none; }
+}
+
 .hidden {
   display:none
 }

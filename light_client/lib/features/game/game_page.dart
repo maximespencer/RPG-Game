@@ -9,6 +9,7 @@ import '../../shared/network/app_socket.dart';
 import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/pixel_dialog.dart';
+import '../../shared/widgets/player_avatar_stack.dart';
 import '../../shared/widgets/space_background.dart';
 import '../chat/active_room.dart';
 import '../chat/chat_anchor.dart';
@@ -25,6 +26,7 @@ import '../boutique/name_effect_text.dart';
 const _purple = Color(0xFF7900BF);
 const _blue = Color(0xFF4867E8);
 const _currentPlayer = Color(0xFFFFD900);
+const _myPlayerMarker = Color(0xFF39FF14);
 const _gamePanelBackground = Color(0x99141428);
 const _gamePanelBorder = Color(0x66636463);
 
@@ -992,6 +994,8 @@ class _BoardPanel extends StatelessWidget {
           child: AspectRatio(
             aspectRatio: 1,
             child: GridView.builder(
+              // Our player's marker may float above the top row.
+              clipBehavior: Clip.none,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: controller.boardSize,
@@ -999,6 +1003,7 @@ class _BoardPanel extends StatelessWidget {
               itemCount: tiles.length,
               itemBuilder: (context, index) => _GameTileView(
                 tile: tiles[index],
+                isMine: tiles[index].player?.playerId == controller.playerId,
                 accessible: controller.isAccessible(tiles[index]),
                 actionable:
                     !controller.isDebug &&
@@ -1039,6 +1044,7 @@ class _GameTileView extends StatefulWidget {
   const _GameTileView({
     required this.tile,
     required this.accessible,
+    this.isMine = false,
     required this.actionable,
     required this.debugJump,
     required this.highlightStartingPoint,
@@ -1046,6 +1052,9 @@ class _GameTileView extends StatefulWidget {
     required this.showInfo,
   });
   final GameTile tile;
+
+  /// Whether our own player stands here: only we see the marker above it.
+  final bool isMine;
   final bool accessible;
   final bool actionable;
   final bool debugJump;
@@ -1102,6 +1111,8 @@ class _GameTileViewState extends State<_GameTileView> {
         ),
         child: Stack(
           alignment: Alignment.center,
+          // Our player's marker floats above the tile.
+          clipBehavior: Clip.none,
           children: [
             for (final item in widget.tile.items)
               Positioned.fill(
@@ -1120,6 +1131,8 @@ class _GameTileViewState extends State<_GameTileView> {
                   errorBuilder: (_, _, _) => const Icon(Icons.person),
                 ),
               ),
+            if (widget.tile.player != null && widget.isMine)
+              const Positioned.fill(child: _MyPlayerMarker()),
             if (widget.tile.teleportationPairIndex case final pair?)
               Positioned(
                 top: 1,
@@ -1230,6 +1243,106 @@ class _GameTileViewState extends State<_GameTileView> {
       _infoOverlay = null;
     });
   }
+}
+
+/// The triangle bobbing above our own character, as in sports games: only
+/// drawn on our screen, so the other players never see it.
+class _MyPlayerMarker extends StatefulWidget {
+  const _MyPlayerMarker();
+
+  @override
+  State<_MyPlayerMarker> createState() => _MyPlayerMarkerState();
+}
+
+class _MyPlayerMarkerState extends State<_MyPlayerMarker>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _bob = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Still there, just not bobbing, when the system asks for less motion.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _bob.stop();
+    } else if (!_bob.isAnimating) {
+      _bob.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _bob.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      // Same as the heavy client: 28% of the tile, floating above it with its
+      // tip just over the character's head (the sprites leave 8-22% of empty
+      // space at the top). Neither the tile nor the board clips it, and the
+      // row above is painted before this one.
+      final width = constraints.maxWidth * .28;
+      final height = width * 20 / 24;
+      return IgnorePointer(
+        child: Semantics(
+          key: const ValueKey('my-player-marker'),
+          label: AppLocalizations.of(context).mePrefix.trim(),
+          child: AnimatedBuilder(
+            animation: _bob,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(
+                0,
+                constraints.maxHeight * -.16 -
+                    height * .18 * Curves.easeInOut.transform(_bob.value),
+              ),
+              child: child,
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: CustomPaint(
+                size: Size(width, height),
+                painter: const _MyPlayerMarkerPainter(),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _MyPlayerMarkerPainter extends CustomPainter {
+  const _MyPlayerMarkerPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The heavy client's SVG: points 2,2 22,2 12,18 in a 24x20 box.
+    final sx = size.width / 24;
+    final sy = size.height / 20;
+    final path = Path()
+      ..moveTo(2 * sx, 2 * sy)
+      ..lineTo(22 * sx, 2 * sy)
+      ..lineTo(12 * sx, 18 * sy)
+      ..close();
+    // Flash green: yellow already marks the reachable tiles and the current
+    // turn.
+    canvas.drawPath(path, Paint()..color = _myPlayerMarker);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = Colors.black
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 2.5 * sx,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MyPlayerMarkerPainter oldDelegate) => false;
 }
 
 class _BoardItemImage extends StatefulWidget {
@@ -1369,17 +1482,11 @@ class _PlayerPanel extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
+                PlayerAvatarStack(
+                  playerId: player.playerId,
+                  characterAsset: _localAvatar(player.character.avatar),
+                  accountAvatar: player.accountAvatar,
                   width: 56,
-                  height: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: Colors.black, width: 2),
-                  ),
-                  child: Image.asset(
-                    _localAvatar(player.character.avatar),
-                    fit: BoxFit.contain,
-                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
