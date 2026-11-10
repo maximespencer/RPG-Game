@@ -221,28 +221,30 @@ class _ChatShellState extends State<ChatShell> {
             duration: const Duration(milliseconds: 320),
             curve: const Cubic(0.22, 1, 0.36, 1),
             offset: expanded ? Offset.zero : Offset(closedFraction, 0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                TutorialTarget(
-                  spot: TutorialSpot.chatToggle,
-                  child: _toggleTab(expanded),
-                ),
-                Visibility(
-                  visible: expanded,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  child: _panel(
-                    palette,
-                    panelWidth,
-                    panelHeight,
-                    room,
-                    activeChannel,
+            child: _closeOnTapOutside(
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  TutorialTarget(
+                    spot: TutorialSpot.chatToggle,
+                    child: _toggleTab(expanded),
                   ),
-                ),
-              ],
+                  Visibility(
+                    visible: expanded,
+                    maintainState: true,
+                    maintainAnimation: true,
+                    maintainSize: true,
+                    child: _panel(
+                      palette,
+                      panelWidth,
+                      panelHeight,
+                      room,
+                      activeChannel,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -282,29 +284,31 @@ class _ChatShellState extends State<ChatShell> {
               offset: expanded
                   ? Offset.zero
                   : Offset(panelWidth / drawerWidth, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  TutorialTarget(
-                    spot: TutorialSpot.chatToggle,
-                    child: _toggleTab(expanded),
-                  ),
-                  Visibility(
-                    visible: expanded,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    maintainSize: true,
-                    child: _panel(
-                      palette,
-                      panelWidth,
-                      anchor.height,
-                      room,
-                      activeChannel,
-                      rounded: true,
+              child: _closeOnTapOutside(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    TutorialTarget(
+                      spot: TutorialSpot.chatToggle,
+                      child: _toggleTab(expanded),
                     ),
-                  ),
-                ],
+                    Visibility(
+                      visible: expanded,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      maintainSize: true,
+                      child: _panel(
+                        palette,
+                        panelWidth,
+                        anchor.height,
+                        room,
+                        activeChannel,
+                        rounded: true,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -312,6 +316,15 @@ class _ChatShellState extends State<ChatShell> {
       ),
     );
   }
+
+  // A tap anywhere outside the drawer closes it, so it no longer covers the
+  // page or its dialogs.
+  Widget _closeOnTapOutside(Widget child) => TapRegion(
+    onTapOutside: (_) {
+      if (_isExpanded) setState(() => _isExpanded = false);
+    },
+    child: child,
+  );
 
   Widget _toggleTab(bool expanded) => GestureDetector(
     key: const ValueKey('chat-toggle'),
