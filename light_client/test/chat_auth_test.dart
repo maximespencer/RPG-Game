@@ -82,6 +82,23 @@ void main() {
     },
   );
 
+  testWidgets('a tap outside the open drawer closes it', (tester) async {
+    await auth.login(identifier: 'testName', password: 'password');
+    await tester.pumpWidget(InvasionApp(authState: auth, chatSocket: socket));
+    final toggle = find.byKey(const ValueKey('chat-toggle'));
+    final closed = tester.getRect(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle(const Duration(milliseconds: 350));
+    expect(tester.getRect(toggle).left, lessThan(closed.left));
+    await tester.tap(find.byKey(const ValueKey('chat-input-general')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 350));
+    expect(tester.getRect(toggle).left, lessThan(closed.left));
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle(const Duration(milliseconds: 350));
+    expect(tester.getRect(toggle).left, closed.left);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'rejected joins show feedback and preserve an unsent draft during interruption',
     (tester) async {

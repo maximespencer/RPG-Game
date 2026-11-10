@@ -1,6 +1,6 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { AsyncPipe } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ChatPanelComponent } from '@app/components/chat-panel/chat-panel.component';
 import { ChatAnchor, ChatAnchorService } from '@app/services/chat-anchor/chat-anchor.service';
@@ -27,6 +27,7 @@ export class ChatShellComponent implements OnDestroy {
         protected readonly chat: ChatSessionService,
         protected readonly window: ChatWindowService,
         protected readonly chatAnchor: ChatAnchorService,
+        private readonly host: ElementRef<HTMLElement>,
     ) {
         this.modeSubscription = window.detached$.subscribe((detached) => {
             if (this.wasDetached && !detached) this.isExpanded = true;
@@ -39,6 +40,15 @@ export class ChatShellComponent implements OnDestroy {
                 if (this.isExpanded && current.activeChannel === state.activeChannel) this.chat.markRead(state.activeChannel);
             });
         });
+    }
+
+    // A click anywhere outside the drawer closes it, so it no longer covers the page or its modals.
+    @HostListener('document:pointerdown', ['$event'])
+    protected closeOnOutsideClick(event: PointerEvent): void {
+        if (!this.isExpanded) return;
+        const target = event.target as Node | null;
+        if (target && this.host.nativeElement.contains(target)) return;
+        this.isExpanded = false;
     }
 
     ngOnDestroy(): void {
