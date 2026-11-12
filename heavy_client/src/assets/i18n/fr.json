@@ -320,6 +320,7 @@
         "availableChannels": "Canaux disponibles",
         "leaveChannel": "Quitter le canal",
         "deleteChannel": "Supprimer le canal",
+        "channelDeleted": "Le canal « {{name}} » a été supprimé par son propriétaire.",
         "joinChannel": "Rejoindre le canal",
         "createChannel": "Créer un canal",
         "channelName": "Nom du canal",

@@ -28,9 +28,11 @@ export interface ChatState {
     user: Record<string, ChannelState>;
     unread: Record<string, number>;
     userChannelError: UserChatChannelError | null;
+    deletedChannels: { id: string; name: string }[];
 }
 
 export type ChatAction =
+    | { type: 'dismiss-deleted-channel'; channelId: string }
     | { type: 'select'; channel: ChatChannel; version: string }
     | { type: 'draft' | 'send'; channel: ChatChannel; version: string; text: string };
 
@@ -69,6 +71,7 @@ export function emptyChatState(): ChatState {
         user: {},
         unread: {},
         userChannelError: null,
+        deletedChannels: [],
     };
 }
 
@@ -78,8 +81,13 @@ export function channelState(state: ChatState, channel: ChatChannel): ChannelSta
 }
 
 export function canApplyChatAction(state: ChatState, action: ChatAction): boolean {
-    return !!state.username && channelState(state, action.channel)?.version === action.version
-        && (action.channel === 'general' || action.channel !== 'party' || !!state.partyRoomId);
+    if (action.type === 'dismiss-deleted-channel')
+        return !!state.username && state.deletedChannels.some((channel) => channel.id === action.channelId);
+    return (
+        !!state.username &&
+        channelState(state, action.channel)?.version === action.version &&
+        (action.channel === 'general' || action.channel !== 'party' || !!state.partyRoomId)
+    );
 }
 
 export function isBlankChatText(text: string): boolean {
@@ -89,6 +97,9 @@ export function isBlankChatText(text: string): boolean {
 // Also used by the detached view to keep typing responsive while IPC acknowledgements arrive.
 export function applyChatEdit(state: ChatState, action: ChatAction): ChatState {
     if (!canApplyChatAction(state, action)) return state;
+    if (action.type === 'dismiss-deleted-channel') {
+        return { ...state, deletedChannels: state.deletedChannels.filter((channel) => channel.id !== action.channelId) };
+    }
     if (action.type === 'select') {
         const unread = { ...state.unread };
         delete unread[action.channel];

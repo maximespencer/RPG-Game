@@ -1,5 +1,11 @@
-@if (chat.state$ | async; as state) { @if (state.username && !(window.detached$ | async)) {
-@let anchor = usableAnchor(chatAnchor.anchor$ | async);
+@if (chat.state$ | async; as state) { @if (state.username && !(window.detached$ | async)) { @let anchor = usableAnchor(chatAnchor.anchor$ | async);
+@if (state.deletedChannels[0]; as channel) {
+<app-alert-modal
+    [message]="'chat.channelDeleted' | translate: { name: channel.name }"
+    [type]="alertType"
+    (action)="chat.dispatch({ type: 'dismiss-deleted-channel', channelId: channel.id })"
+></app-alert-modal>
+}
 <div class="chat-shell" [class.anchored]="anchor" [style]="anchorStyle(anchor)">
     <div class="chat-drawer" [class.open]="isExpanded">
         <button

@@ -196,7 +196,8 @@ class _InvasionAppState extends State<InvasionApp> with WidgetsBindingObserver {
                       fit: StackFit.expand,
                       children: [
                         ?child,
-                        if (_auth.isAuthenticated) ChatShell(session: _chat),
+                        if (_auth.isAuthenticated)
+                          ChatShell(session: _chat, socket: widget.chatSocket),
                         if (_auth.isAuthenticated)
                           FriendRequestToast(state: _friends),
                         // Last: over the chat drawer, which it points at too.

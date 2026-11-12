@@ -110,6 +110,46 @@ describe('ChatSessionService', () => {
 
     afterEach(() => sessionStorage.clear());
 
+    for (const selected of [true, false]) {
+        it(`notifies a member when a ${selected ? 'selected' : 'background'} channel is deleted and rejects stale drafts`, () => {
+            auth$.next(user);
+            const channel: UserChatChannel = {
+                id: 'user-channel:deleted', name: 'Amis', createdBy: user.id, createdAt: '', isMember: true, isOwner: true,
+            };
+            userChannels$.next({ channels: [channel], filter: '' });
+            if (selected) service.dispatch({ type: 'select', channel: channel.id, version: service.state$.value.user[channel.id].version });
+            service.dispatch(edit(channel.id, 'draft'));
+            const staleSend = edit(channel.id, 'stale message', 'send');
+            channelMessages(channel.id).next({ sender: 'Bob', content: 'hello', time: 't' });
+
+            userChannelDeleted$.next(channel.id);
+
+            expect(service.state$.value.deletedChannels).toEqual([{ id: channel.id, name: 'Amis' }]);
+            expect(service.state$.value.activeChannel).toBe('general');
+            expect(service.state$.value.user[channel.id]).toBeUndefined();
+            expect(service.state$.value.unread[channel.id]).toBeUndefined();
+            expect(sessionStorage.getItem(`chat-${channel.id}`)).toBeNull();
+            service.dispatch(staleSend);
+            expect(socket.sendMessage).not.toHaveBeenCalled();
+            userChannelDeleted$.next(channel.id);
+            expect(service.state$.value.deletedChannels.length).toBe(1);
+            service.dispatch({ type: 'dismiss-deleted-channel', channelId: channel.id });
+            expect(service.state$.value.deletedChannels).toEqual([]);
+        });
+    }
+
+    it('does not notify non-members or change the current party channel', () => {
+        auth$.next(user);
+        room$.next('ROOM1');
+        service.dispatch({ type: 'select', channel: 'party', version: service.state$.value.party.version });
+        userChannels$.next({ channels: [{
+            id: 'user-channel:public', name: 'Public', createdBy: 'bob', createdAt: '', isMember: false, isOwner: false,
+        }], filter: '' });
+        userChannelDeleted$.next('user-channel:public');
+        expect(service.state$.value.deletedChannels).toEqual([]);
+        expect(service.state$.value.activeChannel).toBe('party');
+    });
+
     it('does not open message subscriptions before authentication', () => {
         expect(socket.onMessage).not.toHaveBeenCalled();
         auth$.next(user);

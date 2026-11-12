@@ -60,6 +60,10 @@ export class ChatSessionService implements OnDestroy {
   dispatch(action: ChatAction): void {
     const state = this.state$.value;
     if (!canApplyChatAction(state, action)) return;
+    if (action.type === 'dismiss-deleted-channel') {
+      this.state$.next(applyChatEdit(state, action));
+      return;
+    }
     if (action.type === 'send') {
       this.send(action, state);
       return;
@@ -325,12 +329,29 @@ export class ChatSessionService implements OnDestroy {
     const activeChannel = this.state$.value.activeChannel;
     const unread = Object.fromEntries(Object.entries(this.state$.value.unread)
       .filter(([id]) => id === 'general' || id === 'party' || !!nextUser[id]));
-    this.update({ userChannels: channels, user: nextUser, unread, activeChannel: nextUser[activeChannel] ? activeChannel : 'general', userChannelError: null });
+    this.update({ userChannels: channels, user: nextUser, unread,
+      activeChannel: activeChannel === 'general' || activeChannel === 'party' || nextUser[activeChannel] ? activeChannel : 'general',
+      userChannelError: null });
   }
 
   private removeUserChannel(channelId: string): void {
+    const state = this.state$.value;
+    const channel = state.userChannels.find((entry) => entry.id === channelId && entry.isMember);
     this.userChannelSubscriptions.get(channelId)?.unsubscribe();
     this.userChannelSubscriptions.delete(channelId);
+    this.historyRetries.delete(channelId);
+    this.storage.clearRoom(channelId);
+    const user = { ...state.user };
+    const unread = { ...state.unread };
+    delete user[channelId];
+    delete unread[channelId];
+    this.update({
+      user,
+      unread,
+      userChannels: state.userChannels.filter((entry) => entry.id !== channelId),
+      activeChannel: state.activeChannel === channelId ? 'general' : state.activeChannel,
+      deletedChannels: channel ? [...state.deletedChannels, { id: channel.id, name: channel.name }] : state.deletedChannels,
+    });
     this.requestUserChannels();
   }
 

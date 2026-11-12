@@ -34,6 +34,21 @@ describe('ChatShellComponent', () => {
         fixture.detectChanges();
     });
 
+    it('shows deletion alerts above the collapsed drawer and dismisses them', () => {
+        TestBed.inject(TranslateService).setTranslation(
+            'fr',
+            { chat: { channelDeleted: 'Le canal « {{name}} » a été supprimé par son propriétaire.' } },
+            true,
+        );
+        state$.next({ ...state$.value, deletedChannels: [{ id: 'deleted', name: 'Amis' }] });
+        fixture.detectChanges();
+        const modal = fixture.nativeElement.querySelector('app-alert-modal');
+        expect(modal.textContent).toContain('Le canal « Amis » a été supprimé par son propriétaire.');
+        expect(fixture.nativeElement.querySelector('.chat-drawer.open')).toBeNull();
+        modal.querySelector('button').click();
+        expect(dispatch).toHaveBeenCalledWith({ type: 'dismiss-deleted-channel', channelId: 'deleted' });
+    });
+
     it('starts integrated with a collapsed drawer', () => {
         expect(fixture.nativeElement.querySelector('.chat-drawer.open')).toBeNull();
         fixture.nativeElement.querySelector('.chat-tab').click();

@@ -172,6 +172,52 @@ DialogRoute<T> pixelAlertRoute<T>(
   );
 }
 
+/// An alert above a global overlay, using the same content as [showPixelAlert].
+class PixelAlertOverlay extends StatelessWidget {
+  const PixelAlertOverlay({
+    required this.message,
+    required this.onClose,
+    this.type = PixelAlertType.info,
+    super.key,
+  });
+
+  final String message;
+  final VoidCallback onClose;
+  final PixelAlertType type;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: BlockSemantics(
+      child: Stack(
+        children: [
+          const ModalBarrier(dismissible: false, color: Color(0x80000000)),
+          Semantics(
+            scopesRoute: true,
+            explicitChildNodes: true,
+            namesRoute: true,
+            label: message,
+            child: _PixelDialog(
+              message: message,
+              backgroundColor: type.background,
+              textColor: type.text,
+              rounded: true,
+              onClose: onClose,
+              actions: [
+                _DialogAction(
+                  label: AppLocalizations.of(context).okButton,
+                  color: type.button,
+                  textColor: type.buttonText,
+                  result: null,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _PixelDialog extends StatelessWidget {
   const _PixelDialog({
     required this.message,
@@ -180,6 +226,7 @@ class _PixelDialog extends StatelessWidget {
     required this.actions,
     this.rounded = false,
     this.backAction,
+    this.onClose,
   });
 
   final String message;
@@ -188,6 +235,7 @@ class _PixelDialog extends StatelessWidget {
   final List<_DialogAction> actions;
   final bool rounded;
   final _DialogAction? backAction;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -366,7 +414,7 @@ class _PixelDialog extends StatelessWidget {
         ],
       ),
       child: OutlinedButton(
-        onPressed: () => Navigator.of(context).pop(action.result),
+        onPressed: onClose ?? () => Navigator.of(context).pop(action.result),
         style: OutlinedButton.styleFrom(
           foregroundColor: action.textColor,
           backgroundColor: action.color,

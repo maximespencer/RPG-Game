@@ -7,6 +7,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/theme/app_theme.dart';
+import '../../shared/network/app_socket.dart';
+import '../../shared/widgets/pixel_dialog.dart';
 import '../auth/auth_scope.dart';
 import '../tutorial/tutorial_controller.dart';
 import '../tutorial/tutorial_step.dart';
@@ -38,9 +40,10 @@ const chatDrawerWidth = _totalDrawerWidth;
 /// Mounted once above the whole app (see `InvasionApp.builder`) so it stays
 /// visible across every screen, not just the waiting room.
 class ChatShell extends StatefulWidget {
-  const ChatShell({required this.session, super.key});
+  const ChatShell({required this.session, this.socket, super.key});
 
   final GeneralChatSession session;
+  final AppSocket? socket;
 
   @override
   State<ChatShell> createState() => _ChatShellState();
@@ -64,7 +67,8 @@ class _ChatShellState extends State<ChatShell> {
   @override
   void initState() {
     super.initState();
-    _userChannels = UserChatChannels()..addListener(_reconcileSelectedChannel);
+    _userChannels = UserChatChannels(socket: widget.socket)
+      ..addListener(_reconcileSelectedChannel);
     _userMessageSubscription = _userChannels.liveMessages.listen(
       (event) => _onIncomingMessage(event.channelId, event.message),
     );
@@ -162,10 +166,25 @@ class _ChatShellState extends State<ChatShell> {
         final activeChannel = room == null
             ? _ChatChannel.general
             : _activeChannel;
-        return ValueListenableBuilder<Rect?>(
-          valueListenable: ChatAnchor.instance.rect,
-          builder: (context, anchor, _) =>
-              _buildDrawer(context, room, activeChannel, anchor),
+        return ListenableBuilder(
+          listenable: _userChannels,
+          builder: (context, _) => Stack(
+            children: [
+              ValueListenableBuilder<Rect?>(
+                valueListenable: ChatAnchor.instance.rect,
+                builder: (context, anchor, _) =>
+                    _buildDrawer(context, room, activeChannel, anchor),
+              ),
+              if (_userChannels.deletedChannels.firstOrNull case final channel?)
+                PixelAlertOverlay(
+                  message: AppLocalizations.of(context)
+                      .chatChannelDeleted(channel.name),
+                  type: PixelAlertType.error,
+                  onClose: () =>
+                      _userChannels.dismissDeletedChannel(channel.id),
+                ),
+            ],
+          ),
         );
       },
     ),

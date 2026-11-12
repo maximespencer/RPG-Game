@@ -320,6 +320,7 @@
         "availableChannels": "Available channels",
         "leaveChannel": "Leave channel",
         "deleteChannel": "Delete channel",
+        "channelDeleted": "The channel « {{name}} » has been deleted by its owner.",
         "joinChannel": "Join channel",
         "createChannel": "Create a channel",
         "channelName": "Channel name",

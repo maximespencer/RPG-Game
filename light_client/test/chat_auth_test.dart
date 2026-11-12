@@ -5,8 +5,12 @@ import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/chat/chat_panel.dart';
 import 'package:flutter_application_1/features/chat/chat_service.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
+import 'package:flutter_application_1/shared/locale/app_locale.dart';
 import 'package:flutter_application_1/shared/network/socket_events.dart';
+import 'package:flutter_application_1/shared/widgets/pixel_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'helpers/fake_app_socket.dart';
 import 'helpers/fake_auth_service.dart';
@@ -22,6 +26,70 @@ void main() {
     addTearDown(service.events.close);
     addTearDown(auth.dispose);
   });
+
+  for (final language in ['fr', 'en']) {
+    for (final open in [false, true]) {
+      testWidgets('notifies a member with chat open=$open in $language', (
+        tester,
+      ) async {
+        service.onLogin = () async => testProfile.copyWith(language: language);
+        final previousPlatform = SharedPreferencesAsyncPlatform.instance;
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        addTearDown(
+          () => SharedPreferencesAsyncPlatform.instance = previousPlatform,
+        );
+        final locale = AppLocale();
+        addTearDown(locale.dispose);
+        await locale.setOption(AppLanguageOption.fromValue(language));
+        await auth.login(identifier: 'testName', password: 'password');
+        await tester.pumpWidget(
+          InvasionApp(authState: auth, chatSocket: socket, appLocale: locale),
+        );
+        socket.receive(SocketEvents.generalChannelJoined);
+        await tester.pump();
+        socket.receive(SocketEvents.userChatChannels, {
+          'channels': [
+            {
+              'id': 'user-channel:1',
+              'name': 'Amis',
+              'isMember': true,
+              'isOwner': false,
+            },
+          ],
+        });
+        await tester.pump();
+        if (open) {
+          await tester.tap(find.byKey(const ValueKey('chat-toggle')));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.tap(find.text('Amis'));
+          await tester.pump();
+          await tester.enterText(
+            find.byKey(const ValueKey('chat-input-user-channel:1')),
+            'draft',
+          );
+        }
+        socket.receive(SocketEvents.userChatChannelDeleted, {
+          'channelId': 'user-channel:1',
+        });
+        await tester.pump();
+        final message = language == 'fr'
+            ? 'Le canal « Amis » a été supprimé par son propriétaire.'
+            : 'The channel « Amis » has been deleted by its owner.';
+        expect(find.text(message), findsOneWidget);
+        expect(find.byType(PixelAlertOverlay), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('chat-input-user-channel:1')),
+          findsNothing,
+        );
+        await tester.tap(find.text('OK'));
+        await tester.pump();
+        expect(find.text(message), findsNothing);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
 
   testWidgets(
     'general chat uses the account name and clears history and drafts on logout',
