@@ -1,9 +1,26 @@
+@if (shopButton) {
+<button
+    type="button"
+    class="wallet-balance shop-button"
+    [title]="'home.boutique' | translate"
+    [attr.aria-label]="('home.boutique' | translate) + ' — ' + ('wallet.balanceAria' | translate: { balance: wallet.balance() ?? '…' })"
+    (click)="shopClick.emit()"
+>
+    <mat-icon class="shop-icon" aria-hidden="true">storefront</mat-icon>
+    <ng-container *ngTemplateOutlet="balanceContent"></ng-container>
+</button>
+} @else {
 <div
     class="wallet-balance"
     role="status"
     [title]="'wallet.balanceLabel' | translate"
     [attr.aria-label]="'wallet.balanceAria' | translate: { balance: wallet.balance() ?? '…' }"
 >
+    <ng-container *ngTemplateOutlet="balanceContent"></ng-container>
+</div>
+}
+
+<ng-template #balanceContent>
     <mat-icon aria-hidden="true">toll</mat-icon>
     <span class="amount" aria-hidden="true">{{ wallet.balance() ?? '…' }}</span>
-</div>
+</ng-template>

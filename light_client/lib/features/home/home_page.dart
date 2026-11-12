@@ -87,13 +87,12 @@ class _AccountActions extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 16),
-          _BoutiqueButton(
+          WalletBalance(
+            key: const ValueKey('boutique-button'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const BoutiquePage()),
             ),
           ),
-          const SizedBox(width: 16),
-          const WalletBalance(),
           const SizedBox(width: 16),
           const Expanded(
             child: Align(
@@ -184,39 +183,6 @@ class _FriendsButton extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _BoutiqueButton extends StatelessWidget {
-  const _BoutiqueButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Semantics(
-      button: true,
-      label: l10n.boutiqueTitle,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppPalette.of(context).panelFill(0.8),
-          border: Border.all(color: AppPalette.of(context).primary, width: 2),
-          boxShadow: [
-            BoxShadow(color: AppPalette.of(context).primary, blurRadius: 14),
-          ],
-        ),
-        child: IconButton(
-          key: const ValueKey('boutique-button'),
-          tooltip: l10n.boutiqueTitle,
-          onPressed: onPressed,
-          icon: const Icon(Icons.storefront, size: 30),
-        ),
       ),
     );
   }

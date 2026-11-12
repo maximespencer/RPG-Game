@@ -56,47 +56,50 @@ void main() {
     await authService.events.close();
   });
 
-  testWidgets('tapping the boutique icon from home opens the boutique page', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      AuthScope(
-        state: auth,
-        child: FriendsScope(
-          state: friends,
-          child: WalletScope(
-            state: wallet,
-            child: MaterialApp(
-              theme: AppTheme.dark(),
-              locale: const Locale('en'),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: const HomePage(),
+  testWidgets(
+    'tapping the balance in the shop button opens the boutique page',
+    (tester) async {
+      await tester.pumpWidget(
+        AuthScope(
+          state: auth,
+          child: FriendsScope(
+            state: friends,
+            child: WalletScope(
+              state: wallet,
+              child: MaterialApp(
+                theme: AppTheme.dark(),
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const HomePage(),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    expect(find.byKey(const ValueKey('boutique-button')), findsOneWidget);
-    // The coins sit in the top-left corner of home, next to the boutique.
-    expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('wallet-balance-amount')))
-          .data,
-      '120',
-    );
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('wallet-balance'))).dx,
-      greaterThan(
-        tester.getTopLeft(find.byKey(const ValueKey('boutique-button'))).dx,
-      ),
-    );
+      expect(find.byKey(const ValueKey('boutique-button')), findsOneWidget);
+      // The shop and the live balance share one button.
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('wallet-balance-amount')))
+            .data,
+        '120',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('boutique-button')),
+          matching: find.byKey(const ValueKey('wallet-balance-amount')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.storefront), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('boutique-button')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('wallet-balance-amount')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Shop'), findsOneWidget);
-  });
+      expect(find.text('Shop'), findsOneWidget);
+    },
+  );
 }

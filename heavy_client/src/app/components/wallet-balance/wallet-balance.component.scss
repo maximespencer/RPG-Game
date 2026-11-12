@@ -22,6 +22,30 @@
 }
 
 .amount {
-    font: 700 1.25rem 'Space Mono', monospace;
+    font:
+        700 1.25rem 'Space Mono',
+        monospace;
     color: var(--on-background);
+}
+
+.shop-button {
+    cursor: pointer;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+
+    .shop-icon {
+        color: var(--light-blue);
+        width: 30px;
+        height: 30px;
+        font-size: 30px;
+    }
+
+    &:hover,
+    &:focus-visible {
+        transform: scale(1.08);
+        box-shadow:
+            0 0 10px var(--mid-blue),
+            0 0 24px var(--mid-blue);
+    }
 }
