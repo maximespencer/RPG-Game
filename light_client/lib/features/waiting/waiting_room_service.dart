@@ -95,7 +95,9 @@ class WaitingRoomService {
         ..on(SocketEvents.kickedPlayer, _kickedHandler)
         ..on(SocketEvents.organizerLeft, _organizerLeftHandler)
         ..on(SocketEvents.dropInDropOutUpdated, _dropInDropOutHandler)
-        ..on(SocketEvents.gameInaccessible, _errorHandler)
+        // No gameInaccessible here: the server sends it to the whole room when
+        // the game starts (it is meant for players still picking a character),
+        // so it is no error for a player already in the waiting room.
         ..on(SocketEvents.gameInitialization, _gameInitializationHandler)
         ..on(SocketEvents.error, _errorHandler);
       _listening = true;
@@ -139,7 +141,6 @@ class WaitingRoomService {
         ..off(SocketEvents.kickedPlayer, _kickedHandler)
         ..off(SocketEvents.organizerLeft, _organizerLeftHandler)
         ..off(SocketEvents.dropInDropOutUpdated, _dropInDropOutHandler)
-        ..off(SocketEvents.gameInaccessible, _errorHandler)
         ..off(SocketEvents.gameInitialization, _gameInitializationHandler)
         ..off(SocketEvents.error, _errorHandler);
     }

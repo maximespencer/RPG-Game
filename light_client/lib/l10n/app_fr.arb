@@ -333,9 +333,9 @@
   "@gameVictoryOther": { "placeholders": { "winner": {"type": "String"} } },
   "gameOverGeneric": "Fin de la partie !",
   "gameUnknownPlayer": "Un joueur",
-  "gameCtfVictorySelf": "{winner} a récupéré le drapeau. 🎉 Félicitations ! Votre équipe a gagné !",
+  "gameCtfVictorySelf": "🎉 Victoire ! {winner} a ramené le drapeau. Ton équipe a gagné !",
   "@gameCtfVictorySelf": { "placeholders": { "winner": {"type": "String"} } },
-  "gameCtfVictoryOther": "{winner} a récupéré le drapeau. L’équipe {team} a remporté la victoire !",
+  "gameCtfVictoryOther": "Défaite… {winner} a ramené le drapeau. {team} remporte la partie.",
   "@gameCtfVictoryOther": {
     "placeholders": { "winner": {"type": "String"}, "team": {"type": "String"} }
   },

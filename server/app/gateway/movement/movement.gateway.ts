@@ -83,6 +83,7 @@ export class MovementGateway {
         const game = this.roomsService.findGameByRoomId(roomId);
 
         if (!game || !game.isDebug || moveType !== MoveType.DebugJump || game.currPlayer.socketId !== client.id || game.currPlayer.isFrozen) return;
+        if (!this.isValidDebugJumpDestination(game, newPosition)) return;
         this.takeFlag(game, roomId, newPosition);
         this.gameService.updatePosition(game, newPosition);
 
@@ -91,6 +92,13 @@ export class MovementGateway {
         this.eventEmitter.emit(GameStatsEvents.TileVisited, roomId, newPosition, game.currPlayer.playerId);
 
         await this.handleCtfVictoryCheck(game);
+    }
+
+    // The clients filter jump targets too, but the server must not trust them (walls, closed doors, occupied tiles, items).
+    private isValidDebugJumpDestination(game: Game, position: Vec2): boolean {
+        const tile = game.board.tiles.find((boardTile) => boardTile.position.x === position.x && boardTile.position.y === position.y);
+        if (!tile || tile.player || tile.items.length > 0) return false;
+        return tile.type !== TileType.Wall && tile.type !== TileType.ClosedDoor;
     }
 
     private async applyAuthorizedMove(game: Game, newPosition: Vec2, moveType: MoveType, isRiding = false) {
@@ -243,7 +251,7 @@ export class MovementGateway {
         const onFlag = flagTile && flagTile.position.x === newPosition.x && flagTile.position.y === newPosition.y;
         if (!onFlag) return;
         const flag = flagTile.items.find((item) => item.type === ObjectType.Flag);
-        if (flag) flagTile.items.splice(flagTile.items.indexOf(flag));
+        if (flag) flagTile.items.splice(flagTile.items.indexOf(flag), 1);
 
         game.currPlayer.hasFlag = true;
         const playerHasFlag = this.roomsService.findPlayer(game, game.currPlayer.character.characterName);

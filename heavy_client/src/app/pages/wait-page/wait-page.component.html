@@ -34,7 +34,7 @@
         <div class="start-game">
             @if (isCurrentOrganizer) {
             <div class="start-actions">
-                <button class="start-button" [disabled]="players.length < 2" (click)="startGame()">
+                <button class="start-button" [disabled]="disableStartButton()" (click)="startGame()">
                     {{ 'wait.startGame' | translate }} <mat-icon>play_arrow</mat-icon>
                 </button>
 

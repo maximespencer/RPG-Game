@@ -289,22 +289,28 @@ class _GamePageState extends State<GamePage> {
   Future<void> _handleGameOver(dynamic payload, {required bool isCtf}) async {
     if (_leavingGame || !mounted) return;
     final map = payload is Map ? _asMap(payload) : <String, dynamic>{};
-    final rawWinner = map['winner'];
+    // gameOver wraps its winner ({winner: name}); gameOverCTF sends the winning player itself.
+    final rawWinner = isCtf ? (map.isEmpty ? null : map) : map['winner'];
     final winner = rawWinner is Map
         ? _asMap(rawWinner['character'])['characterName']?.toString()
         : rawWinner?.toString();
     if (winner != null) setState(() => _gameWinner = winner);
     final l10n = AppLocalizations.of(context);
-    final message = isCtf
+    final classicVictory = winner == _controller.me?.character.name;
+    final (message, isVictory) = isCtf
         ? _ctfVictoryMessage(rawWinner)
-        : winner == _controller.me?.character.name
-        ? l10n.gameVictorySelf
-        : l10n.gameVictoryOther(winner ?? l10n.gameUnknownPlayer);
+        : (
+            classicVictory
+                ? l10n.gameVictorySelf
+                : l10n.gameVictoryOther(winner ?? l10n.gameUnknownPlayer),
+            classicVictory,
+          );
     final navigator = Navigator.of(context, rootNavigator: true);
     final route = pixelAlertRoute<void>(
       context,
       message: message,
-      type: PixelAlertType.success,
+      // A defeat is shown in red, a victory in green.
+      type: isVictory ? PixelAlertType.success : PixelAlertType.error,
       buttons: const <String, void>{},
     );
     unawaited(
@@ -326,9 +332,9 @@ class _GamePageState extends State<GamePage> {
     );
   }
 
-  String _ctfVictoryMessage(dynamic rawWinner) {
+  (String, bool) _ctfVictoryMessage(dynamic rawWinner) {
     final l10n = AppLocalizations.of(context);
-    if (rawWinner is! Map) return l10n.gameOverGeneric;
+    if (rawWinner is! Map) return (l10n.gameOverGeneric, false);
     final winner = GamePlayer.fromJson(rawWinner);
     GameTeam? winnerTeam;
     GameTeam? myTeam;
@@ -343,9 +349,21 @@ class _GamePageState extends State<GamePage> {
       }
     }
     final name = winner.character.name ?? '';
-    return winnerTeam?.name == myTeam?.name
-        ? l10n.gameCtfVictorySelf(name)
-        : l10n.gameCtfVictoryOther(name, winnerTeam?.name ?? '');
+    // Two unknown teams must not read as a shared victory.
+    if (winnerTeam == null) return (l10n.gameVictoryOther(name), false);
+    return winnerTeam.name == myTeam?.name
+        ? (l10n.gameCtfVictorySelf(name), true)
+        : (l10n.gameCtfVictoryOther(name, _teamLabel(winnerTeam.name)), false);
+  }
+
+  // The server's team names are French wire values (common/enums/team.enum.ts).
+  String _teamLabel(String team) {
+    final l10n = AppLocalizations.of(context);
+    return switch (team) {
+      'équipe rouge' => l10n.statsTeamA,
+      'équipe verte' => l10n.statsTeamB,
+      _ => team,
+    };
   }
 
   Widget _combatOverlay() {
@@ -982,7 +1000,6 @@ class _BoardPanel extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onPanEnd:
           controller.isMyTurn &&
-              !controller.isDebug &&
               !controller.movePending &&
               !controller.actionMode
           ? (details) => _handleSwipe(details.velocity.pixelsPerSecond)
@@ -1006,21 +1023,22 @@ class _BoardPanel extends StatelessWidget {
                 isMine: tiles[index].player?.playerId == controller.playerId,
                 accessible: controller.isAccessible(tiles[index]),
                 actionable:
-                    !controller.isDebug &&
                     controller.actionMode &&
                     controller.isActionable(tiles[index]),
                 debugJump:
                     controller.isDebug &&
                     controller.isMyTurn &&
-                    !controller.movePending,
+                    !controller.movePending &&
+                    !controller.actionMode,
                 highlightStartingPoint:
                     flagStart != null &&
                     tiles[index].position.x == flagStart.x &&
                     tiles[index].position.y == flagStart.y,
-                onTap: () => controller.isDebug
-                    ? controller.requestDebugJump(tiles[index])
-                    : controller.requestInteraction(tiles[index]),
-                showInfo: !controller.isDebug,
+                // As on the heavy client, debug mode adds the jump without
+                // taking away the normal moves, actions or tile info.
+                onTap: () => controller.actionMode
+                    ? controller.requestInteraction(tiles[index])
+                    : controller.requestDebugJump(tiles[index]),
               ),
             ),
           ),
@@ -1049,7 +1067,6 @@ class _GameTileView extends StatefulWidget {
     required this.debugJump,
     required this.highlightStartingPoint,
     required this.onTap,
-    required this.showInfo,
   });
   final GameTile tile;
 
@@ -1060,7 +1077,6 @@ class _GameTileView extends StatefulWidget {
   final bool debugJump;
   final bool highlightStartingPoint;
   final VoidCallback onTap;
-  final bool showInfo;
 
   @override
   State<_GameTileView> createState() => _GameTileViewState();
@@ -1082,13 +1098,11 @@ class _GameTileViewState extends State<_GameTileView> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: !widget.showInfo
-        ? null
-        : (_) {
-            _infoWasShown = false;
-            _infoTimer?.cancel();
-            _infoTimer = Timer(const Duration(seconds: 1), _showInfoOverlay);
-          },
+    onPointerDown: (_) {
+      _infoWasShown = false;
+      _infoTimer?.cancel();
+      _infoTimer = Timer(const Duration(seconds: 1), _showInfoOverlay);
+    },
     onPointerUp: (_) => _infoTimer?.cancel(),
     onPointerCancel: (_) => _infoTimer?.cancel(),
     child: InkWell(
@@ -1150,7 +1164,7 @@ class _GameTileViewState extends State<_GameTileView> {
   );
 
   void _showInfoOverlay() {
-    if (!mounted || !widget.showInfo) return;
+    if (!mounted) return;
     _infoWasShown = true;
     _infoOverlay?.remove();
     _closeInfoTimer?.cancel();
