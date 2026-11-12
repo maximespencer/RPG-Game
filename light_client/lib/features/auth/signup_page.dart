@@ -159,6 +159,37 @@ class _SignupPageState extends State<SignupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              AuthFieldLabel(l10n.usernameLabel),
+              TextFormField(
+                key: const ValueKey('signup-username'),
+                controller: _username,
+                style: AuthVisuals.input,
+                enabled: !auth.isBusy,
+                maxLength: 15,
+                inputFormatters: RegistrationRules.noWhitespaceInput,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newUsername],
+                autocorrect: false,
+                onChanged: (value) => _scheduleCheck(value, email: false),
+                validator: (value) =>
+                    RegistrationRules.isUsernameValid(value ?? '')
+                    ? null
+                    : l10n.usernameValidatorError,
+                decoration: InputDecoration(
+                  hintText: l10n.usernameHint,
+                  counterText: '',
+                  suffixIcon: FieldStatusIcon(
+                    _usernameFeedback,
+                    key: const ValueKey('username-availability'),
+                  ),
+                ),
+              ),
+              if (_usernameFeedback case FieldStatus(
+                isValid: null,
+                :final message,
+              ))
+                Text(message),
+              const SizedBox(height: 24),
               AuthFieldLabel(l10n.emailLabel),
               TextFormField(
                 key: const ValueKey('signup-email'),
@@ -186,37 +217,6 @@ class _SignupPageState extends State<SignupPage> {
                 ),
               ),
               if (_emailFeedback case FieldStatus(
-                isValid: null,
-                :final message,
-              ))
-                Text(message),
-              const SizedBox(height: 24),
-              AuthFieldLabel(l10n.usernameLabel),
-              TextFormField(
-                key: const ValueKey('signup-username'),
-                controller: _username,
-                style: AuthVisuals.input,
-                enabled: !auth.isBusy,
-                maxLength: 15,
-                inputFormatters: RegistrationRules.noWhitespaceInput,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.newUsername],
-                autocorrect: false,
-                onChanged: (value) => _scheduleCheck(value, email: false),
-                validator: (value) =>
-                    RegistrationRules.isUsernameValid(value ?? '')
-                    ? null
-                    : l10n.usernameValidatorError,
-                decoration: InputDecoration(
-                  hintText: l10n.usernameHint,
-                  counterText: '',
-                  suffixIcon: FieldStatusIcon(
-                    _usernameFeedback,
-                    key: const ValueKey('username-availability'),
-                  ),
-                ),
-              ),
-              if (_usernameFeedback case FieldStatus(
                 isValid: null,
                 :final message,
               ))
