@@ -174,13 +174,16 @@ export class GamePageComponent implements OnInit, OnDestroy {
     this.router.navigate(['/']);
   }
 
+  protected get isDebugMode(): boolean {
+    return this.gameCoordinator.isDebugMode;
+  }
+
   protected createCustomMessage(): string {
 
     const {
       nextPlayer,
       myPlayer,
       currPlayer,
-      isDebugMode,
       turnPhase,
       isMyTurn
     } = this.gameCoordinator;
@@ -196,25 +199,23 @@ export class GamePageComponent implements OnInit, OnDestroy {
         : this.translate.instant('game.wonTitleOther', { winner: this.gameOverWinner });
     }
 
-    const debugPrefix = isDebugMode ? `${this.translate.instant('game.debug')} ` : '';
-
     if (this.isSpectatingCombat && this.combatPlayers) {
-      return `${debugPrefix}${this.translate.instant('game.combatInProgress')}`;
+      return this.translate.instant('game.combatInProgress');
     }
 
     switch (turnPhase) {
       case TurnPhase.Transition:
-        return `${debugPrefix}${isNextMe
+        return isNextMe
           ? this.translate.instant('game.youAreNext')
-          : this.translate.instant('game.nextPlayer', { player: nextName })}`;
+          : this.translate.instant('game.nextPlayer', { player: nextName });
 
       case TurnPhase.Turn:
-        return `${debugPrefix}${isMyTurn
+        return isMyTurn
           ? this.translate.instant('game.yourTurn')
-          : this.translate.instant('game.playerTurn', { player: currName })}`;
+          : this.translate.instant('game.playerTurn', { player: currName });
 
       default:
-        return `${debugPrefix}${this.translate.instant('game.inProgress')}`;
+        return this.translate.instant('game.inProgress');
     }
   }
 

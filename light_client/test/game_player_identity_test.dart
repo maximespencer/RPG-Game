@@ -140,6 +140,9 @@ void main() {
     );
     socket.receive('startTurn');
     await tester.pump();
+    expect(find.byKey(const ValueKey('game-debug-badge')), findsOneWidget);
+    expect(find.text('DÉBOGAGE'), findsOneWidget);
+    expect(find.text("C'est ton tour !"), findsOneWidget);
     await tester.tap(
       find.widgetWithText(OutlinedButton, 'Effectuer une action'),
     );

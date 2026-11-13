@@ -729,10 +729,50 @@ class _GamePageState extends State<GamePage> {
           style: _buttonStyle(context),
         ),
         Expanded(
-          child: Text(
-            _statusText,
-            textAlign: TextAlign.center,
-            style: _pixel.copyWith(fontSize: 28),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_controller.isDebug) ...[
+                Container(
+                  key: const ValueKey('game-debug-badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFB347),
+                    border: Border.all(color: const Color(0xFFF59E0B)),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.construction,
+                        size: 18,
+                        color: Color(0xFF211300),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        AppLocalizations.of(context).gameDebugLabel,
+                        style: _pixel.copyWith(
+                          fontSize: 18,
+                          color: const Color(0xFF211300),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Flexible(
+                child: Text(
+                  _statusText,
+                  textAlign: TextAlign.center,
+                  style: _pixel.copyWith(fontSize: 28),
+                ),
+              ),
+            ],
           ),
         ),
         SizedBox(
@@ -962,8 +1002,7 @@ class _GamePageState extends State<GamePage> {
           ? l10n.gameWinnerSelfStatus
           : l10n.gameWinnerOtherStatus(winner);
     }
-    final status = _turnStatusText(l10n);
-    return _controller.isDebug ? l10n.gameDebugStatus(status) : status;
+    return _turnStatusText(l10n);
   }
 
   String _turnStatusText(AppLocalizations l10n) {

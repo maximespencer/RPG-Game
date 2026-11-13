@@ -319,7 +319,7 @@
   "gamePlayerTurn": "Turn: {player}",
   "gameYouAreNext": "You're next!",
   "gameCombatInProgress": "Combat in progress...",
-  "gameDebugStatus": "DEBUG {status}",
+  "gameDebugLabel": "DEBUG",
   "gameWinnerSelfStatus": "You won the game!",
   "gameWinnerOtherStatus": "{winner} won the game!",
   "gamePlayerFallback": "Player",

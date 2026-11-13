@@ -438,6 +438,9 @@ describe('GamePageComponent', () => {
             const message = component['createCustomMessage']();
 
             expect(message).toBe("C'est ton tour !");
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('.debug-badge')).toBeNull();
+            expect(fixture.nativeElement.querySelector('.page-title')?.textContent.trim()).toBe("C'est ton tour !");
         });
 
         it('should follow the active language', () => {
@@ -475,7 +478,7 @@ describe('GamePageComponent', () => {
             expect(message).toBe(`Tour de : ${players[1].character.characterName}`);
         });
 
-        it('should add debug prefix when in debug mode', () => {
+        it('should keep the turn message separate from debug mode', () => {
             Object.defineProperty(mockGameCoordinator, 'isDebugMode', {
                 get: () => true,
                 configurable: true,
@@ -491,7 +494,10 @@ describe('GamePageComponent', () => {
 
             const message = component['createCustomMessage']();
 
-            expect(message).toBe("DÉBOGAGE C'est ton tour !");
+            expect(message).toBe("C'est ton tour !");
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('.debug-badge')?.textContent).toContain('DÉBOGAGE');
+            expect(fixture.nativeElement.querySelector('.page-title')?.textContent.trim()).toBe("C'est ton tour !");
         });
 
         it('should return default message for no phase', () => {

@@ -60,6 +60,12 @@
         [warnMessage]="abandonConfirmation"
         [returnFn]="abandonGame.bind(this)"
         [rightSideContent]="getBoardSize()">
+        @if (isDebugMode) {
+            <span header-badge class="debug-badge" role="status">
+                <mat-icon aria-hidden="true">construction</mat-icon>
+                {{ 'game.debug' | translate }}
+            </span>
+        }
     </app-page-header>
 </div>
 <app-combat (gameOverEvent)="onGameOver($event)"></app-combat>
