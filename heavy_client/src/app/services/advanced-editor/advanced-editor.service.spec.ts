@@ -38,6 +38,7 @@ describe('AdvancedEditorService', () => {
 
     service = TestBed.inject(AdvancedEditorService);
     board = makeBoard(BoardSize.Small, TileType.Sky);
+    Object.defineProperty(editorServiceSpy, 'board', { get: () => board, configurable: true });
   });
 
   it('should create', () => {
@@ -391,6 +392,7 @@ describe('AdvancedEditorService', () => {
     };
 
     service['leftClickCounter'] = 1;
+    service['lastTeleportationId'] = 'S1';
     // We disable the rule here because Jest cannot spy on private methods otherwise.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const restoreSpy = spyOn(service as any, 'restorePreviousType');

@@ -35,7 +35,15 @@ export class AdvancedEditorService {
   /** Initializes the first teleportation tile data */
   private initializeTeleportationData(tile: Tile): void {
     const sharedId = uuidv4();
-    this.teleportationPairCounter++;
+    const usedIndices = new Set(
+      this.editorService.board.tiles
+        .filter((boardTile) => boardTile.type === TileType.Teleportation)
+        .map((boardTile) => boardTile.teleportationData?.pairIndex),
+    );
+    // Pair count is not an index: removing pair 1 can leave pairs 2 and 3.
+    // Read the live board so loaded maps and cancelled placements work too.
+    this.teleportationPairCounter = 1;
+    while (usedIndices.has(this.teleportationPairCounter)) this.teleportationPairCounter++;
 
     tile.teleportationData = {
       sharedId,
@@ -108,9 +116,12 @@ export class AdvancedEditorService {
 
   /** Restores the original tile type of a canceled first teleportation tile. */
   private restorePreviousType(tile: Tile): void {
-    const prevTile = tile.teleportationData?.overWrittenTile;
-    if (!prevTile) return;
+    const teleportationData = tile.teleportationData;
+    const prevTile = teleportationData?.overWrittenTile;
+    if (!teleportationData || !prevTile) return;
+    this.teleportationPairIndexMap.delete(teleportationData.sharedId);
     tile.type = prevTile.type;
+    tile.teleportationData = undefined;
   }
 
   /** Checks if teleportation pair limit is reached. */
@@ -123,7 +134,7 @@ export class AdvancedEditorService {
 
   /** Handles teleportation removal logic. */
   handleTeleportationRemoval(tile: Tile): void {
-    if (this.leftClickCounter === 1 && tile.teleportationData) {
+    if (this.leftClickCounter === 1 && tile.teleportationData?.sharedId === this.lastTeleportationId) {
       this.restorePreviousType(tile);
       this.leftClickCounter = 0;
       return;
@@ -201,6 +212,9 @@ export class AdvancedEditorService {
 
   resetTeleportationPairCounter(): void {
     this.teleportationPairCounter = 0;
+    this.teleportationPairIndexMap.clear();
+    this.leftClickCounter = 0;
+    this.lastTeleportationId = '';
   }
 
 }
