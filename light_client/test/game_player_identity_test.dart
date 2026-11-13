@@ -117,6 +117,48 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('tapping an actionable opponent in debug mode sends an attack', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2560, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final socket = FakeAppSocket()..connected = true;
+    final snapshot = GameStateSnapshot.fromJson({...game(), 'isDebug': true});
+    final controller = GameSessionController(
+      initialGame: snapshot,
+      playerId: 'p1',
+      socket: socket,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: GamePage(game: snapshot, playerId: 'p1', controller: controller),
+      ),
+    );
+    socket.receive('startTurn');
+    await tester.pump();
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Effectuer une action'),
+    );
+    expect(socket.sent.last.event, 'getInteractionState');
+    socket.receive('interactionState', {
+      'actionablePositions': [
+        {'x': 1, 'y': 0},
+      ],
+    });
+    await tester.pump();
+    final board = tester.getRect(find.byType(GridView));
+    await tester.tapAt(
+      Offset(board.left + board.width * 0.75, board.top + board.width * 0.25),
+    );
+    expect(socket.sent.last.event, 'interactionIntent');
+    expect(socket.sent.last.data['targetPosition'], {'x': 1, 'y': 0});
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('marks only our own character on the board', (tester) async {
     await openGame(tester, me: 'p1');
     expect(find.byKey(const ValueKey('my-player-marker')), findsOneWidget);
