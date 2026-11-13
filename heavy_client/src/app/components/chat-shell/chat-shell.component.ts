@@ -2,6 +2,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AsyncPipe } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
+import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { ChatPanelComponent } from '@app/components/chat-panel/chat-panel.component';
 import { ChatAnchor, ChatAnchorService } from '@app/services/chat-anchor/chat-anchor.service';
 import { ChatSessionService } from '@app/services/chat-session/chat-session.service';
@@ -13,11 +15,12 @@ const MIN_ANCHORED_HEIGHT = 200;
 
 @Component({
     selector: 'app-chat-shell',
-    imports: [TranslatePipe, AsyncPipe, MatIconModule, ChatPanelComponent],
+    imports: [TranslatePipe, AsyncPipe, MatIconModule, ChatPanelComponent, AlertModalComponent],
     templateUrl: './chat-shell.component.html',
     styleUrl: './chat-shell.component.scss',
 })
 export class ChatShellComponent implements OnDestroy {
+    protected readonly alertType = AlertType.Error;
     protected isExpanded = false;
     private wasDetached = false;
     private readonly modeSubscription: Subscription;

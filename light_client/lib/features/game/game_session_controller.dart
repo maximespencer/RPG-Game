@@ -196,7 +196,7 @@ class GameSessionController extends ChangeNotifier {
     if (!isMyTurn || _actionsRemaining <= 0 || _actionPending) return;
     _actionMode = !_actionMode;
     if (_actionMode) {
-      _socket.emit(SocketEvents.getInteractionState, roomId);
+      _refreshInteractionState();
     } else {
       _actionablePositions = const {};
     }
@@ -214,6 +214,12 @@ class GameSessionController extends ChangeNotifier {
       'targetPosition': {'x': tile.position.x, 'y': tile.position.y},
     });
     notifyListeners();
+  }
+
+  void _refreshInteractionState() {
+    if (!isMyTurn || !_actionMode || _actionsRemaining <= 0) return;
+    _actionablePositions = const {};
+    _socket.emit(SocketEvents.getInteractionState, roomId);
   }
 
   void _listen(String event, void Function(dynamic) handler) {
@@ -312,6 +318,9 @@ class GameSessionController extends ChangeNotifier {
       _board = GameBoard.fromJson(payload['board']);
       _movePending = false;
       _clearError();
+      // A movement confirmation can arrive after action mode was opened.
+      // Ask the server for targets at the confirmed position, as heavy does.
+      _refreshInteractionState();
       notifyListeners();
       if (isDebug && isMyTurn) {
         _socket.emit(SocketEvents.getMovementState, roomId);
@@ -385,6 +394,7 @@ class GameSessionController extends ChangeNotifier {
 
   void _handleInteractionRejected(dynamic payload) {
     _actionPending = false;
+    _refreshInteractionState();
     notifyListeners();
   }
 

@@ -174,6 +174,12 @@
   "chatAvailableChannels": "AVAILABLE CHANNELS",
   "chatLeaveChannel": "Leave channel",
   "chatDeleteChannel": "Delete channel",
+  "chatChannelDeleted": "The channel « {name} » has been deleted by its owner.",
+  "@chatChannelDeleted": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
   "chatJoinChannel": "Join channel",
   "chatCreateChannel": "CREATE A CHANNEL",
   "chatChannelName": "Channel name",
@@ -313,7 +319,7 @@
   "gamePlayerTurn": "Turn: {player}",
   "gameYouAreNext": "You're next!",
   "gameCombatInProgress": "Combat in progress...",
-  "gameDebugStatus": "DEBUG {status}",
+  "gameDebugLabel": "DEBUG",
   "gameWinnerSelfStatus": "You won the game!",
   "gameWinnerOtherStatus": "{winner} won the game!",
   "gamePlayerFallback": "Player",

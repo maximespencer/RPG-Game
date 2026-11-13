@@ -121,7 +121,29 @@ void main() {
     });
 
     expect(controller.channels, isEmpty);
+    expect(controller.deletedChannels.single.name, 'Supprimé');
     expect(controller.chats, isNot(contains('user-channel:deleted')));
     expect(socket.sent.last.event, SocketEvents.listUserChatChannels);
+    socket.receive(SocketEvents.userChatChannelDeleted, {
+      'channelId': 'user-channel:deleted',
+    });
+    expect(controller.deletedChannels, hasLength(1));
+    controller.dismissDeletedChannel('user-channel:deleted');
+    expect(controller.deletedChannels, isEmpty);
+  });
+
+  test('does not notify a non-member when an available channel is deleted', () {
+    final socket = FakeAppSocket()..connected = true;
+    final controller = UserChatChannels(socket: socket)..start();
+    addTearDown(controller.dispose);
+    socket.receive(SocketEvents.userChatChannels, {
+      'channels': [
+        {'id': 'public', 'name': 'Public', 'isMember': false, 'isOwner': false},
+      ],
+    });
+    socket.receive(SocketEvents.userChatChannelDeleted, {
+      'channelId': 'public',
+    });
+    expect(controller.deletedChannels, isEmpty);
   });
 }

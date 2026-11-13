@@ -198,6 +198,12 @@
   "chatAvailableChannels": "CANAUX DISPONIBLES",
   "chatLeaveChannel": "Quitter le canal",
   "chatDeleteChannel": "Supprimer le canal",
+  "chatChannelDeleted": "Le canal « {name} » a été supprimé par son propriétaire.",
+  "@chatChannelDeleted": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
   "chatJoinChannel": "Rejoindre le canal",
   "chatCreateChannel": "CRÉER UN CANAL",
   "chatChannelName": "Nom du canal",
@@ -377,8 +383,7 @@
   "@gamePlayerTurn": { "placeholders": { "player": {"type": "String"} } },
   "gameYouAreNext": "Tu es le prochain !",
   "gameCombatInProgress": "Combat en cours...",
-  "gameDebugStatus": "DÉBOGAGE {status}",
-  "@gameDebugStatus": { "placeholders": { "status": {"type": "String"} } },
+  "gameDebugLabel": "DÉBOGAGE",
   "gameWinnerSelfStatus": "Tu as remporté la partie !",
   "gameWinnerOtherStatus": "{winner} a remporté la partie !",
   "@gameWinnerOtherStatus": { "placeholders": { "winner": {"type": "String"} } },

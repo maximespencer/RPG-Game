@@ -39,6 +39,7 @@ class UserChatChannels extends ChangeNotifier {
   final AppSocket _socket;
   final channels = <UserChatChannel>[];
   final chats = <String, ChatService>{};
+  final deletedChannels = <UserChatChannel>[];
   final _liveMessages = StreamController<UserChannelMessage>.broadcast();
   final _chatSubscriptions = <String, StreamSubscription<ChatMessage>>{};
   Stream<UserChannelMessage> get liveMessages => _liveMessages.stream;
@@ -103,6 +104,10 @@ class UserChatChannels extends ChangeNotifier {
     _deleteHandler = (data) {
       final channelId = data is Map ? data['channelId']?.toString() : null;
       if (channelId != null) {
+        final channel = channels
+            .where((channel) => channel.id == channelId && channel.isMember)
+            .firstOrNull;
+        if (channel != null) deletedChannels.add(channel);
         channels.removeWhere((channel) => channel.id == channelId);
         _chatSubscriptions.remove(channelId)?.cancel();
         chats.remove(channelId)?.dispose();
@@ -145,6 +150,11 @@ class UserChatChannels extends ChangeNotifier {
   }
 
   void leave(String id) => _socket.emit(SocketEvents.leaveUserChatChannel, id);
+  void dismissDeletedChannel(String id) {
+    deletedChannels.removeWhere((channel) => channel.id == id);
+    notifyListeners();
+  }
+
   void delete(String id) =>
       _socket.emit(SocketEvents.deleteUserChatChannel, id);
 

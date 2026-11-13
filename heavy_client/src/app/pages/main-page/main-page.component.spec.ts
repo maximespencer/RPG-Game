@@ -63,9 +63,12 @@ describe('MainPageComponent', () => {
         expect(button.getAttribute('aria-label')).toBe('friends.pendingCount');
     });
 
-    it('should navigate to /boutique', () => {
-        const button: HTMLButtonElement = fixture.nativeElement.querySelector('.boutique-icon-button');
-        button.click();
+    it('should open the boutique from the balance in the shared shop button', () => {
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('.boutique-corner button');
+        const amount = button.querySelector('.amount') as HTMLElement;
+        expect(button.querySelector('.shop-icon')?.textContent).toBe('storefront');
+        expect(fixture.nativeElement.querySelectorAll('app-wallet-balance').length).toBe(1);
+        amount.click();
 
         expect(routerSpy.navigate).toHaveBeenCalledWith(['/boutique']);
     });

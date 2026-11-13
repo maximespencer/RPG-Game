@@ -246,6 +246,127 @@ void main() {
     expect(socket.sent.last.event, 'moveIntent');
   });
 
+  test('debug jump preserves the action even with no movement points left', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.toggleDebugMode();
+    const destination = GameTile(
+      type: TileType.moon,
+      position: Position(x: 1, y: 0),
+      items: [],
+    );
+    controller.requestDebugJump(destination);
+    socket.receive('currPlayerMoved', {
+      'roomId': 'room1',
+      'board': _game['board'],
+      'newPosition': {'x': 1, 'y': 0},
+      'moveType': 'debugJump',
+    });
+    socket.receive('movementState', {
+      'roomId': 'room1',
+      'playerId': 'p1',
+      'movesRemaining': 0,
+      'accessiblePositions': <dynamic>[],
+    });
+    expect(controller.actionsRemaining, 1);
+    expect(controller.isMyTurn, isTrue);
+
+    controller.toggleActionMode();
+    expect(socket.sent.last.event, 'getInteractionState');
+    socket.receive('interactionState', {
+      'actionablePositions': [
+        {'x': 2, 'y': 0},
+      ],
+    });
+    const door = GameTile(
+      type: TileType.closedDoor,
+      position: Position(x: 2, y: 0),
+      items: [],
+    );
+    expect(controller.isActionable(door), isTrue);
+    controller.requestInteraction(door);
+    expect(socket.sent.last.event, 'interactionIntent');
+    expect(controller.actionPending, isTrue);
+
+    socket.receive('interactionResolved', {
+      'kind': 'door',
+      'actionsRemaining': 0,
+    });
+    expect(controller.actionPending, isFalse);
+    expect(controller.actionsRemaining, 0);
+    controller.toggleActionMode();
+    expect(controller.actionMode, isFalse);
+  });
+
+  test(
+    'refreshes action targets after a debug jump arrives in action mode',
+    () {
+      socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+      socket.receive('startTurn');
+      controller.toggleDebugMode();
+      controller.requestDebugJump(
+        const GameTile(
+          type: TileType.moon,
+          position: Position(x: 1, y: 0),
+          items: [],
+        ),
+      );
+      controller.toggleActionMode();
+      socket.receive('interactionState', {
+        'actionablePositions': [
+          {'x': 0, 'y': 1},
+        ],
+      });
+      socket.receive('currPlayerMoved', {
+        'roomId': 'room1',
+        'board': _game['board'],
+        'newPosition': {'x': 1, 'y': 0},
+        'moveType': 'debugJump',
+      });
+      expect(
+        socket.sent.where((message) => message.event == 'getInteractionState'),
+        hasLength(2),
+      );
+      const oldTarget = GameTile(
+        type: TileType.closedDoor,
+        position: Position(x: 0, y: 1),
+        items: [],
+      );
+      expect(controller.isActionable(oldTarget), isFalse);
+      socket.receive('interactionState', {
+        'actionablePositions': [
+          {'x': 2, 'y': 0},
+        ],
+      });
+      const newTarget = GameTile(
+        type: TileType.closedDoor,
+        position: Position(x: 2, y: 0),
+        items: [],
+      );
+      expect(controller.isActionable(newTarget), isTrue);
+      controller.requestInteraction(newTarget);
+      expect(socket.sent.last.event, 'interactionIntent');
+    },
+  );
+
+  test('refreshes action targets after an interaction is rejected', () {
+    socket.receive('nextTurnCountdown', {'nextPlayer': _player});
+    socket.receive('startTurn');
+    controller.toggleActionMode();
+    controller.requestInteraction(
+      const GameTile(
+        type: TileType.closedDoor,
+        position: Position(x: 1, y: 0),
+        items: [],
+      ),
+    );
+    socket.receive('interactionRejected', {'message': 'Interaction invalide.'});
+    expect(controller.actionPending, isFalse);
+    expect(controller.actionMode, isTrue);
+    expect(controller.actionsRemaining, 1);
+    expect(socket.sent.last.event, 'getInteractionState');
+  });
+
   test('debug jump is sent during the active turn', () {
     socket.receive('nextTurnCountdown', {'nextPlayer': _player});
     socket.receive('startTurn');

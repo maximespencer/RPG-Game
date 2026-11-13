@@ -23,10 +23,7 @@ describe('ChatWindowComponent', () => {
         bridge.onBeforeClose.and.returnValue(() => undefined);
         await TestBed.configureTestingModule({
             imports: [ChatWindowComponent],
-            providers: [
-                provideTranslateService({ lang: LanguageEnum.French }),
-                { provide: ElectronChatBridgeService, useValue: bridge },
-            ],
+            providers: [provideTranslateService({ lang: LanguageEnum.French }), { provide: ElectronChatBridgeService, useValue: bridge }],
         }).compileComponents();
         fixture = TestBed.createComponent(ChatWindowComponent);
         snapshot({ state, preferences });
@@ -35,6 +32,17 @@ describe('ChatWindowComponent', () => {
     });
 
     afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+    it('shows and dismisses deletion alerts through the owner in a detached window', () => {
+        snapshot({ state: { ...state, deletedChannels: [{ id: 'deleted', name: 'Friends' }] }, preferences });
+        fixture.detectChanges();
+        const modal = fixture.nativeElement.querySelector('app-alert-modal');
+        expect(modal).not.toBeNull();
+        modal.querySelector('button').click();
+        fixture.detectChanges();
+        expect(bridge.command.calls.mostRecent().args[0].action).toEqual({ type: 'dismiss-deleted-channel', channelId: 'deleted' });
+        expect(fixture.nativeElement.querySelector('.modal-overlay')).toBeNull();
+    });
 
     it('searches and creates channels from the detached interface', async () => {
         const search = fixture.nativeElement.querySelector('.channel-search input') as HTMLInputElement;
@@ -74,7 +82,10 @@ describe('ChatWindowComponent', () => {
         fixture.detectChanges();
         fixture.nativeElement.querySelector('.channel-view:not([hidden]) .send-button').click();
         expect(bridge.command.calls.mostRecent().args[0].action).toEqual({
-            type: 'send', channel: id, version: state.user[id].version, text: 'Hello',
+            type: 'send',
+            channel: id,
+            version: state.user[id].version,
+            text: 'Hello',
         });
         expect(fixture.nativeElement.querySelector('.icon-action.danger')).not.toBeNull();
     });

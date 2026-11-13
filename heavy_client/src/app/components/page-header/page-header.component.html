@@ -9,7 +9,10 @@
         </button>
         }
     </span>
-    <span class="page-title">{{ title | translate }}</span>
+    <div class="page-heading">
+        <ng-content select="[header-badge]"></ng-content>
+        <span class="page-title">{{ title | translate }}</span>
+    </div>
     <span class="right-side-content">
         {{ rightSideContent }}
         @if (showUserBadge) {
