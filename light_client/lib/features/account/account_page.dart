@@ -1397,8 +1397,13 @@ class _AccountManagementTab extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 l10n.deleteAccountWarningMessage,
+                key: const ValueKey('account-delete-warning'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(
+                  color: AppPalette.of(context).isOrbital
+                      ? AppPalette.of(context).onBackgroundMuted
+                      : Colors.white70,
+                ),
               ),
               const SizedBox(height: 16),
               _RetroButton(

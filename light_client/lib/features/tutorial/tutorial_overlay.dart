@@ -20,6 +20,16 @@ const _inkMuted = Color(0x99EDEBFF);
 const _panel = Color(0xF20D0A26);
 const _dim = Color(0xA6000000);
 
+/// The retro hard shadow under the box, nameplate and buttons: black on the
+/// dark theme, the palette's soft ink on Aurore orbitale.
+BoxShadow _hardShadow(BuildContext context, double offset) {
+  final palette = AppPalette.of(context);
+  return BoxShadow(
+    color: palette.isOrbital ? palette.shadow : Colors.black,
+    offset: Offset(offset, offset),
+  );
+}
+
 // How long the guide takes per character of a line.
 const _typingPace = Duration(milliseconds: 28);
 
@@ -166,9 +176,8 @@ class _TutorialOverlayState extends State<TutorialOverlay>
                           key: const ValueKey('tutorial-spot'),
                           decoration: BoxDecoration(
                             border: Border.all(
-                              color: AppTheme.accent.withValues(
-                                alpha: 0.45 + 0.55 * beat,
-                              ),
+                              color: AppPalette.of(context).solar
+                                  .withValues(alpha: 0.45 + 0.55 * beat),
                               width: 3 + 2 * beat,
                             ),
                             borderRadius: BorderRadius.circular(6),
@@ -327,7 +336,7 @@ class _BriefingState extends State<_Briefing>
             border: Border.fromBorderSide(
               BorderSide(color: AppPalette.of(context).primary, width: 3),
             ),
-            boxShadow: [BoxShadow(color: Colors.black, offset: Offset(4, 4))],
+            boxShadow: [_hardShadow(context, 4)],
           ),
           padding: EdgeInsets.fromLTRB(contentLeft, 18, 8, 12),
           child: Column(
@@ -353,12 +362,12 @@ class _BriefingState extends State<_Briefing>
           left: boxLeft + contentLeft - 8,
           top: 0,
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppTheme.accent,
+            decoration: BoxDecoration(
+              color: AppPalette.of(context).solar,
               border: Border.fromBorderSide(
-                BorderSide(color: Colors.black, width: 2),
+                BorderSide(color: AppPalette.of(context).outline, width: 2),
               ),
-              boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
+              boxShadow: [_hardShadow(context, 3)],
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -550,6 +559,11 @@ class _PageDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    // The orbital panel is light: its own muted ink and its primary read on
+    // it, the dark theme's lavender would vanish.
+    final current = palette.isOrbital ? palette.primary : palette.solar;
+    final other = palette.isOrbital ? palette.onBackgroundMuted : _inkMuted;
     return Align(
       alignment: Alignment.centerLeft,
       child: FittedBox(
@@ -562,7 +576,7 @@ class _PageDots extends StatelessWidget {
                 width: i == index ? 20 : 8,
                 height: 8,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
-                color: i == index ? AppTheme.accent : _inkMuted,
+                color: i == index ? current : other,
               ),
           ],
         ),
@@ -588,20 +602,18 @@ class _TutorialButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        boxShadow: [BoxShadow(color: Colors.black, offset: Offset(3, 3))],
-      ),
+      decoration: BoxDecoration(boxShadow: [_hardShadow(context, 3)]),
       child: ElevatedButton(
         key: buttonKey,
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Colors.white,
+          foregroundColor: AppPalette.of(context).onAction,
           elevation: 0,
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: const RoundedRectangleBorder(
-            side: BorderSide(color: Colors.black, width: 3),
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: AppPalette.of(context).outline, width: 3),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
         ),

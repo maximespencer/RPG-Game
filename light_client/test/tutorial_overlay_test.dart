@@ -6,6 +6,8 @@ import 'package:flutter_application_1/features/auth/auth_service_exception.dart'
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/features/home/home_page.dart';
+import 'package:flutter_application_1/shared/theme/app_palette.dart';
+import 'package:flutter_application_1/features/tutorial/tutorial_overlay.dart';
 import 'package:flutter_application_1/features/tutorial/tutorial_step.dart';
 import 'package:flutter_application_1/features/tutorial/tutorial_target.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,6 +142,58 @@ void main() {
       expect(spot.contains(tester.getCenter(key(button))), isTrue);
     }
     expect(spot.contains(tester.getCenter(key('friends-button'))), isFalse);
+  });
+
+  // Aurore orbitale: the briefing's dots, outlines and shadows follow the
+  // account theme instead of keeping the dark theme's colors.
+  testWidgets('the briefing follows the orbital theme', (tester) async {
+    service.onLogin = () async => UserProfile(
+      id: testProfile.id,
+      username: testProfile.username,
+      avatar: testProfile.avatar,
+      isOnline: true,
+      theme: 'light',
+    );
+    await auth.login(identifier: 'testName', password: 'password');
+    await tester.pumpWidget(InvasionApp(authState: auth, tutorialPages: pages));
+    await tester.pumpAndSettle();
+    await next(tester);
+
+    const palette = AppPalette.light;
+    final dots = tester
+        .widgetList<AnimatedContainer>(
+          find.descendant(
+            of: find.byType(TutorialOverlay),
+            matching: find.byType(AnimatedContainer),
+          ),
+        )
+        .map((dot) => (dot.decoration as BoxDecoration?)?.color)
+        .toList();
+    expect(dots, hasLength(TutorialStep.values.length));
+    expect(
+      dots.where((color) => color == palette.onBackgroundMuted).length,
+      TutorialStep.values.length - 1,
+    );
+
+    for (final button in ['tutorial-back', 'tutorial-next']) {
+      final style = tester.widget<ElevatedButton>(key(button)).style!;
+      final shape = style.shape!.resolve({})! as RoundedRectangleBorder;
+      expect(shape.side.color, palette.outline, reason: button);
+    }
+
+    final shadows = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(TutorialOverlay),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .expand((box) => box.boxShadow ?? const <BoxShadow>[])
+        .map((shadow) => shadow.color);
+    expect(shadows, isNotEmpty);
+    expect(shadows, everyElement(palette.shadow));
   });
 
   // The guide's sprite rises above the dialog box: the counter and the
