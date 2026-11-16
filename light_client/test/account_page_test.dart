@@ -138,6 +138,25 @@ void main() {
     expectReadableCriteria(AppPalette.light.onBackground);
   });
 
+  testWidgets('the danger zone warning stays readable on both themes', (
+    tester,
+  ) async {
+    service.onLogin = () async => testProfile.copyWith(theme: 'light');
+    await openAccountPage(tester);
+    await tap(tester, 'account-tab-account');
+    await tester.pumpAndSettle();
+
+    final warning = find.byKey(const ValueKey('account-delete-warning'));
+    expect(
+      tester.widget<Text>(warning).style!.color,
+      AppPalette.light.onBackgroundMuted,
+    );
+
+    await auth.updateTheme('dark');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(warning).style!.color, Colors.white70);
+  });
+
   testWidgets('statistics tab reads and displays both game modes', (
     tester,
   ) async {
