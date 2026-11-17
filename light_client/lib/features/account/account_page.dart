@@ -804,7 +804,7 @@ class _ProfileTab extends StatelessWidget {
 
   AvatarSelection? _currentAvatarSelection(UserProfile? user) {
     if (user == null) return null;
-    return PredefinedAvatar(user.avatar);
+    return PredefinedAvatar(user.displayAvatar);
   }
 }
 
