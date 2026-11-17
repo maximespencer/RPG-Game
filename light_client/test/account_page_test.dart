@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/app/app.dart';
 import 'package:flutter_application_1/features/account/account_page.dart';
@@ -5,6 +7,8 @@ import 'package:flutter_application_1/features/account/user_statistics_service.d
 import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_password_rules.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/features/auth/auth_avatar_picker.dart';
+import 'package:flutter_application_1/features/auth/avatar_selection.dart';
 import 'package:flutter_application_1/features/auth/user_profile.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_application_1/shared/locale/app_locale.dart';
@@ -53,6 +57,23 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'account-profile-link');
     await tester.pumpAndSettle();
+  }
+
+  Future<void> cachePhoto(WidgetTester tester, String url) async {
+    // Keep the real NetworkImage provider while avoiding HTTP in widget tests.
+    await tester.runAsync(() async {
+      final image = await decodeImageFromList(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        ),
+      );
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        NetworkImage(url),
+        () =>
+            OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image))),
+      );
+    });
+    addTearDown(PaintingBinding.instance.imageCache.clear);
   }
 
   testWidgets(
@@ -404,6 +425,106 @@ void main() {
 
     expect(service.updateAvatarCalls, 1);
     expect(auth.user?.avatar, 'assets/profile-avatars/profile2.webp');
+  });
+
+  testWidgets(
+    'a captured photo stays visible after saving and reopening profile',
+    (tester) async {
+      await cachePhoto(tester, 'https://example.test/photo.jpg');
+      await openAccountPage(tester);
+      final bytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      service.onUpdateAvatarUploaded = (uploaded) async {
+        expect(uploaded, bytes);
+        return (
+          avatar: null,
+          customAvatarPath: 'test-user-id/photo.jpg',
+          customAvatarUrl: 'https://example.test/photo.jpg',
+        );
+      };
+
+      CircleAvatar preview() => tester.widget<CircleAvatar>(
+        find.descendant(
+          of: key('signup-avatar-picker'),
+          matching: find.byType(CircleAvatar),
+        ),
+      );
+
+      tester
+          .widget<AuthAvatarPicker>(find.byType(AuthAvatarPicker))
+          .onChanged(CapturedAvatar(bytes));
+      await tester.pumpAndSettle();
+      expect(preview().foregroundImage, MemoryImage(bytes));
+      expect(auth.user?.customAvatarUrl, isNull);
+
+      await tap(tester, 'account-save-avatar');
+      await tester.pumpAndSettle();
+      expect(service.updateAvatarCalls, 1);
+      expect(auth.user?.displayAvatar, 'https://example.test/photo.jpg');
+      expect(
+        preview().foregroundImage,
+        const NetworkImage('https://example.test/photo.jpg'),
+      );
+      expect(
+        tester.widget<ElevatedButton>(key('account-save-avatar')).onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      Navigator.of(tester.element(find.byType(AccountPage))).pop();
+      await tester.pumpAndSettle();
+      expect(
+        find.image(const NetworkImage('https://example.test/photo.jpg')),
+        findsOneWidget,
+      );
+      await tap(tester, 'account-profile-link');
+      await tester.pumpAndSettle();
+      expect(
+        preview().foregroundImage,
+        const NetworkImage('https://example.test/photo.jpg'),
+      );
+
+      // Even the original predefined avatar must replace an equipped photo.
+      await tap(tester, 'signup-avatar-picker');
+      await tester.pumpAndSettle();
+      await tap(tester, 'signup-avatar-1');
+      await tester.pumpAndSettle();
+      expect(preview().foregroundImage, AssetImage(testProfile.avatar));
+      await tap(tester, 'account-save-avatar');
+      await tester.pumpAndSettle();
+      expect(service.lastPreviousCustomAvatarPath, 'test-user-id/photo.jpg');
+      expect(auth.user?.customAvatarUrl, isNull);
+      expect(preview().foregroundImage, AssetImage(testProfile.avatar));
+    },
+  );
+
+  testWidgets('profile displays an existing uploaded photo on opening', (
+    tester,
+  ) async {
+    const photoUrl = 'https://example.test/existing-photo.jpg';
+    await cachePhoto(tester, photoUrl);
+    service.onLogin = () async => testProfile.copyWith(
+      customAvatarPath: 'test-user-id/existing-photo.jpg',
+      customAvatarUrl: photoUrl,
+    );
+    await openAccountPage(tester);
+    expect(
+      tester
+          .widget<CircleAvatar>(
+            find.descendant(
+              of: key('signup-avatar-picker'),
+              matching: find.byType(CircleAvatar),
+            ),
+          )
+          .foregroundImage,
+      const NetworkImage(photoUrl),
+    );
+    expect(
+      tester.widget<ElevatedButton>(key('account-save-avatar')).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('entering a valid new password enables and performs save', (

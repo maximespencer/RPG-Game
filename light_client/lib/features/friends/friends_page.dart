@@ -696,6 +696,7 @@ class _SearchViewState extends State<_SearchView> {
       profile: result,
       trailing: Wrap(
         spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           trailing,
           OutlinedButton(

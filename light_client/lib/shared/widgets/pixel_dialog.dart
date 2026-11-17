@@ -119,6 +119,13 @@ enum PixelAlertType {
 Future<void> showPixelError(BuildContext context, {required String message}) =>
     showPixelAlert(context, message: message);
 
+Color _alertBarrierColor(BuildContext context) {
+  final palette = AppPalette.of(context);
+  return palette.isOrbital
+      ? palette.background.withValues(alpha: 0.65)
+      : const Color(0x80000000);
+}
+
 /// The heavy client's alert modal. [buttons] maps each label to the value the
 /// dialog returns; without it there is a single OK. Like there, only that plain
 /// OK can be dismissed (Back); a choice has to be answered.
@@ -143,7 +150,7 @@ DialogRoute<T> pixelAlertRoute<T>(
     context: context,
     barrierDismissible: false,
     // The alert modal's overlay.
-    barrierColor: const Color(0x80000000),
+    barrierColor: _alertBarrierColor(context),
     themes: InheritedTheme.capture(
       from: context,
       to: Navigator.of(context, rootNavigator: true).context,
@@ -190,7 +197,7 @@ class PixelAlertOverlay extends StatelessWidget {
     child: BlockSemantics(
       child: Stack(
         children: [
-          const ModalBarrier(dismissible: false, color: Color(0x80000000)),
+          ModalBarrier(dismissible: false, color: _alertBarrierColor(context)),
           Semantics(
             scopesRoute: true,
             explicitChildNodes: true,
@@ -241,6 +248,7 @@ class _PixelDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
+      elevation: 0,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           // The heavy alert modal / destructive dialog sizes.
@@ -261,9 +269,7 @@ class _PixelDialog extends StatelessWidget {
             // stacked popup, and a black one vanished on the dark background.
             boxShadow: [
               BoxShadow(
-                color: AppPalette.of(context).isOrbital
-                    ? AppPalette.of(context).shadow
-                    : Color.lerp(backgroundColor, Colors.black, 0.35)!,
+                color: Color.lerp(backgroundColor, Colors.black, 0.35)!,
                 offset: const Offset(9, 9),
               ),
             ],
@@ -272,6 +278,7 @@ class _PixelDialog extends StatelessWidget {
             children: [
               Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisAlignment: backAction == null
                     ? MainAxisAlignment.spaceBetween
                     : MainAxisAlignment.start,
