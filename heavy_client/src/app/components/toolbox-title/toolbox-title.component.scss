@@ -1,9 +1,10 @@
 .toolbox-title {
     font-family: var(--font-text);
-    font-size: 25px;
+    font-size: var(--editor-title-size, 25px);
+    margin-block: var(--editor-gap, 1em);
     text-transform: uppercase;
     text-align: center;
     color: var(--white);      
     text-shadow:  0 0 12px var(--mid-blue);
-    letter-spacing: 3px;
+    letter-spacing: 0.12em;
   }

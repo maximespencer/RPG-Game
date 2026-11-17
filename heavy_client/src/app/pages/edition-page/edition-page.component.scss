@@ -1,26 +1,69 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+app-page-header {
+    flex: none;
+}
+
+.box-container {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+}
+
 .tool-box {
-    flex-basis: 25%;
+    flex: 0 0 30%;
+    min-width: 0;
+    min-height: 0;
     gap: 6px;
     border-radius: 6px;
     box-sizing: border-box;
     padding: 10px;
+    container-type: size;
 }
 
 .map {
-    flex-basis: 70%;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
     border-radius: 8px;
     padding: 0;
     margin: 0;
     justify-content: center;
     align-items: center;
+    container-type: size;
 }
 
 .board-container {
-    width: 98vh;
-    height: 98vh;
+    display: block;
+    width: min(98cqw, 98cqh);
+    height: min(98cqw, 98cqh);
     margin: 0;
-    padding-top: 1.5%;
     transform: none;
+}
+
+// Scale the tools with both the sidebar width and the available window height.
+.tool-box {
+    --editor-tool-size: min(60px, 18cqw, 10cqh);
+    --editor-label-size: min(14px, 4cqw, 2.5cqh);
+    --editor-title-size: min(25px, 5cqw, 4cqh);
+    --editor-gap: min(10px, 1.5cqh);
+    gap: var(--editor-gap);
+}
+
+.tile-palette,
+.object-palette,
+.game-settings {
+    min-height: 0;
+}
+
+.game-settings {
+    flex: 1 1 0;
 }
 
 :host ::ng-deep app-destructive-dialog.validation-dialog {

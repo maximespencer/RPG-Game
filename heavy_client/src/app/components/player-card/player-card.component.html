@@ -23,10 +23,10 @@
     <span class="player-name" [class.admin-name]="player.isOrganizer">
         @if(isMe) { <strong>{{ 'wait.mePrefix' | translate }} </strong> }
         <span class="name-text" [class]="player.accountNameColor | nameColor">{{ player.character.characterName }}</span>
-        @if(player.hasFlag){
-        <mat-icon class="flag-icon">flag</mat-icon>
-        }
     </span>
+    @if(player.hasFlag){
+    <mat-icon class="flag-icon">flag</mat-icon>
+    }
 
     @if (isVirtualPlayer(player) && player.profile === botType.Defensive) {
     <div class="bot-badge defensive-icon">
@@ -42,7 +42,7 @@
     </div>
     }
 
-    <div>{{ rightSideContent }}</div>
+    <div class="right-side-content">{{ rightSideContent }}</div>
 
     @if (!player.isOrganizer && isAdminView) {
     <button class="kick-button" (click)="onRemoveClick()" [title]="'wait.kickPlayer' | translate">

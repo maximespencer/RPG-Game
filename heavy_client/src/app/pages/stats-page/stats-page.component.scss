@@ -1,10 +1,22 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+app-page-header {
+    flex: none;
+}
+
 .page-container {
     display: flex;
-    direction: row;
-    justify-content: space-between;;
+    flex: 1 1 0;
+    justify-content: space-between;
     padding: 0.5%;
-    height: calc(100vh - 11vh);
     min-height: 0;
+    min-width: 0;
+    container-type: size;
 }
 
 .box-left {
@@ -13,13 +25,16 @@
     padding-top: 0.01%;
     display: flex;
     flex-direction: column;
-    gap: 1%;
+    gap: min(10px, 1cqh);
     min-height: 0;
+    min-width: 0;
     max-height: 100%; 
 }
 
 .game-stats-container,
 .player-stats-container {
+  min-height: 0;
+  min-width: 0;
   flex-grow: 1;  
   display: flex;
   flex-direction: column;
@@ -33,29 +48,46 @@
 }
 
 .game-stats-container {
-    flex: 1 1 0;
-    padding: 1%;
+    flex: 0 0 auto;
+    padding: min(10px, 1cqh);
 }
 
 .player-stats-container {
-    flex: 3 1 0;
-    padding: 1%;
+    flex: 1 1 0;
+    padding: min(10px, 1cqh);
+
+    .table-container {
+        flex: 1 1 0;
+    }
+
+    table {
+        height: 100%;
+    }
 }
 
 .box-footer {
-    flex: 0.5 1 0;
+    flex: none;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
+    gap: min(8px, 1cqh);
+
+    .button {
+        max-width: 100%;
+        height: min(50px, 7cqh);
+        font-size: min(16px, 2.5cqh);
+        padding: min(5px, 0.5cqh) 10px;
+    }
 }
 
 .reward-banner {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 12px;
-    padding: 8px 18px;
+    margin: 0;
+    padding: min(8px, 1cqh) min(18px, 2cqw);
+    font-size: min(16px, 2cqh, 2cqw);
     border: 2px solid var(--mid-blue);
     border-radius: 28px;
     color: var(--on-background);
@@ -69,12 +101,15 @@
 
 .table-container {
   width: 100%;
+  min-height: 0;
   border-radius: 15px !important;
   overflow: hidden !important;
 }
 
 .game-stats-container table,
 .player-stats-container table {
+  width: 100%;
+  table-layout: fixed;
   background: transparent;
   border-collapse: separate;
   border-spacing: 0;
@@ -88,52 +123,35 @@
 
 .game-stats-container {
    .mat-mdc-header-row {
-    background: transparent;
-    position: relative;
-    isolation: isolate;
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: linear-gradient(to right, var(--warning-pink), var(--mid-blue));
-      z-index: -1;
-      pointer-events: none;
-    }
+    background: linear-gradient(to right, var(--warning-pink), var(--mid-blue));
   }
 }
 
 
 .player-stats-container {
      .mat-mdc-header-row {
-    background: transparent;
-    position: relative;
-    isolation: isolate;
-
-    &::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: linear-gradient(to right, var(--purple), var(--neon-blue));
-      z-index: -1;
-      pointer-events: none;
-    }
+    background: linear-gradient(to right, var(--purple), var(--neon-blue));
   }
 }
 
 .game-stats-container,
 .player-stats-container {   
+  .mat-mdc-header-row {
+      height: min(56px, 10cqh);
+    }
+
+  .mat-mdc-row {
+      height: min(48px, 6cqh);
+    }
+
   .mat-mdc-header-cell {
       background: transparent;
       color: #ffffff !important;
       font-weight: bold;
-      font-size: 100%;
+      font-size: min(14px, 1.2cqw, 2cqh);
+      line-height: 1.2;
+      padding: min(6px, 0.6cqh) min(8px, 0.6cqw);
+      overflow-wrap: anywhere;
       border-bottom: 2px solid rgba(99, 100, 99, 0.6);
       white-space: pre-line;
       text-align: center !important;
@@ -165,7 +183,9 @@
   .mat-mdc-cell {
       color: #ffffff !important;
       border-bottom: 1px solid rgba(99, 100, 99, 0.2);
-      padding: 0.75rem 0.5rem;
+      padding: min(6px, 0.6cqh) min(8px, 0.6cqw);
+      font-size: min(14px, 1.2cqw, 2cqh);
+      line-height: 1.2;
       text-align: center;
     }
 
@@ -180,18 +200,32 @@
   }
 }
 
+// Let the player rows share all the height left below the table header.
+.player-stats-container .mat-mdc-row {
+    height: auto;
+}
+
 .player-cell {
   display: flex;
-  direction: row;
+  min-width: 0;
+  gap: min(6px, 0.5cqw);
   align-items: center;
   justify-content: center;
 }
 
 .avatar-image {
-  width: 10%;
+  flex: none;
+  width: min(32px, 3cqw, 4cqh);
+  height: min(32px, 3cqw, 4cqh);
   object-fit: cover;
 }
 
+.avatar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 
 // The team colors of the game page (player-card): teammates read at a glance.
