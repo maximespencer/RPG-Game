@@ -25,6 +25,7 @@
         matBadgeOverlap="true"
     >
         <app-object-item *cdkDragPreview [objectItem]="objectItem" class="drag-preview"></app-object-item>
+        <ng-template cdkDragPlaceholder><div class="object-placeholder"></div></ng-template>
     </app-object-item>
     } @empty {
     <p>{{ 'editor.noObjectAvailable' | translate }}</p>

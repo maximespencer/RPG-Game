@@ -17,6 +17,7 @@
     border: 3px solid var(--mid-blue);
 }
 
+.tile-object,
 .tile-item {
     width: 100%;
     height: 100%;
@@ -27,15 +28,13 @@
 }
 
 .item-placeholder {
-    width: 60px;
-    height: 60px;
+    display: none;
 }
 .drag-preview {
     width: 80px;
     height: 80px;
     object-fit: contain;
     pointer-events: none;
-    transform: translate(-50%, -50%);
 }
 
 .teleportation-badge {

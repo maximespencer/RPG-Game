@@ -372,7 +372,7 @@
             .mat-mdc-row:hover { background: #c9e5e8; }
             // The component explicitly fixes these to white with !important.
             .mat-mdc-cell { color: var(--on-background) !important; }
-            .mat-mdc-header-row::after { background: var(--orbital-action-strong); }
+            .mat-mdc-header-row { background: var(--orbital-action-strong); }
         }
 
         @media (prefers-reduced-motion: reduce) {

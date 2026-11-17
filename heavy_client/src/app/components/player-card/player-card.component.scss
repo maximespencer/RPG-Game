@@ -1,9 +1,16 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
 .player-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 93%;
-    height: 55px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 71px;
     padding: 5px 10px;
     border: 3px solid var(--black);
     box-shadow: 3px 3px 0 var(--black);
@@ -12,7 +19,15 @@
     font-family: var(--font-text);
     font-size: 16px;
     font-weight: 750;
-    gap: 10px;
+    gap: 6px;
+}
+
+.player-card > :not(.player-name) {
+    flex-shrink: 0;
+}
+
+.right-side-content {
+    white-space: nowrap;
 }
 
 .my-player {
@@ -62,13 +77,21 @@
     }
 }
 
-.player-card span {
+.player-card .player-name {
+    display: flex;
+    align-items: center;
+    min-width: 0;
     font-family: var(--font-text);
-    flex-grow: 1;
+    flex: 1 1 0;
     text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.player-name strong {
+    flex-shrink: 0;
+    white-space: pre;
 }
 
 .player-card button {
@@ -131,7 +154,11 @@
 
 // Only the outer name span fills the card; the name itself keeps to its text.
 .player-card .name-text {
-    flex-grow: 0;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .defensive-icon {

@@ -9,7 +9,7 @@
 .attributes-container {
     display: flex;
     flex-direction: row;
-    gap: 30px;
+    gap: var(--character-gap, 30px);
     width: 100%;
     align-items: stretch;
 }
@@ -20,7 +20,8 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--character-gap, 12px);
+    font-size: var(--character-font, 16px);
     font-family: var(--font-text);
 }
 
@@ -28,6 +29,7 @@
 // grows so both columns' buttons stay aligned.
 .attributes-bonus > p,
 .attributes-dice > p {
+    margin-block: var(--character-gap, 1em);
     flex-grow: 1;
     display: flex;
     align-items: flex-end;
@@ -47,11 +49,11 @@
 
     .custom-radio {
         display: inline-block;
-        padding: 12px 16px;
+        padding: var(--character-gap, 12px) 16px;
         user-select: none;
         text-align: center;
         font-family: var(--font-text);
-        font-size: 16px;
+        font-size: var(--character-font, 16px);
         color: var(--black);
         border: 3px solid var(--black);
         box-shadow: 3px 3px 0 var(--black);

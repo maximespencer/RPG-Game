@@ -1,16 +1,25 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
 form {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
-    margin-top: 10px;
-    padding: 8px;
+    flex: 1 1 0;
+    min-height: 0;
+    gap: var(--editor-gap, 5px);
+    margin-top: var(--editor-gap, 10px);
+    padding: var(--editor-gap, 8px);
     max-width: 100%;
     color: var(--white);
 }
 
 label {
-    font-size: 14px;
+    font-size: var(--editor-label-size, 14px);
     text-transform: uppercase;
     letter-spacing: 0.8px;
     font-weight: 600;
@@ -19,6 +28,9 @@ label {
 
 input[type='text'],
 textarea {
+    box-sizing: border-box;
+    min-height: 0;
+    font-size: var(--editor-label-size, 14px);
     color: white;
     border: none;
     background-color: #010114;
@@ -29,28 +41,31 @@ textarea {
 
 input[type='text'] {
     width: 80%;
-    height: 30px;
+    height: var(--editor-tool-size, 30px);
+    max-height: 30px;
+    flex-shrink: 0;
 }
 
 textarea {
     width: 95%;
     max-height: 50px;
-    min-height: 50px;
+    flex: 1 1 50px;
     resize: none;
 }
 
 .form-actions {
     display: flex;
     justify-content: space-between;
-    gap: 10px;
-    width: 80%;
-    margin-top: 15px;
+    flex-shrink: 0;
+    gap: var(--editor-gap, 10px);
+    width: 100%;
+    margin-top: var(--editor-gap, 15px);
 }
 
 .save-button,
 .reset-button {
     font-family: var(--font-text);
-    font-size: 16px;
+    font-size: var(--editor-label-size, 16px);
     color: var(--white);
     padding: 5px 10px;
     border: 3px solid var(--black);
@@ -59,6 +74,9 @@ textarea {
     background: var(--purple);
     transition: all 0.3s ease;
     cursor: pointer;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    flex: 1;
 }
 
 .save-button:hover,

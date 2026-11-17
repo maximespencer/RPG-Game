@@ -1,10 +1,26 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+}
+
+.avatar-title {
+    font-size: min(24px, 3.5cqh);
+    margin-block: var(--character-gap, 1em);
+}
+
 .gallery {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     // Shrinks with a narrow window (down to the app's minimum width) instead of widening the form.
-    gap: clamp(12px, 2vw, 30px);
+    gap: var(--character-gap, clamp(12px, 2vw, 30px));
+    flex: 1 1 0;
+    min-height: 0;
+    grid-auto-rows: minmax(0, 1fr);
+    align-items: center;
     justify-items: center;
-    margin-bottom: 30px;
+    margin-bottom: 0;
 }
 
 .avatar-item {
@@ -17,7 +33,8 @@
         outline-offset: 2px;
     }
 
-    width: min(100px, 100%);
+    box-sizing: border-box;
+    width: min(var(--character-avatar-size, 100px), 100%);
     height: auto;
     aspect-ratio: 1;
     border-radius: 50%;

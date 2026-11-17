@@ -7,17 +7,11 @@
 }
 
 .drag-preview {
-    width: 100%;
-    height: 100%;
+    --editor-tool-size: 60px;
+    width: 60px;
+    height: 60px;
     opacity: 0.9;
-    transform: scale(1.1);
     pointer-events: none;
-}
-
-::ng-deep .cdk-drag-preview {
-    margin-left: -30px !important;
-    margin-top: -30px !important;
-    cursor: grabbing !important;
 }
 
 app-object-item.empty {

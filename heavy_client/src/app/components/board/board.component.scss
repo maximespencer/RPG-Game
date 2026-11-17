@@ -1,8 +1,12 @@
+:host {
+    display: block;
+}
+
 .board-container {
     justify-content: center;
     display: flex;
-    padding: 5%;
-    height: 100vh;
+    width: 100%;
+    height: 100%;
 }
 
 .tile-in-board {
@@ -16,8 +20,13 @@
 }
 
 .board {
-    width: 98%;
-    height: 98%;
+    width: 100%;
+}
+
+// CDK inserts the dragged item's placeholder in the hovered drop list. Only the
+// floating preview should be visible until the object is actually dropped.
+:host ::ng-deep .cdk-drag-placeholder {
+    display: none;
 }
 
 .mat-grid-tile .mat-grid-tile-content {

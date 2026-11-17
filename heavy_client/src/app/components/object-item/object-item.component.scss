@@ -6,8 +6,9 @@
 }
 
 .object-pictures img {
-  width: 60px;   
-  height: 60px;  
+  width: var(--editor-tool-size, 60px);
+  height: var(--editor-tool-size, 60px);
+  display: block;
   object-fit: cover;
 }
 

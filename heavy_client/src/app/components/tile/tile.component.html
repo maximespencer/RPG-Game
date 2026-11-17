@@ -1,6 +1,6 @@
 <div class="tile" [style.backgroundImage]="'url(' + getTileImage() + ')'" [ngClass]="{ 'active-tile': isActive }">
     @if (tile.item) {
-    <div cdkDrag [cdkDragData]="tile" [cdkDragPreviewContainer]="'global'">
+    <div class="tile-object" cdkDrag [cdkDragData]="tile" [cdkDragPreviewContainer]="'global'">
         <img class="tile-item" [src]="getItemImage()" cdkDragHandle [matTooltip]="getItemDescription() | translate" matTooltipPosition="below" />
 
         <ng-template cdkDragPreview>
