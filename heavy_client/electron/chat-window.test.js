@@ -2,6 +2,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createChatWindowController } = require('./chat-window');
+const { pathToFileURL } = require('node:url');
+
+// Same conversion as chat-window.js: on Windows the root path becomes file:///C:/app/index.html.
+const INDEX_URL = pathToFileURL('/app/index.html').href;
 
 function setup() {
     const handlers = new Map();
@@ -15,7 +19,7 @@ function setup() {
             this.destroyed = false;
             this.sent = [];
             this.webContents = new EventEmitter();
-            this.webContents.mainFrame = { url: 'file:///app/index.html' };
+            this.webContents.mainFrame = { url: INDEX_URL };
             this.webContents.send = (name, value) => this.sent.push([name, value]);
             this.webContents.setWindowOpenHandler = (handler) => { this.openHandler = handler; };
             windows.push(this);
@@ -130,10 +134,10 @@ test('rejects foreign senders, subframes, bad URLs and malformed commands', () =
         f.main.sent = [];
         const valid = { clientId: 'view', sequence: 1, action: { type: 'draft', channel: 'general', version: 'version', text: 'Bonjour' } };
         f.ipcMain.emit('chat:command', f.event(f.main), valid);
-        f.ipcMain.emit('chat:command', { ...f.event(child), senderFrame: { url: 'file:///app/index.html' } }, valid);
+        f.ipcMain.emit('chat:command', { ...f.event(child), senderFrame: { url: INDEX_URL } }, valid);
         child.webContents.mainFrame.url = 'https://untrusted.example';
         f.ipcMain.emit('chat:command', f.event(child), valid);
-        child.webContents.mainFrame.url = 'file:///app/index.html';
+        child.webContents.mainFrame.url = INDEX_URL;
         f.ipcMain.emit('chat:command', f.event(child), { ...valid, action: { ...valid.action, text: 'x'.repeat(201) } });
         f.ipcMain.emit('chat:command', f.event(child), { ...valid, action: { ...valid.action, type: 'execute' } });
         assert.equal(f.main.sent.length, 0);

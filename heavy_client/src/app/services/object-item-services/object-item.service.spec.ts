@@ -109,7 +109,6 @@ describe('ObjectItemService', () => {
         const counterMap = service['objectCounterSubject'].value;
 
         expect(counterMap.get(ObjectType.Flag)).toBe(ObjectQuantity.FlagQuantityCtf);
-        expect(counterMap.get(ObjectType.Shuttle)).toBe(ObjectQuantity.DefaultQuantityMedium);
         expect(counterMap.get(ObjectType.Shuttle)).toBe(ObjectQuantity.DefaultQuantityMedium - 1);
         expect(counterMap.get(ObjectType.StartingPoint)).toBe(ObjectQuantity.StartingPointQuantityMedium - 1);
     });
@@ -122,7 +121,6 @@ describe('ObjectItemService', () => {
 
         const counterMap = service['objectCounterSubject'].value;
         expect(counterMap.get(ObjectType.Shuttle)).toBe(ObjectQuantity.DefaultQuantityMedium - 1);
-        expect(counterMap.get(ObjectType.Shuttle)).toBe(ObjectQuantity.DefaultQuantityMedium - 2);
 
     });
 
@@ -167,7 +165,7 @@ describe('ObjectItemService', () => {
                     type: TileType.Moon,
                     position: { x: 0, y: 1 },
                     items: [
-                        { type: ObjectType.Shuttle }
+                        { type: ObjectType.StartingPoint }
                     ]
                 },
                 {
@@ -179,9 +177,9 @@ describe('ObjectItemService', () => {
         };
     
         const countShuttles = service.getNumObjectOnGameBoard(ObjectType.Shuttle, board);
-        const countHealing = service.getNumObjectOnGameBoard(ObjectType.Shuttle, board);
+        const countStartingPoints = service.getNumObjectOnGameBoard(ObjectType.StartingPoint, board);
     
         expect(countShuttles).toBe(2);             
-        expect(countHealing).toBe(1);             
+        expect(countStartingPoints).toBe(1);             
     });
 });

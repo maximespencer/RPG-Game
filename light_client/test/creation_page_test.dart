@@ -109,12 +109,12 @@ void main() {
     );
 
     await pumpPage(tester, service, FakeAppSocket()..connected = true);
-    expect(find.text('Qui peut joindre ?'), findsNothing);
+    expect(find.text('Choisis une visibilité de partie'), findsNothing);
 
     await tester.tap(find.text('Station'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Qui peut joindre ?'), findsOneWidget);
+    expect(find.text('Choisis une visibilité de partie'), findsOneWidget);
     expect(find.text('Publique'), findsOneWidget);
     expect(find.text('Amis seulement'), findsOneWidget);
   });
