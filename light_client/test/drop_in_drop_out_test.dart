@@ -168,6 +168,10 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('drop-in-badge')));
         await tester.pump();
+        // The server is first asked whether the room may be entered.
+        expect(socket.sent.last.event, 'checkGameEntry');
+        socket.receive('gameEntryChecked', {'roomId': 'running'});
+        await tester.pump();
 
         expect(socket.sent.last.event, 'dropIn');
         expect(socket.sent.last.data, {'roomId': 'running', 'player': null});

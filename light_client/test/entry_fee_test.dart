@@ -49,6 +49,14 @@ void main() {
     'entryFee': entryFee,
   };
 
+  // The join flow first asks the server whether the room may be entered
+  // (blocked users, friends only) before showing the price.
+  Future<void> answerEntryCheck(WidgetTester tester) async {
+    await tester.pump();
+    socket.receive('gameEntryChecked', {'roomId': 'paying'});
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openList(WidgetTester tester) async {
     tester.view.physicalSize = const Size(2560, 1600);
     tester.view.devicePixelRatio = 1;
@@ -86,7 +94,7 @@ void main() {
     expect(find.text('Entrée : 30 pièces'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('entry-fee-badge')));
-    await tester.pumpAndSettle();
+    await answerEntryCheck(tester);
     expect(find.textContaining('coûte 30 pièces'), findsOneWidget);
 
     await tester.tap(find.text('Annuler'));
@@ -101,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('entry-fee-badge')));
-    await tester.pumpAndSettle();
+    await answerEntryCheck(tester);
 
     expect(
       find.text(

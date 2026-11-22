@@ -1,0 +1,20 @@
+{
+    "name": "polyrpg-test-plan",
+    "private": true,
+    "type": "module",
+    "description": "Cas de test du Plan de tests logiciels (équipe 202), exécutables par ID ou par date",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "test": "node run.mjs",
+        "list": "node run.mjs --list",
+        "check": "node run.mjs --check",
+        "live": "node --test --test-isolation=none --test-reporter=spec live/",
+        "load": "node load/load.mjs",
+        "probe": "node recovery/probe.mjs"
+    },
+    "dependencies": {
+        "socket.io-client": "^4.8.1"
+    }
+}
