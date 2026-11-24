@@ -167,7 +167,7 @@ class FriendsState extends ChangeNotifier {
 
   void activateSearch() {
     searchActive = true;
-    _rerunCurrentSearch();
+    _rerunCurrentSearch(showLoading: true);
   }
 
   void deactivateSearch() {
@@ -374,7 +374,7 @@ class FriendsState extends ChangeNotifier {
     }
   }
 
-  Future<void> _rerunCurrentSearch() async {
+  Future<void> _rerunCurrentSearch({bool showLoading = false}) async {
     _searchTimer?.cancel();
     _searchTimer = null;
     final term = searchTerm.trim();
@@ -383,15 +383,22 @@ class FriendsState extends ChangeNotifier {
       _notify();
       return;
     }
-    await _performSearch(term);
+    // A background refresh keeps the displayed results; there is nothing to
+    // keep while loading or on error.
+    await _performSearch(
+      term,
+      showLoading: showLoading || searchLoading || searchError,
+    );
   }
 
-  Future<void> _performSearch(String term) async {
+  Future<void> _performSearch(String term, {bool showLoading = true}) async {
     final generation = _generation;
     final version = ++_searchVersion;
-    searchLoading = true;
-    searchError = false;
-    _notify();
+    if (showLoading) {
+      searchLoading = true;
+      searchError = false;
+      _notify();
+    }
     try {
       final results = await _api.search(term);
       if (generation == _generation &&
@@ -401,7 +408,9 @@ class FriendsState extends ChangeNotifier {
         searchResults = results;
       }
     } catch (_) {
-      if (generation == _generation && version == _searchVersion) {
+      if (showLoading &&
+          generation == _generation &&
+          version == _searchVersion) {
         searchError = true;
       }
     } finally {

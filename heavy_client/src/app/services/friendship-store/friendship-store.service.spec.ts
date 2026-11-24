@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
@@ -294,6 +295,55 @@ describe('FriendshipStoreService', () => {
         expect(api.search).toHaveBeenCalledTimes(2);
         expect(api.search).toHaveBeenCalledWith('alice');
     }));
+
+    describe('background search refresh', () => {
+        const result = { id: 'max-id', username: 'Max', avatar: AvatarEnum.Avatar1, isOnline: true, pendingRelationship: 'none' } as const;
+        let refresh: Subject<never[]>;
+
+        beforeEach(fakeAsync(() => {
+            api.search.and.returnValue(of([result]) as unknown as Observable<never[]>);
+            currentUser$.next(user);
+            tick();
+            store.setSearchTerm('max');
+            store.activateSearch();
+            tick();
+            refresh = new Subject<never[]>();
+            api.search.and.returnValue(refresh);
+        }));
+
+        it('keeps the results visible while it runs, then updates them', fakeAsync(() => {
+            profileChanged();
+
+            expect(store.searchLoading()).toBeFalse();
+            expect(store.searchResults()).toEqual([result as never]);
+
+            refresh.next([{ ...result, username: 'Maxime' } as never]);
+            refresh.complete();
+            tick();
+            expect(store.searchResults()[0].username).toBe('Maxime');
+        }));
+
+        it('keeps the results visible when it fails', fakeAsync(() => {
+            profileChanged();
+            refresh.error(new Error('offline'));
+            tick();
+
+            expect(store.searchError()).toBeFalse();
+            expect(store.searchResults()).toEqual([result as never]);
+        }));
+
+        it('still reports an error when it replaces a search the user is waiting for', fakeAsync(() => {
+            store.setSearchTerm('maxi');
+            profileChanged();
+            expect(store.searchLoading()).toBeTrue();
+
+            refresh.error(new Error('offline'));
+            tick(FRIEND_SEARCH_DEBOUNCE_MS);
+
+            expect(store.searchLoading()).toBeFalse();
+            expect(store.searchError()).toBeTrue();
+        }));
+    });
 
     it('prevents duplicate mutation clicks and refreshes after success', fakeAsync(() => {
         const mutation = new Subject<never>();
