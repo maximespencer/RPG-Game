@@ -457,7 +457,6 @@ export const SUITES = {
             'pages/account-page/account-page.component.spec.ts',
             'services/user-statistics/user-statistics.service.spec.ts',
             'components/profile-picture-selector/profile-picture-selector.component.spec.ts',
-            'services/capture/capture.service.spec.ts',
             'components/delete-account-dialog/delete-account-dialog.component.spec.ts',
             'components/destructive-dialog/destructive-dialog.component.spec.ts',
             'components/user-badge/user-badge.component.spec.ts',

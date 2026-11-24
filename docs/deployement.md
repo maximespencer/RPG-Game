@@ -61,7 +61,7 @@ Depuis le dossier `server` :
 
 La création, la modification et la duplication enregistrent la carte et une tâche
 d'aperçu dans le même document MongoDB. La réponse HTTP attend seulement cet
-enregistrement. Le client lourd ne fait plus de capture `html2canvas` au moment
+enregistrement. Le client lourd ne fait plus de capture d'écran au moment
 de sauvegarder; son indicateur de chargement suit la réponse HTTP.
 
 `MapPreviewService` vérifie les tâches toutes les secondes et lance au maximum
