@@ -222,7 +222,20 @@ class _MapCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: MapPreviewImage(image: map.image)),
+                    // Like the heavy client's .image-wrapper: full width,
+                    // image centred over a dark fill. Left in the column's
+                    // start alignment, narrower captures sat on the left.
+                    Expanded(
+                      child: ColoredBox(
+                        color: const Color(0xFF2F3353),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Center(
+                            child: MapPreviewImage(image: map.image),
+                          ),
+                        ),
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                       child: Column(
