@@ -293,6 +293,7 @@ describe('StatsService', () => {
 
       expect(stats.nCombats).toBe(0);
       expect(stats.nVictories).toBe(0);
+      expect(stats.nDraws).toBe(0);
       expect(stats.nTotalLostHP).toBe(0);
       expect(stats.nTotalTakenHP).toBe(0);
       expect(stats.visitedTiles).toEqual(new Set());

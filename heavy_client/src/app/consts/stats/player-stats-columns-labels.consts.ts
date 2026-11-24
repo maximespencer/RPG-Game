@@ -7,6 +7,7 @@ export const PLAYER_STATS_LABELS: Record<PlayerStatsColumns, string> = {
     [PlayerStatsColumns.NumCombats]: 'stats.combatCount',
     [PlayerStatsColumns.NumVictories]: 'stats.victoryCount',
     [PlayerStatsColumns.NumDefeats]: 'stats.defeatCount',
+    [PlayerStatsColumns.NumDraws]: 'stats.drawCount',
     [PlayerStatsColumns.NumTotalLostHP]: 'stats.totalLivesLost',
     [PlayerStatsColumns.NumTotalTakenHP]: 'stats.totalLivesTaken',
     [PlayerStatsColumns.VisitedTilesPercent]: 'stats.tilesVisited',

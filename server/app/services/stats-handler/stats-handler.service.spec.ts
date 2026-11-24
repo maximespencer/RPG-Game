@@ -228,7 +228,8 @@ describe('StatsHandlerService', () => {
 
   describe('handleFlagHolder', () => {
     const playerStats = (): PlayerStats => ({
-      player: {}, playerId: 'p1', nCombats: 0, nVictories: 0, nTotalLostHP: 0, nTotalTakenHP: 0, nFlagPickups: 0, visitedTiles: new Set<string>(),
+      player: {}, playerId: 'p1', nCombats: 0, nVictories: 0, nDraws: 0,
+      nTotalLostHP: 0, nTotalTakenHP: 0, nFlagPickups: 0, visitedTiles: new Set<string>(),
     });
 
     it('should count every pickup for the player, and list the holder once (3.5.5.13)', () => {
@@ -305,8 +306,8 @@ describe('StatsHandlerService', () => {
       const defenderId = 'defender1';
       const winnerName = 'Alice';
 
-      const attackerStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('1'), playerId: attackerId, nVictories: 0 }; // Alice
-      const defenderStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('2'), playerId: defenderId, nVictories: 0 };
+      const attackerStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('1'), playerId: attackerId, nVictories: 0, nDraws: 0 }; // Alice
+      const defenderStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('2'), playerId: defenderId, nVictories: 0, nDraws: 0 };
       const mockStats: GameStats = {
         ...structuredClone(MOCK_GAME_STATS),
         playersStats: new Map(),
@@ -323,6 +324,7 @@ describe('StatsHandlerService', () => {
 
       expect(attackerStats.nVictories).toBe(1);
       expect(defenderStats.nVictories).toBe(0);
+      expect([attackerStats.nDraws, defenderStats.nDraws]).toEqual([0, 0]);
     });
 
     it('should increment defender victories when defender wins', () => {
@@ -331,8 +333,8 @@ describe('StatsHandlerService', () => {
       const defenderId = 'defender1';
       const winnerName = 'Bob';
 
-      const attackerStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('1'), playerId: attackerId, nVictories: 0 };
-      const defenderStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('2'), playerId: defenderId, nVictories: 0 }; // Bob
+      const attackerStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('1'), playerId: attackerId, nVictories: 0, nDraws: 0 };
+      const defenderStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('2'), playerId: defenderId, nVictories: 0, nDraws: 0 }; // Bob
       const mockStats: GameStats = {
         ...structuredClone(MOCK_GAME_STATS),
         playersStats: new Map(),
@@ -351,15 +353,19 @@ describe('StatsHandlerService', () => {
       expect(defenderStats.nVictories).toBe(1);
     });
 
-    it('should not increment victories when winner name is undefined', () => {
-      const roomId = 'room';
-      const attackerId = 'attacker1';
-      const defenderId = 'defender1';
-      const winnerName = undefined;
+    it('should count a draw for both players when there is no winner', () => {
+      const attackerStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('1'), nVictories: 0, nDraws: 0 };
+      const defenderStats: PlayerStats = { ...MOCK_PLAYER_STATS_MAP.get('2'), nVictories: 0, nDraws: 0 };
 
-      service.handleGameWinner(roomId, winnerName, attackerId, defenderId);
+      mockStatsState.findStatsWithRoomId.mockReturnValue(structuredClone(MOCK_GAME_STATS));
+      mockStatsState.findPlayerWithId
+        .mockReturnValueOnce(attackerStats)
+        .mockReturnValueOnce(defenderStats);
 
-      expect(mockStatsState.findStatsWithRoomId).not.toHaveBeenCalled();
+      service.handleGameWinner('room', undefined, 'attacker1', 'defender1');
+
+      expect([attackerStats.nDraws, defenderStats.nDraws]).toEqual([1, 1]);
+      expect([attackerStats.nVictories, defenderStats.nVictories]).toEqual([0, 0]);
     });
 
     it('should not throw error when game stats do not exist', () => {

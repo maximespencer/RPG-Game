@@ -348,6 +348,7 @@
   "statsCombatCount": "Number\nof combats",
   "statsVictoryCount": "Number\nof victories",
   "statsDefeatCount": "Number\nof defeats",
+  "statsDrawCount": "Number\nof draws",
   "statsTotalLivesLost": "Total life\npoints lost",
   "statsTotalLivesTaken": "Total life\npoints taken",
   "statsFlagPickups": "Flag\npickups",

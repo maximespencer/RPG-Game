@@ -6,6 +6,7 @@ export interface SerializedPlayerStats {
     playerId: string;
     nCombats: number;
     nVictories: number;
+    nDraws: number;
     nTotalLostHP: number;
     nTotalTakenHP: number;
     nFlagPickups?: number;

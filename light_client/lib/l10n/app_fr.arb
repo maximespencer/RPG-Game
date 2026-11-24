@@ -415,6 +415,7 @@
   "statsCombatCount": "Nombre\nde combats",
   "statsVictoryCount": "Nombre\nde victoires",
   "statsDefeatCount": "Nombre\nde défaites",
+  "statsDrawCount": "Nombre\nde nuls",
   "statsTotalLivesLost": "Total\nvies perdues",
   "statsTotalLivesTaken": "Total\nvies prises",
   "statsFlagPickups": "Drapeaux\nramassés",

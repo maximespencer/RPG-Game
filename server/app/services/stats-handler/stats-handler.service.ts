@@ -87,8 +87,6 @@ export class StatsHandlerService {
     @OnEvent(GameStatsEvents.CombatDone)
     @OnEvent(GameStatsEvents.GameWinner)
     handleGameWinner(roomId: string, winnerName: string | undefined, attackerId: string, defenderId: string) {
-        if (!winnerName) return;
-
         const gameStats = this.statsState.findStatsWithRoomId(roomId);
         if (!gameStats) return;
 
@@ -97,7 +95,10 @@ export class StatsHandlerService {
 
         if (!attacker || !defender) return;
 
-        if (attacker.player.characterName === winnerName) {
+        if (!winnerName) {
+            attacker.nDraws++;
+            defender.nDraws++;
+        } else if (attacker.player.characterName === winnerName) {
             attacker.nVictories++;
         } else {
             defender.nVictories++;

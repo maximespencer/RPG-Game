@@ -119,6 +119,7 @@ export class StatsStateService {
             playerId: player.playerId,
             nCombats: 0,
             nVictories: 0,
+            nDraws: 0,
             nTotalLostHP: 0,
             nTotalTakenHP: 0,
             nFlagPickups: 0,
