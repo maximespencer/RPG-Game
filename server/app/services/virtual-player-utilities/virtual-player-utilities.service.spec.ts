@@ -286,6 +286,18 @@ describe('VirtualPlayerUtilitiesService', () => {
     });
 
     describe('buildMoveActionFromResolution', () => {
+        it('preserves a consumed action when the move also picks up the flag', () => {
+            const target = { x: 1, y: 0 };
+            const result = service.buildMoveActionFromResolution(
+                { path: [target], usedAction: true, remainingMoves: 0 },
+                { maxMoves: 1, hasAction: true, wantsFlagPickup: true },
+                target,
+            );
+
+            expect(result.pickUpFlag).toBe(true);
+            expect(result.usedAction).toBe(true);
+        });
+
         it('should include pickUpFlag when target reached and wanted', () => {
             const mockTargetPos: Vec2 = { x: 5, y: 5 };
             const mockResolved = {
