@@ -480,90 +480,94 @@ class _ChatShellState extends State<ChatShell> {
         ),
         Divider(height: 1, color: palette.panelStroke(0.2)),
         Expanded(
-          child: ScrollbarTheme(
-            data: ScrollbarThemeData(
-              thumbColor: WidgetStateProperty.resolveWith(
-                (states) =>
-                    states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.dragged)
-                    ? palette.onBackground
-                    : palette.onBackgroundMuted,
+          child: TutorialTarget(
+            spot: TutorialSpot.chatChannels,
+            child: ScrollbarTheme(
+              data: ScrollbarThemeData(
+                thumbColor: WidgetStateProperty.resolveWith(
+                  (states) =>
+                      states.contains(WidgetState.hovered) ||
+                          states.contains(WidgetState.dragged)
+                      ? palette.onBackground
+                      : palette.onBackgroundMuted,
+                ),
+                trackColor: WidgetStatePropertyAll(
+                  palette.onBackground.withValues(alpha: 0.08),
+                ),
+                trackBorderColor: WidgetStatePropertyAll(
+                  palette.panelStroke(0.18),
+                ),
               ),
-              trackColor: WidgetStatePropertyAll(
-                palette.onBackground.withValues(alpha: 0.08),
-              ),
-              trackBorderColor: WidgetStatePropertyAll(
-                palette.panelStroke(0.18),
-              ),
-            ),
-            child: RawScrollbar(
-              controller: _channelScroll,
-              thumbVisibility: true,
-              trackVisibility: true,
-              thickness: 6,
-              radius: const Radius.circular(8),
-              child: ListView(
+              child: RawScrollbar(
                 controller: _channelScroll,
-                padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
-                children: [
-                  _sidebarChannel(
-                    palette,
-                    Icons.public,
-                    AppLocalizations.of(context).generalChannel,
-                    _selectedUserChannelId == null &&
-                        _activeChannel == _ChatChannel.general,
-                    () => _selectChannel(generalChannelId, () {
-                      _selectedUserChannelId = null;
-                      _activeChannel = _ChatChannel.general;
-                    }),
-                    channelId: generalChannelId,
-                  ),
-                  if (room != null)
+                thumbVisibility: true,
+                trackVisibility: true,
+                thickness: 6,
+                radius: const Radius.circular(8),
+                child: ListView(
+                  key: const ValueKey('chat-channel-list'),
+                  controller: _channelScroll,
+                  padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+                  children: [
                     _sidebarChannel(
                       palette,
-                      Icons.groups,
-                      AppLocalizations.of(context).partyChannel,
+                      Icons.public,
+                      AppLocalizations.of(context).generalChannel,
                       _selectedUserChannelId == null &&
-                          _activeChannel == _ChatChannel.party,
-                      () => _selectChannel(room.roomId, () {
+                          _activeChannel == _ChatChannel.general,
+                      () => _selectChannel(generalChannelId, () {
                         _selectedUserChannelId = null;
-                        _activeChannel = _ChatChannel.party;
+                        _activeChannel = _ChatChannel.general;
                       }),
-                      channelId: room.roomId,
+                      channelId: generalChannelId,
                     ),
-                  if (_visibleChannels(member: true).isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
-                      child: Text(
-                        AppLocalizations.of(context).chatMyChannels,
-                        style: GoogleFonts.spaceMono(
-                          fontSize: 10,
-                          color: palette.onBackgroundMuted,
-                          fontWeight: FontWeight.bold,
+                    if (room != null)
+                      _sidebarChannel(
+                        palette,
+                        Icons.groups,
+                        AppLocalizations.of(context).partyChannel,
+                        _selectedUserChannelId == null &&
+                            _activeChannel == _ChatChannel.party,
+                        () => _selectChannel(room.roomId, () {
+                          _selectedUserChannelId = null;
+                          _activeChannel = _ChatChannel.party;
+                        }),
+                        channelId: room.roomId,
+                      ),
+                    if (_visibleChannels(member: true).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
+                        child: Text(
+                          AppLocalizations.of(context).chatMyChannels,
+                          style: GoogleFonts.spaceMono(
+                            fontSize: 10,
+                            color: palette.onBackgroundMuted,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  for (final channel in _visibleChannels(member: true))
-                    _userChannelRow(
-                      palette: palette,
-                      channel: channel,
-                      active: _selectedUserChannelId == channel.id,
-                    ),
-                  if (_visibleChannels(member: false).isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
-                      child: Text(
-                        AppLocalizations.of(context).chatAvailableChannels,
-                        style: GoogleFonts.spaceMono(
-                          fontSize: 10,
-                          color: palette.onBackgroundMuted,
-                          fontWeight: FontWeight.bold,
+                    for (final channel in _visibleChannels(member: true))
+                      _userChannelRow(
+                        palette: palette,
+                        channel: channel,
+                        active: _selectedUserChannelId == channel.id,
+                      ),
+                    if (_visibleChannels(member: false).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 14, 8, 5),
+                        child: Text(
+                          AppLocalizations.of(context).chatAvailableChannels,
+                          style: GoogleFonts.spaceMono(
+                            fontSize: 10,
+                            color: palette.onBackgroundMuted,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  for (final channel in _visibleChannels(member: false))
-                    _availableChannelRow(palette, channel),
-                ],
+                    for (final channel in _visibleChannels(member: false))
+                      _availableChannelRow(palette, channel),
+                  ],
+                ),
               ),
             ),
           ),
@@ -581,65 +585,69 @@ class _ChatShellState extends State<ChatShell> {
             ),
           ),
         Divider(height: 1, color: palette.panelStroke(0.2)),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                AppLocalizations.of(context).chatCreateChannel,
-                style: GoogleFonts.spaceMono(
-                  fontSize: 10,
-                  color: palette.onBackgroundMuted,
-                  fontWeight: FontWeight.bold,
+        TutorialTarget(
+          key: const ValueKey('chat-create-channel-form'),
+          spot: TutorialSpot.chatCreateChannel,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  AppLocalizations.of(context).chatCreateChannel,
+                  style: GoogleFonts.spaceMono(
+                    fontSize: 10,
+                    color: palette.onBackgroundMuted,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 34,
-                child: TextField(
-                  controller: _newChannelName,
-                  maxLength: 50,
-                  style: const TextStyle(fontSize: 12),
-                  decoration: InputDecoration(
-                    hintText: AppLocalizations.of(context).chatChannelName,
-                    counterText: '',
-                    filled: true,
-                    fillColor: Color(0x1A000000),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 8),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0x406B6B69)),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 34,
+                  child: TextField(
+                    controller: _newChannelName,
+                    maxLength: 50,
+                    style: const TextStyle(fontSize: 12),
+                    decoration: InputDecoration(
+                      hintText: AppLocalizations.of(context).chatChannelName,
+                      counterText: '',
+                      filled: true,
+                      fillColor: Color(0x1A000000),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0x406B6B69)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0x806B6B69)),
+                      ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: Color(0x806B6B69)),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _createChannel(),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    textStyle: GoogleFonts.spaceMono(fontSize: 11),
+                    foregroundColor: palette.onBackgroundMuted,
+                    backgroundColor: palette.onBackground.withValues(
+                      alpha: 0.025,
+                    ),
+                    side: BorderSide(color: palette.panelStroke(0.24)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
                     ),
                   ),
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _createChannel(),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(AppLocalizations.of(context).chatCreateButton),
+                  onPressed: _newChannelName.text.trim().isEmpty
+                      ? null
+                      : _createChannel,
                 ),
-              ),
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  textStyle: GoogleFonts.spaceMono(fontSize: 11),
-                  foregroundColor: palette.onBackgroundMuted,
-                  backgroundColor: palette.onBackground.withValues(
-                    alpha: 0.025,
-                  ),
-                  side: BorderSide(color: palette.panelStroke(0.24)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                ),
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(AppLocalizations.of(context).chatCreateButton),
-                onPressed: _newChannelName.text.trim().isEmpty
-                    ? null
-                    : _createChannel,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

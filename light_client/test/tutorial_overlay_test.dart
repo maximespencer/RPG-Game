@@ -95,6 +95,8 @@ void main() {
       'account-management',
       'friends',
       'chat',
+      'chat-channels',
+      'chat-create-channel',
       'shop',
       'create-map',
       'game-modes',
@@ -124,7 +126,7 @@ void main() {
     await openTutorial(tester);
 
     expect(counter, findsOneWidget);
-    expect(counterText(tester), endsWith('1 / 16'));
+    expect(counterText(tester), endsWith('1 / 18'));
     expect(find.byType(HomePage), findsOneWidget);
     expect(service.lastTutorialStep, 'welcome');
   });
@@ -222,7 +224,7 @@ void main() {
     await tester.tap(key('friends-button'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 16'));
+    expect(counterText(tester), endsWith('2 / 18'));
     expect(find.text('screen-friends'), findsNothing);
   });
 
@@ -276,8 +278,31 @@ void main() {
     expect(service.lastTutorialStep, 'chat');
     expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
 
-    await next(tester);
+    await next(tester, 3);
     expect(tester.getRect(key('chat-toggle')).left, closed.left);
+  });
+
+  testWidgets('the channel steps light up their part of the open chat', (
+    tester,
+  ) async {
+    await openTutorial(tester);
+    final closed = tester.getRect(key('chat-toggle'));
+    final list = key('chat-channel-list');
+    final form = key('chat-create-channel-form');
+
+    await next(tester, 9);
+    expect(service.lastTutorialStep, 'chat-channels');
+    expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
+    var spot = tester.getRect(key('tutorial-spot'));
+    expect(spot.contains(tester.getCenter(list)), isTrue);
+    expect(spot.contains(tester.getCenter(form)), isFalse);
+
+    await next(tester);
+    expect(service.lastTutorialStep, 'chat-create-channel');
+    expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
+    spot = tester.getRect(key('tutorial-spot'));
+    expect(spot.contains(tester.getCenter(form)), isTrue);
+    expect(spot.contains(tester.getCenter(list)), isFalse);
   });
 
   testWidgets('back returns to the previous step and its screen', (
@@ -290,7 +315,7 @@ void main() {
     await tester.tap(key('tutorial-back'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 16'));
+    expect(counterText(tester), endsWith('2 / 18'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialStep, 'home');
   });
@@ -303,7 +328,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Back on the account's last tab.
-    expect(counterText(tester), endsWith('7 / 16'));
+    expect(counterText(tester), endsWith('7 / 18'));
     expect(find.byType(AccountPage), findsOneWidget);
     expect(key('account-logout-button'), findsOneWidget);
   });
@@ -334,7 +359,7 @@ void main() {
   ) async {
     await openTutorial(tester);
     await next(tester, TutorialStep.values.length - 1);
-    expect(counterText(tester), endsWith('16 / 16'));
+    expect(counterText(tester), endsWith('18 / 18'));
     expect(key('tutorial-restart'), findsOneWidget);
 
     await next(tester);
@@ -360,7 +385,7 @@ void main() {
     await tester.tap(key('tutorial-restart'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('1 / 16'));
+    expect(counterText(tester), endsWith('1 / 18'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialCompleted, isFalse);
   });
@@ -374,7 +399,7 @@ void main() {
 
     await next(tester);
 
-    expect(counterText(tester), endsWith('2 / 16'));
+    expect(counterText(tester), endsWith('2 / 18'));
     expect(find.byType(SnackBar), findsNothing);
   });
 
