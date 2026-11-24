@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'app_palette.dart';
 
@@ -60,7 +61,8 @@ abstract final class AppTheme {
         surface: palette.surface,
       ),
       scaffoldBackgroundColor: palette.background,
-      fontFamily: 'monospace',
+      // Space Mono, the heavy client's text font (--font-text).
+      fontFamily: GoogleFonts.spaceMono().fontFamily,
       // Material's seed-generated onSurface/onSurfaceVariant defaults aren't
       // guaranteed to read well against our own background/glass colors —
       // pin icons and unstyled text to the palette directly instead of
@@ -68,7 +70,9 @@ abstract final class AppTheme {
       // and a few default-colored labels were nearly invisible in light
       // mode before this).
       iconTheme: IconThemeData(color: palette.onBackground),
-      textTheme: ThemeData(brightness: brightness).textTheme.apply(
+      textTheme: GoogleFonts.spaceMonoTextTheme(
+        ThemeData(brightness: brightness).textTheme,
+      ).apply(
         bodyColor: palette.onBackground,
         displayColor: palette.onBackground,
       ),

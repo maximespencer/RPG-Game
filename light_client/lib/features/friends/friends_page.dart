@@ -554,8 +554,12 @@ class _SearchViewState extends State<_SearchView> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.store.searchTerm);
+    _controller = TextEditingController(text: widget.store.searchTerm)
+      ..addListener(_onTextChanged);
   }
+
+  // The clear cross shows only while there is text.
+  void _onTextChanged() => setState(() {});
 
   @override
   void dispose() {
@@ -583,6 +587,18 @@ class _SearchViewState extends State<_SearchView> {
           enableSuggestions: false,
           decoration: InputDecoration(
             hintText: l10n.friendsSearchPlaceholder,
+            // The clear cross of the heavy client's search field.
+            suffixIcon: _controller.text.isEmpty
+                ? null
+                : IconButton(
+                    key: const ValueKey('friend-search-clear'),
+                    icon: const Icon(Icons.close),
+                    tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                    onPressed: () {
+                      _controller.clear();
+                      store.setSearchTerm('');
+                    },
+                  ),
             filled: true,
             fillColor:
                 (Theme.of(context).brightness == Brightness.dark
@@ -616,6 +632,7 @@ class _SearchViewState extends State<_SearchView> {
             ),
           ),
         ),
+        // Same gap as between the result cards (their bottom margin).
         const SizedBox(height: 12),
         if (store.searchTerm.trim().length < 2)
           _EmptyText(l10n.friendsSearchHint)
@@ -667,12 +684,12 @@ class _SearchViewState extends State<_SearchView> {
         style: _secondaryActionStyle(context),
         child: Text(l10n.friendsRespondInRequests),
       ),
-      PendingRelationship.outgoing => Text(
-        l10n.friendsPending,
-        style: const TextStyle(
-          color: AppTheme.lightBlue,
-          fontWeight: FontWeight.bold,
-        ),
+      // Opens the requests tab, where the sent request can be seen or cancelled.
+      PendingRelationship.outgoing => OutlinedButton(
+        key: ValueKey('friend-pending-${result.id}'),
+        onPressed: widget.onOpenRequests,
+        style: _secondaryActionStyle(context),
+        child: Text(l10n.friendsPending),
       ),
       PendingRelationship.none => Semantics(
         button: true,
@@ -697,8 +714,8 @@ class _SearchViewState extends State<_SearchView> {
       trailing: Wrap(
         spacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
+        // Same order as the heavy client: block, then add / pending.
         children: [
-          trailing,
           OutlinedButton(
             style: _dangerActionStyle(context),
             onPressed: store.isMutationPending('block', result.id)
@@ -706,6 +723,7 @@ class _SearchViewState extends State<_SearchView> {
                 : () => _confirmBlock(context, store, result),
             child: Text(l10n.friendsBlock),
           ),
+          trailing,
         ],
       ),
     );

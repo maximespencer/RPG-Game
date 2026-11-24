@@ -117,7 +117,6 @@ class AuthPageScaffold extends StatelessWidget {
                         minimumSize: const Size(100, 40),
                         shape: const RoundedRectangleBorder(),
                         textStyle: const TextStyle(
-                          fontFamily: 'monospace',
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),

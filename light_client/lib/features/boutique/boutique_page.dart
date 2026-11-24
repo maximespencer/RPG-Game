@@ -283,29 +283,43 @@ class _ItemGrid extends StatelessWidget {
             ((constraints.maxWidth + _spacing) / (_minColumnWidth + _spacing))
                 .floor();
         final crossAxisCount = rawCount.clamp(1, items.length.clamp(1, 999));
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            mainAxisSpacing: _spacing,
-            crossAxisSpacing: _spacing,
-            childAspectRatio: 1,
-          ),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            return _ItemCard(
-              item: item,
-              owned: boutique.isOwned(item.id),
-              equipped: boutique.isEquipped(item),
-              canEquip: boutique.canEquip(item),
-              busy: boutique.isEquipping,
-              onBuy: onBuy,
-              onEquip: onEquip,
-              onUnequip: onUnequip,
-            );
-          },
+        Widget card(BoutiqueItem item) => _ItemCard(
+          item: item,
+          owned: boutique.isOwned(item.id),
+          equipped: boutique.isEquipped(item),
+          canEquip: boutique.canEquip(item),
+          busy: boutique.isEquipping,
+          onBuy: onBuy,
+          onEquip: onEquip,
+          onUnequip: onUnequip,
+        );
+        // Rows as tall as their tallest card, like the heavy client's grid:
+        // fixed square cells left no room under the Unequip button.
+        return Column(
+          children: [
+            for (
+              var start = 0;
+              start < items.length;
+              start += crossAxisCount
+            ) ...[
+              if (start > 0) const SizedBox(height: _spacing),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var column = 0; column < crossAxisCount; column++) ...[
+                      if (column > 0) const SizedBox(width: _spacing),
+                      Expanded(
+                        child: start + column < items.length
+                            ? card(items[start + column])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
         );
       },
     );
@@ -335,6 +349,15 @@ class _ItemCard extends StatelessWidget {
 
   static const _gold = Color(0xFFFFD60A);
   static const _bought = Color(0xFF43EEB2);
+  // The heavy client's `.equip-button`: padding 8px 14px, bold 0.85rem.
+  static const _compactButtonPadding = EdgeInsets.symmetric(
+    horizontal: 14,
+    vertical: 8,
+  );
+  static const _compactButtonText = TextStyle(
+    fontSize: 13.6,
+    fontWeight: FontWeight.bold,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -344,7 +367,8 @@ class _ItemCard extends StatelessWidget {
         ? 1.0
         : 0.3;
     return Container(
-      padding: const EdgeInsets.all(16),
+      // 12px under the last button (Unequip / Equip / price).
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
         color: palette.panelFill(0.6 * glassAlphaMult),
         border: Border.all(
@@ -376,9 +400,21 @@ class _ItemCard extends StatelessWidget {
             ),
             if (item.type == BoutiqueItemType.nameColor) ...[
               const SizedBox(height: 6),
-              TextButton(
+              // Same look as the heavy client's `.equip-button.secondary`.
+              OutlinedButton(
                 key: ValueKey('boutique-unequip-${item.id}'),
                 onPressed: busy ? null : onUnequip,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: palette.onBackground,
+                  side: const BorderSide(color: _bought, width: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  textStyle: _compactButtonText,
+                  padding: _compactButtonPadding,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 child: Text(l10n.boutiqueUnequip),
               ),
             ],
@@ -387,13 +423,19 @@ class _ItemCard extends StatelessWidget {
               key: ValueKey('boutique-equip-${item.id}'),
               onPressed: busy ? null : () => onEquip(item),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CC9F0),
+                // The heavy client's --neon-blue.
+                backgroundColor: _bought,
                 foregroundColor: AppTheme.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
-                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                // Compact like the heavy client's: the theme's 52px full-width
+                // default overflowed the square card.
+                textStyle: _compactButtonText,
+                padding: _compactButtonPadding,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(l10n.boutiqueEquip),
             )

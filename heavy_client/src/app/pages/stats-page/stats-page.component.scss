@@ -162,9 +162,19 @@ app-page-header {
       }
     }
 
-  .mat-sort-header-container {
-    justify-content: center !important;
+  // ::ng-deep: the container is in MatSortHeader's own view, which this component's scoped styles
+  // never reach; without it the sortable headers stayed left-aligned above centered values.
+  ::ng-deep .mat-sort-header-container {
     display: flex !important;
+    width: 100%;
+    justify-content: center !important;
+
+    // Mirrors the arrow's width (12px + 6px margin) on the left, so the label itself is centered.
+    &::before {
+      content: '';
+      flex: none;
+      width: 18px;
+    }
   }
     
   .mat-mdc-row {

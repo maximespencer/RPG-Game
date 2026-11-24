@@ -77,7 +77,6 @@ class WalletBalance extends StatelessWidget {
                       key: const ValueKey('wallet-balance-amount'),
                       style: TextStyle(
                         color: palette.onBackground,
-                        fontFamily: 'monospace',
                         fontWeight: FontWeight.bold,
                         fontSize: 20,
                       ),

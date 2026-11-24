@@ -74,7 +74,6 @@ class AuthAvatarPicker extends StatelessWidget {
                 ? const Text(
                     '?',
                     style: TextStyle(
-                      fontFamily: 'monospace',
                       color: AuthVisuals.gray,
                       fontSize: 14,
                     ),
@@ -87,7 +86,7 @@ class AuthAvatarPicker extends StatelessWidget {
               selected == null
                   ? AppLocalizations.of(context).chooseAvatarButton
                   : AppLocalizations.of(context).changeAvatarButton,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 15),
+              style: const TextStyle(fontSize: 15),
             ),
           ),
         ],
@@ -264,7 +263,6 @@ class _AvatarDialogState extends State<_AvatarDialog> {
                     widget.selected is CapturedAvatar
                         ? l10n.retakePhotoButton
                         : l10n.takePhotoButton,
-                    style: const TextStyle(fontFamily: 'monospace'),
                   ),
                 ),
                 if (_captureError != null)
@@ -275,7 +273,6 @@ class _AvatarDialogState extends State<_AvatarDialog> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
-                        fontFamily: 'monospace',
                         fontSize: 12,
                       ),
                     ),

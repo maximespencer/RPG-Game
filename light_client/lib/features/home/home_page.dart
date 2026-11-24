@@ -200,7 +200,6 @@ class _Title extends StatelessWidget {
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.displayLarge?.copyWith(
           color: AppPalette.of(context).onBackground,
-          fontFamily: 'monospace',
           fontWeight: FontWeight.w900,
           fontSize: 60,
           letterSpacing: 6,
@@ -345,7 +344,6 @@ class _MainButton extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'monospace',
               fontWeight: FontWeight.bold,
               fontSize: 18,
               letterSpacing: 1.8,

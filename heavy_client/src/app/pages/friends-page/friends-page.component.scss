@@ -58,6 +58,11 @@ h2 {
     gap: 12px;
 }
 
+// Same gap between the search field and the first result as between the results.
+.search-results {
+    margin-top: 12px;
+}
+
 .profile-card {
     display: flex;
     min-height: 72px;
@@ -136,11 +141,6 @@ h2 {
 .action:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-}
-
-.pending-label {
-    color: var(--light-blue);
-    font-weight: 700;
 }
 
 label {
