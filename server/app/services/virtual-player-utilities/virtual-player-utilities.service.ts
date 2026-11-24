@@ -224,6 +224,7 @@ export class VirtualPlayerUtilitiesService {
                 boardedShuttle: resolved.boardedShuttle,
                 unboardedShuttle: resolved.unboardedShuttle,
                 pickUpFlag: true,
+                usedAction: resolved.usedAction,
                 remainingMoves: resolved.remainingMoves,
                 isOnShuttle: resolved.isOnShuttle,
             };

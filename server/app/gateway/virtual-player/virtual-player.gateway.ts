@@ -60,12 +60,13 @@ export class VirtualPlayerGateway {
         const { roomId, game, virtualPlayer } = data;
 
         await this.virtualPlayerTurnService.applyDecisionDelay();
+        if (!this.isTurnActive(roomId, game, virtualPlayer)) return;
 
         virtualPlayer.movesLeft = this.virtualPlayerTurnService.initializeTurn(virtualPlayer);
         virtualPlayer.hasAction = true;
 
         const shouldContinue = await this.executeTurnLoop(roomId, game, virtualPlayer);
-        if (!shouldContinue) return;
+        if (!shouldContinue || !this.isTurnActive(roomId, game, virtualPlayer)) return;
 
         this.server.to(roomId).emit(WaitingRoomEvents.PlayersUpdated, game.players);
         this.eventEmitter.emit(TurnEvents.EndTurn, { roomId, playerId: virtualPlayer.playerId });
@@ -79,8 +80,10 @@ export class VirtualPlayerGateway {
         const virtualPlayer = game.currPlayer as VirtualPlayer;
 
         await this.virtualPlayerTurnService.applyPostCombatDelay();
+        if (!this.isTurnActive(data.roomId, game, virtualPlayer)) return;
 
         await this.executePostCombatMovement(data.roomId, game, virtualPlayer);
+        if (!this.isTurnActive(data.roomId, game, virtualPlayer)) return;
 
         this.eventEmitter.emit(TurnEvents.EndTurn, { roomId: data.roomId, playerId: virtualPlayer.playerId });
     }
@@ -94,13 +97,15 @@ export class VirtualPlayerGateway {
     }
 
     private async executeTurnLoop(roomId: string, game: Game, virtualPlayer: VirtualPlayer): Promise<boolean> {
+        const visitedStates = new Set<string>();
         while (this.virtualPlayerTurnService.shouldContinueTurn(virtualPlayer, virtualPlayer.hasAction)) {
+            if (!this.isTurnActive(roomId, game, virtualPlayer)) return false;
+            if (this.hasRepeatedState(virtualPlayer, visitedStates)) break;
             const decision = this.virtualPlayerTurnService.decideNextAction(
                 game,
                 virtualPlayer,
                 virtualPlayer.hasAction
             );
-            virtualPlayer.hasAction = !decision.usedAction;
 
             if (decision.type === VirtualPlayerDecisionType.Idle) {
                 break;
@@ -122,11 +127,15 @@ export class VirtualPlayerGateway {
             }
         }
 
-        return true;
+        return this.isTurnActive(roomId, game, virtualPlayer);
     }
 
     private async executePostCombatMovement(roomId: string, game: Game, virtualPlayer: VirtualPlayer): Promise<void> {
+        const visitedStates = new Set<string>();
+        virtualPlayer.hasAction = false;
         while (virtualPlayer.movesLeft > 0) {
+            if (!this.isTurnActive(roomId, game, virtualPlayer)) return;
+            if (this.hasRepeatedState(virtualPlayer, visitedStates)) break;
             const decision = this.virtualPlayerTurnService.decideNextAction(game, virtualPlayer, false);
 
             if (decision.type === VirtualPlayerDecisionType.Idle) {
@@ -170,22 +179,24 @@ export class VirtualPlayerGateway {
 
     private async executeMovement(context: MovementContext): Promise<boolean> {
         const { roomId, game, virtualPlayer, moveDecision } = context;
+        if (!this.isTurnActive(roomId, game, virtualPlayer)) return false;
 
         const state: MovementState = {
-            hasAction: context.hasAction,
+            hasAction: context.hasAction && !moveDecision.usedAction,
             previousPosition: structuredClone(virtualPlayer.position)
         };
 
-        virtualPlayer.hasAction = !moveDecision.usedAction;
-        state.hasAction = !moveDecision.usedAction;
+        virtualPlayer.hasAction = state.hasAction;
 
         // Unboards before moving if necessary
         if (this.positionsEqual(moveDecision.unboardedShuttle, virtualPlayer.position)) {
-            state.hasAction = this.handleUnboardShuttle(virtualPlayer);
+            const hasAction = this.handleUnboardShuttle(virtualPlayer);
+            state.hasAction = state.hasAction && hasAction;
         }
 
         // Process each step in the path
         for (let i = 0; i < moveDecision.path.length; i++) {
+            if (!this.isTurnActive(roomId, game, virtualPlayer)) return false;
             const step = moveDecision.path[i];
             const tile = this.findTileAtPosition(game, step);
             if (!tile) break;
@@ -201,6 +212,8 @@ export class VirtualPlayerGateway {
             if (shouldStop) return state.hasAction;
         }
 
+        if (!this.isTurnActive(roomId, game, virtualPlayer)) return false;
+        virtualPlayer.hasAction = state.hasAction;
         await this.finalizeMovement(context);
 
         return state.hasAction;
@@ -220,6 +233,7 @@ export class VirtualPlayerGateway {
             await this.changeDoorState(game, moveDecision.doorOpened, roomId);
             state.hasAction = false;
         }
+        if (!this.isTurnActive(roomId, game, virtualPlayer)) return true;
 
         // Executes move
         this.virtualPlayerTurnService.executeStep(game, step, virtualPlayer);
@@ -227,6 +241,7 @@ export class VirtualPlayerGateway {
 
         // Handles shuttle boarding/unboarding
         state.hasAction = this.handleShuttleInteractions(virtualPlayer, moveDecision, tile, state.hasAction);
+        virtualPlayer.hasAction = state.hasAction;
 
         // Calculates and applies movement cost
         this.applyMovementCost(virtualPlayer, tile, moveDecision);
@@ -239,6 +254,7 @@ export class VirtualPlayerGateway {
             await this.changeDoorState(game, moveDecision.doorClosed, roomId);
             state.hasAction = false;
         }
+        if (!this.isTurnActive(roomId, game, virtualPlayer)) return true;
 
         // Checks if CTF victory
         const isGameOver = await this.checkCtfVictory(roomId, game, virtualPlayer);
@@ -257,11 +273,13 @@ export class VirtualPlayerGateway {
         let updatedHasAction = hasAction;
 
         if (this.positionsEqual(moveDecision.boardedShuttle, tile.position)) {
-            updatedHasAction = this.handleBoardShuttle(virtualPlayer);
+            const actionAvailable = this.handleBoardShuttle(virtualPlayer);
+            updatedHasAction = updatedHasAction && actionAvailable;
         }
 
         if (this.positionsEqual(moveDecision.unboardedShuttle, tile.position)) {
-            updatedHasAction = this.handleUnboardShuttle(virtualPlayer);
+            const actionAvailable = this.handleUnboardShuttle(virtualPlayer);
+            updatedHasAction = updatedHasAction && actionAvailable;
         }
 
         return updatedHasAction;
@@ -331,6 +349,7 @@ export class VirtualPlayerGateway {
         defender: Player
     ): Promise<void> {
         await this.virtualPlayerTurnService.applyAfterActionDelay();
+        if (!this.isTurnActive(roomId, game, attacker)) return;
 
         const combatRoomId = `combat-${roomId}-${Date.now()}`;
 
@@ -375,5 +394,22 @@ export class VirtualPlayerGateway {
 
     private positionsEqual(firstPos?: Vec2, secondPos?: Vec2): boolean {
         return !!firstPos && !!secondPos && firstPos.x === secondPos.x && firstPos.y === secondPos.y;
+    }
+
+    private isTurnActive(roomId: string, game: Game, virtualPlayer: VirtualPlayer): boolean {
+        return this.roomsService.findGameByRoomId(roomId) === game &&
+            game.currPlayer?.playerId === virtualPlayer.playerId && virtualPlayer.isActive !== false;
+    }
+
+    private hasRepeatedState(virtualPlayer: VirtualPlayer, visitedStates: Set<string>): boolean {
+        // Ice and teleporters cost no points. Revisiting the same position is only
+        // progress if resources or the flag/shuttle state have changed.
+        const state = JSON.stringify([
+            virtualPlayer.position?.x, virtualPlayer.position?.y, virtualPlayer.movesLeft, !!virtualPlayer.hasAction,
+            !!virtualPlayer.hasFlag, !!virtualPlayer.isOnShuttle,
+        ]);
+        if (visitedStates.has(state)) return true;
+        visitedStates.add(state);
+        return false;
     }
 }

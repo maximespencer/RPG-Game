@@ -8,7 +8,7 @@ import { MoveDecision } from '@app/interfaces/virtual-player/move-decision.inter
 import { RoomsService } from '@app/services/rooms/rooms.service';
 import { UserStatisticsService } from '@app/services/user-statistics/user-statistics.service';
 import { VirtualPlayerTurnService } from '@app/services/virtual-player-turn/virtual-player-turn.service';
-import { mockGameSinglePlayer } from '@app/test-utils/game-mocks.test-utils';
+import { mockGameSinglePlayer as mockBaseGame } from '@app/test-utils/game-mocks.test-utils';
 import { ProfileType } from '@common/enums/profile-type.enum';
 import { CombatEvents } from '@common/enums/socket-events/combat-events.enum';
 import { GameEvents } from '@common/enums/socket-events/game-events.enum';
@@ -42,6 +42,13 @@ describe('VirtualPlayerGateway', () => {
     } as VirtualPlayer;
 
     const mockRoomId = 'room-123';
+
+    const mockGameSinglePlayer = () => {
+        const game = mockBaseGame();
+        game.currPlayer = { ...mockVirtualPlayer };
+        roomsService.findGameByRoomId.mockReturnValue(game);
+        return game;
+    };
 
     /**
      * Any used to allow overriding of parameters to have more flexibility 

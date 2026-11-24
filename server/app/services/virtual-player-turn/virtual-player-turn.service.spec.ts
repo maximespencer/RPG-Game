@@ -249,10 +249,21 @@ describe('VirtualPlayerTurnService', () => {
     });
 
     describe('executeStep', () => {
+        it('does not move or record a visit for a virtual player whose turn has ended', () => {
+            const mockVirtualPlayer = { playerId: 'bot' } as VirtualPlayer;
+            const mockGame = { currPlayer: { playerId: 'next-player' } } as Game;
+
+            service.executeStep(mockGame, mockPosition, mockVirtualPlayer);
+
+            expect(mockGameService.updatePosition).not.toHaveBeenCalled();
+            expect(mockGameService.handleMoveRide).not.toHaveBeenCalled();
+            expect(mockEventEmitter.emit).not.toHaveBeenCalled();
+        });
 
         it('should emit TileVisited', () => {
             const mockGame = { roomId: 'roomId' } as Game;
             const mockVirtualPlayer = { isOnShuttle: false } as VirtualPlayer;
+            mockGame.currPlayer = mockVirtualPlayer;
 
             service.executeStep(mockGame, mockPosition, mockVirtualPlayer);
 
@@ -267,6 +278,7 @@ describe('VirtualPlayerTurnService', () => {
         it('should call updatePosition when virtual player is not on shuttle', () => {
             const mockGame = {} as Game;
             const mockVirtualPlayer = { isOnShuttle: false } as VirtualPlayer;
+            mockGame.currPlayer = mockVirtualPlayer;
 
             service.executeStep(mockGame, mockPosition, mockVirtualPlayer);
 
@@ -277,6 +289,7 @@ describe('VirtualPlayerTurnService', () => {
         it('should call handleMoveRide when virtual player is on shuttle', () => {
             const mockGame = {} as Game;
             const mockVirtualPlayer = { isOnShuttle: true } as VirtualPlayer;
+            mockGame.currPlayer = mockVirtualPlayer;
 
             service.executeStep(mockGame, mockPosition, mockVirtualPlayer);
 
@@ -287,6 +300,7 @@ describe('VirtualPlayerTurnService', () => {
         it('should call updatePosition when isOnShuttle is undefined', () => {
             const mockGame = {} as Game;
             const mockVirtualPlayer = {} as VirtualPlayer;
+            mockGame.currPlayer = mockVirtualPlayer;
 
             service.executeStep(mockGame, mockPosition, mockVirtualPlayer);
 

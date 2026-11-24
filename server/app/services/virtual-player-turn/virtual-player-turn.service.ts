@@ -28,7 +28,7 @@ export class VirtualPlayerTurnService {
         private eventEmitter: EventEmitter2,
     ) {}
 
-    initializeTurn(virtualPlayer: VirtualPlayer) {
+    initializeTurn(virtualPlayer: VirtualPlayer): number {
         const hasSpeed = virtualPlayer.character.bonusPlus2 === AttributeEnum.Speed;
         return hasSpeed ? VIRTUAL_PLAYER_CONSTS.speedBonusPoints : VIRTUAL_PLAYER_CONSTS.baseMovePoints;
     }
@@ -78,6 +78,7 @@ export class VirtualPlayerTurnService {
     }
 
     executeStep(game: Game, position: Vec2, virtualPlayer: VirtualPlayer) {
+        if (!game.currPlayer || game.currPlayer.playerId !== virtualPlayer.playerId) return;
         this.eventEmitter.emit(GameStatsEvents.TileVisited, game.roomId, position, virtualPlayer.playerId);
         if (virtualPlayer.isOnShuttle) {
             this.gameService.handleMoveRide(game, position);
