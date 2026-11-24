@@ -15,7 +15,7 @@ import { MapSocketService } from '@app/services/map-sockets/map-socket.service';
 import { TIMEOUT_DURATION } from '@common/constants/consts';
 import { MapState } from '@common/enums/map-state.enum';
 import { Map } from '@common/interfaces/map.interface';
-import { catchError, EMPTY, merge, Subject, switchMap, takeUntil } from 'rxjs';
+import { catchError, EMPTY, map as mapResponse, merge, Subject, switchMap, takeUntil } from 'rxjs';
 
 @Component({
     selector: 'app-admin-page',
@@ -30,7 +30,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
 
     private destroy$ = new Subject<void>();
     private currentUserId: string | null = null;
-    private readonly refresh$ = new Subject<void>();
+    private readonly refresh$ = new Subject<boolean>();
 
     constructor(
         private adminService: AdminService,
@@ -46,16 +46,30 @@ export class AdminPageComponent implements OnInit, OnDestroy {
 
         this.authState.currentUser$.pipe(takeUntil(this.destroy$)).subscribe((user) => (this.currentUserId = user?.id ?? null));
 
-        this.onFetchMaps();
         // 3.6.2.23–25: the server only says "something changed"; the list is refetched with our own filter.
-        // switchMap: only the latest refetch may update the list, so an older, slower answer can never
-        // bring back a map that went private or was deleted meanwhile.
-        merge(this.socketService.onMapsChanged(), this.refresh$)
+        // Initial loads and live updates share cancellation: a slow initial response must not
+        // replace a completed preview with its placeholder after the live refresh has finished.
+        merge(this.socketService.onMapsChanged().pipe(mapResponse(() => false)), this.refresh$)
             .pipe(
-                switchMap(() => this.adminService.fetchManageableMaps().pipe(catchError(() => EMPTY))),
+                switchMap((showFeedback) => this.adminService.fetchManageableMaps().pipe(
+                    mapResponse((maps) => ({ maps, showFeedback })),
+                    catchError(() => {
+                        if (showFeedback) this.alertService.showAlert(AlertMessage.MapFetchError, AlertType.Error);
+                        return EMPTY;
+                    }),
+                )),
                 takeUntil(this.destroy$),
             )
-            .subscribe((maps) => (this.maps = maps));
+            .subscribe(({ maps, showFeedback }) => {
+                this.maps = maps;
+                if (!showFeedback) return;
+                if (maps.length === 0) {
+                    this.alertService.showAlert(AlertMessage.NoMapsAvailable, AlertType.Info);
+                } else {
+                    setTimeout(() => this.alertService.clearAlert(), TIMEOUT_DURATION);
+                }
+            });
+        this.onFetchMaps();
     }
 
     ngOnDestroy() {
@@ -64,21 +78,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
     }
 
     onFetchMaps() {
-        this.adminService
-            .fetchManageableMaps()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (maps) => {
-                    this.maps = maps;
-
-                    if (maps.length === 0) {
-                        this.alertService.showAlert(AlertMessage.NoMapsAvailable, AlertType.Info);
-                    } else {
-                        setTimeout(() => this.alertService.clearAlert(), TIMEOUT_DURATION);
-                    }
-                },
-                error: () => this.alertService.showAlert(AlertMessage.MapFetchError, AlertType.Error),
-            });
+        this.refresh$.next(true);
     }
 
     onDeleteMap(id: string) {
@@ -142,7 +142,7 @@ export class AdminPageComponent implements OnInit, OnDestroy {
 
     // Live refresh: no « no maps » / clear-alert side effects, so it never stomps on an action's alert.
     private refreshMaps() {
-        this.refresh$.next();
+        this.refresh$.next(false);
     }
 
     // The list may be stale (the map changed state or vanished meanwhile): explain, then resync.

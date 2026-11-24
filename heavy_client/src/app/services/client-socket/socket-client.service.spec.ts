@@ -1,3 +1,4 @@
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Socket } from 'socket.io-client';
 import { SocketClientService } from './socket-client.service';
@@ -108,6 +109,16 @@ describe('SocketClientService', () => {
     });
 
     expect(service.connect).toHaveBeenCalled();
+  });
+
+  it('delivers observable events inside Angular even if the transport callback runs outside it', () => {
+    let insideAngular = false;
+    service.onObservable('maps.changed').subscribe(() => { insideAngular = NgZone.isInAngularZone(); });
+    const handler = (mockSocket.on as jasmine.Spy).calls.mostRecent().args[1];
+
+    TestBed.inject(NgZone).runOutsideAngular(() => handler());
+
+    expect(insideAngular).toBeTrue();
   });
 
   it('should call socket.off with only the handler it registered when unsubscribed from onObservable', () => {

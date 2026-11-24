@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Routes } from '@angular/router';
@@ -42,6 +43,7 @@ describe('AdminPageComponent', () => {
                 provideTranslateService(),
                 provideRouter(routes),
                 provideNoopAnimations(),
+                provideHttpClient(),
                 { provide: AdminService, useValue: mockAdminServiceSpy },
                 { provide: EditorPopupService, useValue: mockEditorPopupSpy },
                 { provide: MapSocketService, useValue: mockSocketService },
@@ -120,6 +122,22 @@ describe('AdminPageComponent', () => {
             older$.next(mockMaps);
 
             expect(component.maps).toEqual([mockMaps[0]]);
+        });
+
+        it('does not let the initial placeholder response overwrite a completed preview', () => {
+            const initial = new Subject<typeof mockMaps>();
+            const refreshed = new Subject<typeof mockMaps>();
+            mockAdminServiceSpy.fetchManageableMaps.and.returnValues(initial, refreshed);
+
+            component.onFetchMaps();
+            mapsChanged$.next();
+            const completed = [{ ...mockMaps[0], image: 'data:image/jpeg;base64,finished' }];
+            refreshed.next(completed);
+            initial.next([{ ...mockMaps[0], image: 'placeholder' }]);
+
+            expect(component.maps).toEqual(completed);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('app-map img.image').getAttribute('src')).toBe(completed[0].image);
         });
 
         it('should keep the current list when a live refresh fails', () => {
