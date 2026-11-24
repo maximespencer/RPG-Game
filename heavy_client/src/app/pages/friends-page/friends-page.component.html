@@ -226,7 +226,10 @@
                                             {{ 'friends.respondInRequests' | translate }}
                                         </button>
                                     } @else if (result.pendingRelationship === 'outgoing') {
-                                        <span class="pending-label">{{ 'friends.pending' | translate }}</span>
+                                        <!-- Opens the requests tab, where the sent request can be seen or cancelled. -->
+                                        <button class="action secondary" (click)="selectSection('requests')">
+                                            {{ 'friends.pending' | translate }}
+                                        </button>
                                     } @else {
                                         <button
                                             class="action primary"

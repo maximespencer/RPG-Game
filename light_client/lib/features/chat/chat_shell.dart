@@ -57,6 +57,10 @@ class _ChatShellState extends State<ChatShell> {
   final _channelScroll = ScrollController();
   final _newChannelName = TextEditingController();
   String? _selectedUserChannelId;
+  // Same panel in both drawer layouts: opening the keyboard switches from the
+  // anchored one (game page) to the usual one, and without this key the panel
+  // and its message field were rebuilt, dropping the focus (and the keyboard).
+  final _panelKey = GlobalKey(debugLabel: 'chat-panel');
   final _unread = <String, int>{};
   StreamSubscription<UserChannelMessage>? _userMessageSubscription;
   StreamSubscription<ChatMessage>? _generalMessageSubscription;
@@ -254,12 +258,15 @@ class _ChatShellState extends State<ChatShell> {
                     maintainState: true,
                     maintainAnimation: true,
                     maintainSize: true,
-                    child: _panel(
-                      palette,
-                      panelWidth,
-                      panelHeight,
-                      room,
-                      activeChannel,
+                    child: KeyedSubtree(
+                      key: _panelKey,
+                      child: _panel(
+                        palette,
+                        panelWidth,
+                        panelHeight,
+                        room,
+                        activeChannel,
+                      ),
                     ),
                   ),
                 ],
@@ -317,13 +324,16 @@ class _ChatShellState extends State<ChatShell> {
                       maintainState: true,
                       maintainAnimation: true,
                       maintainSize: true,
-                      child: _panel(
-                        palette,
-                        panelWidth,
-                        anchor.height,
-                        room,
-                        activeChannel,
-                        rounded: true,
+                      child: KeyedSubtree(
+                        key: _panelKey,
+                        child: _panel(
+                          palette,
+                          panelWidth,
+                          anchor.height,
+                          room,
+                          activeChannel,
+                          rounded: true,
+                        ),
                       ),
                     ),
                   ],

@@ -265,7 +265,7 @@ class _LanguageButton extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(),
-        textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+        textStyle: const TextStyle(fontSize: 13),
       ),
       child: Text(
         label,
@@ -306,7 +306,6 @@ class _WelcomeButton extends StatelessWidget {
       style: TextButton.styleFrom(
         foregroundColor: AuthVisuals.lightBlue,
         textStyle: const TextStyle(
-          fontFamily: 'monospace',
           fontWeight: FontWeight.bold,
           fontSize: 24,
           letterSpacing: 2.4,

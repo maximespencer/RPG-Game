@@ -594,7 +594,7 @@ class _GamePageState extends State<GamePage> {
   );
 
   TextStyle _combatText(double size) =>
-      TextStyle(color: Colors.black, fontFamily: 'monospace', fontSize: size);
+      TextStyle(color: Colors.black, fontSize: size);
 
   void _chooseCombat(String choice) {
     if (_combatChoiceSubmitted) return;

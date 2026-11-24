@@ -111,6 +111,7 @@ class FriendSearchResult extends FriendProfile {
     this.isFriend = false,
     this.isBlocked = false,
     super.customAvatarPath,
+    super.nameColor,
     this.requestId,
   });
 
@@ -132,6 +133,7 @@ class FriendSearchResult extends FriendProfile {
       username: profile.username,
       avatar: profile.avatar,
       customAvatarPath: profile.customAvatarPath,
+      nameColor: profile.nameColor,
       isOnline: profile.isOnline,
       isFriend: json['isFriend'] == true,
       isBlocked: json['isBlocked'] == true,

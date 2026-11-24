@@ -10,7 +10,6 @@ abstract final class AuthVisuals {
   static const gray = Color(0xFFADADAD);
   static const panel = Color(0x99141428);
   static const heading = TextStyle(
-    fontFamily: 'monospace',
     fontSize: 28,
     fontWeight: FontWeight.w900,
     letterSpacing: 1,
@@ -36,7 +35,6 @@ abstract final class AuthVisuals {
     );
     return base.copyWith(
       textTheme: base.textTheme.apply(
-        fontFamily: 'monospace',
         bodyColor: Colors.white,
       ),
       colorScheme: base.colorScheme.copyWith(
@@ -72,7 +70,7 @@ abstract final class AuthVisuals {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: green,
-          textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+          textStyle: const TextStyle(fontSize: 14),
         ),
       ),
     );
@@ -115,7 +113,6 @@ class AuthSubmitButton extends StatelessWidget {
             width: 2,
           ),
           textStyle: const TextStyle(
-            fontFamily: 'monospace',
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),

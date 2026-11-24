@@ -113,6 +113,16 @@
     box-shadow: 1.5px 1.5px 0 var(--black);
 }
 
+.modal-content.info button {
+    // Same as the light client's info alerts (purchase confirmation...): the browser's gray before.
+    background: #40ffc9;
+    color: black;
+}
+
+.modal-content.info button:hover {
+    background: #0aebab;
+}
+
 .modal-content.info button.reject {
     background: #ec4bb4;
     color: black;
