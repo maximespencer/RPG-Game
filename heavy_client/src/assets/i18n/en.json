@@ -253,6 +253,7 @@
         "stateSelect": "Map state",
         "ownedBy": "By",
         "imageAlt": "Game image",
+        "previewLoading": "Generating map preview",
         "duplicate": "Duplicate",
         "duplicateAria": "Duplicate the map",
         "delete": "Delete",

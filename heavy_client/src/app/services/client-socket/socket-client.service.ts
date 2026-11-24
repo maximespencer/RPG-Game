@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone } from '@angular/core';
 import { Observable } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import { environment } from 'src/environments/environment';
@@ -8,6 +8,8 @@ import { environment } from 'src/environments/environment';
 })
 export class SocketClientService {
   socket!: Socket;
+
+  constructor(private readonly zone: NgZone) {}
 
   isSocketAlive(): boolean {
     // `active` (not `connected`) is what we want here: it becomes true synchronously
@@ -34,13 +36,16 @@ export class SocketClientService {
   onObservable<T>(event: string): Observable<T> {
     this.ensureSocketConnected();
     return new Observable<T>((observer) => {
+      const socket = this.socket;
       const handler = (data: T) => {
-        observer.next(data);
+        // Socket.IO dispatches its own callbacks. Its transport may have been opened outside
+        // Angular during session restoration; UI updates must still trigger change detection.
+        this.zone.run(() => observer.next(data));
       };
-      this.socket.on(event, handler);
+      socket.on(event, handler);
 
       return () => {
-        this.socket.off(event, handler);
+        socket.off(event, handler);
       };
     });
   }

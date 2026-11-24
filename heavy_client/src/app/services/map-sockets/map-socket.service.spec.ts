@@ -7,8 +7,10 @@ import { MapSocketService } from './map-socket.service';
 describe('MapSocketService', () => {
   it('relays maps.changed from the shared socket', () => {
     const changes = new Subject<void>();
+    const connections = new Subject<void>();
     const socket = jasmine.createSpyObj<SocketClientService>('SocketClientService', ['onObservable']);
-    socket.onObservable.and.returnValue(changes.asObservable());
+    socket.onObservable.withArgs(MapEvents.Changed).and.returnValue(changes.asObservable());
+    socket.onObservable.withArgs('connect').and.returnValue(connections.asObservable());
     TestBed.configureTestingModule({ providers: [{ provide: SocketClientService, useValue: socket }] });
 
     let received = 0;
@@ -17,5 +19,9 @@ describe('MapSocketService', () => {
 
     expect(socket.onObservable).toHaveBeenCalledWith(MapEvents.Changed);
     expect(received).toBe(1);
+
+    connections.next(); // The preview-ready event may have been missed while disconnected.
+    expect(socket.onObservable).toHaveBeenCalledWith('connect');
+    expect(received).toBe(2);
   });
 });

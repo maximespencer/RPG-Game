@@ -13,6 +13,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Model } from 'mongoose';
 import { createStubInstance, SinonStubbedInstance } from 'sinon';
 import { MapService } from './map.service';
+import { MAP_PREVIEW_PLACEHOLDER } from '@app/services/map-preview/map-preview.constants';
 
 function mockExecReturn<T>(mockFn: jest.Mock, value: T) {
   mockFn.mockReturnValue({ exec: jest.fn().mockResolvedValue(value) });
@@ -157,7 +158,10 @@ describe('MapService', () => {
 
       await service.saveNewMap(body, OWNER);
 
-      expect(model.create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Super BlackHole', ownerId: OWNER, state: MapState.Private }));
+      expect(model.create).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Super BlackHole', ownerId: OWNER, state: MapState.Private,
+        image: MAP_PREVIEW_PLACEHOLDER, previewPending: true, previewRevision: expect.any(String),
+      }));
       expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Created);
     });
   });
@@ -172,6 +176,7 @@ describe('MapService', () => {
       const [filter, update, options] = (model.findOneAndUpdate as jest.Mock).mock.calls[0];
       expect(filter).toMatchObject({ _id: VALID_ID });
       expect(update).toMatchObject({ name: contentDto.name, description: contentDto.description, board: contentDto.board });
+      expect(update).toMatchObject({ image: MAP_PREVIEW_PLACEHOLDER, previewPending: true, previewRevision: expect.any(String) });
       expect(update).not.toHaveProperty('state');
       expect(update).not.toHaveProperty('ownerId');
       expect(update).not.toHaveProperty('isVisible');
@@ -322,7 +327,9 @@ describe('MapService', () => {
     it('copies the content under « _copie », private and owned by the duplicator, and emits Created (3.6.1.12–17)', async () => {
       const result = await service.duplicateMap(VALID_ID, OTHER);
       const created = (model.create as jest.Mock).mock.calls[0][0];
-      expect(created).toEqual(expect.objectContaining({ ...contentDto, name: 'Forest_copie', state: MapState.Private, ownerId: OTHER }));
+      expect(created).toEqual(expect.objectContaining({
+        ...contentDto, image: MAP_PREVIEW_PLACEHOLDER, name: 'Forest_copie', state: MapState.Private, ownerId: OTHER,
+      }));
       expect(created.lastModified).not.toBe(original.lastModified);
       expect(result).toMatchObject({ name: 'Forest_copie', state: MapState.Private, ownerId: OTHER });
       expect(eventEmitter.emit).toHaveBeenCalledWith(MapEvents.Created);
