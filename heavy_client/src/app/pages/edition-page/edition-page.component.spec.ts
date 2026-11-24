@@ -1,10 +1,9 @@
-import { Component, ElementRef, NO_ERRORS_SCHEMA } from '@angular/core';
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { Component, NO_ERRORS_SCHEMA } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BoardComponent } from '@app/components/board/board.component';
 import { ViolationCode } from '@app/enums/violation-code.enum';
 import { AlertService } from '@app/services/alert/alert.service';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
-import { CaptureService } from '@app/services/capture/capture.service';
 import { EditorService } from '@app/services/editor-service/editor.service';
 import { EditorValidationService } from '@app/services/editor-validation/editor-validation.service';
 import { SupabaseService } from '@app/services/supabase/supabase.service';
@@ -22,7 +21,6 @@ describe('EditionPageComponent', () => {
     let component: EditionPageComponent;
     let fixture: ComponentFixture<EditionPageComponent>;
     let editorServiceSpy: jasmine.SpyObj<EditorService>;
-    let captureServiceSpy: jasmine.SpyObj<CaptureService>;
     let alertServiceSpy: jasmine.SpyObj<AlertService>;
     let editorValidationServiceSpy: jasmine.SpyObj<EditorValidationService>;
 
@@ -77,15 +75,11 @@ describe('EditionPageComponent', () => {
             editorServiceSpy['updatedBoardSubject'].next({ tiles: [] });
         });
 
-        editorServiceSpy.saveMap.and.returnValue();
+        editorServiceSpy.saveMap.and.resolveTo();
         editorServiceSpy.getBoardSize.and.returnValue(mockMap.size);
         editorServiceSpy.getGameType.and.returnValue(GameType.Classic);
 
-        captureServiceSpy = jasmine.createSpyObj('CaptureService', ['captureElement']);
-
-        captureServiceSpy.captureElement.and.returnValue(Promise.resolve('mock-image-url'));
-
-        alertServiceSpy = jasmine.createSpyObj('AlertService', [], {
+        alertServiceSpy = jasmine.createSpyObj('AlertService', ['showAlert'], {
             alertMessage$: of('mock message'),
             alertType$: of('success'),
         });
@@ -97,7 +91,6 @@ describe('EditionPageComponent', () => {
             providers: [
                 provideTranslateService(),
                 { provide: EditorService, useValue: editorServiceSpy },
-                { provide: CaptureService, useValue: captureServiceSpy },
                 { provide: AlertService, useValue: alertServiceSpy },
                 { provide: EditorValidationService, useValue: editorValidationServiceSpy },
                 { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
@@ -113,7 +106,6 @@ describe('EditionPageComponent', () => {
 
         fixture = TestBed.createComponent(EditionPageComponent);
         component = fixture.componentInstance;
-        component['boardElement'] = { nativeElement: document.createElement('div') } as ElementRef;
         component['isSavingMap'] = false;
         fixture.detectChanges();
     });
@@ -144,17 +136,36 @@ describe('EditionPageComponent', () => {
     });
 
     describe('saveBoard', () => {
-        it('should save board when valid', fakeAsync(async () => {
+        it('should save board when valid without capturing the DOM', async () => {
             editorValidationServiceSpy.validateAllFromSnapshot.and.returnValue({
                 ok: true,
                 issues: [],
             });
             await component['saveBoard']();
-            tick();
-            expect(captureServiceSpy.captureElement).toHaveBeenCalledWith(component['boardElement'].nativeElement);
-            expect(editorServiceSpy.updatedImage).toBe('mock-image-url');
             expect(editorServiceSpy.saveMap).toHaveBeenCalled();
-        }));
+            expect(component['isSavingMap']).toBeFalse();
+        });
+
+        it('keeps the spinner active until persistence responds and prevents duplicate clicks', async () => {
+            editorValidationServiceSpy.validateAllFromSnapshot.and.returnValue({ ok: true, issues: [] });
+            let finish!: () => void;
+            editorServiceSpy.saveMap.and.returnValue(new Promise<void>((resolve) => { finish = resolve; }));
+            const saving = component['saveBoard']();
+            expect(component['isSavingMap']).toBeTrue();
+            await component['saveBoard']();
+            expect(editorServiceSpy.saveMap).toHaveBeenCalledTimes(1);
+            finish();
+            await saving;
+            expect(component['isSavingMap']).toBeFalse();
+        });
+
+        it('clears the spinner if saving throws', async () => {
+            editorValidationServiceSpy.validateAllFromSnapshot.and.returnValue({ ok: true, issues: [] });
+            editorServiceSpy.saveMap.and.rejectWith(new Error('network failure'));
+            await component['saveBoard']();
+            expect(component['isSavingMap']).toBeFalse();
+            expect(alertServiceSpy.showAlert).toHaveBeenCalled();
+        });
 
         it('should not save board when invalid', async () => {
             editorValidationServiceSpy.validateAllFromSnapshot.and.returnValue({

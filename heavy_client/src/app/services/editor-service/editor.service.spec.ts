@@ -153,7 +153,6 @@ describe('EditorService', () => {
                 description: mockNewMap.description,
                 size: mockNewMap.size,
                 mode: mockNewMap.mode,
-                image: mockNewMap.image,
                 board: mockNewMap.board,
             };
             service.saveMap();
@@ -171,7 +170,6 @@ describe('EditorService', () => {
                 description: mockMap.description,
                 size: mockMap.size,
                 mode: mockMap.mode,
-                image: mockMap.image,
                 board: structuredClone(mockMap.board),
             };
             mockMapStorageService.getMapInfo.and.returnValue(mockMap);
