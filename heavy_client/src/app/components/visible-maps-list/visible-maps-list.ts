@@ -1,5 +1,6 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { AlertComponent } from '@app/components/alert/alert.component';
 import { DestructiveDialogComponent } from '@app/components/destructive-dialog/destructive-dialog.component';
@@ -13,6 +14,7 @@ import { MapSocketService } from '@app/services/map-sockets/map-socket.service';
 import { VisibleMapsService } from '@app/services/visible-maps-list/visible-maps-list.service';
 import { gameModeLabel } from '@app/utils/game-mode-label.util';
 import { MAX_PLAYERS_PER_BOARD_SIZE } from '@common/constants/max-players-by-board.consts';
+import { MAP_PREVIEW_PLACEHOLDER } from '@common/constants/map-preview.consts';
 import { BoardSize } from '@common/enums/board-size.enum';
 import { GameAccess } from '@common/enums/game-access.enum';
 import { Map } from '@common/interfaces/map.interface';
@@ -21,7 +23,7 @@ import { catchError, EMPTY, map as mapResponse, merge, Subject, switchMap } from
 
 @Component({
     selector: 'app-visible-maps-list',
-    imports: [AlertComponent, DestructiveDialogComponent, MapStateBadgeComponent, TranslatePipe, GameTypeLabelPipe],
+    imports: [AlertComponent, DestructiveDialogComponent, MapStateBadgeComponent, TranslatePipe, GameTypeLabelPipe, MatProgressSpinnerModule],
     templateUrl: './visible-maps-list.html',
     styleUrl: './visible-maps-list.scss',
 })
@@ -32,6 +34,7 @@ export class VisibleMapsComponent implements OnInit {
     alertMessage: AlertMessage | null = null;
     alertType: AlertType = AlertType.Info;
     protected readonly gameAccess = GameAccess;
+    protected readonly previewPlaceholder = MAP_PREVIEW_PLACEHOLDER;
     protected pendingMap: { gameId: string; size: number } | null = null;
 
     constructor(

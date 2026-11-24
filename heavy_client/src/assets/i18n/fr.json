@@ -253,6 +253,7 @@
         "stateSelect": "État de la carte",
         "ownedBy": "Par",
         "imageAlt": "Image du jeu",
+        "previewLoading": "Génération de l’aperçu de la carte",
         "duplicate": "Dupliquer",
         "duplicateAria": "Dupliquer la carte",
         "delete": "Supprimer",
