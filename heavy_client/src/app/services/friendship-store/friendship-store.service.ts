@@ -163,13 +163,8 @@ export class FriendshipStoreService {
     }
 
     activateSearch(): void {
-        if (this.searchActive()) {
-            void this.rerunCurrentSearch();
-            return;
-        }
-
         this.searchActive.set(true);
-        void this.rerunCurrentSearch();
+        void this.rerunCurrentSearch({ showLoading: true });
     }
 
     deactivateSearch(): void {
@@ -327,7 +322,7 @@ export class FriendshipStoreService {
         if (this.searchActive()) await this.rerunCurrentSearch();
     }
 
-    private async rerunCurrentSearch(): Promise<void> {
+    private async rerunCurrentSearch({ showLoading } = { showLoading: false }): Promise<void> {
         const term = this.searchTerm().trim();
         this.clearSearchTimer();
         if (!this.searchActive() || term.length < 2) {
@@ -335,20 +330,23 @@ export class FriendshipStoreService {
             this.searchLoading.set(false);
             return;
         }
-        await this.performSearch(term);
+        // A background refresh keeps the displayed results; there is nothing to keep while loading or on error.
+        await this.performSearch(term, showLoading || this.searchLoading() || this.searchError());
     }
 
-    private async performSearch(term: string): Promise<void> {
+    private async performSearch(term: string, showLoading = true): Promise<void> {
         if (!this.searchActive() || term !== this.searchTerm().trim()) return;
         const generation = this.lifecycleGeneration;
         const requestVersion = ++this.searchRequestVersion;
-        this.searchLoading.set(true);
-        this.searchError.set(false);
+        if (showLoading) {
+            this.searchLoading.set(true);
+            this.searchError.set(false);
+        }
         try {
             const results = await firstValueFrom(this.api.search(term));
             if (this.isCurrentSearch(generation, requestVersion, term)) this.searchResults.set(results);
         } catch {
-            if (this.isCurrentSearch(generation, requestVersion, term)) this.searchError.set(true);
+            if (showLoading && this.isCurrentSearch(generation, requestVersion, term)) this.searchError.set(true);
         } finally {
             if (this.isCurrentSearch(generation, requestVersion, term)) this.searchLoading.set(false);
         }

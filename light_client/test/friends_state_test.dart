@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/friends/friends_api.dart';
 import 'package:flutter_application_1/features/friends/friends_models.dart';
@@ -173,6 +175,61 @@ void main() {
     profileChanges.onChange!();
     await Future<void>.delayed(Duration.zero);
     expect(api.searchCalls, 2);
+  });
+
+  group('background search refresh', () {
+    const result = FriendSearchResult(
+      id: 'max-id',
+      username: 'Max',
+      avatar: 'assets/profile-avatars/profile1.webp',
+      isOnline: true,
+      pendingRelationship: PendingRelationship.none,
+    );
+    late Completer<List<FriendSearchResult>> refresh;
+
+    Future<void> showResults() async {
+      await login();
+      api.searchResults = const [result];
+      state.setSearchTerm('max');
+      state.activateSearch();
+      await Future<void>.delayed(Duration.zero);
+      refresh = api.pendingSearch = Completer();
+    }
+
+    test('keeps the results visible while it runs, then updates them', () async {
+      await showResults();
+      profileChanges.onChange!();
+
+      expect(state.searchLoading, isFalse);
+      expect(state.searchResults, const [result]);
+
+      refresh.complete(const []);
+      await Future<void>.delayed(Duration.zero);
+      expect(state.searchResults, isEmpty);
+    });
+
+    test('keeps the results visible when it fails', () async {
+      await showResults();
+      profileChanges.onChange!();
+      refresh.completeError(Exception('offline'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state.searchError, isFalse);
+      expect(state.searchResults, const [result]);
+    });
+
+    test('still reports an error when it replaces a search the user is waiting for', () async {
+      await showResults();
+      state.setSearchTerm('maxi');
+      profileChanges.onChange!();
+      expect(state.searchLoading, isTrue);
+
+      refresh.completeError(Exception('offline'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state.searchLoading, isFalse);
+      expect(state.searchError, isTrue);
+    });
   });
 
   test('subscribes to profile changes as soon as the user logs in', () async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_application_1/features/friends/friend_profile_changes.dart';
 import 'package:flutter_application_1/features/friends/friends_api.dart';
@@ -58,6 +60,7 @@ class FakeFriendsApi implements FriendsRepository {
 
   FriendsSnapshot snapshot = FriendsSnapshot.empty;
   List<FriendSearchResult> searchResults = const [];
+  Completer<List<FriendSearchResult>>? pendingSearch;
   Object? snapshotError;
   Object? mutationError;
   int snapshotCalls = 0;
@@ -81,6 +84,7 @@ class FakeFriendsApi implements FriendsRepository {
   Future<List<FriendSearchResult>> search(String term) async {
     searchCalls++;
     lastSearch = term;
+    if (pendingSearch case final pending?) return pending.future;
     return searchResults;
   }
 
