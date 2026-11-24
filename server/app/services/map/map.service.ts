@@ -4,6 +4,7 @@ import { MapDto } from '@app/model/dto/map/map.dto';
 import { UpdateMapDto } from '@app/model/dto/map/update-map.dto';
 import { Map, MapDocument } from '@app/model/schema/map.schema';
 import { AuthService } from '@app/services/auth/auth.service';
+import { MAP_PREVIEW_PLACEHOLDER } from '@app/services/map-preview/map-preview.constants';
 import { canChangeState, canDuplicate, canManage, canRead, manageableFilter, playableFilter } from '@app/services/map/map-access';
 import { MapState } from '@common/enums/map-state.enum';
 import { MapEvents } from '@common/enums/socket-events/map-events.enum';
@@ -11,6 +12,7 @@ import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, isValidObjectId, Model } from 'mongoose';
+import { randomUUID } from 'crypto';
 
 const COPY_SUFFIX = '_copie';
 const DUPLICATE_KEY_ERROR = 11000;
@@ -72,7 +74,7 @@ export class MapService implements OnModuleInit {
             description: newMap.description,
             size: newMap.size,
             mode: newMap.mode,
-            image: newMap.image,
+            ...this.newPreviewJob(),
             board: newMap.board,
             state: MapState.Private,
             ownerId: userId,
@@ -93,7 +95,7 @@ export class MapService implements OnModuleInit {
                     description: dto.description,
                     size: dto.size,
                     mode: dto.mode,
-                    image: dto.image,
+                    ...this.newPreviewJob(),
                     board: dto.board,
                     lastModified: this.generateDate(),
                 },
@@ -124,7 +126,7 @@ export class MapService implements OnModuleInit {
                     description: original.description,
                     size: original.size,
                     mode: original.mode,
-                    image: original.image,
+                    ...this.newPreviewJob(),
                     board: original.board,
                     state: MapState.Private,
                     ownerId: userId,
@@ -228,7 +230,24 @@ export class MapService implements OnModuleInit {
     }
 
     private toDto(map: MapDocument): MapDto {
-        return { ...map.toJSON<Map>(), _id: map._id.toString() } as MapDto;
+        const dto = { ...map.toJSON<Map>(), _id: map._id.toString() };
+        // Newly created documents include select:false fields until fetched again.
+        for (const key of Object.keys(dto)) {
+            if (key.startsWith('preview')) delete dto[key];
+        }
+        return dto as MapDto;
+    }
+
+    private newPreviewJob() {
+        return {
+            image: MAP_PREVIEW_PLACEHOLDER,
+            previewRevision: randomUUID(),
+            previewPending: true,
+            previewAttempts: 0,
+            previewRetryAt: new Date(),
+            previewLeaseUntil: new Date(0),
+            previewLease: '',
+        };
     }
 
     // Same comparison as isNameAvailable, so the copy never collides with a name differing only in case or spacing.

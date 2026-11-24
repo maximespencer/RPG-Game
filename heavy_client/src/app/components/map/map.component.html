@@ -30,7 +30,11 @@
 
     <div class="content" (click)="onMapClick()">
         <div class="image-wrapper">
+            @if (map.image === previewPlaceholder) {
+            <mat-spinner [diameter]="28" [strokeWidth]="3" [attr.aria-label]="'map.previewLoading' | translate"></mat-spinner>
+            } @else {
             <img class="image" [src]="map.image" [alt]="'map.imageAlt' | translate" />
+            }
         </div>
         <div class="map-information">
             <span class="name">{{ map.name }}</span>

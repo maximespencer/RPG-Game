@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { Router } from '@angular/router';
 import { AlertComponent } from '@app/components/alert/alert.component';
@@ -14,6 +15,7 @@ import { GameTypeLabelPipe } from '@app/pipes/game-type-label.pipe';
 import { AlertService } from '@app/services/alert/alert.service';
 import { MapStorageService } from '@app/services/map-storage/map-storage.service';
 import { gameModeLabel } from '@app/utils/game-mode-label.util';
+import { MAP_PREVIEW_PLACEHOLDER } from '@common/constants/map-preview.consts';
 import { MapState } from '@common/enums/map-state.enum';
 import { Map } from '@common/interfaces/map.interface';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -24,6 +26,7 @@ import { Subject, takeUntil } from 'rxjs';
     imports: [
         CommonModule,
         MatIconModule,
+        MatProgressSpinnerModule,
         MatSelectModule,
         DestructiveDialogComponent,
         AlertComponent,
@@ -45,6 +48,7 @@ export class MapComponent implements OnInit, OnDestroy {
     readonly stateOptions = MAP_STATE_OPTIONS;
     readonly stateDisplay = MAP_STATE_DISPLAY;
     readonly publicState = MapState.Public;
+    protected readonly previewPlaceholder = MAP_PREVIEW_PLACEHOLDER;
 
     showDialog = false;
     alertMessage: AlertMessage | null = null;

@@ -88,9 +88,9 @@ export class EditorService {
 
   /**
    * Implements logic to save a new or existing map 
-   * Returns an Observable string containing the message to alert user with
+   * Resolves after the save response (or a handled validation/request failure).
    */
-  saveMap(): void {
+  saveMap(): Promise<void> {
     let saveObservable: Observable<HttpResponse<string>> | null = null;
     let successMessage: AlertMessage | null = null;
 
@@ -106,10 +106,20 @@ export class EditorService {
       successMessage = AlertMessage.MapSaveSuccess;
     }
 
-    this.checkNameAvailability().pipe(
-      filter((isValid) => isValid),
-      concatMap(() => saveObservable)
-    ).subscribe(this.handleSaveResponse(successMessage));
+    return new Promise<void>((resolve) => {
+      const responseHandler = this.handleSaveResponse(successMessage);
+      this.checkNameAvailability().pipe(
+        filter((isValid) => isValid),
+        concatMap(() => saveObservable)
+      ).subscribe({
+        next: responseHandler.next,
+        error: (error: Error) => {
+          responseHandler.error(error);
+          resolve();
+        },
+        complete: () => resolve(),
+      });
+    });
   }
 
   /**
@@ -165,7 +175,6 @@ export class EditorService {
       description: this.updatedDescription,
       size: updatedMap.size,
       mode: updatedMap.mode,
-      image: this.updatedImage,
       board: this.updatedBoardSubject.getValue() as Board,
     } as MapDto;
   }

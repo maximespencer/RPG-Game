@@ -46,6 +46,25 @@ export class Map {
     @ApiProperty()
     @Prop({ required: false, type: Object })
     board: Board;
+
+    @Prop({ type: String, select: false })
+    previewRevision?: string;
+
+    @Prop({ type: Boolean, select: false })
+    previewPending?: boolean;
+
+    @Prop({ type: Number, select: false })
+    previewAttempts?: number;
+
+    @Prop({ type: Date, select: false })
+    previewRetryAt?: Date;
+
+    @Prop({ type: Date, select: false })
+    previewLeaseUntil?: Date;
+
+    @Prop({ type: String, select: false })
+    previewLease?: string;
 }
 
 export const mapSchema = SchemaFactory.createForClass(Map);
+mapSchema.index({ previewPending: 1, previewRetryAt: 1, previewLeaseUntil: 1 });

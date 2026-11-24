@@ -5,6 +5,7 @@ import { MapService } from '@app/services/map/map.service';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MapGateway } from '@app/gateway/map/map.gateway';
+import { MapPreviewService } from '@app/services/map-preview/map-preview.service';
 
 @Module({
     imports: [
@@ -14,7 +15,7 @@ import { MapGateway } from '@app/gateway/map/map.gateway';
         AuthModule,
     ],
     controllers: [MapController],
-    providers: [MapService, MapGateway],
+    providers: [MapService, MapGateway, MapPreviewService],
     exports: [MapService],
 })
 export class MapModule {}

@@ -106,6 +106,20 @@ describe('VisibleMapsComponent', () => {
         expect(component.gameList).toEqual([mockMaps[0]]);
     });
 
+    it('does not let the initial placeholder response overwrite a completed preview', () => {
+        const initial = new Subject<typeof mockMaps>();
+        const refreshed = new Subject<typeof mockMaps>();
+        mockGameListService.fetchPlayableMaps.and.returnValues(initial, refreshed);
+
+        component.ngOnInit();
+        mapsChanged$.next();
+        const completed = [{ ...mockMaps[0], image: 'data:image/jpeg;base64,finished' }];
+        refreshed.next(completed);
+        initial.next([{ ...mockMaps[0], image: 'placeholder' }]);
+
+        expect(component.gameList).toEqual(completed);
+    });
+
     it('should show every playable map with its state badge, private ones included', () => {
         mockGameListService.fetchPlayableMaps.and.returnValue(of([mockMaps[1]])); // private, owned by the viewer
 

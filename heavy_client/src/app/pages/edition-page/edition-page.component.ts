@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AlertComponent } from '@app/components/alert/alert.component';
@@ -8,12 +8,10 @@ import { GameSettingsComponent } from '@app/components/game-settings/game-settin
 import { ObjectPaletteComponent } from '@app/components/object-palette/object-palette.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { TilePaletteComponent } from '@app/components/tile-palette/tile-palette.component';
-import { SAVING_MAP_DELAY } from '@app/consts/consts';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { AlertType } from '@app/enums/alert/alert-type.enum';
 import { AppMaterialModule } from '@app/modules/material.module';
 import { AlertService } from '@app/services/alert/alert.service';
-import { CaptureService } from '@app/services/capture/capture.service';
 import { EditorService } from '@app/services/editor-service/editor.service';
 import { EditorValidationService } from '@app/services/editor-validation/editor-validation.service';
 import { TranslateService } from '@ngx-translate/core';
@@ -36,8 +34,6 @@ import { TranslateService } from '@ngx-translate/core';
     styleUrls: ['./edition-page.component.scss'],
 })
 export class EditionPageComponent implements OnInit, OnDestroy {
-    @ViewChild('board', { read: ElementRef }) boardElement!: ElementRef;
-
     protected alertMessage: AlertMessage | null = null;
     protected alertType: AlertType = AlertType.Error;
 
@@ -49,7 +45,6 @@ export class EditionPageComponent implements OnInit, OnDestroy {
 
     constructor(
         private editorService: EditorService,
-        private captureService: CaptureService,
         private alertService: AlertService,
         private editorValidationService: EditorValidationService,
         private translateService: TranslateService,
@@ -79,18 +74,16 @@ export class EditionPageComponent implements OnInit, OnDestroy {
      * Handle map saving if board valid
      */
     protected async saveBoard(): Promise<void> {
+        if (this.isSavingMap) return;
         this.isSavingMap = true;
-
-        if (!this.isBoardValid()) {
+        try {
+            if (!this.isBoardValid()) return;
+            await this.editorService.saveMap();
+        } catch {
+            this.alertService.showAlert(AlertMessage.MapSaveError, AlertType.Error);
+        } finally {
             this.isSavingMap = false;
-            return;
         }
-
-        await new Promise((res) => setTimeout(res, SAVING_MAP_DELAY));
-
-        await this.takeBoardCapture();
-        this.editorService.saveMap();
-        this.isSavingMap = false;
     }
 
     /**
@@ -99,16 +92,6 @@ export class EditionPageComponent implements OnInit, OnDestroy {
     protected closeDialog(): void {
         this.dialogOpen = false;
         this.dialogMessage = '';
-    }
-
-    /**
-     * Takes a screen capture of the board
-     */
-    private async takeBoardCapture(): Promise<void> {
-        if (this.boardElement) {
-            const imageUrl = await this.captureService.captureElement(this.boardElement.nativeElement);
-            this.editorService.updatedImage = imageUrl;
-        }
     }
 
     /**

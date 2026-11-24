@@ -10,7 +10,11 @@
 
         <div class="content">
             <div class="image-wrapper">
+                @if (game.image === previewPlaceholder) {
+                <mat-spinner [diameter]="28" [strokeWidth]="3" [attr.aria-label]="'map.previewLoading' | translate"></mat-spinner>
+                } @else {
                 <img class="image" [src]="game.image" [alt]="'map.imageAlt' | translate" />
+                }
             </div>
             <div class="map-information">
                 <span class="name">{{ game.name }}</span>

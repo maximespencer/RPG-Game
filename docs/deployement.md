@@ -57,6 +57,36 @@ Depuis le dossier `server` :
 
 ## Déploiement du serveur en production
 
+### Aperçus des cartes en arrière-plan
+
+La création, la modification et la duplication enregistrent la carte et une tâche
+d'aperçu dans le même document MongoDB. La réponse HTTP attend seulement cet
+enregistrement. Le client lourd ne fait plus de capture d'écran au moment
+de sauvegarder; son indicateur de chargement suit la réponse HTTP.
+
+`MapPreviewService` vérifie les tâches toutes les secondes et lance au maximum
+un worker Node.js à la fois par processus serveur. Ce worker utilise `sharp`
+pour assembler les tuiles, objets et numéros de téléportation dans un JPEG
+d'environ 400 × 400 pixels. Le rendu s'effectue sur un thread distinct de celui
+qui traite HTTP et Socket.IO. Une fois l'image enregistrée, l'événement existant
+de changement des cartes provoque le rafraîchissement des listes.
+
+Les tâches survivent aux redémarrages. Un bail MongoDB de 60 secondes protège
+chaque tâche; un worker est interrompu après 30 secondes. Les erreurs sont
+réessayées trois fois au total, puis journalisées avec l'identifiant de carte.
+Une nouvelle modification crée une nouvelle révision: un ancien worker ne peut
+pas écraser son aperçu, ni recréer une carte supprimée. En attendant le rendu,
+la carte utilise une petite image PNG de remplacement. Les anciennes cartes
+conservent leur aperçu jusqu'à leur prochaine modification.
+
+`npm ci` installe désormais `sharp` et ses dépendances natives pour la plateforme
+du serveur. `npm run build` copie automatiquement les images de
+`server/app/assets/map-preview/` dans `out/server/app/assets/map-preview/`.
+Il faut déployer ces fichiers avec le JavaScript compilé. Ces images sont des
+versions réduites à 128 pixels des ressources `tile-images` et `objects` du
+client lourd; les garder synchronisées lorsque les graphismes changent.
+Aucun service de file externe ni migration SQL n'est nécessaire.
+
 Le serveur de production tourne sur l'instance EC2 dans un clone du dépôt, sous
 un processus `pm2` nommé `server`. Le fichier `.env` de production se trouve
 dans le dossier `server` de ce clone.

@@ -7,6 +7,6 @@ export interface MapDto {
     description: string,
     size: BoardSize,
     mode: GameType,
-    image: string,
+    image?: string,
     board: Board,
 }
