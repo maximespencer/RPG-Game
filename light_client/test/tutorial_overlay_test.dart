@@ -95,6 +95,9 @@ void main() {
       'account-management',
       'friends',
       'chat',
+      'chat-channels',
+      'chat-create-channel',
+      'chat-my-channels',
       'shop',
       'create-map',
       'game-modes',
@@ -124,7 +127,7 @@ void main() {
     await openTutorial(tester);
 
     expect(counter, findsOneWidget);
-    expect(counterText(tester), endsWith('1 / 16'));
+    expect(counterText(tester), endsWith('1 / 19'));
     expect(find.byType(HomePage), findsOneWidget);
     expect(service.lastTutorialStep, 'welcome');
   });
@@ -222,7 +225,7 @@ void main() {
     await tester.tap(key('friends-button'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 16'));
+    expect(counterText(tester), endsWith('2 / 19'));
     expect(find.text('screen-friends'), findsNothing);
   });
 
@@ -276,8 +279,42 @@ void main() {
     expect(service.lastTutorialStep, 'chat');
     expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
 
-    await next(tester);
+    await next(tester, 4);
     expect(tester.getRect(key('chat-toggle')).left, closed.left);
+  });
+
+  testWidgets('the channel steps show what they talk about', (tester) async {
+    await openTutorial(tester);
+    final closed = tester.getRect(key('chat-toggle'));
+    Rect spot() => tester.getRect(key('tutorial-spot'));
+    void expectLit(Finder finder) =>
+        expect(spot().contains(tester.getCenter(finder)), isTrue);
+
+    // Joining: an example channel with its +, for a player who has none.
+    await next(tester, 9);
+    expect(service.lastTutorialStep, 'chat-channels');
+    expect(tester.getRect(key('chat-toggle')).left, lessThan(closed.left));
+    expectLit(find.text('Tactiques'));
+    expectLit(find.byTooltip('Rejoindre le canal').first);
+    expect(find.text('MES CANAUX'), findsNothing);
+
+    // Creating: the form; the joined channel is now one of the player's.
+    await next(tester);
+    expect(service.lastTutorialStep, 'chat-create-channel');
+    expect(find.text('MES CANAUX'), findsOneWidget);
+    expectLit(key('chat-create-channel-form'));
+
+    // My channels: leaving and deleting, with the buttons in sight.
+    await next(tester);
+    expect(service.lastTutorialStep, 'chat-my-channels');
+    expectLit(find.text('MES CANAUX'));
+    expectLit(find.text('Équipage'));
+    expectLit(find.byTooltip('Quitter le canal').first);
+    expectLit(find.byTooltip('Supprimer le canal'));
+
+    // The examples are gone with the chat steps.
+    await next(tester);
+    expect(find.text('Tactiques', skipOffstage: false), findsNothing);
   });
 
   testWidgets('back returns to the previous step and its screen', (
@@ -290,7 +327,7 @@ void main() {
     await tester.tap(key('tutorial-back'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('2 / 16'));
+    expect(counterText(tester), endsWith('2 / 19'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialStep, 'home');
   });
@@ -303,7 +340,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Back on the account's last tab.
-    expect(counterText(tester), endsWith('7 / 16'));
+    expect(counterText(tester), endsWith('7 / 19'));
     expect(find.byType(AccountPage), findsOneWidget);
     expect(key('account-logout-button'), findsOneWidget);
   });
@@ -334,7 +371,7 @@ void main() {
   ) async {
     await openTutorial(tester);
     await next(tester, TutorialStep.values.length - 1);
-    expect(counterText(tester), endsWith('16 / 16'));
+    expect(counterText(tester), endsWith('19 / 19'));
     expect(key('tutorial-restart'), findsOneWidget);
 
     await next(tester);
@@ -360,7 +397,7 @@ void main() {
     await tester.tap(key('tutorial-restart'));
     await tester.pumpAndSettle();
 
-    expect(counterText(tester), endsWith('1 / 16'));
+    expect(counterText(tester), endsWith('1 / 19'));
     expect(find.byType(AccountPage), findsNothing);
     expect(service.lastTutorialCompleted, isFalse);
   });
@@ -374,7 +411,7 @@ void main() {
 
     await next(tester);
 
-    expect(counterText(tester), endsWith('2 / 16'));
+    expect(counterText(tester), endsWith('2 / 19'));
     expect(find.byType(SnackBar), findsNothing);
   });
 
