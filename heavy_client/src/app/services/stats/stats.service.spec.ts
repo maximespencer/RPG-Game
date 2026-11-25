@@ -72,6 +72,7 @@ describe('StatsService', () => {
             playerId: '1',
             nCombats,
             nVictories,
+            nDraws: 0,
             nTotalLostHP,
             nTotalTakenHP,
             visitedTiles: ['0,0', '1,0']
@@ -256,14 +257,16 @@ describe('StatsService', () => {
     it('should calculate defeats correctly', () => {
       const combat = 10;
       const victories = 7;
+      const draws = 2;
       const playerStats: PlayerStats = {
         nCombats: combat,
         nVictories: victories,
+        nDraws: draws,
       } as PlayerStats;
 
       const nDefeats = service.getNumDefeats(playerStats);
 
-      expect(nDefeats).toBe(combat - victories);
+      expect(nDefeats).toBe(combat - victories - draws);
     });
   });
 

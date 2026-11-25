@@ -27,6 +27,7 @@ import { TurnEvents } from '@common/enums/socket-events/turn-events.enum';
 import { WaitingRoomEvents } from '@common/enums/socket-events/waiting-room-events.enum';
 import { Messages } from '@common/enums/waiting-room-message.enum';
 import { DropInAccepted } from '@common/interfaces/drop-in-accepted.interface';
+import { Combat } from '@common/interfaces/combat/combat.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
 import { SocketError } from '@common/interfaces/socket-error.interface';
@@ -152,7 +153,7 @@ export class GameGateway implements OnGatewayDisconnect {
         this.disableDebug(player, game, client, roomId);
         this.removePlayerFromBoard(player, game);
         this.dropInDropOutService.dropOut(game, player, client.data?.userId);
-        this.handleCombatAbandoned(player, roomId, game);
+        const winningCombat = this.handleCombatAbandoned(player, roomId, game);
         // Otherwise the socket keeps hearing this game's events from wherever it goes next.
         this.socketManager.leaveRoom(client, roomId);
 
@@ -161,7 +162,7 @@ export class GameGateway implements OnGatewayDisconnect {
         this.server.to(client.id).emit(GameEvents.AbandonGame, 'Tu as abandonné la partie.');
         this.eventEmitter.emit(GameStatsEvents.PlayerQuit, roomId, player.playerId);
 
-        if (this.endGameIfNotEnoughPlayers(game)) return;
+        if (this.endGameAfterAbandon(game, winningCombat)) return;
 
         this.broadcastJoinableGames();
         this.server.to(roomId).emit(WaitingRoomEvents.GameAccessible);
@@ -347,11 +348,21 @@ export class GameGateway implements OnGatewayDisconnect {
         this.server.to(game.roomId).emit(GameEvents.BoardUpdated, game.board);
     }
 
-    private handleCombatAbandoned(player: Player, roomId: string, game: Game) {
+    // Returns the combat when the opponent's victory is the one that wins them the game.
+    private handleCombatAbandoned(player: Player, roomId: string, game: Game): Combat | null {
         const combat = this.combatCoordinator.forceEndCombatOnAbandon(player.character.characterName, roomId);
-        if (!combat) return;
+        if (!combat) return null;
 
         const end = this.combatCoordinator.handleCombatEnd(combat, game.board);
+        this.eventEmitter.emit(
+            GameStatsEvents.CombatDone,
+            roomId,
+            combat.winner?.character.characterName,
+            combat.attacker.player.playerId,
+            combat.defender.player.playerId,
+        );
+
+        if (this.combatCoordinator.handleCombatRoundEnd(combat)) return combat;
 
         this.server.to(roomId).emit(CombatEvents.CombatEnded, {
             combat,
@@ -362,10 +373,37 @@ export class GameGateway implements OnGatewayDisconnect {
         });
 
         this.combatCoordinator.deleteCombatBoard(combat);
+        // Before any change of turn: it is only for the bot whose turn the combat interrupted.
+        void this.combatCoordinator.handleVirtualPlayerCombatEnd(combat);
 
         if (game.currPlayer.character.characterName === player.character.characterName) {
             this.handleEndTurn(roomId);
         }
+        return null;
+    }
+
+    private endGameAfterAbandon(game: Game, winningCombat: Combat | null): boolean {
+        if (this.endGameIfNotEnoughPlayers(game)) return true;
+        if (winningCombat) void this.endWonGame(game, winningCombat);
+        return !!winningCombat;
+    }
+
+    // The victory itself is already in the stats (CombatDone).
+    private async endWonGame(game: Game, combat: Combat): Promise<void> {
+        const { roomId } = game;
+        try {
+            await this.userStatisticsService.completeGame(game, [combat.winner.playerId]);
+        } catch {
+            // Already logged; the game is won either way.
+        }
+        this.server.to(roomId).emit(CombatEvents.GameOver, {
+            winner: combat.winner.character.characterName,
+            roomId,
+            board: game.board,
+        });
+        this.eventEmitter.emit(GameStatsEvents.GameEndedTime, roomId, new Date());
+        this.combatCoordinator.cleanupAfterGameEnd(combat);
+        this.broadcastJoinableGames();
     }
 
     private startPlayerTurn(roomId: string) {

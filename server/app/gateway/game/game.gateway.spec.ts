@@ -105,6 +105,9 @@ describe('GameGateway', () => {
             forceEndCombatOnAbandon: jest.fn(),
             handleCombatEnd: jest.fn(),
             deleteCombatBoard: jest.fn(),
+            handleCombatRoundEnd: jest.fn(),
+            cleanupAfterGameEnd: jest.fn(),
+            handleVirtualPlayerCombatEnd: jest.fn(),
         };
 
         mockEventEmitter = {
@@ -125,6 +128,7 @@ describe('GameGateway', () => {
             markParticipantAbandoned: jest.fn(),
             cancelGame: jest.fn(),
             abortGame: jest.fn().mockResolvedValue(undefined),
+            completeGame: jest.fn().mockResolvedValue(undefined),
             joinStartedGame: jest.fn(),
         };
 
@@ -515,6 +519,85 @@ describe('GameGateway', () => {
         });
     });
 
+    describe('a combat abandoned on the last victory needed', () => {
+        const leaver = { id: 'leaver-socket', data: { userId: 'leaver-user' }, broadcast: { to: jest.fn() } } as unknown as Socket;
+        let game: Game;
+        let combat: Combat;
+
+        const makePlayer = (playerId: string, name: string, socketId: string) =>
+            ({ playerId, socketId, isActive: true, isVirtual: false, character: { characterName: name } }) as Player;
+
+        beforeEach(() => {
+            const [winner, loser, other] = [
+                makePlayer('p1', 'Alice', 'winner-socket'),
+                makePlayer('p2', 'Bob', 'leaver-socket'),
+                makePlayer('p3', 'Carl', 'other-socket'),
+            ];
+            game = { roomId: 'room1', board: {}, players: [winner, loser, other], currPlayer: loser, gameMode: GameType.Classic } as Game;
+            combat = { roomId: 'room1', attacker: { player: loser }, defender: { player: winner }, winner } as Combat;
+
+            (mockRoomsService.findGameByRoomId as jest.Mock).mockReturnValue(game);
+            (mockRoomsService.findPlayer as jest.Mock).mockReturnValue(winner);
+            (mockGameService.removePlayerFromBoard as jest.Mock).mockImplementation((player: Player) => (player.isActive = false));
+            (mockCombatCoordinator.forceEndCombatOnAbandon as jest.Mock).mockReturnValue(combat);
+            (mockCombatCoordinator.handleCombatEnd as jest.Mock).mockReturnValue({ updatedBoard: {}, updatedPlayers: [] });
+            (mockCombatCoordinator.handleCombatRoundEnd as jest.Mock).mockReturnValue({ type: 'GAME_OVER', payload: 'Alice' });
+        });
+
+        const abandon = async () => {
+            gateway.handlePlayerAbandon(leaver, { roomId: 'room1' });
+            await new Promise(process.nextTick);
+        };
+
+        it('should end the game, won by the player who stayed', async () => {
+            await abandon();
+
+            expect(mockUserStatisticsService.completeGame).toHaveBeenCalledWith(game, ['p1']);
+            expect(mockServer.emit).toHaveBeenCalledWith(CombatEvents.GameOver, { winner: 'Alice', roomId: 'room1', board: game.board });
+            expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.GameEndedTime, 'room1', expect.any(Date));
+            expect(mockCombatCoordinator.cleanupAfterGameEnd).toHaveBeenCalledWith(combat);
+        });
+
+        it('should count the victory once and not start another turn', async () => {
+            await abandon();
+
+            const emitted = (mockEventEmitter.emit as jest.Mock).mock.calls.map(([event]) => event);
+            expect(emitted.filter((event) => event === GameStatsEvents.CombatDone)).toHaveLength(1);
+            expect(emitted).not.toContain(GameStatsEvents.GameWinner);
+            expect(mockTurnService.nextTurn).not.toHaveBeenCalled();
+            expect(mockCombatCoordinator.handleVirtualPlayerCombatEnd).not.toHaveBeenCalled();
+            expect(mockServer.emit).not.toHaveBeenCalledWith(CombatEvents.CombatEnded, expect.anything());
+        });
+
+        it('should still end the game when its results could not be saved', async () => {
+            (mockUserStatisticsService.completeGame as jest.Mock).mockRejectedValue(new Error('database down'));
+
+            await abandon();
+
+            expect(mockServer.emit).toHaveBeenCalledWith(CombatEvents.GameOver, expect.objectContaining({ winner: 'Alice' }));
+            expect(mockCombatCoordinator.cleanupAfterGameEnd).toHaveBeenCalledWith(combat);
+        });
+
+        it('should stop the game as before when nobody is left to play against', async () => {
+            game.players[2].isActive = false;
+
+            await abandon();
+
+            expect(mockServer.emit).toHaveBeenCalledWith(GameEvents.GameTerminated, Messages.LastPlayerRemaining);
+            expect(mockServer.emit).not.toHaveBeenCalledWith(CombatEvents.GameOver, expect.anything());
+        });
+
+        it('should go on when the victory is not the last one needed', async () => {
+            (mockCombatCoordinator.handleCombatRoundEnd as jest.Mock).mockReturnValue(null);
+
+            await abandon();
+
+            expect(mockServer.emit).toHaveBeenCalledWith(CombatEvents.CombatEnded, expect.objectContaining({ winner: combat.winner }));
+            expect(mockServer.emit).not.toHaveBeenCalledWith(CombatEvents.GameOver, expect.anything());
+            expect(mockTurnService.nextTurn).toHaveBeenCalled();
+        });
+    });
+
     describe('handleCombatAbandoned (private)', () => {
         it('should return early if no combat', () => {
             (mockCombatCoordinator.forceEndCombatOnAbandon as jest.Mock).mockReturnValue(null);
@@ -530,10 +613,10 @@ describe('GameGateway', () => {
 
         it('should emit CombatEnded and delete combat board', () => {
             const combat: Combat = {
-                attacker: {} as CombatPlayer,
-                defender: {} as CombatPlayer,
+                attacker: { player: { playerId: 'p1' } } as CombatPlayer,
+                defender: { player: { playerId: 'p2' } } as CombatPlayer,
                 roomId: 'room1',
-                winner: null,
+                winner: { character: { characterName: 'Alice' } } as Player,
             } as Combat;
             const end = {
                 originalAttackerHP: 3,
@@ -566,10 +649,30 @@ describe('GameGateway', () => {
                 roomId: 'room1',
             });
             expect(mockCombatCoordinator.deleteCombatBoard).toHaveBeenCalledWith(combat);
+            expect(mockEventEmitter.emit).toHaveBeenCalledWith(GameStatsEvents.CombatDone, 'room1', 'Alice', 'p1', 'p2');
+        });
+
+        it('should let a bot go on with its turn, before any change of turn', () => {
+            const combat = { attacker: { player: {} }, defender: { player: {} } } as Combat;
+            (mockCombatCoordinator.forceEndCombatOnAbandon as jest.Mock).mockReturnValue(combat);
+            (mockCombatCoordinator.handleCombatEnd as jest.Mock).mockReturnValue({ updatedBoard: {}, updatedPlayers: [] });
+            const game = { board: {}, currPlayer: { character: { characterName: 'Bob' } } } as Game;
+            const typedGateway = gateway as unknown as {
+                handleCombatAbandoned: (player: Player, roomId: string, game: Game) => void;
+                handleEndTurn: (roomId: string) => void;
+            };
+            const endTurnSpy = jest.spyOn(typedGateway, 'handleEndTurn').mockImplementation(() => undefined);
+
+            typedGateway.handleCombatAbandoned({ character: { characterName: 'Bob' } } as Player, 'room1', game);
+
+            expect(mockCombatCoordinator.handleVirtualPlayerCombatEnd).toHaveBeenCalledWith(combat);
+            expect((mockCombatCoordinator.handleVirtualPlayerCombatEnd as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+                endTurnSpy.mock.invocationCallOrder[0],
+            );
         });
 
         it('should start next turn if current player abandoned', () => {
-            const combat: Combat = {} as Combat;
+            const combat = { attacker: { player: {} }, defender: { player: {} } } as Combat;
             (mockCombatCoordinator.forceEndCombatOnAbandon as jest.Mock).mockReturnValue(combat);
             (mockCombatCoordinator.handleCombatEnd as jest.Mock).mockReturnValue({
                 originalAttackerHP: 4,

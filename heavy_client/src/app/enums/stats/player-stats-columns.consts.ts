@@ -6,6 +6,7 @@ export enum PlayerStatsColumns {
     NumCombats = 'nCombats',
     NumVictories = 'nVictories',
     NumDefeats = 'numDefeats',
+    NumDraws = 'nDraws',
     NumTotalLostHP = 'nTotalLostHP',
     NumTotalTakenHP = 'nTotalTakenHP',
     VisitedTilesPercent = 'visitedPercent',

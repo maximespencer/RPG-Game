@@ -8,6 +8,7 @@ export interface PlayerStats {
     playerId: string,
     nCombats: number,
     nVictories: number,
+    nDraws: number,
     nTotalLostHP: number,
     nTotalTakenHP: number,
     // Times the player picked the flag up, in a CTF game (3.5.5.13).

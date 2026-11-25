@@ -66,7 +66,7 @@ export class StatsService {
   }
 
   getNumDefeats(playerStats: PlayerStats): number {
-    return playerStats.nCombats - playerStats.nVictories;
+    return playerStats.nCombats - playerStats.nVictories - playerStats.nDraws;
   }
 
   getPlayerVisitedTilePercent(playerStats: PlayerStats, totalTiles: number): string {

@@ -30,6 +30,8 @@ void main() {
     List<String>? flagHolders,
     int? teleportations,
     int pickups = 2,
+    int combats = 1,
+    int draws = 0,
   }) => {
     'startTime': '2026-10-30T10:00:00.000Z',
     'endTime': '2026-10-30T10:05:00.000Z',
@@ -44,8 +46,9 @@ void main() {
         'p1',
         {
           'player': {'characterName': 'Host'},
-          'nCombats': 1,
+          'nCombats': combats,
           'nVictories': 1,
+          'nDraws': draws,
           'nTotalLostHP': 0,
           'nTotalTakenHP': 3,
           'nFlagPickups': pickups,
@@ -88,6 +91,21 @@ void main() {
     await open(tester, stats());
 
     expect(find.text('Drapeaux\nramassés'), findsNothing);
+  });
+
+  testWidgets('draws have their own column and are not defeats', (
+    tester,
+  ) async {
+    await open(tester, stats(combats: 9, draws: 3));
+
+    expect(find.text('Nombre\nde nuls'), findsOneWidget);
+    // 9 combats, 1 victory, 3 draws: 5 defeats.
+    final cells = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data)
+        .toList();
+    final firstCell = cells.indexOf('9');
+    expect(cells.sublist(firstCell, firstCell + 4), ['9', '1', '5', '3']);
   });
 
   testWidgets('0 teleportations is a count, N/A only without the tiles', (
