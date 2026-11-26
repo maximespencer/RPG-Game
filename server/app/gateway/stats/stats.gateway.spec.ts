@@ -42,6 +42,14 @@ describe('StatsGateway', () => {
   });
 
   describe('handleMessage', () => {
+    it('should answer nothing, without throwing, when the stats were already handed out and deleted', () => {
+      mockStatsHandler.getGameStats.mockReturnValue(undefined);
+
+      expect(() => gateway.handleMessage(mockClient, 'gone')).not.toThrow();
+      expect(mockClient.emit).not.toHaveBeenCalled();
+      expect(mockStatsHandler.addRetrievalCount).not.toHaveBeenCalled();
+    });
+
     it('should get game stats, serialize them, and emit to client', () => {
       const roomId = 'room';
       const mockStats: GameStats = structuredClone(MOCK_GAME_STATS);

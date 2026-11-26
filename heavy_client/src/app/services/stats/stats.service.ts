@@ -66,7 +66,8 @@ export class StatsService {
   }
 
   getNumDefeats(playerStats: PlayerStats): number {
-    return playerStats.nCombats - playerStats.nVictories - playerStats.nDraws;
+    // A server older than the draws column sends no nDraws: 0 draws, not NaN defeats.
+    return playerStats.nCombats - playerStats.nVictories - (playerStats.nDraws ?? 0);
   }
 
   getPlayerVisitedTilePercent(playerStats: PlayerStats, totalTiles: number): string {

@@ -17,6 +17,8 @@ import { PlayerStats } from '@common/interfaces/player-stats.interface';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { makeGameBoard } from 'src/test-utils/make-board.function.test-utils';
 import { StatsPageComponent } from './stats-page.component';
+import { By } from '@angular/platform-browser';
+import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 describe('StatsPageComponent', () => {
@@ -183,6 +185,12 @@ describe('StatsPageComponent', () => {
       component.ngOnDestroy();
       expect(sessionStorage.getItem(SessionStorageKeys.PlayerName)).toBeNull();
     });
+  });
+
+  it('should make the account page Back lead home, not to this page the server will not fill again', () => {
+    fixture.detectChanges();
+    const header = fixture.debugElement.query(By.directive(PageHeaderComponent)).componentInstance as PageHeaderComponent;
+    expect(header.accountBackHome).toBeTrue();
   });
 
   describe('goHome', () => {
@@ -375,6 +383,21 @@ describe('StatsPageComponent', () => {
       expect(component['playerStatsData']).toBeDefined();
       expect(component['playerStatsData'].data.length).toBe(MOCK_PLAYER_STATS_MAP.size);
       expect(component['playerStatsData'].data).toEqual(Array.from(MOCK_GAME_STATS.playersStats.values()));
+    });
+
+    it('should show 0 draws, not an empty cell, when the server sends no nDraws', () => {
+      const stats = Array.from(MOCK_GAME_STATS.playersStats.values()).map(playerStats => {
+        const withoutDraws: Partial<PlayerStats> = { ...playerStats };
+        delete withoutDraws.nDraws;
+        return withoutDraws as PlayerStats;
+      });
+      component['gameStats'] = { ...MOCK_GAME_STATS, playersStats: new Map(stats.map(s => [s.playerId, s])) };
+      component['setUpStats']();
+      fixture.detectChanges();
+
+      const drawIndex = component['displayedPlayersStatsCol'].indexOf(PlayerStatsColumns.NumDraws);
+      const firstRow: HTMLElement = fixture.nativeElement.querySelectorAll('tr.mat-mdc-row')[1];
+      expect(firstRow.querySelectorAll('td')[drawIndex].textContent?.trim()).toBe('0');
     });
 
     it('should show the flag pickups column in a CTF game only (3.5.5.13)', () => {

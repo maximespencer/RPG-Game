@@ -268,6 +268,12 @@ describe('StatsService', () => {
 
       expect(nDefeats).toBe(combat - victories - draws);
     });
+
+    it('should count missing draws as 0 instead of returning NaN', () => {
+      const playerStats = { nCombats: 0, nVictories: 0 } as PlayerStats;
+
+      expect(service.getNumDefeats(playerStats)).toBe(0);
+    });
   });
 
   describe('getPlayerVisitedTilePercent', () => {

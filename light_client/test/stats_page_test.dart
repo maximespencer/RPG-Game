@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
+import 'package:flutter_application_1/features/account/account_page.dart';
+import 'package:flutter_application_1/features/friends/friends_models.dart';
+import 'package:flutter_application_1/features/friends/friends_scope.dart';
+import 'package:flutter_application_1/features/friends/friends_state.dart';
+import 'package:flutter_application_1/features/home/home_page.dart';
 import 'package:flutter_application_1/features/stats/stats_page.dart';
+import 'package:flutter_application_1/features/wallet/wallet_scope.dart';
+import 'package:flutter_application_1/features/wallet/wallet_state.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'helpers/fake_app_socket.dart';
 import 'helpers/fake_auth_service.dart';
+import 'helpers/fake_friends.dart';
+import 'helpers/fake_wallet.dart';
 
 // The end-of-game screen: the CTF flag pickups (SRS 3.5.5.13) and the
 // teleportation count (3.5.5.5).
@@ -116,5 +125,69 @@ void main() {
 
     await open(tester, stats());
     expect(find.text('N/A'), findsWidgets);
+  });
+
+  // The game is over and the server sends its stats only once: Back from the
+  // account page leads home, not to these stats.
+  testWidgets('Back from the account page opened here leads home', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2560, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await auth.login(identifier: 'testName', password: 'password');
+      await Future<void>.delayed(Duration.zero);
+    });
+    final friends = FriendsState(
+      auth: auth,
+      api: FakeFriendsApi()
+        ..snapshot = const FriendsSnapshot(
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+        ),
+      socket: socket,
+      profileChanges: FakeFriendProfileChanges(),
+    );
+    final wallet = WalletState(
+      auth: auth,
+      api: FakeWalletApi(),
+      socket: socket,
+    );
+    addTearDown(wallet.dispose);
+    addTearDown(friends.dispose);
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      AuthScope(
+        state: auth,
+        child: FriendsScope(
+          state: friends,
+          child: WalletScope(
+            state: wallet,
+            child: MaterialApp(
+              navigatorKey: navigatorKey,
+              locale: const Locale('fr'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StatsPage(roomId: 'room', appSocket: socket),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    socket.receive('sendStats', {'gameStats': stats()});
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('stats-account-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountPage), findsOneWidget);
+
+    navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(StatsPage), findsNothing);
   });
 }

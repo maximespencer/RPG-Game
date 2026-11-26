@@ -28,6 +28,9 @@ export class UserBadgeComponent {
     // host draws the confirmation: inside PageHeader, a fixed backdrop would be clipped to the header
     // (its backdrop-filter makes it the containing block).
     @Input() leaveWarning = '';
+    // The account page's Back leads home instead of this page (e.g. the stats page: the server only
+    // sends a game's stats once, so a page opened again would be empty).
+    @Input() accountBackHome = false;
 
     pendingLeave: (() => Promise<void>) | null = null;
 
@@ -69,7 +72,7 @@ export class UserBadgeComponent {
     // The account page's Back returns here, unless this page is left for good on the way out (beforeLeave):
     // the waiting room, quit before reaching the account page, can't be returned to.
     private accountState(): { returnUrl?: string } {
-        return this.beforeLeave ? {} : { returnUrl: this.router.url };
+        return this.beforeLeave || this.accountBackHome ? {} : { returnUrl: this.router.url };
     }
 
     private async leave(action: () => Promise<void>): Promise<void> {
