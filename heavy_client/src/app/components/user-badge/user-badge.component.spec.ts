@@ -73,6 +73,12 @@ describe('UserBadgeComponent', () => {
         expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: { returnUrl: '/character/map-1/room-1?inProgress=true' } });
     });
 
+    it('should not remember a page that must not be returned to (accountBackHome), so Back leads home', async () => {
+        component.accountBackHome = true;
+        await component.goToAccount();
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: {} });
+    });
+
     it('should navigate to /account on the preferences tab when the settings button is clicked', async () => {
         await component.goToPreferences();
         expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], {

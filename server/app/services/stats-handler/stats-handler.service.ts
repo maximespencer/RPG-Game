@@ -16,7 +16,7 @@ export class StatsHandlerService {
 
     // ==== STATS RETRIEVAL AND REMOVAL ==== //
 
-    getGameStats(roomId: string): GameStats {
+    getGameStats(roomId: string): GameStats | undefined {
         return this.statsState.findStatsWithRoomId(roomId);
     }
 

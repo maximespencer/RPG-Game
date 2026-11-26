@@ -10,6 +10,7 @@ import '../../shared/network/socket_events.dart';
 import '../../shared/theme/app_palette.dart';
 import '../../shared/widgets/account_badge.dart';
 import '../../shared/widgets/space_background.dart';
+import '../account/account_page.dart';
 import '../chat/active_room.dart';
 import '../boutique/name_effect_text.dart';
 import '../home/home_page.dart';
@@ -144,7 +145,14 @@ class _StatsPageState extends State<StatsPage> {
             ),
           ),
         ),
-        const Positioned(right: 10, child: AccountBadge(keyPrefix: 'stats')),
+        Positioned(
+          right: 10,
+          child: AccountBadge(
+            keyPrefix: 'stats',
+            onOpenProfile: () => _openAccount(AccountTab.profile),
+            onOpenSettings: () => _openAccount(AccountTab.preferences),
+          ),
+        ),
       ],
     ),
   );
@@ -342,6 +350,16 @@ class _StatsPageState extends State<StatsPage> {
     MaterialPageRoute<void>(builder: (_) => const HomePage()),
     (_) => false,
   );
+
+  // The game is over: Back from the account page leads home, like the heavy
+  // client, not back to these stats.
+  Future<void> _openAccount(AccountTab tab) async {
+    final navigator = Navigator.of(context);
+    _goHome();
+    await navigator.push(
+      MaterialPageRoute<void>(builder: (_) => AccountPage(initialTab: tab)),
+    );
+  }
 }
 
 class _StatsTable extends StatelessWidget {

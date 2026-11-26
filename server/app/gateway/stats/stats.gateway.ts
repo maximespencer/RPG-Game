@@ -13,6 +13,8 @@ export class StatsGateway {
   @SubscribeMessage(StatsSocketEvents.SendStats)
   handleMessage(@ConnectedSocket() client: Socket, @MessageBody() roomId: string): void {
     const gameStats = this.statsHandler.getGameStats(roomId);
+    // Deleted once every player got them: a later request (an old page opened again) gets nothing.
+    if (!gameStats) return;
     const serializedStats = this.serializeGameStats(gameStats);
     client.emit(StatsSocketEvents.SendStats, { gameStats: serializedStats });
 

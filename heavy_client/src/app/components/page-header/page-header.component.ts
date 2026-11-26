@@ -24,6 +24,7 @@ export class PageHeaderComponent {
     @Input() showUserBadge: boolean = false;
     @Input() beforeLeave?: () => void;
     @Input() leaveWarning = '';
+    @Input() accountBackHome = false;
 
     @ViewChild(UserBadgeComponent) userBadge?: UserBadgeComponent;
 
