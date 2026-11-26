@@ -152,13 +152,16 @@ void main() {
         final gameService = CharacterGameService(appSocket: socket);
         addTearDown(gameService.dispose);
         await tester.pumpWidget(
-          MaterialApp(
-            locale: const Locale('fr'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: JoinGamePage(
-              gamesService: AvailableGamesService(appSocket: socket),
-              gameService: gameService,
+          AuthScope(
+            state: auth,
+            child: MaterialApp(
+              locale: const Locale('fr'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: JoinGamePage(
+                gamesService: AvailableGamesService(appSocket: socket),
+                gameService: gameService,
+              ),
             ),
           ),
         );

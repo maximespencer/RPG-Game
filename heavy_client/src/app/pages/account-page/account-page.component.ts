@@ -71,6 +71,8 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     ];
 
     activeTab: AccountTab = AccountTab.Profile;
+    // Where Back leads: the page the account was opened from, when it can be returned to.
+    returnPath = '/home';
 
     currentUser: UserProfile | null = null;
 
@@ -122,8 +124,9 @@ export class AccountPageComponent implements OnInit, OnDestroy {
     ) {
         // Only valid during construction - getCurrentNavigation() returns null afterwards, same as
         // WelcomePageComponent's toast state.
-        const navigationState = this.router.getCurrentNavigation()?.extras.state as { tab?: AccountTab } | undefined;
+        const navigationState = this.router.getCurrentNavigation()?.extras.state as { tab?: AccountTab; returnUrl?: string } | undefined;
         if (navigationState?.tab) this.activeTab = navigationState.tab;
+        if (navigationState?.returnUrl) this.returnPath = navigationState.returnUrl;
     }
 
     selectTab(tab: AccountTab): void {

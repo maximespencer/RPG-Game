@@ -128,6 +128,7 @@ class _CreationPageState extends State<CreationPage> {
   Widget build(BuildContext context) {
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).creationTitle,
+      showAccountBadge: true,
       alertMessage: _alertMessage,
       child: _loading
           ? const Center(child: CircularProgressIndicator())

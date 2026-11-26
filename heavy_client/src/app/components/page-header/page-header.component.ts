@@ -51,6 +51,7 @@ export class PageHeaderComponent {
         if (this.returnFn) {
             this.returnFn();
         }
-        this.router.navigate([this.returnPath]);
+        // By URL so a return path can carry query parameters (the account page returning to a character form).
+        this.router.navigateByUrl(this.returnPath);
     }
 }

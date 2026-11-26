@@ -87,6 +87,7 @@ class _BoutiquePageState extends State<BoutiquePage> {
     final l10n = AppLocalizations.of(context);
     return GameSelectionScaffold(
       title: l10n.boutiqueTitle,
+      showAccountBadge: true,
       child: AnimatedBuilder(
         animation: _boutique,
         builder: (context, _) => SingleChildScrollView(
@@ -499,10 +500,13 @@ class _Preview extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(color: _ItemCard._gold, width: 3),
+          // Outer blur only, so the glow doesn't show through transparent
+          // avatar pixels (matches the CSS box-shadow on the heavy client).
           boxShadow: [
             BoxShadow(
               color: _ItemCard._gold.withValues(alpha: 0.5),
               blurRadius: 10,
+              blurStyle: BlurStyle.outer,
             ),
           ],
         ),

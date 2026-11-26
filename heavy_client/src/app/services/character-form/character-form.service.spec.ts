@@ -20,6 +20,7 @@ describe('CharacterFormService', () => {
   beforeEach(() => {
     sessionStorageServiceSpy = jasmine.createSpyObj('SessionStorageService', [
       'getFromStorage',
+      'saveToStorage',
       'deleteFromStorage',
       'clearStorage'
     ]);
@@ -148,18 +149,25 @@ describe('CharacterFormService', () => {
     });
   });
 
-  describe('loadCharacter', () => {
-    it('should do nothing if id is null', () => {
-      service.loadCharacter(null, {} as Character);
+  describe('drafts', () => {
+    it('should do nothing without an id', () => {
+      service.saveDraft(null, { character: {} as Character, entryFee: 0 });
+      expect(service.takeDraft(null)).toBeNull();
+      expect(sessionStorageServiceSpy.saveToStorage).not.toHaveBeenCalled();
       expect(sessionStorageServiceSpy.getFromStorage).not.toHaveBeenCalled();
     });
 
-    it('should assign saved character if found', () => {
-      const mockChar = { characterName: 'Saved' };
-      sessionStorageServiceSpy.getFromStorage.and.returnValue(mockChar);
-      const character = {} as Character;
-      service.loadCharacter('1', character);
-      expect(character.characterName).toBe('Saved');
+    it('should save a draft under its game', () => {
+      const draft = { character: { characterName: 'Saved' } as Character, entryFee: 5 };
+      service.saveDraft('1', draft);
+      expect(sessionStorageServiceSpy.saveToStorage).toHaveBeenCalledWith('savedCharacter_1', draft);
+    });
+
+    it('should hand back a draft once, then forget it', () => {
+      const draft = { character: { characterName: 'Saved' } as Character, entryFee: 5 };
+      sessionStorageServiceSpy.getFromStorage.and.returnValue(draft);
+      expect(service.takeDraft('1')).toEqual(draft);
+      expect(sessionStorageServiceSpy.deleteFromStorage).toHaveBeenCalledWith('savedCharacter_1');
     });
   });
 

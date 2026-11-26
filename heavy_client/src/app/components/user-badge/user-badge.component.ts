@@ -39,13 +39,13 @@ export class UserBadgeComponent {
 
     async goToAccount(): Promise<void> {
         await this.leave(async () => {
-            await this.router.navigate(['/account']);
+            await this.router.navigate(['/account'], { state: this.accountState() });
         });
     }
 
     async goToPreferences(): Promise<void> {
         await this.leave(async () => {
-            await this.router.navigate(['/account'], { state: { tab: AccountTab.Preferences } });
+            await this.router.navigate(['/account'], { state: { ...this.accountState(), tab: AccountTab.Preferences } });
         });
     }
 
@@ -64,6 +64,12 @@ export class UserBadgeComponent {
 
     cancelLeave(): void {
         this.pendingLeave = null;
+    }
+
+    // The account page's Back returns here, unless this page is left for good on the way out (beforeLeave):
+    // the waiting room, quit before reaching the account page, can't be returned to.
+    private accountState(): { returnUrl?: string } {
+        return this.beforeLeave ? {} : { returnUrl: this.router.url };
     }
 
     private async leave(action: () => Promise<void>): Promise<void> {

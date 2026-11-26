@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/features/auth/auth_scope.dart';
+import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/character/character_form_page.dart';
 import 'package:flutter_application_1/features/character/character_game_service.dart';
 import 'package:flutter_application_1/features/friends/block_entry_warning.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'helpers/fake_app_socket.dart';
+import 'helpers/fake_auth_service.dart';
 
 class _Games extends AvailableGamesService {
   final updates = StreamController<List<AvailableGame>>.broadcast();
@@ -35,19 +38,24 @@ void main() {
       final socket = FakeAppSocket()..connected = true;
       final games = _Games();
       final service = CharacterGameService(appSocket: socket);
+      final auth = AuthState(service: FakeAuthService());
+      addTearDown(auth.dispose);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: JoinGamePage(gamesService: games, gameService: service),
-          builder: (context, child) => Stack(
-            fit: StackFit.expand,
-            children: [
-              ?child,
-              BlockEntryWarning(socket: socket),
-            ],
+        AuthScope(
+          state: auth,
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: JoinGamePage(gamesService: games, gameService: service),
+            builder: (context, child) => Stack(
+              fit: StackFit.expand,
+              children: [
+                ?child,
+                BlockEntryWarning(socket: socket),
+              ],
+            ),
           ),
         ),
       );

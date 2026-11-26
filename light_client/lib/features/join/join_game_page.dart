@@ -77,6 +77,7 @@ class _JoinGamePageState extends State<JoinGamePage> {
   Widget build(BuildContext context) {
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).joinTitle,
+      showAccountBadge: true,
       alertMessage: _alertMessage,
       child: _hasLoadedGames && _games.isEmpty
           ? const _NoGamesMessage()

@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
+import { CharacterDraft } from '@app/interfaces/character-draft.interface';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { AttributeService } from '@app/services/attributes/attribute.service';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
@@ -67,10 +68,16 @@ export class CharacterFormService {
         return null;
     }
 
-    loadCharacter(id: string | null, character: Character): void {
-        if (!id) return;
-        const saved = this.sessionStorageService.getFromStorage(`savedCharacter_${id}`);
-        if (saved) Object.assign(character, saved);
+    saveDraft(id: string | null, draft: CharacterDraft): void {
+        if (id) this.sessionStorageService.saveToStorage(`savedCharacter_${id}`, draft);
+    }
+
+    // One round trip only: a draft left behind would come back on the next visit to the same game.
+    takeDraft(id: string | null): CharacterDraft | null {
+        if (!id) return null;
+        const draft = this.sessionStorageService.getFromStorage<CharacterDraft>(`savedCharacter_${id}`);
+        this.sessionStorageService.deleteFromStorage(`savedCharacter_${id}`);
+        return draft;
     }
 
     deleteCharacter(character: Character, id: string | null) {

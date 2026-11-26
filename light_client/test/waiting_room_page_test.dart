@@ -154,6 +154,70 @@ void main() {
     expect(authService.logoutCalls, 0);
   });
 
+  testWidgets(
+    'leaving for the account page leads Back home, not to the creation pages',
+    (tester) async {
+      tester.view.physicalSize = const Size(2560, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        await auth.login(identifier: 'testName', password: 'password');
+        await Future<void>.delayed(Duration.zero);
+      });
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        AuthScope(
+          state: auth,
+          child: FriendsScope(
+            state: friends,
+            child: WalletScope(
+              state: wallet,
+              child: MaterialApp(
+                navigatorKey: navigatorKey,
+                locale: const Locale('fr'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const Text('home-stub'),
+              ),
+            ),
+          ),
+        ),
+      );
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('creation-stub')),
+      );
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => WaitingRoomPage(
+            session: const GameSession(
+              roomId: 'room1',
+              maxPlayers: 2,
+              playerId: 'p1',
+              playerName: 'Bob',
+              isOrganizer: false,
+            ),
+            service: WaitingRoomService(appSocket: socket),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('page-header-account-button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirmer'));
+      await tester.pumpAndSettle();
+      expect(quitSent(), isTrue);
+
+      navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('home-stub'), findsOneWidget);
+      expect(find.text('creation-stub'), findsNothing);
+    },
+  );
+
   testWidgets('Confirmer leaves the room, then logs out', (tester) async {
     await openRoom(tester);
     await tester.tap(find.byKey(const ValueKey('logout-button')));

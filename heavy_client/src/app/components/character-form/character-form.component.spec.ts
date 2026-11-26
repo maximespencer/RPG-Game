@@ -1,20 +1,22 @@
 /* eslint-disable max-lines */
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, NavigationStart, Router, convertToParamMap } from '@angular/router';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { CharacterFormComponent } from './character-form.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
@@ -23,6 +25,7 @@ describe('CharacterFormComponent', () => {
     let component: CharacterFormComponent;
     let fixture: ComponentFixture<CharacterFormComponent>;
     let routerSpy: jasmine.SpyObj<Router>;
+    let routerEvents: Subject<unknown>;
     let formServiceSpy: jasmine.SpyObj<CharacterFormService>;
     let socketSpy: jasmine.SpyObj<CharacterFormSocketService>;
     let coordinatorSpy: jasmine.SpyObj<GameCoordinatorService>;
@@ -41,9 +44,11 @@ describe('CharacterFormComponent', () => {
             canUseAvatar: jasmine.createSpy('canUseAvatar').and.returnValue(true),
             balance: jasmine.createSpy('balance').and.returnValue(100),
         };
-        routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+        routerEvents = new Subject<unknown>();
+        routerSpy = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl'], { events: routerEvents });
         formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
-            'loadCharacter',
+            'takeDraft',
+            'saveDraft',
             'generateRandomCharacter',
             'submitCharacter',
             'deleteCharacter',
@@ -77,6 +82,8 @@ describe('CharacterFormComponent', () => {
                 { provide: CharacterFormService, useValue: formServiceSpy },
                 { provide: CharacterFormSocketService, useValue: socketSpy },
                 { provide: GameCoordinatorService, useValue: coordinatorSpy },
+                { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+                { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
             ],
         }).compileComponents();
 
@@ -97,7 +104,34 @@ describe('CharacterFormComponent', () => {
 
         expect(initRouteSpy).toHaveBeenCalled();
         expect(initSocketsSpy).toHaveBeenCalled();
-        expect(formServiceSpy.loadCharacter).toHaveBeenCalledWith('game123', component.character);
+        expect(formServiceSpy.takeDraft).toHaveBeenCalledWith('room456');
+    });
+
+    describe('draft kept while the account page is open', () => {
+        it('should restore the form left for the account page', () => {
+            const draftEntryFee = 25;
+            formServiceSpy.takeDraft.and.returnValue({
+                character: { characterName: null, bonusPlus2: AttributeEnum.Life, diceBonus: AttributeEnum.Attack, avatarSelected: null },
+                entryFee: draftEntryFee,
+            });
+
+            component.ngOnInit();
+
+            expect(component.character.bonusPlus2).toBe(AttributeEnum.Life);
+            expect(component.character.diceBonus).toBe(AttributeEnum.Attack);
+            expect(component.entryFee).toBe(draftEntryFee);
+        });
+
+        it('should save the form when leaving for the account page only', () => {
+            component.ngOnInit();
+            component.entryFee = 10;
+
+            routerEvents.next(new NavigationStart(1, '/join'));
+            expect(formServiceSpy.saveDraft).not.toHaveBeenCalled();
+
+            routerEvents.next(new NavigationStart(2, '/account'));
+            expect(formServiceSpy.saveDraft).toHaveBeenCalledWith('room456', { character: component.character, entryFee: 10 });
+        });
     });
 
     it('should select avatar correctly', () => {
@@ -181,7 +215,7 @@ describe('CharacterFormComponent', () => {
         component.deleteCharacter();
         expect(component.errorMessage).toBeNull();
         expect(component.successMessage).toBeNull();
-        expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['mapId']);
+        expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['draftId']);
     });
 
     it('should handle success and navigate', () => {
@@ -218,7 +252,7 @@ describe('CharacterFormComponent', () => {
             (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
             fixture.detectChanges();
 
-            expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/join']);
+            expect(routerSpy.navigateByUrl).toHaveBeenCalledOnceWith('/join');
             expect(fixture.nativeElement.querySelector('app-destructive-dialog')).toBeNull();
         });
 
@@ -229,7 +263,7 @@ describe('CharacterFormComponent', () => {
 
             (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
 
-            expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/creation']);
+            expect(routerSpy.navigateByUrl).toHaveBeenCalledOnceWith('/creation');
         });
     });
 
@@ -518,5 +552,4 @@ describe('CharacterFormComponent', () => {
             expect(component['submitClickCount']).toBe(0);
         });
     });
-
 });

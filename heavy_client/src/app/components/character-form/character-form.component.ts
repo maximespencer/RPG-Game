@@ -3,7 +3,7 @@ import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/co
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
 import { AlertModalComponent } from '@app/components/alert-modal/alert-modal.component';
 import { PageHeaderComponent } from '@app/components/page-header/page-header.component';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
@@ -71,6 +71,8 @@ export class CharacterFormComponent implements OnInit {
     avatars: Avatar[] = [];
     // Set by the organizer when creating the game; every player, the organizer included, pays it.
     entryFee: number | null = 0;
+    // Where the unsubmitted form is kept while the account page is open: one per game.
+    private draftId: string | null = null;
     character: Character = {
         characterName: null,
         avatarSelected: null,
@@ -88,7 +90,8 @@ export class CharacterFormComponent implements OnInit {
 
     ngOnInit(): void {
         this.initializeRoute();
-        this.characterFormService.loadCharacter(this.mapId, this.character);
+        this.restoreDraft();
+        this.saveDraftWhenOpeningAccount();
         this.initializeSockets();
     }
 
@@ -199,7 +202,7 @@ export class CharacterFormComponent implements OnInit {
     deleteCharacter(): void {
         this.errorMessage = null;
         this.successMessage = null;
-        this.characterFormService.deleteCharacter(this.character, this.mapId);
+        this.characterFormService.deleteCharacter(this.character, this.draftId);
     }
 
     retry(): void {
@@ -235,6 +238,23 @@ export class CharacterFormComponent implements OnInit {
         const requestedAccess = this.route.snapshot.queryParamMap.get('access');
         this.access = requestedAccess === GameAccess.FriendsOnly ? GameAccess.FriendsOnly : GameAccess.Public;
         this.characterFormService.setGameAccess(this.access);
+    }
+
+    // Like the light client, where the form stays open under the account page: Back finds it as it was left.
+    private restoreDraft(): void {
+        this.draftId = this.roomId ?? this.mapId;
+        const draft = this.characterFormService.takeDraft(this.draftId);
+        if (!draft) return;
+        Object.assign(this.character, draft.character);
+        this.entryFee = draft.entryFee;
+    }
+
+    private saveDraftWhenOpeningAccount(): void {
+        this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+            if (event instanceof NavigationStart && event.url.startsWith('/account')) {
+                this.characterFormService.saveDraft(this.draftId, { character: this.character, entryFee: this.entryFee });
+            }
+        });
     }
 
     private initializeSockets(): void {
