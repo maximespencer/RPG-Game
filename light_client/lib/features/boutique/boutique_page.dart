@@ -499,12 +499,6 @@ class _Preview extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(color: _ItemCard._gold, width: 3),
-          boxShadow: [
-            BoxShadow(
-              color: _ItemCard._gold.withValues(alpha: 0.5),
-              blurRadius: 10,
-            ),
-          ],
         ),
         child: ClipOval(child: Image.asset(previewAsset, fit: BoxFit.cover)),
       );
