@@ -294,6 +294,7 @@ class _CharacterFormPageState extends State<CharacterFormPage> {
     return GameSelectionScaffold(
       title: AppLocalizations.of(context).characterFormTitle,
       frostedHeader: true,
+      showAccountBadge: true,
       child: DefaultTextStyle(
         style: GoogleFonts.spaceMono(color: palette.onBackground, fontSize: 14),
         child: LayoutBuilder(

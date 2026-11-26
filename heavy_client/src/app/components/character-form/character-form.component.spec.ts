@@ -2,19 +2,21 @@
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
 import { SessionStorageKeys } from '@app/enums/session-storage-keys.enum';
 import { CharacterFormSocketService } from '@app/services/character-form-socket/character-form-socket.service';
 import { CharacterFormService } from '@app/services/character-form/character-form.service';
 import { GameCoordinatorService } from '@app/services/game-coordinator/game-coordinator.service';
+import { SupabaseService } from '@app/services/supabase/supabase.service';
 import { AttributeEnum } from '@common/enums/attribute.enum';
 import { AvatarEnum } from '@common/enums/avatar.enum';
 import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { CharacterFormComponent } from './character-form.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
@@ -77,6 +79,8 @@ describe('CharacterFormComponent', () => {
                 { provide: CharacterFormService, useValue: formServiceSpy },
                 { provide: CharacterFormSocketService, useValue: socketSpy },
                 { provide: GameCoordinatorService, useValue: coordinatorSpy },
+                { provide: AuthStateService, useValue: { currentUser$: new BehaviorSubject(null) } },
+                { provide: SupabaseService, useValue: jasmine.createSpyObj('SupabaseService', ['signOut']) },
             ],
         }).compileComponents();
 
