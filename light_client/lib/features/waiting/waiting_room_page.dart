@@ -238,8 +238,11 @@ class _WaitingRoomPageState extends State<WaitingRoomPage> {
     );
     if (!confirmed || !mounted) return;
     _leave();
-    await Navigator.of(context).pushReplacement(
+    // The room is gone: Back from the account page leads home, like the heavy
+    // client, not to the game-creation pages that led here.
+    await Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => AccountPage(initialTab: tab)),
+      (route) => route.isFirst,
     );
   }
 
