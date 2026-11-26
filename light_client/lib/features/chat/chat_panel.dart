@@ -221,36 +221,52 @@ class ChatPanelState extends State<ChatPanel> {
                     : AppPalette.of(context).primary),
           border: Border.all(color: AppPalette.of(context).outline, width: 2),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _senderAvatar(message),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: NameEffectText(
-                    // Stored under the shared marker, shown in the
-                    // current language (3.3.1.13).
-                    message.sender == ChatMessage.deletedSenderName
-                        ? AppLocalizations.of(context).deletedSenderLabel
-                        : message.sender,
-                    itemId: message.senderNameColor,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.spaceMono(
-                      color: AppPalette.of(context).isOrbital
-                          ? AppPalette.of(context).onBackgroundMuted
-                          : Colors.white70,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _senderAvatar(message),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: NameEffectText(
+                      // Stored under the shared marker, shown in the
+                      // current language (3.3.1.13).
+                      message.sender == ChatMessage.deletedSenderName
+                          ? AppLocalizations.of(context).deletedSenderLabel
+                          : message.sender,
+                      itemId: message.senderNameColor,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.spaceMono(
+                        color: AppPalette.of(context).isOrbital
+                            ? AppPalette.of(context).onBackgroundMuted
+                            : Colors.white70,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                message.content,
+                style: GoogleFonts.spaceMono(
+                  color: AppPalette.of(context).isOrbital
+                      ? AppPalette.of(context).onBackground
+                      : Colors.white,
+                  fontSize: 12,
                 ),
-                const SizedBox(width: 6),
-                Text(
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
                   message.time,
+                  key: const ValueKey('chat-message-time'),
                   style: GoogleFonts.spaceMono(
                     color: AppPalette.of(context).isOrbital
                         ? AppPalette.of(context).onBackgroundMuted
@@ -258,19 +274,9 @@ class ChatPanelState extends State<ChatPanel> {
                     fontSize: 9,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              message.content,
-              style: GoogleFonts.spaceMono(
-                color: AppPalette.of(context).isOrbital
-                    ? AppPalette.of(context).onBackground
-                    : Colors.white,
-                fontSize: 12,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

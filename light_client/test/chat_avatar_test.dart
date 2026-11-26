@@ -88,6 +88,55 @@ void main() {
     ]);
   });
 
+  for (final width in [180.0, 360.0]) {
+    testWidgets('timestamps stay below messages at the right edge at $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openPanel(tester);
+      final contents = ['Bonjour\nUn message sur deux lignes', 'x' * 200];
+      for (var index = 0; index < contents.length; index++) {
+        socket.receive(SocketEvents.receiveMessage, {
+          'roomId': 'room',
+          'message': {
+            'sender': 'UnNomDeJoueurBeaucoupPlusLong',
+            'senderId': index == 0 ? 'u-moi' : 'u-autre',
+            'content': contents[index],
+            'time': '12:34:56',
+          },
+        });
+      }
+      await tester.pump();
+
+      for (final content in contents) {
+        final text = find.text(content);
+        final bubble = find
+            .ancestor(of: text, matching: find.byType(Container))
+            .first;
+        final time = find.descendant(
+          of: bubble,
+          matching: find.byKey(const ValueKey('chat-message-time')),
+        );
+        final footer = find
+            .ancestor(of: time, matching: find.byType(Align))
+            .first;
+        expect(
+          tester.getRect(time).top,
+          greaterThan(tester.getRect(text).bottom),
+        );
+        expect(tester.getRect(time).right, tester.getRect(footer).right);
+        expect(
+          tester.getRect(time).right,
+          lessThan(tester.getRect(bubble).right),
+        );
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('a deleted account reads "[supprimé]", without its avatar', (
     tester,
   ) async {

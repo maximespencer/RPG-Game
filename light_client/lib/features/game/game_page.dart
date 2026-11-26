@@ -130,6 +130,9 @@ class _GamePageState extends State<GamePage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _controller,
     builder: (context, _) => Scaffold(
+      // The global chat drawer handles the keyboard inset itself. Keep the
+      // board and game panels at their full height while composing a message.
+      resizeToAvoidBottomInset: false,
       backgroundColor: AppPalette.of(context).background,
       body: Stack(
         children: [
