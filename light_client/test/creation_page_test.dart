@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/features/auth/auth_scope.dart';
+import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/creation/creation_page.dart';
 import 'package:flutter_application_1/features/creation/data/visible_maps_service.dart';
 import 'package:flutter_application_1/l10n/generated/app_localizations.dart';
@@ -11,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'helpers/fake_app_socket.dart';
+import 'helpers/fake_auth_service.dart';
 
 String _mapsJson(String name, String state) =>
     '[{"_id":"1","name":"$name","size":10,"mode":"Classique","state":"$state"}]';
@@ -25,12 +28,17 @@ void main() {
   ) async {
     await tester.binding.setSurfaceSize(const Size(1600, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+    final auth = AuthState(service: FakeAuthService());
+    addTearDown(auth.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('fr'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: CreationPage(mapsService: service, appSocket: socket),
+      AuthScope(
+        state: auth,
+        child: MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CreationPage(mapsService: service, appSocket: socket),
+        ),
       ),
     );
     await tester.pumpAndSettle();

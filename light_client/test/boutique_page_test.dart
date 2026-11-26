@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_application_1/features/auth/auth_scope.dart';
 import 'package:flutter_application_1/features/auth/auth_state.dart';
 import 'package:flutter_application_1/features/boutique/boutique_page.dart';
 import 'package:flutter_application_1/features/boutique/boutique_state.dart';
@@ -43,14 +44,17 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
     await tester.pumpWidget(
-      WalletScope(
-        state: wallet,
-        child: MaterialApp(
-          theme: AppTheme.dark(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: BoutiquePage(boutiqueState: state),
+      AuthScope(
+        state: auth,
+        child: WalletScope(
+          state: wallet,
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BoutiquePage(boutiqueState: state),
+          ),
         ),
       ),
     );

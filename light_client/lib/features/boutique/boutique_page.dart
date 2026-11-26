@@ -87,6 +87,7 @@ class _BoutiquePageState extends State<BoutiquePage> {
     final l10n = AppLocalizations.of(context);
     return GameSelectionScaffold(
       title: l10n.boutiqueTitle,
+      showAccountBadge: true,
       child: AnimatedBuilder(
         animation: _boutique,
         builder: (context, _) => SingleChildScrollView(
