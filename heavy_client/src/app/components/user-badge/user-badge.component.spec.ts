@@ -30,7 +30,7 @@ describe('UserBadgeComponent', () => {
 
     beforeEach(async () => {
         currentUser$ = new BehaviorSubject<UserProfile | null>(mockProfile);
-        routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+        routerSpy = jasmine.createSpyObj('Router', ['navigate'], { url: '/character/map-1/room-1?inProgress=true' });
         logOutSpy = jasmine.createSpy('logOut').and.resolveTo();
         supabaseServiceSpy = jasmine.createSpyObj('SupabaseService', ['getAvatarPublicUrl']);
         supabaseServiceSpy.getAvatarPublicUrl.and.callFake((path: string) => `https://storage.example.test/avatars/${path}`);
@@ -68,14 +68,16 @@ describe('UserBadgeComponent', () => {
         expect(supabaseServiceSpy.getAvatarPublicUrl).toHaveBeenCalledWith('user-1/avatar.jpg');
     });
 
-    it('should navigate to /account when the identity is clicked', async () => {
+    it('should navigate to /account, remembering this page for Back, when the identity is clicked', async () => {
         await component.goToAccount();
-        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: { returnUrl: '/character/map-1/room-1?inProgress=true' } });
     });
 
     it('should navigate to /account on the preferences tab when the settings button is clicked', async () => {
         await component.goToPreferences();
-        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: { tab: AccountTab.Preferences } });
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], {
+            state: { returnUrl: '/character/map-1/room-1?inProgress=true', tab: AccountTab.Preferences },
+        });
     });
 
     it('should sign out and navigate to /welcome with a toast when logging out', async () => {
@@ -116,7 +118,8 @@ describe('UserBadgeComponent', () => {
             await component.confirmLeave();
 
             expect(beforeLeave).toHaveBeenCalledBefore(routerSpy.navigate);
-            expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
+            // The page was left for good: Back from the account page can't return to it.
+            expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: {} });
             expect(component.pendingLeave).toBeNull();
         });
 

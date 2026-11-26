@@ -43,7 +43,7 @@ describe('CharacterFormComponent', () => {
             canUseAvatar: jasmine.createSpy('canUseAvatar').and.returnValue(true),
             balance: jasmine.createSpy('balance').and.returnValue(100),
         };
-        routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+        routerSpy = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl']);
         formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
             'loadCharacter',
             'generateRandomCharacter',
@@ -222,7 +222,7 @@ describe('CharacterFormComponent', () => {
             (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
             fixture.detectChanges();
 
-            expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/join']);
+            expect(routerSpy.navigateByUrl).toHaveBeenCalledOnceWith('/join');
             expect(fixture.nativeElement.querySelector('app-destructive-dialog')).toBeNull();
         });
 
@@ -233,7 +233,7 @@ describe('CharacterFormComponent', () => {
 
             (fixture.nativeElement.querySelector('.return-button') as HTMLElement).click();
 
-            expect(routerSpy.navigate).toHaveBeenCalledOnceWith(['/creation']);
+            expect(routerSpy.navigateByUrl).toHaveBeenCalledOnceWith('/creation');
         });
     });
 
@@ -522,5 +522,4 @@ describe('CharacterFormComponent', () => {
             expect(component['submitClickCount']).toBe(0);
         });
     });
-
 });

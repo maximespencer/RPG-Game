@@ -174,6 +174,18 @@ describe('AccountPageComponent', () => {
 
             expect(deepLinked.activeTab).toBe(AccountTab.Preferences);
         });
+
+        it('should go back home by default', () => {
+            expect(component.returnPath).toBe('/home');
+        });
+
+        it('should go back to the page it was opened from', () => {
+            routerSpy.getCurrentNavigation.and.returnValue({ extras: { state: { returnUrl: '/character/map-1' } } } as never);
+
+            const opened = TestBed.createComponent(AccountPageComponent).componentInstance;
+
+            expect(opened.returnPath).toBe('/character/map-1');
+        });
     });
 
     describe('section wiring', () => {

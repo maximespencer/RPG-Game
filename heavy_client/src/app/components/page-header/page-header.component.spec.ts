@@ -14,7 +14,7 @@ describe('PageHeaderComponent', () => {
     let routerSpy: jasmine.SpyObj<Router>;
 
     beforeEach(async () => {
-        routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+        routerSpy = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl']);
 
         await TestBed.configureTestingModule({
             imports: [PageHeaderComponent, DestructiveDialogComponent],
@@ -51,7 +51,7 @@ describe('PageHeaderComponent', () => {
         const button = fixture.debugElement.query(By.css('.return-button'));
         button.nativeElement.click();
 
-        expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+        expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/admin');
         expect(component.showDialog).toBeFalse();
     });
 
@@ -77,7 +77,7 @@ describe('PageHeaderComponent', () => {
         component.handleDialogOk();
 
         expect(component.showDialog).toBeFalse();
-        expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+        expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/admin');
     });
 
     it('should hide dialog when handleDialogCancel is called', () => {
@@ -99,7 +99,7 @@ describe('PageHeaderComponent', () => {
         button.nativeElement.click();
 
         expect(mockReturnFn).toHaveBeenCalled();
-        expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin']);
+        expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/admin');
     });
 
     it('should not render the user badge by default', () => {
@@ -135,7 +135,7 @@ describe('PageHeaderComponent', () => {
         fixture.detectChanges();
 
         expect(beforeLeave).toHaveBeenCalled();
-        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account']);
+        expect(routerSpy.navigate).toHaveBeenCalledWith(['/account'], { state: {} });
         expect(fixture.debugElement.query(By.css('app-destructive-dialog'))).toBeNull();
     });
 });
