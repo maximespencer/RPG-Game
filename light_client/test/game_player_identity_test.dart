@@ -92,12 +92,23 @@ void main() {
     expect(GamePlayer.fromJson(player('bot')).accountAvatar, isNull);
   });
 
-  Future<void> openGame(WidgetTester tester, {required String me}) async {
+  Future<void> openGame(
+    WidgetTester tester, {
+    required String me,
+    bool fullRoom = false,
+  }) async {
     tester.view.physicalSize = const Size(2560, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final socket = FakeAppSocket()..connected = true;
-    final snapshot = GameStateSnapshot.fromJson(game());
+    final data = game();
+    if (fullRoom) {
+      (data['players'] as List).addAll(<Map<String, dynamic>>[
+        for (var index = 0; index < 4; index++) player('bot-$index'),
+      ]);
+      data['maxPlayers'] = 6;
+    }
+    final snapshot = GameStateSnapshot.fromJson(data);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('fr'),
@@ -171,6 +182,25 @@ void main() {
     expect(find.byKey(const ValueKey('my-player-marker')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'opening and closing the chat keyboard keeps the board full size',
+    (tester) async {
+      await openGame(tester, me: 'p1', fullRoom: true);
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pump();
+      final boardBefore = tester.getRect(find.byType(GridView));
+      expect(tester.takeException(), isNull);
+
+      for (final keyboardHeight in [150.0, 300.0, 400.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboardHeight);
+        await tester.pump();
+        expect(tester.getRect(find.byType(GridView)), boardBefore);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'the player list shows the account with a character badge, a bot its character',
