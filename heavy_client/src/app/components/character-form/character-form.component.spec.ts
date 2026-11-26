@@ -1,7 +1,7 @@
 /* eslint-disable max-lines */
 import { WalletStoreService } from '@app/services/wallet-store/wallet-store.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, NavigationStart, Router, convertToParamMap } from '@angular/router';
 import { AuthStateService } from '@app/services/auth-state/auth-state.service';
 import { AlertMessage } from '@app/enums/alert/alert-message.enum';
 import { CharacterFormMessages } from '@app/enums/character-form.messages.enum';
@@ -16,7 +16,7 @@ import { Avatar } from '@common/interfaces/avatar.interface';
 import { Character } from '@common/interfaces/character.interface';
 import { Game } from '@common/interfaces/game.interface';
 import { Player } from '@common/interfaces/player.interface';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { CharacterFormComponent } from './character-form.component';
 import { provideTranslateService } from '@ngx-translate/core';
 
@@ -25,6 +25,7 @@ describe('CharacterFormComponent', () => {
     let component: CharacterFormComponent;
     let fixture: ComponentFixture<CharacterFormComponent>;
     let routerSpy: jasmine.SpyObj<Router>;
+    let routerEvents: Subject<unknown>;
     let formServiceSpy: jasmine.SpyObj<CharacterFormService>;
     let socketSpy: jasmine.SpyObj<CharacterFormSocketService>;
     let coordinatorSpy: jasmine.SpyObj<GameCoordinatorService>;
@@ -43,9 +44,11 @@ describe('CharacterFormComponent', () => {
             canUseAvatar: jasmine.createSpy('canUseAvatar').and.returnValue(true),
             balance: jasmine.createSpy('balance').and.returnValue(100),
         };
-        routerSpy = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl']);
+        routerEvents = new Subject<unknown>();
+        routerSpy = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl'], { events: routerEvents });
         formServiceSpy = jasmine.createSpyObj('CharacterFormService', [
-            'loadCharacter',
+            'takeDraft',
+            'saveDraft',
             'generateRandomCharacter',
             'submitCharacter',
             'deleteCharacter',
@@ -101,7 +104,34 @@ describe('CharacterFormComponent', () => {
 
         expect(initRouteSpy).toHaveBeenCalled();
         expect(initSocketsSpy).toHaveBeenCalled();
-        expect(formServiceSpy.loadCharacter).toHaveBeenCalledWith('game123', component.character);
+        expect(formServiceSpy.takeDraft).toHaveBeenCalledWith('room456');
+    });
+
+    describe('draft kept while the account page is open', () => {
+        it('should restore the form left for the account page', () => {
+            const draftEntryFee = 25;
+            formServiceSpy.takeDraft.and.returnValue({
+                character: { characterName: null, bonusPlus2: AttributeEnum.Life, diceBonus: AttributeEnum.Attack, avatarSelected: null },
+                entryFee: draftEntryFee,
+            });
+
+            component.ngOnInit();
+
+            expect(component.character.bonusPlus2).toBe(AttributeEnum.Life);
+            expect(component.character.diceBonus).toBe(AttributeEnum.Attack);
+            expect(component.entryFee).toBe(draftEntryFee);
+        });
+
+        it('should save the form when leaving for the account page only', () => {
+            component.ngOnInit();
+            component.entryFee = 10;
+
+            routerEvents.next(new NavigationStart(1, '/join'));
+            expect(formServiceSpy.saveDraft).not.toHaveBeenCalled();
+
+            routerEvents.next(new NavigationStart(2, '/account'));
+            expect(formServiceSpy.saveDraft).toHaveBeenCalledWith('room456', { character: component.character, entryFee: 10 });
+        });
     });
 
     it('should select avatar correctly', () => {
@@ -185,7 +215,7 @@ describe('CharacterFormComponent', () => {
         component.deleteCharacter();
         expect(component.errorMessage).toBeNull();
         expect(component.successMessage).toBeNull();
-        expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['mapId']);
+        expect(formServiceSpy.deleteCharacter).toHaveBeenCalledWith(component.character, component['draftId']);
     });
 
     it('should handle success and navigate', () => {
